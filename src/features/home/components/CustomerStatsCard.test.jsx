@@ -147,8 +147,8 @@ describe('CustomerStatsCard', () => {
 
 describe('validateCustomRange', () => {
   it('빈 칸·잘못된 날짜·역순', () => {
-    expect(validateCustomRange('', '2026-11-30')).toEqual({ from: '시작일을 입력해 주세요.' })
-    expect(validateCustomRange('2026-11-01', '2026-02-30')).toEqual({ to: '종료일을 입력해 주세요.' })
+    expect(validateCustomRange('', '2026-11-30')).toEqual({ from: '필수 입력입니다.' })
+    expect(validateCustomRange('2026-11-01', '2026-02-30')).toEqual({ to: '필수 입력입니다.' })
     expect(validateCustomRange('2026-12-01', '2026-11-30')).toEqual({ from: '시작일은 종료일보다 늦을 수 없습니다.' })
     expect(validateCustomRange('2026-11-30', '2026-11-30')).toEqual({})
   })

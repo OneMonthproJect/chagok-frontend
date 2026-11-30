@@ -23,7 +23,7 @@ export default function CustomerStatsCard({ today }) {
   const [period, setPeriod] = useState(() => presetRange('thisMonth', today))
   const [draft, setDraft] = useState(period)
   const [errors, setErrors] = useState({})
-  const { state, reload } = useCustomerStats(period)
+  const stats = useCustomerStats(period)
 
   const choose = (key) => {
     setPreset(key)
@@ -45,7 +45,7 @@ export default function CustomerStatsCard({ today }) {
     if (errors[field]) setErrors((e) => ({ ...e, [field]: undefined })) // 입력하면 그 칸 오류를 지운다
   }
 
-  const data = state.kind === 'ok' ? state.data : null
+  const data = stats.status === 'ready' ? stats.data : null
   const value = (n) => (data ? n : '–')
 
   return (
@@ -79,10 +79,10 @@ export default function CustomerStatsCard({ today }) {
           </form>
         )}
 
-        {state.kind === 'error' ? (
-          <ErrorNotice title="고객 집계를 불러오지 못했습니다." error={state.error} onRetry={reload} />
+        {stats.status === 'error' ? (
+          <ErrorNotice title="고객 집계를 불러오지 못했습니다." error={stats.error} onRetry={stats.reload} />
         ) : (
-          <dl className="stats-card__numbers" aria-busy={state.kind === 'loading'}>
+          <dl className="stats-card__numbers" aria-busy={stats.status === 'loading'}>
             <div className="stats-card__number">
               <dt>신규 고객</dt>
               <dd>{value(data?.newCustomers)}<span>명</span></dd>

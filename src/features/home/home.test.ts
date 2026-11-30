@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { parseResponse } from '@/shared/api/client'
 import { getCustomerStats, getHome } from './api'
-import { mockGetCustomerStats, mockGetHome } from './mocks'
+import { mockGetCustomerStats, mockGetHome, mockGetNoCustomerStats } from './mocks'
 import { monthRange, presetRange } from './statsPeriod'
 import type { CustomerStats, HomeSummary } from './types'
 
@@ -23,6 +23,10 @@ describe('getCustomerStats (08 30)', () => {
 })
 
 describe('mockGetCustomerStats (08 30 JSON 예시)', () => {
+  it('0건 사례는 0·0', () => {
+    const res = mockGetNoCustomerStats()
+    expect(parseResponse<CustomerStats>(res.status, res.body)).toEqual({ newCustomers: 0, returningCustomers: 0 })
+  })
   it('정상은 08 예시 그대로 (3·5)', () => {
     const res = mockGetCustomerStats({ from: '2026-11-01', to: '2026-11-30' })
     expect(parseResponse<CustomerStats>(res.status, res.body)).toEqual({ newCustomers: 3, returningCustomers: 5 })

@@ -27,8 +27,9 @@ export function presetRange(preset: Exclude<StatsPreset, 'custom'>, today: strin
 /** 직접 선택의 시작일·종료일 검사. 서버 규칙(08 30: 형식, from > to면 from 칸)과 같은 칸에 오류를 둔다 */
 export function validateCustomRange(from: string, to: string): { from?: string; to?: string } {
   const errors: { from?: string; to?: string } = {}
-  if (!isValidDate(from)) errors.from = '시작일을 입력해 주세요.'
-  if (!isValidDate(to)) errors.to = '종료일을 입력해 주세요.'
+  // 빈 칸·없는 날짜는 다른 화면의 필수 칸과 같은 문구(09 S-10·registerFlow REQUIRED). date 칸은 형식이 틀린 값을 빈 값으로 넘긴다
+  if (!isValidDate(from)) errors.from = '필수 입력입니다.'
+  if (!isValidDate(to)) errors.to = '필수 입력입니다.'
   if (!errors.from && !errors.to && from > to) errors.from = '시작일은 종료일보다 늦을 수 없습니다.'
   return errors
 }
