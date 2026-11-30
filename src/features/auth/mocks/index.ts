@@ -8,11 +8,15 @@ import type { LoginRequest, Me, PasswordChangeRequest, TermsAgreement, TermsAgre
 import loginOk from './login.json'
 import meOk from './me.json'
 
+const OWNER_P1 = { passwordChangeRequired: false, termsAgreementRequired: true, termsVersion: '2026-11-23' }
+const MECHANIC_P1 = { passwordChangeRequired: false, termsAgreementRequired: false, termsVersion: null }
+
 // 07 7.1 사장·정비사 계정 (A 정비소 2명, B 정비소 1명)
 const ACCOUNTS: Record<string, Me> = {
-  owner_a: { staffId: 1, name: '박사장', role: 'OWNER', shopId: 1, shopName: '차곡카센터' },
-  mech_a: { staffId: 2, name: '김정비', role: 'MECHANIC', shopId: 1, shopName: '차곡카센터' },
-  owner_b: { staffId: 3, name: '최사장', role: 'OWNER', shopId: 2, shopName: '바른카센터' },
+  // P1 계정 상태(08 03): 시드 계정은 비밀번호 변경 불필요, 시드에 약관 동의 행이 없어 사장은 약관 단계(08 0.6, 07 4.4 A안)
+  owner_a: { staffId: 1, name: '박사장', role: 'OWNER', shopId: 1, shopName: '차곡카센터', ...OWNER_P1 },
+  mech_a: { staffId: 2, name: '김정비', role: 'MECHANIC', shopId: 1, shopName: '차곡카센터', ...MECHANIC_P1 },
+  owner_b: { staffId: 3, name: '최사장', role: 'OWNER', shopId: 2, shopName: '바른카센터', ...OWNER_P1 },
 }
 const DEMO_PASSWORD = '1234'
 
@@ -48,7 +52,7 @@ export function mockMe(): MockResponse {
 // 단계 가드(L3)를 붙일 때 함께 정한다 — 지금은 요청 하나의 응답 모양만 08과 같게 둔다.
 
 /** 08 03·52 예시의 현재 약관 버전 */
-export const MOCK_TERMS_VERSION = '2026-11-23'
+export const MOCK_TERMS_VERSION = OWNER_P1.termsVersion
 
 /** 08 24 */
 export function mockChangePassword(body: PasswordChangeRequest): MockResponse {
