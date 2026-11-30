@@ -2,7 +2,7 @@
 // P0-핵심 + P0-나머지 22·23 고객·차량 수정과 07·09 version(#32). 목록 phone 마스킹은 서버 값 그대로 보인다(08 0.5).
 // P1(status·active·지표 등)은 그 이슈가 더한다.
 
-/** 08 05 쿼리. q는 고객명·연락처·차량번호 일부(공백·하이픈은 서버가 무시), 비우면 전체(최근 등록순) */
+/** 08 05 쿼리. q는 고객명·연락처·차량번호 일부(공백·하이픈은 서버가 무시), 비우면 전체(최근 등록순). q는 50자 이하(08 0.1, D-84) */
 export interface CustomerSearchParams {
   q?: string
   page?: number
@@ -138,4 +138,14 @@ export interface VehicleUpdateResponse {
   modelYear: number | null
   latestMileage: number | null
   version: number
+}
+
+/**
+ * 08 49 익명화 응답 data (F-CUS-11, P1). 요청 본문은 없다.
+ * anonymizedAt은 08 0.1 일시 문자열("2026-11-24T10:00:00") 그대로.
+ * 48 보관 기간 경과 목록 응답은 items[].vehicles 원소 모양이 08에서 확정되면 더한다(chagok-backend#155, #134).
+ */
+export interface CustomerAnonymizeResponse {
+  customerId: number
+  anonymizedAt: string
 }

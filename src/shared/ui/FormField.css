@@ -95,7 +95,7 @@
   height: 14px;
   border-radius: 50%;
   color: var(--ck-text-inverse);
-  font-size: 10px;
+  font-size: var(--ck-fs-caption);
   font-weight: var(--ck-fw-bold);
   line-height: 1;
 }
