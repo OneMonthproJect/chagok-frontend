@@ -3,7 +3,7 @@
 // P1 고객 지표(lastVisitDate·visitCount·hasUpcomingCheck, F-CUS-09)는 #119. status·active·includeInactive(D-56)는 #134가 더한다.
 // mocks/의 지표 값은 07 7.2 시드를 08 정의로 센 값(예시 오늘 2026-11-24, 08 0.1)이다.
 
-/** 08 05 쿼리. q는 고객명·연락처·차량번호 일부(공백·하이픈은 서버가 무시), 비우면 전체(최근 등록순) */
+/** 08 05 쿼리. q는 고객명·연락처·차량번호 일부(공백·하이픈은 서버가 무시), 비우면 전체(최근 등록순). q는 50자 이하(08 0.1, D-84) */
 export interface CustomerSearchParams {
   q?: string
   page?: number
@@ -149,4 +149,14 @@ export interface VehicleUpdateResponse {
   modelYear: number | null
   latestMileage: number | null
   version: number
+}
+
+/**
+ * 08 49 익명화 응답 data (F-CUS-11, P1). 요청 본문은 없다.
+ * anonymizedAt은 08 0.1 일시 문자열("2026-11-24T10:00:00") 그대로.
+ * 48 보관 기간 경과 목록 응답은 items[].vehicles 원소 모양이 08에서 확정되면 더한다(chagok-backend#155, #134).
+ */
+export interface CustomerAnonymizeResponse {
+  customerId: number
+  anonymizedAt: string
 }

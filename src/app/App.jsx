@@ -3,13 +3,14 @@ import RequireAuth from '@/app/RequireAuth.jsx'
 import UnauthorizedRedirect from '@/app/UnauthorizedRedirect.jsx'
 import AppLayout from '@/app/AppLayout.jsx'
 import NotFoundPage from '@/app/NotFoundPage.jsx'
+import RouteErrorPage from '@/app/RouteErrorPage.jsx'
 import { appRoutes, publicRoutes } from '@/app/routes'
 
 // 라우팅 (chagok-frontend#17, FRONTEND_STRUCTURE 2장·11-1).
 // - data router(createBrowserRouter): 이탈 확인(useBlocker)·스크롤 복원을 쓸 수 있게 골랐다 (설계 Q3). 둘 다 09에 없어 지금은 쓰지 않는다.
 // - 화면은 pages/Sxx/route.jsx 를 routes.js가 모은다. 화면 이슈는 이 파일을 고치지 않는다.
 //
-//   Root (UnauthorizedRedirect: 401 → /login, from·reason)
+//   Root (UnauthorizedRedirect: 401 → /login, from·reason) — errorElement: 화면을 그리다 예외가 나면 RouteErrorPage (#133 R2)
 //   ├─ 공개 라우트 (S-01)
 //   └─ RequireAuth (토큰 없으면 /login, from)
 //      └─ AppLayout (사이드바·위쪽 탭 + Outlet)
@@ -30,6 +31,7 @@ const toRoute = ({ path, element }) => ({ path, element })
 const router = createBrowserRouter([
   {
     element: <Root />,
+    errorElement: <RouteErrorPage />,
     children: [
       ...publicRoutes.map(toRoute),
       {

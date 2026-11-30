@@ -5,6 +5,7 @@
 
 import { MOCK_ENABLED, request } from '@/shared/api/client'
 import type {
+  CustomerAnonymizeResponse,
   CustomerCreateRequest,
   CustomerCreateResponse,
   CustomerDetail,
@@ -81,4 +82,14 @@ export function updateVehicle(vehicleId: number, body: VehicleUpdateRequest): Pr
     body,
     mock: MOCK_ENABLED ? () => import('./mocks').then((m) => m.mockUpdateVehicle(vehicleId, body)) : undefined,
   })
+}
+
+/**
+ * 08 49 보관 기간 경과 고객 익명화 (S-09, 사장, F-CUS-11). 요청 본문 없음, 되돌릴 수 없다(05 POL-43).
+ * 오류: 409 RETENTION_NOT_REACHED·HAS_ACTIVE_RESERVATION, 404 NOT_FOUND, 403 FORBIDDEN.
+ * LIMIT: Mock이 없다 — 판정이 48 목록·보관 기간 시드(❓, #134)에 기대므로 48 계약이 확정되면 함께 만든다.
+ *        그 전에는 VITE_USE_MOCK이어도 실제 서버로 보낸다(화면 연결은 S-09 골격 #115 뒤).
+ */
+export function anonymizeCustomer(customerId: number): Promise<CustomerAnonymizeResponse> {
+  return request<CustomerAnonymizeResponse>('POST', `/api/customers/${encodeURIComponent(customerId)}/anonymize`)
 }
