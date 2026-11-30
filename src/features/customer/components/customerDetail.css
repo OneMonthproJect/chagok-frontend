@@ -42,6 +42,18 @@
   color: var(--ck-text-2);
 }
 
+/* 지표 요약 (P1, F-CUS-09, #119): 최근 방문 · 방문 횟수 · 점검 예정 꼬리표 */
+.customer-info__metrics {
+  margin: var(--ck-space-3) 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ck-space-2) var(--ck-space-5);
+}
+.customer-info__metrics > div { display: flex; align-items: center; gap: var(--ck-space-2); }
+.customer-info__metrics dt { color: var(--ck-text-3); font-size: var(--ck-fs-meta); }
+.customer-info__metrics dd { margin: 0; color: var(--ck-text-1); font-size: var(--ck-fs-body); font-weight: var(--ck-fw-semibold); }
+
 /* ---- 차량 영역 ---- */
 .customer-vehicles__header {
   display: flex;

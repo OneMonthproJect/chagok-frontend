@@ -37,6 +37,9 @@ const customer = (customerId: number, phone: string, plates: string[]): Customer
   phone,
   consent: true,
   vehicles: plates.map((plateNumber, i) => ({ vehicleId: customerId * 10 + i, plateNumber })),
+  lastVisitDate: null,
+  visitCount: 0,
+  hasUpcomingCheck: false,
 })
 
 describe('처음 값', () => {

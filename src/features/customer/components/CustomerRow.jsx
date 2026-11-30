@@ -1,8 +1,10 @@
 import { Link, useNavigate } from 'react-router-dom'
 import LicensePlate from '@/shared/ui/LicensePlate.jsx'
+import { NO_VISIT_SR_TEXT, NO_VISIT_TEXT, UPCOMING_CHECK_LABEL, visitCountText, visitDateText } from '../metricsFlow'
 import './customer.css'
 
-// S-05 결과 줄 하나: 고객명 · 연락처 · 동의 · 차량번호들 (09 S-05, 08 05 items[]).
+// S-05 결과 줄 하나: 고객명 · 연락처 · 동의 · 지표 3종(P1: 최근 방문·방문 횟수·점검 예정, #119) · 차량번호들 (09 S-05, 08 05 items[]).
+// 지표는 서버 값 그대로(F-CUS-09) — 방문·점검 예정을 화면이 계산하지 않는다. 점검 예정 꼬리표는 true일 때만.
 // 연락처는 서버가 준 값 그대로(P0-나머지부터 서버가 마스킹, 화면이 다시 가리거나 풀지 않음 — 09 0장).
 // 줄을 누르면 S-06 (09 S-05, #20). 주소는 pages가 link({ to, state })로 넘긴다(features는 app 경로를 모름).
 //   키보드·화면 읽기 프로그램은 고객명 링크로, 마우스는 줄 어디를 눌러도 같은 곳으로 간다.
@@ -10,7 +12,8 @@ import './customer.css'
 
 export default function CustomerRow({ customer, link }) {
   const navigate = useNavigate()
-  const { name, phone, consent, vehicles } = customer
+  const { name, phone, consent, vehicles, lastVisitDate, visitCount, hasUpcomingCheck } = customer
+  const lastVisit = visitDateText(lastVisitDate)
 
   function handleRowClick(event) {
     if (!link || event.target.closest('a')) return // 링크를 직접 누르면 링크가 이동한다(두 번 이동 방지)
@@ -35,6 +38,16 @@ export default function CustomerRow({ customer, link }) {
       <td>
         <span className={`customer-consent${consent ? ' customer-consent--yes' : ''}`}>{consent ? '동의' : '미동의'}</span>
       </td>
+      <td className="customer-row__metric" data-label="최근 방문">
+        {lastVisit ?? (
+          <>
+            <span className="customer-row__none" aria-hidden="true">{NO_VISIT_TEXT}</span>
+            <span className="visually-hidden">{NO_VISIT_SR_TEXT}</span>
+          </>
+        )}
+      </td>
+      <td className="customer-row__metric" data-label="방문 횟수">{visitCountText(visitCount)}</td>
+      <td className="customer-row__metric">{hasUpcomingCheck && <span className="customer-upcoming">{UPCOMING_CHECK_LABEL}</span>}</td>
       <td>
         {vehicles.length === 0 ? (
           <span className="customer-row__none">—</span>
