@@ -13,7 +13,7 @@ import './OnboardingSteps.css'
 // - 칸마다 표시/숨김 토글(aria-label 「비밀번호 보기」/「비밀번호 숨기기」, aria-pressed). 토글해도 입력값·커서 유지.
 // - 버튼 비활성 4조건(빈 칸·조합·확인 불일치·요청 중). 두 번 눌러도 요청 하나(POL-120).
 // - 실패: 400 fieldErrors는 그 칸에(로그아웃하지 않음), 그 밖(500·네트워크)은 위 공통 안내 + 수동 다시 시도(POL-125). 값은 지우지 않는다.
-// - 성공: 「비밀번호를 바꿨습니다.」를 알리고 onChanged() — 다음 단계는 화면이 03을 다시 불러 정한다(여기서 판단하지 않음).
+// - 성공: 버튼을 다시 켜지 않는다(03 재호출 사이 재요청 방지). 「비밀번호를 바꿨습니다.」를 알리고 onChanged() — 다음 단계는 화면이 03을 다시 불러 정한다(여기서 판단하지 않음).
 // - 입력값은 컴포넌트 상태에만 둔다(브라우저 저장소·로그에 두지 않음, POL-148).
 // 사용: <PasswordChangeStep onChanged={() => me.reload()} />  (단계 가드·라우팅 연결은 별도 L3 작업)
 const FIELDS = [
@@ -26,7 +26,8 @@ export default function PasswordChangeStep({ onChanged }) {
   const guardRef = useRef(null)
   if (guardRef.current === null) guardRef.current = createSubmitGuard()
   const [values, setValues] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' })
-  const [errors, setErrors] = useState({})
+  const [errors, setErrors] = useState({}) // 화면 규칙(blur 검사) 오류
+  const [serverErrors, setServerErrors] = useState({}) // 24의 400 fieldErrors — 그 칸 값을 바꿀 때만 지운다
   const [pending, setPending] = useState(false)
   const [notice, setNotice] = useState(null)
   const [done, setDone] = useState(false)
@@ -39,6 +40,7 @@ export default function PasswordChangeStep({ onChanged }) {
   const change = (field) => (event) => {
     const next = { ...values, [field]: event.target.value }
     setValues(next)
+    if (serverErrors[field]) setServerErrors((prev) => ({ ...prev, [field]: undefined }))
     // 오류가 보인 칸은 입력마다 다시 검사. 새 비밀번호를 고치면 이미 오류가 보인 확인 칸도 다시 본다
     if (errors[field] !== undefined) validate(field, next)
     if (field === 'newPassword' && errors.confirmPassword !== undefined) validate('confirmPassword', next)
@@ -48,7 +50,7 @@ export default function PasswordChangeStep({ onChanged }) {
 
   const submit = (event) => {
     event.preventDefault()
-    if (passwordSubmitDisabled(values, pending) || guardRef.current.isPending()) return
+    if (done || passwordSubmitDisabled(values, pending) || guardRef.current.isPending()) return
     setPending(true)
     setNotice(null)
     guardRef.current
@@ -59,7 +61,7 @@ export default function PasswordChangeStep({ onChanged }) {
       })
       .catch((e) => {
         const failure = passwordSubmitFailure(e)
-        setErrors((prev) => ({ ...prev, ...failure.fieldErrors }))
+        setServerErrors(failure.fieldErrors)
         setNotice(failure.notice)
       })
       .finally(() => setPending(false))
@@ -80,14 +82,14 @@ export default function PasswordChangeStep({ onChanged }) {
             hint={f.hint}
             autoComplete={f.autoComplete}
             value={values[f.key]}
-            error={errors[f.key]}
+            error={serverErrors[f.key] ?? errors[f.key]}
             onChange={change(f.key)}
             onBlur={blur(f.key)}
           />
         ))}
       </div>
 
-      <button type="submit" className="login-submit" disabled={passwordSubmitDisabled(values, pending)} aria-busy={pending}>
+      <button type="submit" className="login-submit" disabled={done || passwordSubmitDisabled(values, pending)} aria-busy={pending}>
         {pending && <i className="login-submit__spinner" aria-hidden="true" />}
         {pending ? '변경 중' : '비밀번호 변경'}
       </button>

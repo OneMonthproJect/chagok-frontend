@@ -108,6 +108,39 @@ describe('PasswordChangeStep (F-AUTH-03)', () => {
     expect(onChanged).not.toHaveBeenCalled()
   })
 
+  it('서버 칸 오류는 칸을 지나가기만 해서는 지워지지 않고, 그 칸 값을 바꿀 때 지워진다', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(fail(400, 'INVALID_INPUT', [{ field: 'currentPassword', reason: '현재 비밀번호가 맞지 않습니다.' }])))
+    render(<PasswordChangeStep />)
+    fill('wrong-pw', 'newpass1!', 'newpass1!')
+    click(submitButton())
+    await settle()
+    blur(input('currentPassword'))
+    expect(describedText(input('currentPassword'))).toContain('현재 비밀번호가 맞지 않습니다.')
+    type(input('currentPassword'), 'wrong-pw2')
+    expect(input('currentPassword').getAttribute('aria-invalid')).toBe('false')
+  })
+
+  it('성공 뒤에는 버튼을 다시 켜지 않는다(03 재호출 사이 재요청 방지)', async () => {
+    render(<PasswordChangeStep />)
+    fill('temp!234', 'newpass1!', 'newpass1!')
+    click(submitButton())
+    await settle()
+    expect(submitButton().disabled).toBe(true)
+    click(submitButton())
+    await settle()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('토글해도 커서 위치를 유지한다', () => {
+    render(<PasswordChangeStep />)
+    const el = input('newPassword')
+    type(el, 'abc12!xy')
+    act(() => { el.focus(); el.setSelectionRange(3, 3) })
+    click(el.parentElement.querySelector('button'))
+    expect(input('newPassword').selectionStart).toBe(3)
+    expect(input('newPassword').selectionEnd).toBe(3)
+  })
+
   it('500 → 공통 안내 + 수동 다시 시도(자동 재전송 없음)', async () => {
     fetchMock.mockImplementation(() => Promise.resolve(fail(500, 'INTERNAL_ERROR')))
     render(<PasswordChangeStep />)
@@ -174,6 +207,14 @@ describe('TermsAgreementStep (F-AUTH-04)', () => {
     expect(onAgreed).not.toHaveBeenCalled()
     view.rerender(<TermsAgreementStep termsVersion="2026-12-01" onAgreed={onAgreed} onVersionMismatch={onVersionMismatch} />)
     expect(document.body.textContent).toContain('버전 2026-12-01')
+    expect(checkbox().checked).toBe(false)
+    expect(submitButton().disabled).toBe(true)
+  })
+
+  it('버전이 없으면(03 전) 체크·요청할 수 없다', () => {
+    render(<TermsAgreementStep termsVersion={null} />)
+    expect(checkbox().disabled).toBe(true)
+    click(checkbox())
     expect(checkbox().checked).toBe(false)
     expect(submitButton().disabled).toBe(true)
   })

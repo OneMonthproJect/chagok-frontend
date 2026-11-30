@@ -23,7 +23,8 @@ export default function TermsAgreementStep({ termsVersion, terms = null, draftNo
   const [agreedVersion, setAgreedVersion] = useState(null) // 체크한 버전. 03이 새 버전을 주면 자동으로 풀린다
   const [pending, setPending] = useState(false)
   const [notice, setNotice] = useState(null)
-  const checked = agreedVersion !== null && agreedVersion === termsVersion
+  // 버전이 없으면(03을 아직 못 받음) 체크·요청하지 않는다
+  const checked = Boolean(termsVersion) && agreedVersion === termsVersion
 
   const submit = (event) => {
     event?.preventDefault()
@@ -65,6 +66,7 @@ export default function TermsAgreementStep({ termsVersion, terms = null, draftNo
           id={checkboxId}
           type="checkbox"
           checked={checked}
+          disabled={!termsVersion}
           onChange={(e) => setAgreedVersion(e.target.checked ? termsVersion : null)}
         />
         <label htmlFor={checkboxId}>[필수] 차곡 서비스 이용약관에 동의합니다</label>
