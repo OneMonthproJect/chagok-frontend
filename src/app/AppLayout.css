@@ -192,15 +192,12 @@ a.sidebar-brand:focus-visible { outline: 3px solid var(--ck-brand-ring, #1f2bff5
 }
 .top-tabs a.active { border-color: var(--ck-tab-active); color: var(--ck-tab-active); }
 
-/* 세로 스크롤바가 생기거나 사라져도 본문 폭이 바뀌지 않게 자리를 늘 비워 둔다(#144). 월 보기·예약 상세처럼
-   페이지가 길어지는 상태로 바뀔 때 머리·캘린더가 15px씩 옆으로 밀리던 문제. 확대·축소는 제한하지 않는다 */
-html { scrollbar-gutter: stable; }
-
 /* ---- 본문 ---- */
 .app-main {
   box-sizing: border-box;
   min-height: 100vh;
-  padding: 20px 24px 24px;
+  --app-main-pad-bottom: 24px; /* S-02 우측 패널 높이가 이 값을 뺀다(HomePage.css, #144) */
+  padding: 20px 24px var(--app-main-pad-bottom);
   transition: margin 0.16s;
 }
 .app-main--expanded { margin-left: var(--ck-sidebar-w, 216px); }

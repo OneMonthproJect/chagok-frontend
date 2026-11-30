@@ -16,7 +16,7 @@
    틀을 120px로 두고 116px 올려 발끝이 카드 윗선에 닿게 한다(아래 4px는 투명). 예전에는 틀 84px + overflow: hidden이 아래 30%를 잘랐다 */
 .login-card__mascot {
   position: absolute;
-  top: -116px;
+  top: calc(-1 * var(--login-mascot-rise, 116px)); /* LoginPage.css .login-page에서 정의, 위 여백도 같은 값 */
   right: 22px;
   z-index: 2;
   display: block;

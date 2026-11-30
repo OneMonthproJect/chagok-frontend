@@ -1,5 +1,6 @@
-/* S-01 화면 배치 — 디자인 v3.0 S-01 (login-page·login-visual·login-form-side). 999px 이하는 카드만(#144) */
+/* S-01 화면 배치 — 디자인 v3.0 S-01 (login-page·login-visual·login-form-side). 1023px 이하는 카드만(#144) */
 .login-page {
+  --login-mascot-rise: 116px; /* 카드 위에 서 있는 마스코트가 올라오는 높이(LoginForm.css) — 위 여백도 이 값만큼 비운다 (#144) */
   display: grid;
   grid-template-columns: minmax(520px, 1.2fr) minmax(480px, 0.8fr);
   min-height: 100vh;
@@ -81,9 +82,10 @@
 .login-page__form {
   min-height: 100vh;
   box-sizing: border-box;
-  padding: calc(38px + 116px) 38px 38px;
+  padding: calc(38px + var(--login-mascot-rise)) 38px 38px;
   display: flex;
   flex-direction: column;
+  justify-content: center; /* safe를 모르는 브라우저용 */
   justify-content: safe center;
   align-items: center;
 }
@@ -93,10 +95,10 @@
   font-size: var(--ck-fs-caption, 12px);
 }
 
-/* 두 칸의 최소 폭 합이 1000px(520 + 480)이라 999px 이하는 카드만(#144: 예전 900px 기준은 901~999px와 200% 확대에서
-   가로 스크롤이 생겼다) */
-@media (max-width: 999px) {
+/* 두 칸의 최소 폭 합이 1000px(520 + 480)이고 스크롤바 자리(scrollbar-gutter)까지 비우므로, 09 0장의 넓은/좁은 화면 기준(1024px)에 맞춰
+   1023px 이하는 카드만(#144: 예전 900px 기준은 901~1015px 정도와 200% 확대에서 가로 스크롤이 생겼다) */
+@media (max-width: 1023px) {
   .login-page { grid-template-columns: minmax(0, 1fr); } /* 1fr은 카드 폭(420px)보다 좁아지지 않아 390px에서 가로 스크롤이 생겼다 */
   .login-visual { display: none; }
-  .login-page__form { padding: calc(24px + 116px) 24px 24px; }
+  .login-page__form { padding: calc(24px + var(--login-mascot-rise)) 24px 24px; }
 }

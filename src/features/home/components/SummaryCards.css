@@ -85,8 +85,9 @@
     position: sticky;
     top: 0;
     z-index: 20;
-    margin: -8px 0 8px;
-    padding: 8px 0;
+    /* --home-sticky-gap: 붙었을 때 카드 위 여백. 우측 패널도 같은 값으로 붙는다(HomePage.css .home-page에서 정의, #144) */
+    margin: calc(-1 * var(--home-sticky-gap, 8px)) 0 var(--home-sticky-gap, 8px);
+    padding: var(--home-sticky-gap, 8px) 0;
     background: var(--ck-bg);
   }
 }
