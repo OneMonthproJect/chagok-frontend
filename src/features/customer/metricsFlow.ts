@@ -10,12 +10,8 @@ export const NO_VISIT_TEXT = '—'
 /** 「—」와 함께 두는 화면 읽기용 숨김 문구 (PM 확정, chagok-frontend#147 리뷰). 「—」 자체는 읽지 않게 숨긴다 */
 export const NO_VISIT_SR_TEXT = '방문 기록 없음'
 
-/** 08 date "2026-05-20" → 화면 "2026.05.20". 글자만 바꾸고 날짜 계산은 하지 않는다. null이면 null */
-export function visitDateText(date: string | null): string | null {
-  if (date === null) return null
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date)
-  return m ? `${m[1]}.${m[2]}.${m[3]}` : date
-}
+/** 08 date "2026-05-20" → 화면 "2026.05.20". 글자만 바꾸고 날짜 계산은 하지 않는다. null이면 null. 구현은 shared/lib/date 한 곳(#133 R14) */
+export { dateDotText as visitDateText } from '@/shared/lib/date'
 
 /** 방문 수 → "3회" (0 포함) */
 export function visitCountText(count: number): string {

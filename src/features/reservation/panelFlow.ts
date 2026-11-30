@@ -1,6 +1,7 @@
 // 예약 상세 패널(S-02, F-RSV-03·04·07~10, 08 17·18·20·21·39~41, 09 S-02 「예약 상세 패널」)의 판단 규칙·문구. 화면 없이 테스트하도록 순수 함수로 둔다.
 // 상태(점검 주기·예약)는 서버 값 그대로 쓴다. 여기서 날짜로 상태를 계산하지 않는다(CONVENTIONS 7장).
 
+import { dateDotText as visitDateText } from '@/shared/lib/date'
 import { itemNoteTag } from '@/shared/lib/noteTag'
 import { formatDayLabel, formatTime } from './dates'
 import { reservationStatusLabel } from './status'
@@ -283,10 +284,8 @@ export function recordTypeLabel(type: string): string {
   return RECORD_TYPE_LABEL[type as VisitRecord['type']] ?? type
 }
 
-/** "2026-10-24" → "2026.10.24" (문자열을 자를 뿐 바꾸지 않는다) */
-export function visitDateText(date: string): string {
-  return date.replaceAll('-', '.')
-}
+/** "2026-10-24" → "2026.10.24" (문자열을 자를 뿐 바꾸지 않는다). 구현은 shared/lib/date 한 곳(#133 R14) */
+export { visitDateText }
 
 /** 예약 목적으로 고른 항목의 꼬리표 */
 export const PURPOSE_TAG = '예약 목적'
