@@ -23,7 +23,7 @@ export default function RetentionDueList({ items, onAnonymize }) {
           <th scope="col">{RETENTION_COLUMNS.baseDate}</th>
           {onAnonymize && (
             <th scope="col">
-              <span className="retention-table__sr">{RETENTION_COLUMNS.action}</span>
+              <span className="visually-hidden">{RETENTION_COLUMNS.action}</span>
             </th>
           )}
         </tr>

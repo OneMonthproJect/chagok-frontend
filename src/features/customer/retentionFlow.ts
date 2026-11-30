@@ -51,7 +51,7 @@ export interface AnonymizeErrorNotice {
 export function anonymizeErrorNotice(code: string): AnonymizeErrorNotice {
   switch (code) {
     case 'RETENTION_NOT_REACHED': // 08 0.3 「보관 5년이 지나지 않음」
-      return { title: '아직 보관 기간(5년)이 지나지 않은 고객입니다.', body: '목록을 다시 불러왔습니다.', tone: 'warn', reloadList: true }
+      return { title: '아직 보관 기간(5년)이 지나지 않은 고객입니다.', body: '목록을 다시 불러옵니다.', tone: 'warn', reloadList: true }
     case 'HAS_ACTIVE_RESERVATION': // 08 0.3 「유효 예약이 있어 … 익명화 … 불가」
       return { title: '유효한 예약이 있어 익명화할 수 없습니다.', body: '예약을 정리한 뒤 다시 시도해 주세요.', tone: 'warn', reloadList: true }
     case 'NOT_FOUND': // 찾을 수 없는 고객 (POL-128). 이미 익명화한 고객을 다시 부를 때의 응답은 08에 없다(❓, 48·49 착수 문서 PR)

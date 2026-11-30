@@ -40,15 +40,6 @@
   white-space: nowrap;
 }
 
-.retention-table__sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-}
-
 /* 좁은 화면: 줄을 카드처럼 쌓고 머리글 대신 칸 이름을 붙인다 */
 @media (max-width: 640px) {
   .retention-table thead {
@@ -100,9 +91,3 @@
   gap: var(--ck-space-1);
 }
 
-.retention-confirm__warning {
-  margin: var(--ck-space-3) 0 0;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--ck-tone-danger-fg);
-}

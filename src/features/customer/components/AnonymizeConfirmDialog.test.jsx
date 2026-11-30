@@ -52,6 +52,9 @@ describe('AnonymizeConfirmDialog', () => {
     expect(text).toContain('정비 이력·예약은 그대로 남습니다.')
     expect(text).toContain('익명화는 되돌릴 수 없습니다.')
     expect(document.activeElement).toBe(button('돌아가기'))
+    // 초점이 [돌아가기]에 있어도 화면 낭독기가 경고를 읽도록 대화상자 설명으로 연결한다
+    const dialog = document.querySelector('[role="dialog"], [role="alertdialog"]')
+    expect(document.getElementById(dialog.getAttribute('aria-describedby')).textContent).toBe('익명화는 되돌릴 수 없습니다.')
   })
 
   it('[돌아가기]는 닫기만 하고 익명화하지 않는다', async () => {
