@@ -49,15 +49,36 @@ describe('S-05 목록 줄 지표 (#119)', () => {
     expect(upcoming).toBe('점검 예정')
   })
 
-  it('방문 0회: 「—」 · 0회 · 꼬리표 없음', () => {
+  it('방문 0회: 화면은 「—」(읽기 숨김)·읽기 프로그램은 「방문 기록 없음」 · 0회 · 꼬리표 없음', () => {
     renderList([NEVER])
-    const [, , last, count, upcoming] = cells(rowOf('박지민'))
-    expect(last).toBe('—')
+    const lastCell = rowOf('박지민').querySelectorAll('td')[2]
+    expectNoVisit(lastCell)
+    const [, , , count, upcoming] = cells(rowOf('박지민'))
     expect(count).toBe('0회')
     expect(upcoming).toBe('')
     expect(rowOf('박지민').querySelector('.customer-upcoming')).toBeNull()
   })
+
+  it('방문이 있으면 숨김 문구가 없다', () => {
+    renderList([VISITED])
+    expect(rowOf('오세훈').querySelectorAll('td')[2].querySelector('.visually-hidden')).toBeNull()
+  })
+
+  it('좁은 화면 이름표가 머리글과 같다(최근 방문·방문 횟수)', () => {
+    renderList([VISITED])
+    const labels = [...rowOf('오세훈').querySelectorAll('[data-label]')].map((td) => td.dataset.label)
+    expect(labels).toEqual(['최근 방문', '방문 횟수'])
+  })
 })
+
+// 「—」는 보이되 읽지 않고(aria-hidden), 읽기 프로그램에는 「방문 기록 없음」만 (PM 확정, #147 리뷰)
+function expectNoVisit(el) {
+  const shown = el.querySelector('[aria-hidden="true"]')
+  expect(shown.textContent).toBe('—')
+  expect(el.querySelector('.visually-hidden').textContent).toBe('방문 기록 없음')
+  const read = [...el.childNodes].filter((n) => !(n.nodeType === 1 && n.getAttribute('aria-hidden') === 'true'))
+  expect(read.map((n) => n.textContent).join('')).toBe('방문 기록 없음')
+}
 
 describe('S-06 상단 지표 요약 (#119)', () => {
   it('최근 방문·방문 횟수·점검 예정 꼬리표를 서버 값 그대로', () => {
@@ -75,7 +96,8 @@ describe('S-06 상단 지표 요약 (#119)', () => {
       />,
     )
     const metrics = document.querySelector('[aria-label="고객 지표"]')
-    expect(metrics.textContent).toContain('최근 방문—')
+    const lastDd = [...metrics.querySelectorAll('dt')].find((dt) => dt.textContent === '최근 방문').nextElementSibling
+    expectNoVisit(lastDd)
     expect(metrics.textContent).toContain('0회')
     expect(metrics.querySelector('.customer-upcoming')).toBeNull()
   })

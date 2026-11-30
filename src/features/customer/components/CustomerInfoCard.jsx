@@ -1,5 +1,5 @@
 import { consentText } from '../detailFlow'
-import { NO_VISIT_TEXT, UPCOMING_CHECK_LABEL, visitCountText, visitDateText } from '../metricsFlow'
+import { NO_VISIT_SR_TEXT, NO_VISIT_TEXT, UPCOMING_CHECK_LABEL, visitCountText, visitDateText } from '../metricsFlow'
 import './customer.css'
 import './customerDetail.css'
 
@@ -25,7 +25,14 @@ export default function CustomerInfoCard({ customer }) {
         <dl className="customer-info__metrics" aria-label="고객 지표">
           <div>
             <dt>최근 방문</dt>
-            <dd>{lastVisit ?? NO_VISIT_TEXT}</dd>
+            <dd>
+              {lastVisit ?? (
+                <>
+                  <span aria-hidden="true">{NO_VISIT_TEXT}</span>
+                  <span className="visually-hidden">{NO_VISIT_SR_TEXT}</span>
+                </>
+              )}
+            </dd>
           </div>
           <div>
             <dt>방문 횟수</dt>
