@@ -35,7 +35,7 @@ describe('anonymizeErrorNotice — 49 실패 안내 (자동 재전송 없음)', 
     expect(anonymizeErrorNotice('HAS_ACTIVE_RESERVATION').title).toContain('예약')
   })
 
-  it('404는 목록을 다시 불러온다 (이미 익명화됐거나 없는 고객)', () => {
+  it('404는 목록을 다시 불러온다 (찾을 수 없는 고객, POL-128)', () => {
     expect(anonymizeErrorNotice('NOT_FOUND')).toMatchObject({ tone: 'error', reloadList: true })
     expect(anonymizeErrorNotice('NOT_FOUND').body).toBeUndefined()
   })
