@@ -7,12 +7,12 @@ import CustomerResultList from '@/features/customer/components/CustomerResultLis
 import CustomerSearchBox from '@/features/customer/components/CustomerSearchBox.jsx'
 import CustomerVehicleFormModal from '@/features/customer/components/CustomerVehicleFormModal.jsx'
 import { SEARCH_DELAY_MS, countText, rangeText } from '@/features/customer/searchFlow'
-
-/** 한 쪽 10개 (#144). 08 05 `size` 계약 안(기본 20·최대 50). 화면이 정하는 값이라 여기 한 곳에 둔다 */
-const PAGE_SIZE = 10
 import { useCustomerSearch, useDebouncedValue } from '@/features/customer/useCustomerSearch'
 import Pagination from './Pagination.jsx'
 import './CustomerListPage.css'
+
+/** 한 쪽 10개 (#144). 08 05 `size` 계약 안(기본 20·최대 50). 화면이 정하는 값이라 여기 한 곳에 둔다 */
+const PAGE_SIZE = 10
 
 // S-05 고객·차량 목록 (09 S-05, F-CUS-01·02, 08 05·06, 디자인 v3.0 Customer-List-* · Modal-Register-*).
 // - 검색창 하나 → 05. 입력 중 글자는 화면 상태, 멈춘 뒤 0.3초에 URL `?q=&page=`로 옮긴다(replace, FRONTEND_STRUCTURE 2장).
