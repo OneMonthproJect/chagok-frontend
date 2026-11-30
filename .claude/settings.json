@@ -22,7 +22,6 @@
       "Edit(./.claude/rules/**)",
       "Edit(./.claude/skills/**)",
       "Edit(./.claude/agents/**)",
-      "Bash(gh issue -* delete *)",
       "Read(./**/.env.development)",
       "Read(./**/.env.test)",
       "Bash(gh repo delete *)",
