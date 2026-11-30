@@ -198,7 +198,9 @@ describe('S-02 예약 상세 패널', () => {
     expect(text).toContain('97,000 km')
 
     const rows = Array.from(panel().querySelectorAll('.item-status-list__row'))
-    expect(rows.map((r) => r.querySelector('.item-status-list__name').firstChild.textContent)).toEqual(['엔진오일', '배터리'])
+    // 이름 칸에는 항목 아이콘(svg, #110)이 앞에 있어 글자 노드만 본다
+    const nameText = (r) => Array.from(r.querySelector('.item-status-list__name').childNodes).find((n) => n.nodeType === 3).textContent
+    expect(rows.map(nameText)).toEqual(['엔진오일', '배터리'])
     expect(rows[0].classList.contains('is-highlighted')).toBe(false)
     expect(rows[1].classList.contains('is-highlighted')).toBe(true)
     expect(rows[1].textContent).toContain('예약 목적')
@@ -226,7 +228,7 @@ describe('S-02 예약 상세 패널', () => {
     expect(rows[1].textContent).toContain('임박')
   })
 
-  it('최근 이력 (#29): 점검 결과는 값이 있을 때만, 외부(source CUSTOMER_STATEMENT)는 "고객 진술", source가 없으면 type EXTERNAL로', async () => {
+  it('최근 이력 (#29): 점검 결과는 값이 있을 때만, 외부(source CUSTOMER_STATEMENT)는 "고객 진술"', async () => {
     const base = panelExample()
     handlers.panel = () =>
       ok({
@@ -239,7 +241,7 @@ describe('S-02 예약 상세 패널', () => {
               { recordId: 17, itemId: 3, itemName: '에어컨필터', type: 'EXTERNAL', date: '2026-10-01', memo: null, source: 'CUSTOMER_STATEMENT', inspectResult: null },
             ],
           },
-          { ...base.recentVisits[1] }, // P0-핵심 모양(source·inspectResult 없음)
+          { ...base.recentVisits[1] }, // source·inspectResult 없는 기록: 꼬리표·결과를 표시하지 않는다(서버는 항상 source를 싣지만 방어 확인)
         ],
       })
     renderHome('/?reservation=4')
@@ -543,7 +545,7 @@ describe('S-02 예약 취소·노쇼', () => {
     expect(dialog().textContent).toContain('예약을 취소할까요?')
     expect(dialog().textContent).toContain('55차0010 · 오세훈')
     expect(dialog().textContent).toContain('11월 23일 (월) 15:00')
-    expect(dialog().textContent).toContain('취소한 예약은 정정으로만 되돌릴 수 있습니다.')
+    expect(dialog().textContent).toContain('취소한 예약은 예약 상태로 되돌릴 수 없습니다.')
     expect(document.activeElement.textContent).toBe('돌아가기')
 
     click(button('예약 취소', dialog()))
@@ -654,7 +656,8 @@ describe('S-02 예약 취소·노쇼', () => {
   })
 })
 
-// 요약 숫자 (chagok-frontend#28, 08 04): 서버 숫자 그대로, 다른 날짜에서만 "목록 →", 04 실패해도 목록·패널은 그대로
+// 요약 숫자 (chagok-frontend#28, 08 04): 서버 숫자 그대로, 04 실패해도 목록·패널은 그대로
+// [오늘 예약] 카드 → 우측 패널 오늘 예약 목록(04 todayReservations) ↔ 예약 상세 (#110 6절)
 describe('S-02 요약 숫자', () => {
   const home = { date: '2026-11-23', todayReservationCount: 2, todayContactCount: 5, todayReservations: [] }
   const withHome = (respond) => {
@@ -669,16 +672,51 @@ describe('S-02 요약 숫자', () => {
     const cards = document.querySelector('.summary-cards').textContent
     expect(cards).toContain('2건')
     expect(cards).toContain('5명')
-    expect(button('목록 →')).toBeUndefined() // 오늘을 보고 있으면 오늘로 갈 버튼이 없다
+    expect(document.body.textContent).toContain('차곡카센터') // 머리 가운데 정비소명(08 03 shopName, #110 4절)
   })
 
-  it('다른 날짜를 보고 있으면 "목록 →"으로 오늘로 돌아온다', async () => {
+  const todayCard = () => document.querySelector('.summary-card--button')
+  const homeWithToday = { ...home, todayReservations: [{ ...LIST_ITEM, assignee: { staffId: 2, name: '김정비', colorIndex: 1 } }] }
+
+  it('[오늘 예약] 카드 → 같은 우측 패널이 오늘 예약 목록, 줄 → 상세, 카드 다시 → 목록, 닫기 (날짜·보기는 그대로)', async () => {
+    withHome(() => ok(homeWithToday))
+    renderHome('/?date=2026-01-05&view=month')
+    await settle()
+    expect(todayCard().getAttribute('aria-pressed')).toBe('false')
+    const homeCallsBefore = calls((url) => url === '/api/home').length
+
+    click(todayCard())
+    await settle()
+    expect(location.search).toBe('?date=2026-01-05&view=month&list=today')
+    expect(todayCard().getAttribute('aria-pressed')).toBe('true')
+    expect(panel().querySelector('#rsv-list-panel-title').textContent).toBe('오늘 예약')
+    expect(panel().textContent).toContain('55차0010')
+    expect(panel().textContent).toContain('김정비')
+    expect(calls((url) => url === '/api/home').length).toBe(homeCallsBefore) // 요약과 같은 응답을 쓴다(따로 부르지 않음)
+
+    click(panel().querySelector('.rsv-row'))
+    await settle()
+    expect(location.search).toBe('?date=2026-01-05&view=month&reservation=4')
+    expect(panel().querySelector('#rsv-panel-title').textContent).toContain('예약 상세')
+    expect(document.querySelectorAll('.rsv-panel')).toHaveLength(1) // 같은 자리 하나
+
+    click(todayCard())
+    await settle()
+    expect(location.search).toBe('?date=2026-01-05&view=month&list=today')
+    expect(panel().querySelector('#rsv-list-panel-title')).not.toBeNull()
+
+    click(document.querySelector('[aria-label="오늘 예약 닫기"]'))
+    await settle()
+    expect(location.search).toBe('?date=2026-01-05&view=month')
+    expect(panel()).toBeNull()
+  })
+
+  it('오늘 예약이 0건이면 패널에 09 5장 빈 문구 + [예약 등록]', async () => {
     withHome(() => ok(home))
-    renderHome('/?date=2026-01-05')
+    renderHome('/?list=today')
     await settle()
-    click(button('목록 →'))
-    await settle()
-    expect(location.search).toBe('')
+    expect(panel().textContent).toContain('오늘 예약이 없습니다.')
+    expect(button('예약 등록', panel())).toBeDefined()
   })
 
   it('04가 실패해도 목록은 그대로 보이고, 요약만 안내 + 다시 시도', async () => {
@@ -825,9 +863,10 @@ describe('S-02 주 캘린더 (F-RSV-05, #36) — 기본 보기', () => {
   // 2030-03-13은 수요일 → 그 주는 3월 11일(월) ~ 17일(일)
   const week = (items) => () => ok({ from: '2030-03-11', to: '2030-03-17', items })
   const at = (id, reservedAt, extra = {}) => ({ ...LIST_ITEM, reservationId: id, reservedAt, needsAction: false, plateNumber: `12가000${id}`, customerName: `고객${id}`, ...extra })
-  const slotRow = (time) => Array.from(document.querySelectorAll('.wcal__table tbody tr')).find((tr) => tr.querySelector('th').textContent === time)
-  const dayIndex = (date) => Array.from(document.querySelectorAll('.wcal__day')).findIndex((th) => th.dataset.date === date)
-  const cardsIn = (time, date) => Array.from(slotRow(time).querySelectorAll('td')[dayIndex(date)].querySelectorAll('.wcal-card'))
+  // 가로 타임라인(#83): 행 = 날짜, 열 = 시간(머리줄 글자가 열 이름)
+  const dayRow = (date) => document.querySelector(`.wcal__day[data-date="${date}"]`).closest('tr')
+  const columns = () => Array.from(document.querySelectorAll('.wcal__table thead th')).slice(1).map((th) => th.textContent)
+  const cardsIn = (time, date) => Array.from(dayRow(date).querySelectorAll('td')[columns().indexOf(time)].querySelectorAll('.wcal-card'))
   const viewButton = (text) => button(text, document.querySelector('.home-view-switch'))
 
   it('?view= 없으면 주 보기: 그 주(월~일) 15를 한 번 부르고 42·날짜 목록은 부르지 않는다', async () => {
@@ -845,7 +884,7 @@ describe('S-02 주 캘린더 (F-RSV-05, #36) — 기본 보기', () => {
     expect(viewButton('월').getAttribute('aria-pressed')).toBe('false')
   })
 
-  it('카드는 30분 칸에(같은 칸 여러 건은 쌓음), 08:00 전은 표 위·20:00 이후는 표 아래 줄, 담당 색 띠+이름', async () => {
+  it('카드는 30분 칸에(같은 칸 여러 건은 쌓음), 08:00 전은 맨 앞 열·20:00 이후는 맨 뒤 열, 담당 색 띠+이름', async () => {
     handlers.list = week([
       at(1, '2030-03-11T07:30:00', { assignee: { staffId: 1, name: '박사장', colorIndex: 0 } }),
       at(2, '2030-03-13T10:00:00', { assignee: { staffId: 1, name: '박사장', colorIndex: 0 } }),
@@ -856,12 +895,13 @@ describe('S-02 주 캘린더 (F-RSV-05, #36) — 기본 보기', () => {
     renderHome('/?date=2030-03-13')
     await settle()
 
-    const rows = Array.from(document.querySelectorAll('.wcal__table tbody tr')).map((tr) => tr.querySelector('th').textContent)
-    expect(rows[0]).toBe('08:00 전')
-    expect(rows[1]).toBe('08:00')
-    expect(rows.at(-2)).toBe('19:30')
-    expect(rows.at(-1)).toBe('20:00 이후')
-    expect(rows).toHaveLength(26) // 위 영역 + 24칸 + 아래 영역
+    const cols = columns()
+    expect(cols[0]).toBe('08:00 전')
+    expect(cols[1]).toBe('08:00')
+    expect(cols.at(-2)).toBe('19:30')
+    expect(cols.at(-1)).toBe('20:00 이후')
+    expect(cols).toHaveLength(26) // 맨 앞 열 + 24칸 + 맨 뒤 열
+    expect(document.querySelectorAll('.wcal__table tbody tr')).toHaveLength(7) // 날짜 7줄
 
     expect(cardsIn('08:00 전', '2030-03-11').map((c) => c.querySelector('.wcal-card__plate').textContent)).toEqual(['12가0001'])
     const busy = cardsIn('10:00', '2030-03-13')
@@ -877,12 +917,13 @@ describe('S-02 주 캘린더 (F-RSV-05, #36) — 기본 보기', () => {
     expect(cardsIn('20:00 이후', '2030-03-17')).toHaveLength(1)
   })
 
-  it('빈 주: 칸만 비워 두고(문구 없음) 위·아래 영역 줄도 없다', async () => {
+  it('빈 주: 칸만 비워 두고(문구 없음) 맨 앞·맨 뒤 열도 없다', async () => {
     handlers.list = week([])
     renderHome('/?date=2030-03-13')
     await settle()
     expect(document.querySelectorAll('.wcal-card')).toHaveLength(0)
-    expect(document.querySelectorAll('.wcal__table tbody tr')).toHaveLength(24)
+    expect(columns()).toHaveLength(24)
+    expect(document.querySelectorAll('.wcal__table tbody tr')).toHaveLength(7)
     expect(document.querySelector('.wcal').textContent).not.toContain('없습니다')
   })
 
@@ -959,7 +1000,8 @@ describe('S-02 주 캘린더 (F-RSV-05, #36) — 기본 보기', () => {
     await settle()
     await settle()
     expect(document.querySelector('.wcal').textContent).toContain('예약을 불러오지 못했습니다.')
-    expect(document.querySelectorAll('.wcal__table tbody tr')).toHaveLength(24)
+    expect(columns()).toHaveLength(24)
+    expect(document.querySelectorAll('.wcal__table tbody tr')).toHaveLength(7)
     expect(listCalls()).toHaveLength(1)
 
     handlers.list = week([at(4, '2030-03-13T15:00:00')])
