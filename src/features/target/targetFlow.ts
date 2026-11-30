@@ -46,6 +46,12 @@ export function activeReservationText(active: ActiveReservation): string {
   return `예약 있음 · ${m}/${d} ${active.reservedAt.slice(11, 16)}`
 }
 
+/** 「연락함(날짜)」 꼬리표 (04 F-CON-02, 08 14 contactedAt): "연락함(11/27)". 30일 판정은 서버가 한다(null이면 꼬리표 없음) */
+export function contactedText(date: string): string {
+  const [, m, d] = date.split('-').map(Number)
+  return `연락함(${m}/${d})`
+}
+
 /** S-02 패널로 가는 쿼리 (?date=&reservation=) */
 export function reservationQuery(active: ActiveReservation): { date: string; reservation: string } {
   return { date: active.reservedAt.slice(0, 10), reservation: String(active.reservationId) }
