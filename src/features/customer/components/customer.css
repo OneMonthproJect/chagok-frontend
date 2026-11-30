@@ -193,6 +193,19 @@
   color: var(--ck-brand);
 }
 
+/* 점검 예정 꼬리표 (P1, F-CUS-09, #119) — 09에 모양이 없어 임박·처리 필요와 같은 주의 색(토큰)을 쓴다. 글자를 함께 보여 색만으로 구분하지 않는다 */
+.customer-upcoming {
+  display: inline-flex;
+  padding: 3px 10px;
+  border-radius: var(--ck-radius-pill);
+  background: var(--ck-soon-bg);
+  color: var(--ck-soon-fg);
+  font-size: var(--ck-fs-meta);
+  font-weight: var(--ck-fw-semibold);
+  white-space: nowrap;
+}
+.customer-row__metric { white-space: nowrap; }
+
 /* 좁은 화면(< 1024): 표를 카드형 줄로 (디자인 RWD-768-Customer-List) */
 @media (max-width: 1023px) {
   .customer-table thead {
@@ -218,6 +231,13 @@
   .customer-row td:last-child {
     grid-column: 1 / -1;
   }
+  /* 지표 칸은 머리글이 숨으므로 이름표를 앞에 붙인다(값만 보이면 뜻을 모름). 비어 있는 점검 예정 칸은 자리를 차지하지 않는다 */
+  .customer-row__metric[data-label]::before {
+    content: attr(data-label) ' ';
+    color: var(--ck-text-3);
+    font-size: var(--ck-fs-meta);
+  }
+  .customer-row__metric:empty { display: none; }
 }
 
 /* ---- M-01 폼 ---- */

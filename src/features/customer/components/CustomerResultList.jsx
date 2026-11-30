@@ -54,6 +54,9 @@ export default function CustomerResultList({ search, onRegister, rowLink }) {
             <th scope="col">고객명</th>
             <th scope="col">연락처</th>
             <th scope="col">안내 수신</th>
+            <th scope="col">최근 방문</th>
+            <th scope="col">방문 횟수</th>
+            <th scope="col">점검 예정</th>
             <th scope="col">차량</th>
           </tr>
         </thead>

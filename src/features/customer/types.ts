@@ -22,6 +22,12 @@ export interface CustomerSearchItem {
   phone: string
   consent: boolean
   vehicles: CustomerVehicleRef[]
+  /** (P1, F-CUS-09) 그 고객 차량들의 가장 늦은 방문일. 방문이 없으면 null (08 05 표) */
+  lastVisitDate: string | null
+  /** (P1) 방문 수(서로 다른 visit_key, 외부 기록만 있는 방문 제외). 없으면 0 */
+  visitCount: number
+  /** (P1) 어느 차량이든 07 dueCount + soonCount > 0이면 true — 서버 값 그대로, 화면이 다시 계산하지 않는다 */
+  hasUpcomingCheck: boolean
 }
 
 /** 08 05 응답 data (목록 쪽 나누기, 08 0.2) */
@@ -73,6 +79,10 @@ export interface CustomerDetail {
   phone: string
   consent: boolean
   version: number
+  /** (P1, F-CUS-09) 지표 — 정의는 05 항목과 같다(08 07 표). 서버 값 그대로 */
+  lastVisitDate: string | null
+  visitCount: number
+  hasUpcomingCheck: boolean
   vehicles: CustomerDetailVehicle[]
 }
 
