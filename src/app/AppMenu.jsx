@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router-dom'
+import { Link, NavLink } from 'react-router-dom'
 import ChagokLogo from '@/features/auth/components/ChagokLogo.jsx'
 import AppHeader from '@/app/AppHeader.jsx'
 import MenuIcon from '@/app/menuIcons.jsx'
@@ -65,11 +65,13 @@ export default function AppMenu({ items, mode, onToggle }) {
   )
 }
 
+// 로고를 누르면 홈(S-02)으로 (#144). 로그인한 화면(RequireAuth 안)에만 있으므로 가드를 우회하지 않는다.
+// 서비스 관리자 홈(S-10)은 P1 #128이 관리자 화면을 만들 때 정한다.
 function Brand({ size }) {
   return (
-    <div className="sidebar-brand">
+    <Link className="sidebar-brand" to={PATHS.HOME} aria-label="차곡 홈">
       <ChagokLogo size={size} />
-      <span>차곡</span>
-    </div>
+      <span aria-hidden="true">차곡</span>
+    </Link>
   )
 }

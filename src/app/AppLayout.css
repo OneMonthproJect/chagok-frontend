@@ -33,6 +33,9 @@
   letter-spacing: -0.03em;
 }
 .app-sidebar--collapsed .sidebar-brand { justify-content: center; padding-inline: 0; }
+/* 로고 = 홈 링크(#144). 모양은 그대로, 키보드 초점만 보인다 */
+a.sidebar-brand { color: inherit; text-decoration: none; border-radius: var(--ck-radius-md, 12px); }
+a.sidebar-brand:focus-visible { outline: 3px solid var(--ck-brand-ring, #1f2bff52); outline-offset: 2px; }
 
 .sidebar-nav,
 .sidebar-foot {
@@ -188,6 +191,10 @@
   text-decoration: none;
 }
 .top-tabs a.active { border-color: var(--ck-tab-active); color: var(--ck-tab-active); }
+
+/* 세로 스크롤바가 생기거나 사라져도 본문 폭이 바뀌지 않게 자리를 늘 비워 둔다(#144). 월 보기·예약 상세처럼
+   페이지가 길어지는 상태로 바뀔 때 머리·캘린더가 15px씩 옆으로 밀리던 문제. 확대·축소는 제한하지 않는다 */
+html { scrollbar-gutter: stable; }
 
 /* ---- 본문 ---- */
 .app-main {

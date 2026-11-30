@@ -8,7 +8,7 @@
 }
 .summary-card {
   box-sizing: border-box;
-  width: min(250px, 28%);
+  width: min(250px, calc(50% - 6px)); /* 카드 2장이 한 줄. 패널이 열려 왼쪽 열이 좁아져도(1024px에서 약 485px) 28%까지 줄어 글자가 줄바꿈되지 않게 (#144) */
   min-height: 92px;
   padding: 14px;
   display: flex;
@@ -78,8 +78,8 @@
 .summary-card--button:hover .summary-card__arrow,
 .summary-card--button.is-active .summary-card__arrow { color: var(--ck-select-border); }
 
-/* 넓은 화면: 스크롤해도 요약이 위에 붙어 있다(#110 5절). 배경을 깔아 아래 내용이 비치지 않게 하고,
-   예약 상세 패널(sticky)은 HomePage.css에서 이 높이만큼 아래에 붙인다 */
+/* 넓은 화면: 스크롤해도 요약이 위에 붙어 있다(#110 5절). 배경을 깔아 아래 내용이 비치지 않게 한다.
+   우측 패널은 같은 그리드 행에서 시작해 같은 높이(위 8px)에 붙는다 — 이 높이를 가정하지 않는다(HomePage.css, #144) */
 @media (min-width: 1024px) {
   .summary-cards {
     position: sticky;
