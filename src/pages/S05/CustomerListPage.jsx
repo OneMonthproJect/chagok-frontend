@@ -7,6 +7,9 @@ import CustomerResultList from '@/features/customer/components/CustomerResultLis
 import CustomerSearchBox from '@/features/customer/components/CustomerSearchBox.jsx'
 import CustomerVehicleFormModal from '@/features/customer/components/CustomerVehicleFormModal.jsx'
 import { SEARCH_DELAY_MS, countText, rangeText } from '@/features/customer/searchFlow'
+
+/** 한 쪽 10개 (#144). 08 05 `size` 계약 안(기본 20·최대 50). 화면이 정하는 값이라 여기 한 곳에 둔다 */
+const PAGE_SIZE = 10
 import { useCustomerSearch, useDebouncedValue } from '@/features/customer/useCustomerSearch'
 import Pagination from './Pagination.jsx'
 import './CustomerListPage.css'
@@ -49,7 +52,7 @@ export default function CustomerListPage() {
     setShownQuery(urlQuery)
     if (urlQuery !== settledInput) setInput(urlQuery)
   }
-  const search = useCustomerSearch(urlQuery, page, undefined, 0)
+  const search = useCustomerSearch(urlQuery, page, PAGE_SIZE, 0)
   const range = search.data ? rangeText(search.data) : null
 
   function updateUrl(q, nextPage) {
