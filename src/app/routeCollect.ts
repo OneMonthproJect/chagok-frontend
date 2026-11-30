@@ -5,6 +5,7 @@
 //   - public: true  → 로그인 없이, AppLayout 밖 (S-01)
 //   - menu: { label, order, icon } → 사이드바·위쪽 탭 항목. 라우트가 있는 화면만 메뉴에 보인다(빈 메뉴 없음)
 //   - icon: app/menuIcons.jsx 의 이름 ('home' | 'targets' | 'customers')
+//   - menuGroup: 메뉴 항목이 없는 화면이 켤 메뉴의 path (09 0장 D-89: S-07·S-08 → 「고객·차량」). 메뉴 쪽 activePaths로 모은다
 
 export interface RouteMenu {
   label: string
@@ -17,10 +18,13 @@ export interface PageRoute {
   element: unknown
   public?: boolean
   menu?: RouteMenu
+  menuGroup?: string
 }
 
 export interface MenuItem extends RouteMenu {
   path: string
+  /** 이 메뉴를 함께 켜는 다른 화면 path (menuGroup으로 이 메뉴를 가리킨 화면). 없으면 키도 없다 */
+  activePaths?: string[]
 }
 
 export interface CollectedRoutes {
@@ -47,9 +51,19 @@ export function collectRoutes(modules: Record<string, { default?: PageRoute }>):
     seen.add(route.path)
   }
 
-  const menu = routes
-    .filter((r) => !r.public && r.menu)
-    .map((r) => ({ path: r.path, ...(r.menu as RouteMenu) }))
+  const menuRoutes = routes.filter((r) => !r.public && r.menu)
+  const menuPaths = new Set(menuRoutes.map((r) => r.path))
+  for (const route of routes) {
+    if (route.menuGroup !== undefined && !menuPaths.has(route.menuGroup)) {
+      throw new Error(`${route.path}: menuGroup '${route.menuGroup}'에 해당하는 메뉴가 없습니다`)
+    }
+  }
+
+  const menu = menuRoutes
+    .map((r) => {
+      const activePaths = routes.filter((x) => x.menuGroup === r.path).map((x) => x.path)
+      return { path: r.path, ...(r.menu as RouteMenu), ...(activePaths.length > 0 ? { activePaths } : {}) }
+    })
     .sort((a, b) => a.order - b.order || a.label.localeCompare(b.label))
 
   return {

@@ -27,6 +27,25 @@ describe('collectRoutes', () => {
     expect(r.appRoutes).toEqual([])
   })
 
+  it('menuGroup을 둔 화면은 그 메뉴의 activePaths로 모인다 (09 0장 D-89)', () => {
+    const r = collectRoutes({
+      '../pages/S02/route.jsx': mod({ path: '/', element: 'S02', menu: { label: '홈', order: 10, icon: 'home' } }),
+      '../pages/S05/route.jsx': mod({ path: '/customers', element: 'S05', menu: { label: '고객·차량', order: 30, icon: 'customers' } }),
+      '../pages/S07/route.jsx': mod({ path: '/vehicles/:vehicleId', element: 'S07', menuGroup: '/customers' }),
+      '../pages/S08/route.jsx': mod({ path: '/visits/new', element: 'S08', menuGroup: '/customers' }),
+    })
+    expect(r.menu).toEqual([
+      { path: '/', label: '홈', order: 10, icon: 'home' },
+      { path: '/customers', label: '고객·차량', order: 30, icon: 'customers', activePaths: ['/vehicles/:vehicleId', '/visits/new'] },
+    ])
+  })
+
+  it('menuGroup이 없는 메뉴를 가리키면 바로 알린다', () => {
+    expect(() => collectRoutes({
+      '../pages/S07/route.jsx': mod({ path: '/vehicles/:vehicleId', element: 'S07', menuGroup: '/customers' }),
+    })).toThrow(/menuGroup/)
+  })
+
   it('형식이 틀리거나 경로가 겹치면 바로 알린다', () => {
     expect(() => collectRoutes({ '../pages/S02/route.jsx': mod({ element: 'x' }) })).toThrow(/S02/)
     expect(() => collectRoutes({
