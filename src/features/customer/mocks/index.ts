@@ -151,6 +151,10 @@ export function mockGetCustomer(customerId: number): MockResponse {
     phone: customer.phone,
     consent: customer.consent,
     version: 0,
+    // 지표(P1, F-CUS-09)는 목록(05)과 같은 값 — 05·07 같은 계산(08)
+    lastVisitDate: customer.lastVisitDate,
+    visitCount: customer.visitCount,
+    hasUpcomingCheck: customer.hasUpcomingCheck,
     vehicles: customer.vehicles.map((v) => ({ vehicleId: v.vehicleId, plateNumber: v.plateNumber, ...VEHICLE_SPECS[v.vehicleId] })),
   }
   return ok(detail)
