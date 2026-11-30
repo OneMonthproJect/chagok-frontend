@@ -1,9 +1,10 @@
-// 개발용 Mock (CONVENTIONS 7장 「Mock」). 08 01·03의 사본이며 계약의 기준은 08이다.
+// 개발용 Mock (CONVENTIONS 7장 「Mock」). 08 01·03·(P1) 24·52의 사본이며 계약의 기준은 08이다.
 // 값은 07 7.1 시드 계정(비밀번호 1234 — 시연용 가상 계정)과 08 JSON 예시. 실제 개인정보 없음.
 // api.ts만 동적 import()로 부른다. 화면·pages는 import하지 않는다.
 
 import type { MockResponse } from '@/shared/api/client'
-import type { LoginRequest, Me } from '../types'
+import { isValidNewPassword, NEW_PASSWORD_ERROR } from '@/shared/lib/accountRules'
+import type { LoginRequest, Me, PasswordChangeRequest, TermsAgreement, TermsAgreementRequest } from '../types'
 import loginOk from './login.json'
 import meOk from './me.json'
 
@@ -41,4 +42,33 @@ export function mockLogin(body: LoginRequest): MockResponse {
 /** 08 03 */
 export function mockMe(): MockResponse {
   return { status: 200, body: { ...meOk, data: current } }
+}
+
+// ── P1 (08 8.1). 비밀번호 원문은 저장·기록하지 않는다(검사만 하고 버림, POL-142). 계정 상태를 바꾸는 단계 흐름은
+// 단계 가드(L3)를 붙일 때 함께 정한다 — 지금은 요청 하나의 응답 모양만 08과 같게 둔다.
+
+/** 08 03·52 예시의 현재 약관 버전 */
+export const MOCK_TERMS_VERSION = '2026-11-23'
+
+/** 08 24 */
+export function mockChangePassword(body: PasswordChangeRequest): MockResponse {
+  const fieldErrors = []
+  if (!body.currentPassword) fieldErrors.push({ field: 'currentPassword', reason: '필수 값입니다.' })
+  if (!isValidNewPassword(body.newPassword ?? '')) fieldErrors.push({ field: 'newPassword', reason: NEW_PASSWORD_ERROR })
+  if (fieldErrors.length > 0) return error(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', fieldErrors)
+  if (body.currentPassword !== DEMO_PASSWORD) {
+    // 401이 아니라 400 — 화면이 로그아웃되지 않게 (08 24)
+    return error(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', [{ field: 'currentPassword', reason: '현재 비밀번호가 맞지 않습니다.' }])
+  }
+  return { status: 200, body: { success: true, data: null, error: null } }
+}
+
+/** 08 52 */
+export function mockAgreeTerms(body: TermsAgreementRequest): MockResponse {
+  if (current.role !== 'OWNER') return error(403, 'FORBIDDEN', '권한이 없습니다.')
+  if (body.termsVersion !== MOCK_TERMS_VERSION) {
+    return error(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', [{ field: 'termsVersion', reason: '현재 약관 버전과 다릅니다.' }])
+  }
+  const data: TermsAgreement = { shopId: current.shopId, termsVersion: body.termsVersion, acceptedAt: '2026-11-24T09:10:00' }
+  return { status: 200, body: { success: true, data, error: null } }
 }
