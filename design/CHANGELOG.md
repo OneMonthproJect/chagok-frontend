@@ -3,6 +3,13 @@
 > v1.0 캔버스 "ChaGok — Original Design Baseline v1.0"은 수정하지 않는다. 변경은 v2.0 캔버스 "ChaGok — Design v2.0"과 `prototype-src/`(React Mock 프로토타입)에만 한다.
 > 표기: 화면 = v2.0 아트보드 파일명. 근거 = chagok-docs develop `f7cdc36`.
 
+## 구현 후 수정 — 담당 파스텔 라벨 복원·theme-color v4 (2026-11-30, chagok-frontend#137)
+
+| 변경 | 전 | 후 | 근거 |
+|---|---|---|---|
+| 담당 파스텔 라벨 | `AssigneeLabel.css`에 `.assignee-label`·`.assignee-label__dot` 기본 규칙이 없고, 닫히지 않은 주석이 c0(보라) 규칙을 삼켜 배경·점이 보이지 않음 | 기본 규칙·c0 복원 — 「UI·UX 통합 개선 ①」의 담당 색(파스텔 8색 이름 박스) 그대로 보임. 색 값 변경 없음 | chagok-frontend#137, 04 F-RSV-05 |
+| `index.html` `theme-color` | `#1f2bff` (아래 「파비콘·홈 화면 아이콘·공유 썸네일」 #93 당시 코발트) | `#152e8b` (`--ck-brand`, 색 체계 v4) | chagok-frontend#137, 색 체계 v4 (#110 ①) |
+
 ## UI·UX 통합 개선 ② — 홈 패널 전환·점검 대상 예약·이력 타임라인·저장 안내 (2026-11-28, chagok-frontend#110)
 
 | 변경 | 전 | 후 | 근거 |
