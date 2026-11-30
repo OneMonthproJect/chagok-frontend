@@ -2,6 +2,7 @@
 // 상태(미확인/여유/임박/도래)·도래 근거·다음 정비일·다음 정비 km는 서버(08 10) 값 그대로 쓴다.
 // 여기서 날짜·주행거리로 상태나 다음 정비일을 계산하지 않는다(CONVENTIONS 7장). 바꾸는 것은 글자 모양(날짜 점 표기·천 단위 쉼표)뿐이다.
 
+import { dateDotText as dateText } from '@/shared/lib/date'
 import { itemNoteTag } from '@/shared/lib/noteTag'
 import { CUSTOMER_STATEMENT_LABEL } from '@/shared/lib/recordDisplay'
 import type { BaseRecord, ItemStatusItem, RecordType, Visit, VisitListResponse } from './types'
@@ -47,10 +48,8 @@ export const DUE_REASON_SUFFIX = ' (도래 근거)'
 export const SHOW_MORE_LABEL = '더 보기'
 export const MORE_FAILED_MESSAGE = '이력을 더 불러오지 못했습니다.'
 
-/** "2026-09-24" → "2026.09.24" (글자만 바꾼다, 시간대 변환 없음) */
-export function dateText(date: string): string {
-  return date.replaceAll('-', '.')
-}
+/** "2026-09-24" → "2026.09.24" (글자만 바꾼다, 시간대 변환 없음). 구현은 shared/lib/date 한 곳(#133 R14) */
+export { dateText }
 
 /** 45000 → "45,000 km", 비었으면 null */
 export function kmText(mileage: number | null): string | null {
