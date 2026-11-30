@@ -50,12 +50,18 @@ describe('Mock이 08 28·29와 같은 모양', () => {
     expect(mockGetMessageDraft(999).status).toBe(404)
   })
 
-  it('29: { contactId }, 6개 밖 값은 400 fieldErrors result', () => {
-    const res = mockCreateContact({ customerId: 1, result: 'ABSENT' }) as { status: number; body: { data: Record<string, unknown> } }
+  it('29: { contactId }. 6개 밖 값은 400 + fieldErrors 빈 배열(0.2), 누락·memo 201자는 그 필드, 없는 고객 404 (08 8.3, 04 N4·N6)', () => {
+    type Res = { status: number; body: { data: Record<string, unknown>; error: { code: string; fieldErrors: { field: string }[] } } }
+    const call = (body: unknown) => mockCreateContact(body as never) as Res
+    const res = call({ customerId: 1, result: 'ABSENT' })
     expect(res.status).toBe(200)
     expect(Object.keys(res.body.data)).toEqual(['contactId'])
-    const bad = mockCreateContact({ customerId: 1, result: 'SENT' as never }) as { status: number; body: { error: { fieldErrors: { field: string }[] } } }
-    expect(bad.status).toBe(400)
-    expect(bad.body.error.fieldErrors[0].field).toBe('result')
+    expect(call({ customerId: 1, result: 'SENT' }).status).toBe(400)
+    expect(call({ customerId: 1, result: 'SENT' }).body.error.fieldErrors).toEqual([])
+    expect(call({ result: 'ABSENT' }).body.error.fieldErrors.map((e) => e.field)).toEqual(['customerId'])
+    expect(call({ customerId: 1 }).body.error.fieldErrors.map((e) => e.field)).toEqual(['result'])
+    expect(call({ customerId: 1, result: 'ABSENT', memo: 'x'.repeat(201) }).body.error.fieldErrors.map((e) => e.field)).toEqual(['memo'])
+    expect(call({ customerId: 1, result: 'ABSENT', memo: 'x'.repeat(200) }).status).toBe(200)
+    expect(call({ customerId: 999, result: 'ABSENT' }).body.error.code).toBe('NOT_FOUND')
   })
 })

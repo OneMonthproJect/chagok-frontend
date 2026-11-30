@@ -27,7 +27,7 @@ const TARGETS = {
     },
   ],
 }
-const DRAFT = { customerId: 1, phone: '010-0000-0001', text: '[차곡카센터] 김민수 고객님 안내\n수신을 원하지 않으시면 02-0000-0000로 알려 주세요' }
+const DRAFT = { customerId: 1, phone: '010-0000-0001', text: '[차곡카센터] 김민수 고객님 안내\n수신을 원하지 않으시면 02-0000-0001로 알려 주세요' }
 
 beforeEach(() => {
   handlers = {

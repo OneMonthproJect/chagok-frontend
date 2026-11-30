@@ -1,5 +1,4 @@
-// 08 28·29 — 문자 초안·연락 결과 기록 (F-CON-01·02, P1). 필드 이름·타입은 08 표와 글자까지 같게 둔다.
-// 08 28·29에는 JSON 예시 블록이 없어 표(요청·응답 열)를 그대로 옮겼다.
+// 08 8.3 28·29 — 문자 초안·연락 결과 기록 (F-CON-01·02, P1, chagok-docs#263·#278). 필드 이름·타입은 08 표·JSON 예시와 글자까지 같게 둔다.
 
 /** 08 28 GET /api/targets/{customerId}/message-draft 응답 data. phone은 전체 번호(발송용, D-40) */
 export interface MessageDraft {
@@ -16,7 +15,8 @@ export type ContactResult = 'RESERVED' | 'ABSENT' | 'ALREADY_DONE' | 'CONTACTED'
 export interface ContactCreateRequest {
   customerId: number
   result: ContactResult
-  memo?: string
+  /** 선택, 200자 이하. 빈 값·공백만은 서버가 null로 저장 (08 8.3) */
+  memo?: string | null
 }
 
 /** 08 29 응답 data */

@@ -5,7 +5,7 @@
 import { MOCK_ENABLED, request } from '@/shared/api/client'
 import type { ContactCreateRequest, ContactCreateResponse, MessageDraft } from './types'
 
-/** 08 28 문자 초안. 동의 고객만, 아니면 404 */
+/** 08 28 문자 초안. 14 대상 고객만(미동의·대상 항목 없음·없음·다른 정비소 모두 404, 08 8.3) */
 export function getMessageDraft(customerId: number): Promise<MessageDraft> {
   return request<MessageDraft>('GET', `/api/targets/${encodeURIComponent(customerId)}/message-draft`, {
     mock: MOCK_ENABLED ? () => import('./mocks').then((m) => m.mockGetMessageDraft(customerId)) : undefined,
