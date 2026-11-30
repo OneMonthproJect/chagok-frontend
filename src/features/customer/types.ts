@@ -139,3 +139,13 @@ export interface VehicleUpdateResponse {
   latestMileage: number | null
   version: number
 }
+
+/**
+ * 08 49 익명화 응답 data (F-CUS-11, P1). 요청 본문은 없다.
+ * anonymizedAt은 08 0.1 일시 문자열("2026-11-24T10:00:00") 그대로.
+ * 48 보관 기간 경과 목록 응답은 items[].vehicles 원소 모양이 08에서 확정되면 더한다(chagok-backend#155, #134).
+ */
+export interface CustomerAnonymizeResponse {
+  customerId: number
+  anonymizedAt: string
+}

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, NETWORK_ERROR, parseResponse } from '@/shared/api/client'
-import { addVehicle, createCustomer, customerSearchQuery, getCustomer, getVehicle, searchCustomers, updateCustomer, updateVehicle } from './api'
+import { addVehicle, anonymizeCustomer, createCustomer, customerSearchQuery, getCustomer, getVehicle, searchCustomers, updateCustomer, updateVehicle } from './api'
 import {
   mockAddVehicle,
   mockCreateCustomer,
@@ -15,6 +15,7 @@ import customersOk from './mocks/customers.json'
 import customerDetailOk from './mocks/customer-detail.json'
 import vehicleDetailOk from './mocks/vehicle-detail.json'
 import type {
+  CustomerAnonymizeResponse,
   CustomerCreateRequest,
   CustomerDetail,
   CustomerSearchResponse,
@@ -151,6 +152,38 @@ describe('API 호출 (08 05~09)', () => {
     const error = await caught(updateCustomer(1, { version: 0, name: '김민수' }))
     expect(error).toMatchObject({ status: 409, code: 'CONCURRENT_MODIFICATION' })
     expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('49 익명화 (08 8장 49, F-CUS-11, P1 — #134)', () => {
+  const failBody = (code: string, message: string) => ({ success: false, data: null, error: { code, message, fieldErrors: [], details: null } })
+
+  it('POST /api/customers/{customerId}/anonymize, 요청 본문 없음, data { customerId, anonymizedAt } 그대로', async () => {
+    const data: CustomerAnonymizeResponse = { customerId: 7, anonymizedAt: '2026-11-24T10:00:00' }
+    fetchMock.mockResolvedValue(jsonResponse(200, okBody(data)))
+    const result = await anonymizeCustomer(7)
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(`${init.method} ${url}`).toBe('POST /api/customers/7/anonymize')
+    expect(init.body).toBeUndefined()
+    expect(init.headers['Content-Type']).toBeUndefined()
+    expect(result).toEqual(data)
+  })
+
+  it.each([
+    ['RETENTION_NOT_REACHED', '보관 5년이 지나지 않았습니다.'],
+    ['HAS_ACTIVE_RESERVATION', '유효한 예약이 있습니다.'],
+  ])('409 %s는 그 코드의 ApiError이고 다시 보내지 않는다 (POL-125)', async (code, message) => {
+    fetchMock.mockResolvedValue(jsonResponse(409, failBody(code, message)))
+    const error = await caught(anonymizeCustomer(7))
+    expect(error).toMatchObject({ status: 409, code, message })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('정비사 토큰 403 FORBIDDEN·남의 정비소 고객 404 NOT_FOUND는 그 코드의 ApiError', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(403, failBody('FORBIDDEN', '권한이 없습니다.')))
+    fetchMock.mockResolvedValueOnce(jsonResponse(404, failBody('NOT_FOUND', '찾을 수 없습니다.')))
+    expect(await caught(anonymizeCustomer(7))).toMatchObject({ status: 403, code: 'FORBIDDEN' })
+    expect(await caught(anonymizeCustomer(11))).toMatchObject({ status: 404, code: 'NOT_FOUND' })
   })
 })
 
