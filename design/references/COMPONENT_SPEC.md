@@ -171,7 +171,7 @@
 
 | 가이드 이름 | 이 문서 · 저장소 | 판단 |
 |---|---|---|
-| AppLayout · Sidebar · AppHeader | `shared/ui/Layout.jsx`(있음) → #17 AppLayout·AppMenu | 재사용·확장(#17) |
+| AppLayout · Sidebar · AppHeader | `app/AppLayout.jsx`·`AppMenu.jsx`·`AppHeader.jsx` (#17에서 만듦. 옛 `shared/ui/Layout.jsx`는 #127에서 지움) | 재사용·확장(#17) |
 | PageHeader | 각 페이지 머리(제목·보조 문구·주요 버튼) | 페이지 안 마크업으로 충분. 3곳 이상 같아지면 #18 후속 |
 | Breadcrumb | 없음 | **만들지 않음** — 09에 경로 표시 없음, 뒤로 가기·메뉴로 충분 |
 | Button · IconButton | `Button.jsx`(있음) · IconButton | 재사용 · 추가 |
