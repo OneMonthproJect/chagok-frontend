@@ -193,13 +193,14 @@
   color: var(--ck-brand);
 }
 
-/* 점검 예정 꼬리표 (P1, F-CUS-09, #119) — 09에 모양이 없어 임박·처리 필요와 같은 주의 색(토큰)을 쓴다. 글자를 함께 보여 색만으로 구분하지 않는다 */
+/* 점검 예정 꼬리표 (P1, F-CUS-09, #119) — 09에 모양이 없어(❓) 상태 토큰(--ck-soon-*, StatusBadge 전용)이 아닌 주의 tone 토큰을 쓴다.
+   도래만 있는 고객도 같은 색이다(상태가 아니라 「도래·임박이 있음」 표시). 글자를 함께 보여 색만으로 구분하지 않는다 */
 .customer-upcoming {
   display: inline-flex;
   padding: 3px 10px;
   border-radius: var(--ck-radius-pill);
-  background: var(--ck-soon-bg);
-  color: var(--ck-soon-fg);
+  background: var(--ck-tone-warn-bg);
+  color: var(--ck-tone-warn-fg);
   font-size: var(--ck-fs-meta);
   font-weight: var(--ck-fw-semibold);
   white-space: nowrap;

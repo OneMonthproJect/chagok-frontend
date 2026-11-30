@@ -68,14 +68,14 @@ describe('S-06 상단 지표 요약 (#119)', () => {
     expect(metrics.querySelector('.customer-upcoming').textContent).toBe('점검 예정')
   })
 
-  it('방문이 없으면 「방문 기록 없음」·0회, 꼬리표 없음 — 차량 도래·임박 수로 다시 판정하지 않는다', () => {
+  it('방문이 없으면 「—」·0회, 꼬리표 없음 — 차량 도래·임박 수로 다시 판정하지 않는다', () => {
     render(
       <CustomerInfoCard
         customer={{ ...NEVER, phone: '010-0000-0005', version: 0, vehicles: [{ vehicleId: 5, plateNumber: '12가0005', model: '모닝', modelYear: null, latestMileage: null, dueCount: 1, soonCount: 0 }] }}
       />,
     )
     const metrics = document.querySelector('[aria-label="고객 지표"]')
-    expect(metrics.textContent).toContain('방문 기록 없음')
+    expect(metrics.textContent).toContain('최근 방문—')
     expect(metrics.textContent).toContain('0회')
     expect(metrics.querySelector('.customer-upcoming')).toBeNull()
   })

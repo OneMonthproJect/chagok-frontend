@@ -14,8 +14,8 @@ describe('metricsFlow', () => {
     expect(visitCountText(12)).toBe('12회')
   })
 
-  it('문구는 09 S-05·S-06 그대로', () => {
+  it('꼬리표 「점검 예정」(09 S-05·S-06), 방문 없음은 「—」(09에 문구 없음 ❓)', () => {
     expect(UPCOMING_CHECK_LABEL).toBe('점검 예정')
-    expect(NO_VISIT_TEXT).toBe('방문 기록 없음')
+    expect(NO_VISIT_TEXT).toBe('—')
   })
 })

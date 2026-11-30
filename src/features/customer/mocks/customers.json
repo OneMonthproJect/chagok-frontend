@@ -11,7 +11,7 @@
           { "vehicleId": 10, "plateNumber": "55차0010" },
           { "vehicleId": 11, "plateNumber": "66카0011" }
         ],
-        "lastVisitDate": "2026-11-20",
+        "lastVisitDate": "2026-10-24",
         "visitCount": 3,
         "hasUpcomingCheck": true
       },
@@ -23,7 +23,7 @@
         "vehicles": [
           { "vehicleId": 9, "plateNumber": "44자0009" }
         ],
-        "lastVisitDate": "2026-10-02",
+        "lastVisitDate": "2026-04-24",
         "visitCount": 1,
         "hasUpcomingCheck": true
       },
@@ -35,8 +35,8 @@
         "vehicles": [
           { "vehicleId": 8, "plateNumber": "33아0008" }
         ],
-        "lastVisitDate": "2026-08-11",
-        "visitCount": 1,
+        "lastVisitDate": "2026-09-24",
+        "visitCount": 2,
         "hasUpcomingCheck": true
       },
       {
@@ -47,8 +47,8 @@
         "vehicles": [
           { "vehicleId": 7, "plateNumber": "22사0007" }
         ],
-        "lastVisitDate": "2026-09-15",
-        "visitCount": 2,
+        "lastVisitDate": "2025-10-24",
+        "visitCount": 1,
         "hasUpcomingCheck": false
       },
       {
@@ -59,8 +59,8 @@
         "vehicles": [
           { "vehicleId": 6, "plateNumber": "11바0006" }
         ],
-        "lastVisitDate": "2026-06-30",
-        "visitCount": 4,
+        "lastVisitDate": "2026-10-24",
+        "visitCount": 2,
         "hasUpcomingCheck": true
       },
       {
@@ -83,8 +83,8 @@
         "vehicles": [
           { "vehicleId": 4, "plateNumber": "78라0004" }
         ],
-        "lastVisitDate": "2026-11-02",
-        "visitCount": 2,
+        "lastVisitDate": "2026-09-24",
+        "visitCount": 1,
         "hasUpcomingCheck": false
       },
       {
@@ -95,8 +95,8 @@
         "vehicles": [
           { "vehicleId": 3, "plateNumber": "56다0003" }
         ],
-        "lastVisitDate": "2026-07-21",
-        "visitCount": 5,
+        "lastVisitDate": "2025-12-14",
+        "visitCount": 1,
         "hasUpcomingCheck": true
       },
       {
@@ -119,8 +119,8 @@
         "vehicles": [
           { "vehicleId": 1, "plateNumber": "12가0001" }
         ],
-        "lastVisitDate": "2026-11-17",
-        "visitCount": 6,
+        "lastVisitDate": "2026-09-24",
+        "visitCount": 2,
         "hasUpcomingCheck": true
       }
     ],

@@ -1,6 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom'
 import LicensePlate from '@/shared/ui/LicensePlate.jsx'
-import { UPCOMING_CHECK_LABEL, visitCountText, visitDateText } from '../metricsFlow'
+import { NO_VISIT_TEXT, UPCOMING_CHECK_LABEL, visitCountText, visitDateText } from '../metricsFlow'
 import './customer.css'
 
 // S-05 결과 줄 하나: 고객명 · 연락처 · 동의 · 지표 3종(P1: 최근 방문·방문 횟수·점검 예정, #119) · 차량번호들 (09 S-05, 08 05 items[]).
@@ -39,7 +39,7 @@ export default function CustomerRow({ customer, link }) {
         <span className={`customer-consent${consent ? ' customer-consent--yes' : ''}`}>{consent ? '동의' : '미동의'}</span>
       </td>
       <td className="customer-row__metric" data-label="최근 방문">
-        {lastVisit ?? <span className="customer-row__none">—</span>}
+        {lastVisit ?? <span className="customer-row__none">{NO_VISIT_TEXT}</span>}
       </td>
       <td className="customer-row__metric" data-label="방문">{visitCountText(visitCount)}</td>
       <td className="customer-row__metric">{hasUpcomingCheck && <span className="customer-upcoming">{UPCOMING_CHECK_LABEL}</span>}</td>

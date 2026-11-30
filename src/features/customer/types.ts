@@ -1,6 +1,7 @@
 // 08 05~09 고객·차량 — 필드 이름·타입·nullable은 08 표·JSON 예시와 글자까지 같게 둔다.
 // P0-핵심 + P0-나머지 22·23 고객·차량 수정과 07·09 version(#32). 목록 phone 마스킹은 서버 값 그대로 보인다(08 0.5).
-// P1(status·active·지표 등)은 그 이슈가 더한다.
+// P1 고객 지표(lastVisitDate·visitCount·hasUpcomingCheck, F-CUS-09)는 #119. status·active·includeInactive(D-56)는 #134가 더한다.
+// mocks/의 지표 값은 07 7.2 시드를 08 정의로 센 값(예시 오늘 2026-11-24, 08 0.1)이다.
 
 /** 08 05 쿼리. q는 고객명·연락처·차량번호 일부(공백·하이픈은 서버가 무시), 비우면 전체(최근 등록순) */
 export interface CustomerSearchParams {
