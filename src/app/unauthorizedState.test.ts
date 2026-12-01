@@ -11,4 +11,12 @@ describe('unauthorizedState', () => {
   it('로그인 화면에서 난 401이면 from 없이', () => {
     expect(unauthorizedState({ pathname: '/login', search: '' }, '/login')).toEqual({ reason: 'expired' })
   })
+
+  it('(P1) 403 ACCOUNT_INACTIVE는 from 없이 reason inactive (쓸 수 없는 계정, 09 S-01)', () => {
+    expect(unauthorizedState({ pathname: '/customers/3', search: '?tab=car' }, '/login', 'inactive')).toEqual({ reason: 'inactive' })
+  })
+
+  it('(P1) 403 단계 코드는 from 없이 reason onboarding (단계를 마치면 S-02, 09 S-01)', () => {
+    expect(unauthorizedState({ pathname: '/customers/3', search: '' }, '/login', 'onboarding')).toEqual({ reason: 'onboarding' })
+  })
 })

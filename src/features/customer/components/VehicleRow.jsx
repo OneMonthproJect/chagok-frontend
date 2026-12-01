@@ -2,6 +2,8 @@ import { Link } from 'react-router-dom'
 import StatusBadge from '@/shared/ui/StatusBadge.jsx'
 import LicensePlate from '@/shared/ui/LicensePlate.jsx'
 import { MILEAGE_MISSING, MODEL_YEAR_MISSING, mileageText, modelYearText } from '../detailFlow'
+import { INACTIVE_TAG } from '../lifecycleFlow'
+import './customer.css'
 import './customerDetail.css'
 
 // S-06 차량 한 대: 차량번호 · 차종·연식 · 최근 주행거리 · 도래 n · 임박 n (09 S-06, 08 07 vehicles[]).
@@ -26,8 +28,9 @@ function CountTag({ status, label, count }) {
   )
 }
 
-export default function VehicleRow({ vehicle, link }) {
-  const card = <VehicleCard vehicle={vehicle} />
+// inactive: 차량 자신이 비활성이거나 고객이 비활성(08 07, lifecycleFlow.vehicleShownInactive) — 「비활성」 꼬리표(09 0장)
+export default function VehicleRow({ vehicle, link, inactive = false }) {
+  const card = <VehicleCard vehicle={vehicle} inactive={inactive} />
   if (!link) return card
   return (
     <Link className="vehicle-card-link" to={link.to} state={link.state}>
@@ -36,13 +39,16 @@ export default function VehicleRow({ vehicle, link }) {
   )
 }
 
-function VehicleCard({ vehicle }) {
+function VehicleCard({ vehicle, inactive }) {
   const { plateNumber, model, modelYear, latestMileage, dueCount, soonCount } = vehicle
   const year = modelYearText(modelYear)
   const mileage = mileageText(latestMileage)
   return (
     <article className="vehicle-card" aria-label={`${plateNumber} 차량`}>
-      <h3 className="vehicle-card__plate"><LicensePlate number={plateNumber} /></h3>
+      <h3 className="vehicle-card__plate">
+        <LicensePlate number={plateNumber} />
+        {inactive && <span className="customer-inactive">{INACTIVE_TAG}</span>}
+      </h3>
       <p className="vehicle-card__model">
         {model} · {year ?? <span className="vehicle-card__missing">{MODEL_YEAR_MISSING}</span>}
       </p>

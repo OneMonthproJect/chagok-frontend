@@ -4,7 +4,7 @@
 // - 요청에는 11에서 읽은 version을 함께 보내고, 사람이 바꾼 칸만 담는다(08 37 "보낸 필드만"). 바꾼 칸이 없으면 요청하지 않는다.
 // - 409 CONCURRENT_MODIFICATION이면 화면이 11을 다시 불러 최신 값·version을 보이고 입력은 지우지 않는다(POL-124, shared/lib/useEditForm).
 
-import { isValidDate } from '@/shared/lib/date'
+import { dateDotText, isValidDate } from '@/shared/lib/date'
 import { MILEAGE_MAX } from '@/shared/lib/mileage'
 import { INSPECT_RESULT_LABELS, RECORD_TYPE_LABELS } from './maintenanceFlow'
 import type {
@@ -240,7 +240,7 @@ export function revisionChangeText(change: RecordRevisionChange): string {
 
 /** "2026-11-25T10:05:00" → "2026.11.25 10:05" (글자만 바꾼다, 시간대 변환 없음) */
 export function revisionTimeText(changedAt: string): string {
-  return `${changedAt.slice(0, 10).replaceAll('-', '.')} ${changedAt.slice(11, 16)}`
+  return `${dateDotText(changedAt.slice(0, 10))} ${changedAt.slice(11, 16)}`
 }
 
 /** 수정 이력 한 건의 머리: "2026.11.25 10:05 · 박사장" */

@@ -193,6 +193,33 @@
   color: var(--ck-brand);
 }
 
+/* 점검 예정 꼬리표 (P1, F-CUS-09, #119) — 상태가 아니라 요약이므로 상태 토큰(--ck-soon-*, StatusBadge 전용)이 아닌 주의 tone 토큰을 쓴다(PM 확정, chagok-frontend#147 리뷰).
+   도래만 있는 고객도 같은 색이다(상태가 아니라 「도래·임박이 있음」 표시). 글자를 함께 보여 색만으로 구분하지 않는다 */
+.customer-upcoming {
+  display: inline-flex;
+  padding: 3px 10px;
+  border-radius: var(--ck-radius-pill);
+  background: var(--ck-tone-warn-bg);
+  color: var(--ck-tone-warn-fg);
+  font-size: var(--ck-fs-meta);
+  font-weight: var(--ck-fw-semibold);
+  white-space: nowrap;
+}
+.customer-row__metric { white-space: nowrap; }
+/* 09 0장 보조 표시 「비활성」(P1, F-CUS-10) — 상태 색(StatusBadge)이 아닌 흐린 꼬리표, 글자로 구분 */
+.customer-inactive {
+  display: inline-flex;
+  padding: 3px 10px;
+  border-radius: var(--ck-radius-pill);
+  border: 1px solid var(--ck-border);
+  background: var(--ck-surface-muted);
+  color: var(--ck-text-2);
+  font-size: var(--ck-fs-meta);
+  font-weight: var(--ck-fw-semibold);
+  white-space: nowrap;
+}
+.lifecycle-confirm__target { margin: 0; }
+
 /* 좁은 화면(< 1024): 표를 카드형 줄로 (디자인 RWD-768-Customer-List) */
 @media (max-width: 1023px) {
   .customer-table thead {
@@ -218,6 +245,13 @@
   .customer-row td:last-child {
     grid-column: 1 / -1;
   }
+  /* 지표 칸은 머리글이 숨으므로 이름표를 앞에 붙인다(값만 보이면 뜻을 모름). 비어 있는 점검 예정 칸은 자리를 차지하지 않는다 */
+  .customer-row__metric[data-label]::before {
+    content: attr(data-label) ' ';
+    color: var(--ck-text-3);
+    font-size: var(--ck-fs-meta);
+  }
+  .customer-row__metric:empty { display: none; }
 }
 
 /* ---- M-01 폼 ---- */
