@@ -12,7 +12,7 @@ import './LoginForm.css'
 // - Enter로도 보내고, 요청 중 두 번 보내지 않는다 (05 POL-120).
 // - (P1) 403 ACCOUNT_INACTIVE는 폼 아래 문구를 비운다 — client가 로그인 화면으로 다시 보내 notice(kind 'inactive')로 한 번만 보인다.
 // - (P1) 「서비스 관리자 로그인」 전환 (09 S-01 💡, #128 31-b): admin이면 02, 아니면 01을 부른다. 칸·검사·실패 문구는 같다(08 02).
-//   전환해도 입력값은 그대로 두고(POL-122) 실패 문구만 지운다. 요청 중에는 바꾸지 않는다.
+//   전환하면 아이디는 그대로 두고(POL-122) 비밀번호와 실패 문구는 지운다(#164 리뷰 — 다른 계정 종류로 비밀번호가 넘어가지 않게). 요청 중에는 바꾸지 않는다.
 // 사용: <LoginForm mascotSrc={img} notice={{ kind: 'expired', message: '…' }} admin={false} onSwitchMode={() => ...} onSuccess={(res) => ...} />
 //   mascotSrc: 카드 위에 걸치는 마스코트 이미지(장식). 이미지 파일은 화면(pages)이 넘긴다.
 //   onSwitchMode가 없으면 전환 버튼을 그리지 않는다.
@@ -124,6 +124,7 @@ export default function LoginForm({ notice = null, mascotSrc = null, admin = fal
           onClick={() => {
             setError(null)
             setFieldErrors({})
+            setPassword('')
             onSwitchMode()
           }}
         >

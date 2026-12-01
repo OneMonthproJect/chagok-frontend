@@ -132,7 +132,7 @@ describe('S-01 서비스 관리자 로그인 전환 (09 S-01 💡, 08 02)', () =
     expect($('.admin-shell .top-bar__account').textContent).toContain('서비스 관리자')
   })
 
-  it('02 실패는 01과 같은 문구 하나, 토큰 없음. 전환해도 입력값은 남고 실패 문구만 지운다 (POL-122)', async () => {
+  it('02 실패는 01과 같은 문구 하나, 토큰 없음. 전환하면 아이디는 남고 비밀번호·실패 문구는 지운다 (POL-122, #164 리뷰)', async () => {
     server['/api/admin/auth/login'] = () => fail(401, 'LOGIN_FAILED', '아이디 또는 비밀번호를 확인해 주세요.')
     renderAt(PATHS.LOGIN)
     click(switchButton())
@@ -144,6 +144,7 @@ describe('S-01 서비스 관리자 로그인 전환 (09 S-01 💡, 08 02)', () =
     click(switchButton())
     expect($('.login-error')).toBeNull()
     expect($('#login-id').value).toBe('admin')
+    expect($('#login-pw').value).toBe('')
     expect($('.login-card__caption').textContent).not.toContain('서비스 관리자')
   })
 
