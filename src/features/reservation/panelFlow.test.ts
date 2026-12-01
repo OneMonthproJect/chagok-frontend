@@ -14,7 +14,6 @@ import {
   recordTypeLabel,
   reloadsOnConflict,
   reservedAtText,
-  visitDateText,
 } from './panelFlow'
 import type { PanelItemStatus } from './types'
 
@@ -76,7 +75,6 @@ describe('panelFlow', () => {
 
   it('표시: 일시·날짜는 문자열을 자를 뿐, 빈 연식·주행거리는 미입력', () => {
     expect(reservedAtText('2026-11-23T15:00:00')).toBe('11월 23일 (월) 15:00')
-    expect(visitDateText('2026-10-24')).toBe('2026.10.24')
     expect(modelYearText(2018)).toBe('2018년식')
     expect(modelYearText(null)).toBe('연식 미입력')
     expect(mileageText(97000)).toBe('97,000 km')

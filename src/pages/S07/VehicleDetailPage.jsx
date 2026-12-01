@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { PATHS, QUERY, customerPath } from '@/app/paths'
+import { dateDotText } from '@/shared/lib/date'
 import Button from '@/shared/ui/Button.jsx'
 import EmptyState from '@/shared/ui/EmptyState.jsx'
 import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
@@ -21,7 +22,7 @@ import RecordEditModal from '@/features/maintenance/components/RecordEditModal.j
 import RecordRevisionPanel from '@/features/maintenance/components/RecordRevisionPanel.jsx'
 import VisitHistory from '@/features/maintenance/components/VisitHistory.jsx'
 import {
-  ITEM_STATUS_NOTE, RECORD_VISIT_LABEL, VISIT_SAVED_MESSAGE, VISIT_SAVED_STATE, dateText, itemStatusTableRows,
+  ITEM_STATUS_NOTE, RECORD_VISIT_LABEL, VISIT_SAVED_MESSAGE, VISIT_SAVED_STATE, itemStatusTableRows,
 } from '@/features/maintenance/maintenanceFlow'
 import { editPermission, findRecord } from '@/features/maintenance/recordEditFlow'
 import { useItemStatus } from '@/features/maintenance/useItemStatus'
@@ -172,7 +173,7 @@ export default function VehicleDetailPage() {
       {loaded && revisionRecord && (
         <RecordRevisionPanel
           recordId={revisionRecord.recordId}
-          title={`${revisionRecord.itemName} · ${dateText(revisionRecord.date)}`}
+          title={`${revisionRecord.itemName} · ${dateDotText(revisionRecord.date)}`}
           onClose={() => setRevisionRecord(null)}
         />
       )}
