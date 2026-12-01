@@ -27,6 +27,16 @@
 .target-row__vehicle { align-items: flex-start; }
 .target-row__vehicle .license-plate { font-size: var(--ck-fs-body); }
 .target-row__customer span { color: var(--ck-text-3); font-size: var(--ck-fs-small); }
+.target-row__contacted {
+  align-self: flex-start;
+  padding: 2px 8px;
+  border-radius: var(--ck-radius-pill);
+  background: var(--ck-surface-muted);
+  color: var(--ck-text-2);
+  font-size: var(--ck-fs-caption);
+  font-style: normal;
+  font-weight: 700;
+}
 
 .target-row__items { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
 .target-row__count {
@@ -73,5 +83,5 @@
 @media (max-width: 1023px) {
   .target-row__main { grid-template-columns: 1fr 1fr; }
   .target-row__items { grid-column: 1 / -1; }
-  .target-row__action { grid-column: 1 / -1; justify-self: start; }
+  .target-row__action { grid-column: 1 / -1; justify-self: start; flex-wrap: wrap; }
 }

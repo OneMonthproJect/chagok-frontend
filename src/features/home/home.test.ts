@@ -1,8 +1,54 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { parseResponse } from '@/shared/api/client'
-import { getHome } from './api'
-import { mockGetHome } from './mocks'
-import type { HomeSummary } from './types'
+import { getCustomerStats, getHome } from './api'
+import { mockGetCustomerStats, mockGetHome, mockGetNoCustomerStats } from './mocks'
+import { monthRange, presetRange } from './statsPeriod'
+import type { CustomerStats, HomeSummary } from './types'
+
+describe('getCustomerStats (08 30)', () => {
+  let fetchMock: ReturnType<typeof vi.fn>
+  beforeEach(() => {
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {}, removeItem: () => {} })
+    fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('GET /api/stats/customers?from=&to=, 응답 숫자 그대로', async () => {
+    const data = { newCustomers: 3, returningCustomers: 5 }
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ success: true, data, error: null }), { status: 200 }))
+    await expect(getCustomerStats({ from: '2026-11-01', to: '2026-11-30' })).resolves.toEqual(data)
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/stats/customers?from=2026-11-01&to=2026-11-30')
+  })
+})
+
+describe('mockGetCustomerStats (08 30 JSON 예시)', () => {
+  it('0건 사례는 0·0', () => {
+    const res = mockGetNoCustomerStats()
+    expect(parseResponse<CustomerStats>(res.status, res.body)).toEqual({ newCustomers: 0, returningCustomers: 0 })
+  })
+  it('정상은 08 예시 그대로 (3·5)', () => {
+    const res = mockGetCustomerStats({ from: '2026-11-01', to: '2026-11-30' })
+    expect(parseResponse<CustomerStats>(res.status, res.body)).toEqual({ newCustomers: 3, returningCustomers: 5 })
+  })
+  it('from > to → 400 INVALID_INPUT(from), 형식 오류 → 그 필드', () => {
+    const reversed = mockGetCustomerStats({ from: '2026-12-01', to: '2026-11-30' })
+    expect(reversed.status).toBe(400)
+    expect(JSON.stringify(reversed.body)).toContain('"field":"from"')
+    const bad = mockGetCustomerStats({ from: '2026-11-01', to: '11/30' })
+    expect(bad.status).toBe(400)
+    expect(JSON.stringify(bad.body)).toContain('"field":"to"')
+  })
+})
+
+describe('statsPeriod', () => {
+  it('이번 달·지난달은 1일~말일 (윤년 2월·해 넘김)', () => {
+    expect(presetRange('thisMonth', '2026-11-30')).toEqual({ from: '2026-11-01', to: '2026-11-30' })
+    expect(presetRange('lastMonth', '2026-11-30')).toEqual({ from: '2026-10-01', to: '2026-10-31' })
+    expect(monthRange('2028-03-31', -1)).toEqual({ from: '2028-02-01', to: '2028-02-29' })
+    expect(monthRange('2027-01-01', -1)).toEqual({ from: '2026-12-01', to: '2026-12-31' })
+  })
+})
 
 // 홈 요약 (08 04, 07 7.5, chagok-frontend#28): API 호출·Mock (화면 없이)
 

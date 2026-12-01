@@ -1,0 +1,92 @@
+/* 홈 하단 「고객 집계」 카드 (09 S-02 P1). 겉모양은 홈의 다른 카드(캘린더·목록)와 같은 토큰을 쓴다 */
+.stats-card {
+  overflow: hidden;
+  border: 1px solid #ecedf1d9;
+  border-radius: var(--ck-radius-lg, 16px);
+  background: var(--ck-surface, #fff);
+  box-shadow: var(--ck-shadow-card, 0 8px 24px #1118270b);
+}
+.stats-card__head {
+  padding: 16px 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  border-bottom: 1px solid var(--ck-border-soft, #eeeff2);
+}
+.stats-card__title {
+  margin: 0;
+  font-size: var(--ck-fs-card-title, 18px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.stats-card__sub {
+  margin: 4px 0 0;
+  color: var(--ck-text-4, #626770);
+  font-size: var(--ck-fs-caption, 12px);
+}
+
+/* 기간 [이번 달][지난달][직접 선택] — 캘린더 카드의 [주][월] 전환과 같은 모양 */
+.stats-card__presets {
+  height: 36px;
+  display: inline-flex;
+  overflow: hidden;
+  border: 1px solid #e2e4e8;
+  border-radius: 9px;
+  background: var(--ck-surface, #fff);
+}
+.stats-card__presets button {
+  min-width: 44px;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: var(--ck-text-3, #5f646d);
+  font: inherit;
+  font-size: var(--ck-fs-small, 14px);
+  font-weight: 600;
+  cursor: pointer;
+}
+.stats-card__presets button + button { border-left: 1px solid #e2e4e8; }
+.stats-card__presets button[aria-pressed='true'] { background: var(--ck-tab-active); color: var(--ck-text-inverse); }
+.stats-card__presets button:focus-visible { outline: 3px solid var(--ck-brand-ring, #1f2bff52); outline-offset: -3px; }
+
+.stats-card__body { padding: 16px 20px; display: grid; gap: 16px; }
+
+.stats-card__range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px;
+}
+.stats-card__range .form-field { flex: 1 1 160px; }
+.stats-card__range > button { margin-top: 26px; }
+
+.stats-card__numbers {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.stats-card__number {
+  padding: 14px 16px;
+  border-radius: var(--ck-radius-md, 12px);
+  background: var(--ck-surface-muted, #f6f7f9);
+}
+.stats-card__number dt {
+  color: var(--ck-text-3, #5f646d);
+  font-size: var(--ck-fs-small, 14px);
+  font-weight: 600;
+}
+.stats-card__number dd {
+  margin: 6px 0 0;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.stats-card__number dd span {
+  margin-left: 2px;
+  color: var(--ck-text-3, #5f646d);
+  font-size: var(--ck-fs-small, 14px);
+  font-weight: 600;
+}
