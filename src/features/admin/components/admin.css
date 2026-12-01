@@ -1,0 +1,69 @@
+/* S-10 정비소 관리 (09 S-10). 색은 theme.css 토큰만 쓴다. */
+.shop-list {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--ck-fs-body);
+}
+.shop-list th,
+.shop-list td {
+  padding: var(--ck-space-3) var(--ck-space-4);
+  border-bottom: 1px solid var(--ck-border-soft);
+  text-align: left;
+  vertical-align: middle;
+}
+.shop-list thead th {
+  color: var(--ck-text-2);
+  font-size: var(--ck-fs-meta);
+  font-weight: var(--ck-fw-semibold);
+}
+.shop-list__name { font-weight: var(--ck-fw-semibold); color: var(--ck-text-1); }
+.shop-list__date { color: var(--ck-text-2); white-space: nowrap; }
+.shop-list__actions { display: flex; flex-wrap: wrap; gap: var(--ck-space-2); }
+
+/* 상태: 색만이 아니라 글자(「이용 중」·「정지」)로 구분 */
+.shop-status {
+  display: inline-flex;
+  padding: 3px 10px;
+  border-radius: var(--ck-radius-pill);
+  border: 1px solid var(--ck-border);
+  font-size: var(--ck-fs-meta);
+  font-weight: var(--ck-fw-semibold);
+  white-space: nowrap;
+  color: var(--ck-text-1);
+}
+.shop-status--suspended {
+  background: var(--ck-surface-muted);
+  color: var(--ck-text-2);
+}
+
+.shop-form { display: grid; gap: var(--ck-space-4); }
+.shop-form__title { margin: 0; font-size: var(--ck-fs-card-title); }
+.shop-form__group {
+  display: grid;
+  gap: var(--ck-space-3);
+  margin: 0;
+  padding: var(--ck-space-4);
+  border: 1px solid var(--ck-border-soft);
+  border-radius: var(--ck-radius-md);
+}
+.shop-form__group legend { padding: 0 var(--ck-space-2); font-weight: var(--ck-fw-semibold); }
+.shop-form__toggle {
+  justify-self: start;
+  min-height: 40px;
+  padding: 0 var(--ck-space-3);
+  border: 1px solid var(--ck-border);
+  border-radius: var(--ck-radius-md);
+  background: transparent;
+  color: var(--ck-text-1);
+  cursor: pointer;
+}
+.shop-form__notice { margin: 0; color: var(--ck-text-2); font-size: var(--ck-fs-meta); }
+.shop-form__actions { display: flex; justify-content: flex-end; gap: var(--ck-space-2); }
+.shop-dialog__target { margin: 0 0 var(--ck-space-3); }
+
+@media (max-width: 640px) {
+  .shop-list thead { display: none; }
+  .shop-list tr { display: grid; gap: var(--ck-space-1); padding: var(--ck-space-3) 0; border-bottom: 1px solid var(--ck-border-soft); }
+  .shop-list th,
+  .shop-list td { padding: 0 var(--ck-space-3); border: 0; }
+}

@@ -1,7 +1,27 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, NETWORK_ERROR, parseResponse } from '@/shared/api/client'
-import { addVehicle, createCustomer, customerSearchQuery, getCustomer, getVehicle, searchCustomers, updateCustomer, updateVehicle } from './api'
 import {
+  activateCustomer,
+  activateVehicle,
+  addVehicle,
+  anonymizeCustomer,
+  createCustomer,
+  customerSearchQuery,
+  deactivateCustomer,
+  deactivateVehicle,
+  deleteCustomer,
+  getCustomer,
+  getVehicle,
+  searchCustomers,
+  updateCustomer,
+  updateVehicle,
+} from './api'
+import {
+  mockActivateCustomer,
+  mockActivateVehicle,
+  mockDeactivateCustomer,
+  mockDeactivateVehicle,
+  mockDeleteCustomer,
   mockAddVehicle,
   mockCreateCustomer,
   mockGetCustomer,
@@ -15,8 +35,10 @@ import customersOk from './mocks/customers.json'
 import customerDetailOk from './mocks/customer-detail.json'
 import vehicleDetailOk from './mocks/vehicle-detail.json'
 import type {
+  CustomerAnonymizeResponse,
   CustomerCreateRequest,
   CustomerDetail,
+  CustomerSearchItem,
   CustomerSearchResponse,
   CustomerUpdateRequest,
   CustomerUpdateResponse,
@@ -27,8 +49,16 @@ import type {
 
 // 08 05~09·22·23: 실제 fetch 없이 확인한다 (fetch 대역, auth/api.test.ts와 같은 방식). Mock은 client의 같은 해석(parseResponse)을 거친다.
 
-// fixture가 types.ts(08) 모양과 맞는지 컴파일 때(tsc) 확인한다
-const FIXTURES: [CustomerSearchResponse, CustomerDetail, VehicleDetail] = [customersOk.data, customerDetailOk.data, vehicleDetailOk.data]
+// fixture가 types.ts(08) 모양과 맞는지 컴파일 때(tsc) 확인한다. JSON import는 status를 string으로 넓히므로
+// 그 칸만 08 값(CustomerStatus)으로 좁혀 넘기고, 실제 값은 아래 「Mock JSON 상태 값」 테스트가 확인한다(P1 #134)
+type Widened<T> = Omit<T, 'items'> & { items: (Omit<CustomerSearchItem, 'status'> & { status: string })[] }
+const searchFixture: Widened<CustomerSearchResponse> = customersOk.data
+const detailFixture: Omit<CustomerDetail, 'status'> & { status: string } = customerDetailOk.data
+const FIXTURES: [CustomerSearchResponse, CustomerDetail, VehicleDetail] = [
+  searchFixture as CustomerSearchResponse,
+  detailFixture as CustomerDetail,
+  vehicleDetailOk.data,
+]
 
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -76,6 +106,42 @@ describe('customerSearchQuery (05 쿼리)', () => {
 
   it('검색어는 앞뒤 공백만 빼고 넘긴다 (공백·하이픈 무시는 서버가)', () => {
     expect(customerSearchQuery({ q: ' 010-0000 ', page: 1, size: 20 })).toBe('?q=010-0000&page=1&size=20')
+  })
+
+  it('(P1 #134) includeInactive는 true일 때만 붙인다 — 기본 false는 서버 기본값', () => {
+    expect(customerSearchQuery({ includeInactive: true })).toBe('?includeInactive=true')
+    expect(customerSearchQuery({ q: '김', includeInactive: false })).toBe(`?q=${encodeURIComponent('김')}`)
+  })
+})
+
+describe('43~47 고객·차량 비활성화·활성화·삭제 (08 8.5, F-CUS-10, P1 — #134)', () => {
+  it('경로·메서드가 08 표 그대로이고 요청 본문이 없다, data는 08 예시 그대로', async () => {
+    const cases: [() => Promise<unknown>, string, string, unknown][] = [
+      [() => deactivateCustomer(10), 'POST', '/api/customers/10/deactivate', { customerId: 10, status: 'INACTIVE' }],
+      [() => activateCustomer(10), 'POST', '/api/customers/10/activate', { customerId: 10, status: 'ACTIVE' }],
+      [() => deleteCustomer(10), 'DELETE', '/api/customers/10', null],
+      [() => deactivateVehicle(11), 'POST', '/api/vehicles/11/deactivate', { vehicleId: 11, active: false }],
+      [() => activateVehicle(11), 'POST', '/api/vehicles/11/activate', { vehicleId: 11, active: true }],
+    ]
+    for (const [call, method, url, data] of cases) {
+      fetchMock.mockResolvedValueOnce(jsonResponse(200, okBody(data)))
+      expect(await call()).toEqual(data)
+      const [calledUrl, init] = fetchMock.mock.calls[fetchMock.mock.calls.length - 1]
+      expect(calledUrl).toBe(url)
+      expect(init.method).toBe(method)
+      expect(init.body).toBeUndefined()
+    }
+  })
+
+  it('409 HAS_HISTORY·HAS_ACTIVE_RESERVATION·INVALID_STATUS_TRANSITION은 그 코드의 ApiError (자동으로 다시 보내지 않음)', async () => {
+    for (const code of ['HAS_HISTORY', 'HAS_ACTIVE_RESERVATION', 'INVALID_STATUS_TRANSITION']) {
+      fetchMock.mockResolvedValueOnce(
+        jsonResponse(409, { success: false, data: null, error: { code, message: '서버 문구', fieldErrors: [], details: null } }),
+      )
+      const error = await caught(deleteCustomer(10))
+      expect(error).toMatchObject({ code, status: 409, message: '서버 문구' })
+    }
+    expect(fetchMock).toHaveBeenCalledTimes(3)
   })
 })
 
@@ -151,6 +217,38 @@ describe('API 호출 (08 05~09)', () => {
     const error = await caught(updateCustomer(1, { version: 0, name: '김민수' }))
     expect(error).toMatchObject({ status: 409, code: 'CONCURRENT_MODIFICATION' })
     expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('49 익명화 (08 8장 49, F-CUS-11, P1 — #134)', () => {
+  const failBody = (code: string, message: string) => ({ success: false, data: null, error: { code, message, fieldErrors: [], details: null } })
+
+  it('POST /api/customers/{customerId}/anonymize, 요청 본문 없음, data { customerId, anonymizedAt } 그대로', async () => {
+    const data: CustomerAnonymizeResponse = { customerId: 7, anonymizedAt: '2026-11-24T10:00:00' }
+    fetchMock.mockResolvedValue(jsonResponse(200, okBody(data)))
+    const result = await anonymizeCustomer(7)
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(`${init.method} ${url}`).toBe('POST /api/customers/7/anonymize')
+    expect(init.body).toBeUndefined()
+    expect(init.headers['Content-Type']).toBeUndefined()
+    expect(result).toEqual(data)
+  })
+
+  it.each([
+    ['RETENTION_NOT_REACHED', '보관 5년이 지나지 않았습니다.'],
+    ['HAS_ACTIVE_RESERVATION', '유효한 예약이 있습니다.'],
+  ])('409 %s는 그 코드의 ApiError이고 다시 보내지 않는다 (POL-125)', async (code, message) => {
+    fetchMock.mockResolvedValue(jsonResponse(409, failBody(code, message)))
+    const error = await caught(anonymizeCustomer(7))
+    expect(error).toMatchObject({ status: 409, code, message })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('정비사 토큰 403 FORBIDDEN·남의 정비소 고객 404 NOT_FOUND는 그 코드의 ApiError', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(403, failBody('FORBIDDEN', '권한이 없습니다.')))
+    fetchMock.mockResolvedValueOnce(jsonResponse(404, failBody('NOT_FOUND', '찾을 수 없습니다.')))
+    expect(await caught(anonymizeCustomer(7))).toMatchObject({ status: 403, code: 'FORBIDDEN' })
+    expect(await caught(anonymizeCustomer(11))).toMatchObject({ status: 404, code: 'NOT_FOUND' })
   })
 })
 
@@ -237,7 +335,7 @@ describe('Mock (CONVENTIONS 7장, 07 7.2·7.4 시드)', () => {
     expect(parse(mockGetCustomer(10))).toEqual(customerDetailOk.data)
     const detail = parse<CustomerDetail>(mockGetCustomer(5))
     expect(detail.vehicles).toEqual([
-      { vehicleId: 5, plateNumber: '90마0005', model: '아반떼', modelYear: 2019, latestMileage: null, dueCount: 0, soonCount: 0 },
+      { vehicleId: 5, plateNumber: '90마0005', active: true, model: '아반떼', modelYear: 2019, latestMileage: null, dueCount: 0, soonCount: 0 },
     ])
   })
 
@@ -328,5 +426,46 @@ describe('Mock (CONVENTIONS 7장, 07 7.2·7.4 시드)', () => {
     expect(() => parse(mockAddVehicle(11, { ...NEW_CUSTOMER.vehicle, model: '' }))).toThrowError(
       expect.objectContaining({ code: 'INVALID_INPUT' }),
     )
+  })
+
+  it('(P1 #134) Mock JSON 상태 값: 05 status는 ACTIVE·INACTIVE, 07 status·vehicles[].active, 09 active — 08 예시 그대로', () => {
+    const items = (customersOk.data.items as unknown as CustomerSearchItem[])
+    expect(items.every((c) => c.status === 'ACTIVE')).toBe(true)
+    expect(customerDetailOk.data.status).toBe('ACTIVE')
+    expect(customerDetailOk.data.vehicles.map((v) => v.active)).toEqual([true, true])
+    expect(vehicleDetailOk.data.active).toBe(true)
+    const generated = parse<CustomerDetail>(mockGetCustomer(1))
+    expect(generated.status).toBe('ACTIVE')
+    expect(generated.vehicles.every((v) => v.active)).toBe(true)
+    expect(parse<VehicleDetail>(mockGetVehicle(1)).active).toBe(true)
+  })
+
+  it('(P1 #134) 05 includeInactive: 시드는 모두 ACTIVE라 켜도 결과가 같다', () => {
+    const off = parse<CustomerSearchResponse>(mockSearchCustomers())
+    const on = parse<CustomerSearchResponse>(mockSearchCustomers({ includeInactive: true }))
+    expect(on.totalElements).toBe(off.totalElements)
+  })
+
+  it('(P1 #134) 43~47 Mock: 시드 상태 기준 — 비활성화 성공, 이미 그 상태면 409 INVALID_STATUS_TRANSITION, 이력 있으면 45 409 HAS_HISTORY', () => {
+    expect(parse(mockDeactivateCustomer(10))).toEqual({ customerId: 10, status: 'INACTIVE' })
+    expect(() => parse(mockActivateCustomer(10))).toThrowError(expect.objectContaining({ code: 'INVALID_STATUS_TRANSITION', status: 409 }))
+    expect(() => parse(mockDeleteCustomer(10))).toThrowError(
+      expect.objectContaining({ code: 'HAS_HISTORY', message: '정비 기록이나 예약이 있어 삭제할 수 없습니다. 비활성화를 사용해 주세요.' }),
+    )
+    expect(parse(mockDeactivateVehicle(11))).toEqual({ vehicleId: 11, active: false })
+    expect(() => parse(mockActivateVehicle(11))).toThrowError(expect.objectContaining({ code: 'INVALID_STATUS_TRANSITION' }))
+  })
+
+  it('(P1 #134) 43·46 유효 예약(07 7.3 차량 2·4·5·7)이면 409 HAS_ACTIVE_RESERVATION, 45는 예약도 이력(방문 0회 고객 5도 409 HAS_HISTORY)', () => {
+    expect(() => parse(mockDeactivateCustomer(4))).toThrowError(expect.objectContaining({ code: 'HAS_ACTIVE_RESERVATION', status: 409 }))
+    expect(() => parse(mockDeactivateVehicle(5))).toThrowError(expect.objectContaining({ code: 'HAS_ACTIVE_RESERVATION' }))
+    expect(parse(mockDeactivateVehicle(10))).toEqual({ vehicleId: 10, active: false }) // 어제 예약(처리 필요)은 유효 예약이 아니다
+    expect(() => parse(mockDeleteCustomer(5))).toThrowError(expect.objectContaining({ code: 'HAS_HISTORY' }))
+  })
+
+  it('(P1 #134) 43~47 격리: B 정비소 고객 11·차량 12는 404 (X15)', () => {
+    for (const response of [mockDeactivateCustomer(11), mockActivateCustomer(11), mockDeleteCustomer(11), mockDeactivateVehicle(12), mockActivateVehicle(12)]) {
+      expect(() => parse(response)).toThrowError(expect.objectContaining({ code: 'NOT_FOUND', status: 404 }))
+    }
   })
 })

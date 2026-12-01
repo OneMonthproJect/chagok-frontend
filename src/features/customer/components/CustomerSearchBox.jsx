@@ -4,6 +4,8 @@ import './customer.css'
 // 검색창 하나 (09 S-05: 차량번호·연락처·이름). 값은 쓰는 쪽이 들고, 검색 시점(0.3초 멈춤)은 useCustomerSearch가 정한다.
 // 지우기 버튼은 값이 있을 때만 보인다(연결 안 된 버튼 없음).
 // 사용: <CustomerSearchBox value={q} onChange={setQ} hint="일부만 입력해도 찾습니다." />
+// 최대 50자 — 08 05 `q` 서버 상한과 같다(09 S-05, D-84). S-05와 차량 고르기(VehiclePicker)가 같은 05를 쓴다.
+const CUSTOMER_SEARCH_MAX_LENGTH = 50
 
 export default function CustomerSearchBox({
   value,
@@ -28,6 +30,7 @@ export default function CustomerSearchBox({
           className="customer-search__input"
           value={value}
           onChange={(event) => onChange(event.target.value)}
+          maxLength={CUSTOMER_SEARCH_MAX_LENGTH}
           placeholder={placeholder}
           aria-label={label}
           aria-describedby={hint ? hintId : undefined}

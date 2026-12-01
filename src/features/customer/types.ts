@@ -1,12 +1,18 @@
 // 08 05~09 고객·차량 — 필드 이름·타입·nullable은 08 표·JSON 예시와 글자까지 같게 둔다.
 // P0-핵심 + P0-나머지 22·23 고객·차량 수정과 07·09 version(#32). 목록 phone 마스킹은 서버 값 그대로 보인다(08 0.5).
-// P1(status·active·지표 등)은 그 이슈가 더한다.
+// P1 고객 지표(lastVisitDate·visitCount·hasUpcomingCheck, F-CUS-09)는 #119. status·active·includeInactive와 43~47(D-56, F-CUS-10)은 #134.
+// mocks/의 지표 값은 07 7.2 시드를 08 정의로 센 값(예시 오늘 2026-11-24, 08 0.1)이다.
 
-/** 08 05 쿼리. q는 고객명·연락처·차량번호 일부(공백·하이픈은 서버가 무시), 비우면 전체(최근 등록순) */
+/** (P1, D-56) 고객 상태 — 05는 ACTIVE·INACTIVE만, 07은 ANONYMIZED까지 (08 05·07) */
+export type CustomerStatus = 'ACTIVE' | 'INACTIVE' | 'ANONYMIZED'
+
+/** 08 05 쿼리. q는 고객명·연락처·차량번호 일부(공백·하이픈은 서버가 무시), 비우면 전체(최근 등록순). q는 50자 이하(08 0.1, D-84) */
 export interface CustomerSearchParams {
   q?: string
   page?: number
   size?: number
+  /** (P1, D-56) true면 비활성 고객도 포함. 기본 false(ACTIVE만). 익명화 고객은 어느 경우에도 안 나온다 */
+  includeInactive?: boolean
 }
 
 /** 08 05 items[].vehicles[] */
@@ -22,6 +28,14 @@ export interface CustomerSearchItem {
   phone: string
   consent: boolean
   vehicles: CustomerVehicleRef[]
+  /** (P1, F-CUS-09) 그 고객 차량들의 가장 늦은 방문일. 방문이 없으면 null (08 05 표) */
+  lastVisitDate: string | null
+  /** (P1) 방문 수(서로 다른 visit_key, 외부 기록만 있는 방문 제외). 없으면 0 */
+  visitCount: number
+  /** (P1) 어느 차량이든 07 dueCount + soonCount > 0이면 true — 서버 값 그대로, 화면이 다시 계산하지 않는다 */
+  hasUpcomingCheck: boolean
+  /** (P1, D-56) 고객 상태 ACTIVE·INACTIVE (05에는 ANONYMIZED가 나오지 않음) */
+  status: Exclude<CustomerStatus, 'ANONYMIZED'>
 }
 
 /** 08 05 응답 data (목록 쪽 나누기, 08 0.2) */
@@ -64,6 +78,8 @@ export interface CustomerDetailVehicle {
   latestMileage: number | null
   dueCount: number
   soonCount: number
+  /** (P1, D-56) 그 차량 자신의 값. 고객이 INACTIVE여도 바뀌지 않는다 — 화면은 고객이 INACTIVE면 차량도 비활성으로 보인다(08 07) */
+  active: boolean
 }
 
 /** 08 07 응답 data — phone 전체(D-40). version은 고객 수정(22) 요청에 그대로 보낸다(vehicles[]에는 없음) */
@@ -73,6 +89,12 @@ export interface CustomerDetail {
   phone: string
   consent: boolean
   version: number
+  /** (P1, F-CUS-09) 지표 — 정의는 05 항목과 같다(08 07 표). 서버 값 그대로 */
+  lastVisitDate: string | null
+  visitCount: number
+  hasUpcomingCheck: boolean
+  /** (P1, D-56) 고객 상태 */
+  status: CustomerStatus
   vehicles: CustomerDetailVehicle[]
 }
 
@@ -101,6 +123,8 @@ export interface VehicleDetail {
   modelYear: number | null
   latestMileage: number | null
   version: number
+  /** (P1, D-56) 그 차량 자신의 값. 고객 상태는 09 응답에 없다(고객이 비활성이면 46·47이 409) */
+  active: boolean
   customer: VehicleCustomer
 }
 
@@ -138,4 +162,26 @@ export interface VehicleUpdateResponse {
   modelYear: number | null
   latestMileage: number | null
   version: number
+}
+
+/**
+ * 08 49 익명화 응답 data (F-CUS-11, P1). 요청 본문은 없다.
+ * anonymizedAt은 08 0.1 일시 문자열("2026-11-24T10:00:00") 그대로.
+ * 48 보관 기간 경과 목록 응답은 items[].vehicles 원소 모양이 08에서 확정되면 더한다(chagok-backend#155, #134).
+ */
+export interface CustomerAnonymizeResponse {
+  customerId: number
+  anonymizedAt: string
+}
+
+/** 08 8.5 43·44 응답 data (요청 본문 없음). 43은 INACTIVE, 44는 ACTIVE */
+export interface CustomerStatusResponse {
+  customerId: number
+  status: Exclude<CustomerStatus, 'ANONYMIZED'>
+}
+
+/** 08 8.5 46·47 응답 data (요청 본문 없음). 46은 false, 47은 true. 45 삭제는 data null */
+export interface VehicleActiveResponse {
+  vehicleId: number
+  active: boolean
 }

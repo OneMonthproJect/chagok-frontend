@@ -5,14 +5,17 @@
 
 import { MOCK_ENABLED, request } from '@/shared/api/client'
 import type {
+  CustomerAnonymizeResponse,
   CustomerCreateRequest,
   CustomerCreateResponse,
   CustomerDetail,
   CustomerSearchParams,
   CustomerSearchResponse,
+  CustomerStatusResponse,
   CustomerUpdateRequest,
   CustomerUpdateResponse,
   VehicleAddRequest,
+  VehicleActiveResponse,
   VehicleAddResponse,
   VehicleDetail,
   VehicleUpdateRequest,
@@ -26,6 +29,7 @@ export function customerSearchQuery(params: CustomerSearchParams = {}): string {
   if (q) query.set('q', q)
   if (params.page !== undefined) query.set('page', String(params.page))
   if (params.size !== undefined) query.set('size', String(params.size))
+  if (params.includeInactive) query.set('includeInactive', 'true') // (P1) 기본 false는 보내지 않는다
   const text = query.toString()
   return text ? `?${text}` : ''
 }
@@ -80,5 +84,53 @@ export function updateVehicle(vehicleId: number, body: VehicleUpdateRequest): Pr
   return request<VehicleUpdateResponse>('PATCH', `/api/vehicles/${encodeURIComponent(vehicleId)}`, {
     body,
     mock: MOCK_ENABLED ? () => import('./mocks').then((m) => m.mockUpdateVehicle(vehicleId, body)) : undefined,
+  })
+}
+
+/**
+ * 08 49 보관 기간 경과 고객 익명화 (S-09, 사장, F-CUS-11). 요청 본문 없음, 되돌릴 수 없다(05 POL-43).
+ * 오류: 409 RETENTION_NOT_REACHED·HAS_ACTIVE_RESERVATION, 404 NOT_FOUND, 403 FORBIDDEN.
+ * LIMIT: Mock이 없다 — 판정이 48 목록·보관 기간 시드(❓, #134)에 기대므로 48 계약이 확정되면 함께 만든다.
+ *        그 전에는 VITE_USE_MOCK이어도 실제 서버로 보낸다(화면 연결은 S-09 골격 #115 뒤).
+ */
+export function anonymizeCustomer(customerId: number): Promise<CustomerAnonymizeResponse> {
+  return request<CustomerAnonymizeResponse>('POST', `/api/customers/${encodeURIComponent(customerId)}/anonymize`)
+}
+
+// 08 8.5 43~47 고객·차량 비활성화·활성화·삭제 (S-06·S-07, 사장, F-CUS-10). 모두 요청 본문이 없다.
+// 같은 요청을 다시 부르면 409 INVALID_STATUS_TRANSITION(멱등 아님). 409·404를 받으면 화면이 07·09를 다시 불러온다.
+
+/** 08 43 고객 비활성화. 409 INVALID_STATUS_TRANSITION·HAS_ACTIVE_RESERVATION */
+export function deactivateCustomer(customerId: number): Promise<CustomerStatusResponse> {
+  return request<CustomerStatusResponse>('POST', `/api/customers/${encodeURIComponent(customerId)}/deactivate`, {
+    mock: MOCK_ENABLED ? () => import('./mocks').then((m) => m.mockDeactivateCustomer(customerId)) : undefined,
+  })
+}
+
+/** 08 44 고객 활성화. 409 INVALID_STATUS_TRANSITION */
+export function activateCustomer(customerId: number): Promise<CustomerStatusResponse> {
+  return request<CustomerStatusResponse>('POST', `/api/customers/${encodeURIComponent(customerId)}/activate`, {
+    mock: MOCK_ENABLED ? () => import('./mocks').then((m) => m.mockActivateCustomer(customerId)) : undefined,
+  })
+}
+
+/** 08 45 고객 삭제(이력 없는 차량도 함께). 응답 data null. 409 INVALID_STATUS_TRANSITION·HAS_HISTORY */
+export function deleteCustomer(customerId: number): Promise<null> {
+  return request<null>('DELETE', `/api/customers/${encodeURIComponent(customerId)}`, {
+    mock: MOCK_ENABLED ? () => import('./mocks').then((m) => m.mockDeleteCustomer(customerId)) : undefined,
+  })
+}
+
+/** 08 46 차량 비활성화. 409 INVALID_STATUS_TRANSITION(이미 비활성·고객이 ACTIVE 아님)·HAS_ACTIVE_RESERVATION */
+export function deactivateVehicle(vehicleId: number): Promise<VehicleActiveResponse> {
+  return request<VehicleActiveResponse>('POST', `/api/vehicles/${encodeURIComponent(vehicleId)}/deactivate`, {
+    mock: MOCK_ENABLED ? () => import('./mocks').then((m) => m.mockDeactivateVehicle(vehicleId)) : undefined,
+  })
+}
+
+/** 08 47 차량 활성화. 409 INVALID_STATUS_TRANSITION(이미 활성·고객이 ACTIVE 아님) */
+export function activateVehicle(vehicleId: number): Promise<VehicleActiveResponse> {
+  return request<VehicleActiveResponse>('POST', `/api/vehicles/${encodeURIComponent(vehicleId)}/activate`, {
+    mock: MOCK_ENABLED ? () => import('./mocks').then((m) => m.mockActivateVehicle(vehicleId)) : undefined,
   })
 }
