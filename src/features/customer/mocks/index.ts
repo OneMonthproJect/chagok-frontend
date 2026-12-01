@@ -191,20 +191,25 @@ export function mockGetVehicle(vehicleId: number): MockResponse {
   return ok(detail)
 }
 
-// 08 8.5 43~47. 상태를 쌓지 않으므로 시드 상태(고객 ACTIVE·차량 활성) 기준으로 답한다:
-// 비활성화는 성공, 활성화는 이미 그 상태라 409 INVALID_STATUS_TRANSITION(멱등 아님), 삭제는 방문 이력이 있으면 409 HAS_HISTORY.
+// 08 8.5 43~47. 상태를 쌓지 않으므로 시드 상태(고객 ACTIVE·차량 활성) 기준으로 답한다. 확인 순서는 08 8.5대로
+// 소유(404) → 지금 상태(409 INVALID_STATUS_TRANSITION, 멱등 아님) → 업무 조건(409 HAS_ACTIVE_RESERVATION·HAS_HISTORY).
 // 409 문구는 서버 ErrorCode와 같다(chagok-backend global/error/ErrorCode). A 정비소에 없는 id는 404(X15).
-// LIMIT: 유효 예약 409(HAS_ACTIVE_RESERVATION)는 예약 데이터가 이 feature에 없어 만들지 않는다(화면 테스트가 대역으로 확인).
+/** 07 7.3 A 정비소 예약 차량: 유효 예약(오늘·D+2 예약, 진행중) 2·4·5·7, 어제 예약(처리 필요, 유효 예약 아님) 10 */
+const ACTIVE_RESERVATION_VEHICLES = new Set([2, 4, 5, 7])
+const RESERVATION_VEHICLES = new Set([2, 4, 5, 7, 10])
 const transition = () => error(409, 'INVALID_STATUS_TRANSITION', '지금 상태에서는 할 수 없는 변경입니다.')
 const hasHistory = () => error(409, 'HAS_HISTORY', '정비 기록이나 예약이 있어 삭제할 수 없습니다. 비활성화를 사용해 주세요.')
+const hasActiveReservation = () => error(409, 'HAS_ACTIVE_RESERVATION', '유효한 예약이 있어 처리할 수 없습니다. 예약을 먼저 정리해 주세요.')
 const findCustomer = (customerId: number) => CUSTOMERS.find((c) => c.customerId === customerId)
 const vehicleExists = (vehicleId: number) => CUSTOMERS.some((c) => c.vehicles.some((v) => v.vehicleId === vehicleId))
 
-/** 08 43 */
+/** 08 43 — 고객 차량 중 하나라도 유효 예약이면 409 HAS_ACTIVE_RESERVATION */
 export function mockDeactivateCustomer(customerId: number): MockResponse {
   const customer = findCustomer(customerId)
   if (!customer) return notFound()
-  return customer.status === 'ACTIVE' ? ok({ customerId, status: 'INACTIVE' }) : transition()
+  if (customer.status !== 'ACTIVE') return transition()
+  if (customer.vehicles.some((v) => ACTIVE_RESERVATION_VEHICLES.has(v.vehicleId))) return hasActiveReservation()
+  return ok({ customerId, status: 'INACTIVE' })
 }
 
 /** 08 44 */
@@ -214,17 +219,18 @@ export function mockActivateCustomer(customerId: number): MockResponse {
   return customer.status === 'INACTIVE' ? ok({ customerId, status: 'ACTIVE' }) : transition()
 }
 
-/** 08 45 — 이력(방문)이 있으면 409 HAS_HISTORY, 없으면 data null */
+/** 08 45 — 이력(방문 기록·예약(취소·노쇼 포함)·연락 기록)이 있으면 409 HAS_HISTORY, 없으면 data null. 시드 연락 기록은 0건 */
 export function mockDeleteCustomer(customerId: number): MockResponse {
   const customer = findCustomer(customerId)
   if (!customer) return notFound()
-  return customer.visitCount > 0 ? hasHistory() : ok(null)
+  const hasReservation = customer.vehicles.some((v) => RESERVATION_VEHICLES.has(v.vehicleId))
+  return customer.visitCount > 0 || hasReservation ? hasHistory() : ok(null)
 }
 
-/** 08 46 */
+/** 08 46 — 그 차량의 유효 예약이 있으면 409 HAS_ACTIVE_RESERVATION */
 export function mockDeactivateVehicle(vehicleId: number): MockResponse {
   if (!vehicleExists(vehicleId)) return notFound()
-  return ok({ vehicleId, active: false })
+  return ACTIVE_RESERVATION_VEHICLES.has(vehicleId) ? hasActiveReservation() : ok({ vehicleId, active: false })
 }
 
 /** 08 47 — 시드 차량은 모두 활성이라 409 */

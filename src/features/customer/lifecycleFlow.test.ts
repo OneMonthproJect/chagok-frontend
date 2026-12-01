@@ -13,6 +13,8 @@ describe('lifecycleFlow', () => {
   it('S-07 버튼: 활성 차량은 비활성화, 비활성 차량은 활성화 (09 S-07)', () => {
     expect(vehicleAction(true)).toBe('deactivateVehicle')
     expect(vehicleAction(false)).toBe('activateVehicle')
+    // 09 응답에 active가 아직 없는 서버(BE#154 전)에서도 활성으로 보고 「비활성화」 — vehicleShownInactive와 같은 판단
+    expect(vehicleAction(undefined)).toBe('deactivateVehicle')
   })
 
   it('고객이 INACTIVE면 차량 자신의 active와 관계없이 비활성으로 보인다 (08 07)', () => {

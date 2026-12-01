@@ -75,9 +75,9 @@ export function customerActions(status: CustomerStatus): LifecycleAction[] {
   return []
 }
 
-/** 09 S-07: 활성 차량은 「비활성화」, 비활성 차량은 「활성화」 */
-export function vehicleAction(active: boolean): LifecycleAction {
-  return active ? 'deactivateVehicle' : 'activateVehicle'
+/** 09 S-07: 활성 차량은 「비활성화」, 비활성 차량은 「활성화」. active가 false일 때만 비활성(값이 없으면 활성 — vehicleShownInactive와 같게) */
+export function vehicleAction(active: boolean | undefined): LifecycleAction {
+  return active === false ? 'activateVehicle' : 'deactivateVehicle'
 }
 
 /** 08 07: 고객이 INACTIVE면 차량 자신의 active와 관계없이 비활성으로 보인다. active가 false일 때만 차량 비활성(값이 없으면 활성으로 둔다) */

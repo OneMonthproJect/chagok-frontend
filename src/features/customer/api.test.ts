@@ -456,6 +456,13 @@ describe('Mock (CONVENTIONS 7장, 07 7.2·7.4 시드)', () => {
     expect(() => parse(mockActivateVehicle(11))).toThrowError(expect.objectContaining({ code: 'INVALID_STATUS_TRANSITION' }))
   })
 
+  it('(P1 #134) 43·46 유효 예약(07 7.3 차량 2·4·5·7)이면 409 HAS_ACTIVE_RESERVATION, 45는 예약도 이력(방문 0회 고객 5도 409 HAS_HISTORY)', () => {
+    expect(() => parse(mockDeactivateCustomer(4))).toThrowError(expect.objectContaining({ code: 'HAS_ACTIVE_RESERVATION', status: 409 }))
+    expect(() => parse(mockDeactivateVehicle(5))).toThrowError(expect.objectContaining({ code: 'HAS_ACTIVE_RESERVATION' }))
+    expect(parse(mockDeactivateVehicle(10))).toEqual({ vehicleId: 10, active: false }) // 어제 예약(처리 필요)은 유효 예약이 아니다
+    expect(() => parse(mockDeleteCustomer(5))).toThrowError(expect.objectContaining({ code: 'HAS_HISTORY' }))
+  })
+
   it('(P1 #134) 43~47 격리: B 정비소 고객 11·차량 12는 404 (X15)', () => {
     for (const response of [mockDeactivateCustomer(11), mockActivateCustomer(11), mockDeleteCustomer(11), mockDeactivateVehicle(12), mockActivateVehicle(12)]) {
       expect(() => parse(response)).toThrowError(expect.objectContaining({ code: 'NOT_FOUND', status: 404 }))
