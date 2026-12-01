@@ -13,6 +13,7 @@ import { useDayReservations, usePeriodReservations } from '@/features/reservatio
 import { useMonthSummary } from '@/features/reservation/useMonthSummary'
 import { useReservationPanel } from '@/features/reservation/useReservationPanel'
 import SummaryCards from '@/features/home/components/SummaryCards.jsx'
+import CustomerStatsCard from '@/features/home/components/CustomerStatsCard.jsx'
 import { useHomeSummary } from '@/features/home/useHomeSummary'
 import { useMe } from '@/features/auth/useMe'
 import VehiclePicker from '@/features/customer/components/VehiclePicker.jsx'
@@ -304,6 +305,9 @@ export default function HomePage() {
               </div>
             </section>
           )}
+
+          {/* P1 고객 집계 (09 S-02 하단, F-STAT-01, #116). .home-main 안에 두어 요약·우측 패널 sticky를 해치지 않는다 */}
+          <CustomerStatsCard today={today} />
         </div>
 
         {todayListOpen && (

@@ -1,0 +1,5 @@
+{
+  "success": true,
+  "data": { "newCustomers": 3, "returningCustomers": 5 },
+  "error": null
+}
