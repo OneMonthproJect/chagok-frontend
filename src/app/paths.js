@@ -30,5 +30,10 @@ export const QUERY = {
   INCLUDE_INACTIVE: 'includeInactive', // S-05 「비활성 포함」(P1, 08 05와 같은 이름, 값 'true')
 }
 
-export const customerPath = (customerId) => `/customers/${customerId}`
+/** 화면 사이에 넘기는 location.state 키 (URL에 남기지 않는 일회성 요청) */
+export const NAV_STATE = {
+  OPEN_CREATE: 'openCreate', // 사이드바·위쪽 줄 [+ 예약 등록] → S-02가 M-02를 연다(#144 후속)
+}
+
+export const customerPath =(customerId) => `/customers/${customerId}`
 export const vehiclePath = (vehicleId) => `/vehicles/${vehicleId}`

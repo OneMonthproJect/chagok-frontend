@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import DateNavigator from '@/features/reservation/components/DateNavigator.jsx'
 import MonthCalendar from '@/features/reservation/components/MonthCalendar.jsx'
@@ -15,13 +15,13 @@ import { useReservationPanel } from '@/features/reservation/useReservationPanel'
 import SummaryCards from '@/features/home/components/SummaryCards.jsx'
 import CustomerStatsCard from '@/features/home/components/CustomerStatsCard.jsx'
 import { useHomeSummary } from '@/features/home/useHomeSummary'
+import { useHomeSummaryContext } from '@/features/home/homeSummaryContext'
 import { useMe } from '@/features/auth/useMe'
 import VehiclePicker from '@/features/customer/components/VehiclePicker.jsx'
 import CustomerVehicleFormModal from '@/features/customer/components/CustomerVehicleFormModal.jsx'
-import Button from '@/shared/ui/Button.jsx'
 import EmptyState from '@/shared/ui/EmptyState.jsx'
 import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
-import { PATHS, QUERY, vehiclePath } from '@/app/paths'
+import { NAV_STATE, PATHS, QUERY, vehiclePath } from '@/app/paths'
 import MenuIcon from '@/app/menuIcons.jsx'
 import { appRoutes } from '@/app/routes'
 import { emptyDayMessage, listTitle } from './homeText'
@@ -57,6 +57,10 @@ import './HomePage.css'
 //   월 보기에서 오늘 칸을 누르거나 아래 목록의 날짜 이동으로 오늘에 오면, 상세 패널이 열려 있지 않을 때 우측 패널을 오늘 예약 목록으로 연다.
 //   달 이동(이전·다음 달·오늘로)은 날짜만 바꾼다(패널을 저절로 열지 않음).
 // - 머리 가운데 정비소명(08 03 shopName, #110 4절). 영업 상태·영업시간은 00 범위에서 P2라 보이지 않는다.
+// - 사이드바 개선(#144 후속): 메뉴 이름이 「예약 현황」이라 제목도 같다. [+ 예약 등록]은 사이드바(좁은 화면은 위쪽 줄) 하나로 옮겼다 —
+//   다른 화면에서 누르면 홈으로 오면서 location.state(NAV_STATE.OPEN_CREATE)로 M-02를 연다(URL·쿼리는 늘리지 않음).
+//   요약 숫자(04)는 앱 틀의 공유 요약을 쓴다(사이드바 건수와 같은 값, 한 번만 부름). 틀 밖(단독 테스트)이면 스스로 부른다.
+//   고객 집계(P1)는 요약 카드 옆(같은 줄)에 작은 모양으로 둔다.
 
 /** ?view= 값 (09 S-02 월/주 전환). 기본(주)은 URL에 넣지 않는다 */
 const VIEW_MONTH = 'month'
@@ -96,7 +100,9 @@ export default function HomePage() {
   const month = useMonthSummary(date, isMonth)
   const weekPeriod = weekRange(date)
   const week = usePeriodReservations(weekPeriod.from, weekPeriod.to, !isMonth && (!mine || me !== null), mine ? me?.staffId : undefined)
-  const summary = useHomeSummary()
+  const sharedSummary = useHomeSummaryContext()
+  const ownSummary = useHomeSummary(sharedSummary === null) // 앱 틀 안이면 부르지 않는다
+  const summary = sharedSummary ?? ownSummary
   const reservationId = parseReservationId(searchParams.get(QUERY.RESERVATION)) // undefined면 상세 아님
   const todayListOpen = reservationId === undefined && searchParams.get(QUERY.LIST) === LIST_TODAY
   const panelOpen = reservationId !== undefined || todayListOpen
@@ -105,6 +111,16 @@ export default function HomePage() {
   const [createOpen, setCreateOpen] = useState(false)
   const [registerQuery, setRegisterQuery] = useState(null) // M-01을 열 때의 검색어 (null = 닫힘)
   const pickVehicleRef = useRef(null) // M-02 안의 차량 선택 함수 (M-01로 새로 등록한 차량을 채울 때)
+
+  // 사이드바·위쪽 줄 [+ 예약 등록](app/AppMenu)이 보낸 요청: M-02를 열고, 새로 고침·뒤로 가기로 다시 열리지 않게 표시를 지운다
+  const createRequested = location.state?.[NAV_STATE.OPEN_CREATE] === true
+  useEffect(() => {
+    if (!createRequested) return
+    setCreateOpen(true)
+    const rest = { ...location.state }
+    delete rest[NAV_STATE.OPEN_CREATE]
+    navigate({ pathname: location.pathname, search: location.search }, { replace: true, state: Object.keys(rest).length > 0 ? rest : null })
+  }, [createRequested, location, navigate])
 
   /** 목록·캘린더(주 15 / 월 42)·요약을 함께 다시 부른다 (예약이 바뀐 뒤). 보이지 않는 보기는 부르지 않는다 */
   function reload() {
@@ -222,7 +238,7 @@ export default function HomePage() {
     <div className={`home-page${panelOpen ? ' has-panel' : ''}`}>
       <header className="page-header">
         <div>
-          <h1>홈</h1>
+          <h1>예약 현황</h1>
           <p>{formatFullDate(today)}</p>
         </div>
         {me && (
@@ -231,21 +247,22 @@ export default function HomePage() {
             <b>{me.shopName}</b>
           </div>
         )}
-        <div className="page-actions">
-          <Button onClick={() => setCreateOpen(true)}>+ 예약 등록</Button>
-        </div>
       </header>
 
-      {/* 요약 카드와 우측 패널은 같은 그리드의 첫 행에서 시작한다(#144). 둘 다 sticky top이 같아서
-          요약 카드 높이(줄바꿈·폭·배율)가 바뀌어도 패널을 고정 높이만큼 내려 붙일 필요가 없다 */}
+      {/* 요약 줄(요약 카드 + 고객 집계)과 우측 패널은 같은 그리드의 첫 행에서 시작한다(#144). 둘 다 sticky top이 같아서
+          요약 줄 높이(줄바꿈·폭·배율)가 바뀌어도 패널을 고정 높이만큼 내려 붙일 필요가 없다 */}
       <div className="home-layout">
-        <SummaryCards
-          state={summary.state}
-          onReload={summary.reload}
-          onOpenToday={openTodayList}
-          todayActive={todayListOpen}
-          onShowTargets={hasTargetsPage() ? () => navigate(PATHS.TARGETS) : undefined}
-        />
+        <div className="home-summary-row">
+          <SummaryCards
+            state={summary.state}
+            onReload={summary.reload}
+            onOpenToday={openTodayList}
+            todayActive={todayListOpen}
+            onShowTargets={hasTargetsPage() ? () => navigate(PATHS.TARGETS) : undefined}
+          />
+          {/* P1 고객 집계 (09 S-02, F-STAT-01, #116) — 요약 카드 옆으로 옮김(#144 후속) */}
+          <CustomerStatsCard today={today} compact />
+        </div>
 
         <div className="home-main">
           <section className="home-card" aria-labelledby="home-calendar-title">
@@ -327,9 +344,6 @@ export default function HomePage() {
               </div>
             </section>
           )}
-
-          {/* P1 고객 집계 (09 S-02 하단, F-STAT-01, #116). .home-main 안에 두어 요약·우측 패널 sticky를 해치지 않는다 */}
-          <CustomerStatsCard today={today} />
         </div>
 
         {/* 오늘 예약 목록과 예약 상세는 같은 자리(공통 패널 칸)를 쓴다 — 전환해도 너비·높이·위치가 같다(#144) */}

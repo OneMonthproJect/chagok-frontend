@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, click, keyDown, render } from '@/shared/lib/domTest'
 import { shiftMonth, todaySeoul } from '@/features/reservation/dates'
+import HomeSummaryProvider from '@/features/home/HomeSummaryProvider.jsx'
 import HomePage from './HomePage.jsx'
 
 // S-02 예약 상세 패널 (09 S-02, 08 17·18, chagok-frontend#26 테스트):
@@ -422,14 +423,15 @@ describe('S-02 예약 등록·변경 (M-02)', () => {
   }
   const patchCalls = () => calls((url, init) => url === '/api/reservations/4' && init?.method === 'PATCH')
 
-  it('[+ 예약 등록]은 M-02를 연다 (담당 기본값 = 로그인 계정, #37)', async () => {
-    renderHome('/')
-    await settle()
-    click(button('+ 예약 등록'))
+  it('사이드바 [+ 예약 등록](location.state openCreate)은 M-02를 열고 표시를 지운다 (담당 기본값 = 로그인 계정, #37·#144 후속)', async () => {
+    renderHome({ pathname: '/', search: '?view=month', state: { openCreate: true } })
     await settle()
     const dialog = document.querySelector('[role="dialog"]')
     expect(dialog.textContent).toContain('예약 등록')
     expect(dialog.querySelector('select[id$="-assignee"]').value).toBe('2')
+    expect(location.state).toBeNull() // 새로 고침·뒤로 가기로 다시 열리지 않게
+    expect(location.search).toBe('?view=month') // 보던 화면은 그대로
+    expect(button('+ 예약 등록')).toBeUndefined() // 머리 버튼은 사이드바로 옮겼다
   })
 
   it('패널 [변경] → 지금 담당(17 assignee)으로 열고, 재배정은 { version, assigneeId }. 409 담당 중복이면 [겹친 예약 보기]로 그 예약 패널 (#37)', async () => {
@@ -711,6 +713,23 @@ describe('S-02 요약 숫자', () => {
     await settle()
     expect(location.search).toBe('?date=2026-01-05&view=month')
     expect(panel()).toBeNull()
+  })
+
+  it('앱 틀의 공유 요약(HomeSummaryProvider) 안이면 04를 스스로 부르지 않는다 — 사이드바 건수와 한 번만 (#144 후속)', async () => {
+    withHome(() => ok(home))
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <HomeSummaryProvider>
+          <Routes>
+            <Route path="/" element={<HomePage />} />
+          </Routes>
+        </HomeSummaryProvider>
+        <LocationProbe />
+      </MemoryRouter>,
+    )
+    await settle()
+    expect(calls((url) => url === '/api/home')).toHaveLength(1)
+    expect(document.querySelector('.summary-cards').textContent).toContain('2건')
   })
 
   it('오늘 예약이 0건이면 패널에 09 5장 빈 문구 + [예약 등록]', async () => {
@@ -1270,20 +1289,21 @@ describe('S-02 "내 담당만" 토글 (F-RSV-05, #36) — 주 보기만', () => 
 })
 
 describe('S-02 고객 집계 카드 (P1, F-STAT-01, #116)', () => {
-  it('주·월 보기 모두 홈 본문(.home-main) 끝에 카드가 있고, 이번 달로 30을 한 번 부른다', async () => {
+  it('주·월 보기 모두 요약 카드 옆(같은 요약 줄)에 작은 카드가 있고, 이번 달로 30을 한 번 부른다 (#144 후속)', async () => {
     renderHome('/')
     await settle()
-    const card = document.querySelector('.home-main > .stats-card')
+    const card = document.querySelector('.home-summary-row > .stats-card--compact')
     expect(card).not.toBeNull()
+    expect(card.previousElementSibling.classList.contains('summary-cards')).toBe(true)
     expect(card.textContent).toContain('고객 집계')
     expect(card.textContent).toContain('3명')
     expect(card.textContent).toContain('5명')
-    expect(document.querySelector('.home-main').lastElementChild).toBe(card)
+    expect(document.querySelector('.home-main .stats-card')).toBeNull() // 아래쪽에는 없다
     const statsCalls = calls((url) => url.startsWith('/api/stats/customers?'))
     expect(statsCalls).toHaveLength(1)
     cleanup()
     renderHome('/?view=month')
     await settle()
-    expect(document.querySelector('.home-main').lastElementChild.classList.contains('stats-card')).toBe(true)
+    expect(document.querySelector('.home-summary-row > .stats-card--compact')).not.toBeNull()
   })
 })

@@ -8,12 +8,14 @@
 //   - icon: app/menuIcons.jsx 의 이름 ('home' | 'targets' | 'customers' | 'settings')
 //   - roles: 이 역할에게만 메뉴를 보인다(없으면 모두). 표시만 정하고 막는 것은 서버다(403, 09 S-09 「정비사에게는 메뉴가 보이지 않는다」)
 //   - menuGroup: 메뉴 항목이 없는 화면이 켤 메뉴의 path (09 0장 D-89: S-07·S-08 → 「고객·차량」). 메뉴 쪽 activePaths로 모은다
+//   - menu.group: 사이드바 묶음 제목(예약 관리·고객 관리·정비소 관리, #144 후속). 순서(order)가 이어지는 항목끼리 묶는다. 라우트·권한과 무관
 
 export interface RouteMenu {
   label: string
   order: number
   icon?: string
   roles?: string[]
+  group?: string
 }
 
 export interface PageRoute {
