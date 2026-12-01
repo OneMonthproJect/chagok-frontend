@@ -1,0 +1,11 @@
+/* 서비스 관리자 화면 틀 (S-10). 위쪽 줄은 AppLayout.css의 .top-bar를 그대로 쓰고, 본문 폭만 정한다. 색은 theme.css 토큰만. */
+.admin-shell { min-height: 100vh; }
+.admin-main {
+  box-sizing: border-box;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 20px 24px 24px;
+}
+@media (max-width: 1023px) {
+  .admin-main { padding: 16px 16px 24px; }
+}

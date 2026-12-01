@@ -1,8 +1,9 @@
 // pages/*/route.jsx 를 모아 라우트·메뉴로 나눈다 (chagok-frontend#17, STARTER 07). 화면 없이 테스트하도록 순수 함수로 둔다.
 //
 // route.jsx 형식 (default export):
-//   { path, element, public?, menu? }
+//   { path, element, public?, admin?, menu? }
 //   - public: true  → 로그인 없이, AppLayout 밖 (S-01)
+//   - admin: true   → (P1) 서비스 관리자만, AdminLayout 안 (S-10, #128). 메뉴에 넣지 않는다(관리자 화면은 하나)
 //   - menu: { label, order, icon } → 사이드바·위쪽 탭 항목. 라우트가 있는 화면만 메뉴에 보인다(빈 메뉴 없음)
 //   - icon: app/menuIcons.jsx 의 이름 ('home' | 'targets' | 'customers' | 'settings')
 //   - roles: 이 역할에게만 메뉴를 보인다(없으면 모두). 표시만 정하고 막는 것은 서버다(403, 09 S-09 「정비사에게는 메뉴가 보이지 않는다」)
@@ -19,6 +20,7 @@ export interface PageRoute {
   path: string
   element: unknown
   public?: boolean
+  admin?: boolean
   menu?: RouteMenu
   menuGroup?: string
 }
@@ -32,6 +34,7 @@ export interface MenuItem extends RouteMenu {
 export interface CollectedRoutes {
   publicRoutes: PageRoute[]
   appRoutes: PageRoute[]
+  adminRoutes: PageRoute[]
   menu: MenuItem[]
 }
 
@@ -51,9 +54,10 @@ export function collectRoutes(modules: Record<string, { default?: PageRoute }>):
   for (const route of routes) {
     if (seen.has(route.path)) throw new Error(`같은 경로가 두 번 있습니다: ${route.path}`)
     seen.add(route.path)
+    if (route.public && route.admin) throw new Error(`${route.path}: public과 admin을 함께 둘 수 없습니다`)
   }
 
-  const menuRoutes = routes.filter((r) => !r.public && r.menu)
+  const menuRoutes = routes.filter((r) => !r.public && !r.admin && r.menu)
   const menuPaths = new Set(menuRoutes.map((r) => r.path))
   for (const route of routes) {
     if (route.menuGroup !== undefined && !menuPaths.has(route.menuGroup)) {
@@ -70,7 +74,8 @@ export function collectRoutes(modules: Record<string, { default?: PageRoute }>):
 
   return {
     publicRoutes: routes.filter((r) => r.public),
-    appRoutes: routes.filter((r) => !r.public),
+    appRoutes: routes.filter((r) => !r.public && !r.admin),
+    adminRoutes: routes.filter((r) => r.admin),
     menu,
   }
 }

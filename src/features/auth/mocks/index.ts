@@ -1,10 +1,11 @@
-// 개발용 Mock (CONVENTIONS 7장 「Mock」). 08 01·03·(P1) 24·52의 사본이며 계약의 기준은 08이다.
+// 개발용 Mock (CONVENTIONS 7장 「Mock」). 08 01·02·03·(P1) 24·52의 사본이며 계약의 기준은 08이다.
 // 값은 07 7.1 시드 계정(비밀번호 1234 — 시연용 가상 계정)과 08 JSON 예시. 실제 개인정보 없음.
 // api.ts만 동적 import()로 부른다. 화면·pages는 import하지 않는다.
 
 import type { MockResponse } from '@/shared/api/client'
 import { isValidNewPassword, NEW_PASSWORD_ERROR } from '@/shared/lib/accountRules'
 import type { LoginRequest, Me, PasswordChangeRequest, TermsAgreement, TermsAgreementRequest } from '../types'
+import adminLoginOk from './admin-login.json'
 import loginOk from './login.json'
 import meOk from './me.json'
 
@@ -81,6 +82,22 @@ export function mockLogin(body: LoginRequest): MockResponse {
   }
   state = { ...state, loginId: body.loginId }
   return { status: 200, body: { ...loginOk, data: { ...loginOk.data, staff: currentAccount() } } }
+}
+
+// 07 7.1 시드 서비스 관리자(platform_admin) 아이디. 아이디가 staff와 겹쳐도 되는 별도 계정이다(07 3.3, 로그인 API가 다름)
+const ADMIN_LOGIN_ID = 'admin'
+
+/** 08 02. 요청 검증·실패 응답은 01과 같다(08 02 「요청 검증이 01과 같다」 — 빈 칸 검사도 mockLogin과 같은 모양). 정비소 계정(owner_a 등)으로는 로그인되지 않는다(다른 표) */
+export function mockAdminLogin(body: LoginRequest): MockResponse {
+  const fieldErrors = []
+  if (!body.loginId) fieldErrors.push({ field: 'loginId', reason: '필수 값입니다.' })
+  if (!body.password) fieldErrors.push({ field: 'password', reason: '필수 값입니다.' })
+  if (fieldErrors.length > 0) return error(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', fieldErrors)
+  // 아이디는 대소문자를 가리지 않는다(08 0.1 D-72, 서버는 DB 콜레이션)
+  if (body.loginId.toLowerCase() !== ADMIN_LOGIN_ID || body.password !== DEMO_PASSWORD) {
+    return error(401, 'LOGIN_FAILED', '아이디 또는 비밀번호를 확인해 주세요.')
+  }
+  return { status: 200, body: adminLoginOk }
 }
 
 /** 08 03 */
