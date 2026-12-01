@@ -2,11 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, parseResponse } from '@/shared/api/client'
 import { NEW_PASSWORD_ERROR, PASSWORD_CONFIRM_ERROR } from '@/shared/lib/accountRules'
 import { agreeTerms, changePassword } from './api'
-import { MOCK_TERMS_VERSION, mockAgreeTerms, mockChangePassword, mockLogin } from './mocks'
+import { MOCK_TERMS_VERSION, mockAgreeTerms, mockChangePassword, mockLogin, mockMe, resetAuthMocks } from './mocks'
 import {
-  isTermsVersionMismatch, passwordFieldError, passwordSubmitDisabled, passwordSubmitFailure,
+  isTermsVersionMismatch, nextOnboardingStep, passwordFieldError, passwordSubmitDisabled, passwordSubmitFailure,
 } from './onboardingFlow'
-import type { TermsAgreement } from './types'
+import type { Me, TermsAgreement } from './types'
 
 // S-01 P1 단계 (08 24·52, 09 S-01, chagok-frontend#128): API 호출·Mock·화면 판단. 비밀번호 값은 시험용 가상 값이다.
 
@@ -49,6 +49,8 @@ describe('changePassword·agreeTerms (08 24·52)', () => {
 })
 
 describe('mock 24·52', () => {
+  beforeEach(() => resetAuthMocks())
+
   it('24: 시연 비밀번호(1234)가 현재 비밀번호면 성공, 틀리면 400 currentPassword, 조합 미충족은 400 newPassword', () => {
     expect(mockChangePassword({ currentPassword: '1234', newPassword: 'newpass1!' }).status).toBe(200)
     const wrong = mockChangePassword({ currentPassword: 'nope', newPassword: 'newpass1!' })
@@ -68,6 +70,45 @@ describe('mock 24·52', () => {
     mockLogin({ loginId: 'mech_a', password: '1234' })
     expect(mockAgreeTerms({ termsVersion: MOCK_TERMS_VERSION }).status).toBe(403)
     mockLogin({ loginId: 'owner_a', password: '1234' })
+  })
+
+  const meNow = () => parseResponse<Me>(mockMe().status, mockMe().body)
+
+  it('(단계 가드) 새 사장: 03 비밀번호 단계 → 24 성공 → 약관 단계 → 52 성공 → 단계 없음 (08 0.6 같은 토큰으로 다음 단계)', () => {
+    expect(mockLogin({ loginId: 'owner_new', password: '1234' }).status).toBe(200)
+    expect(nextOnboardingStep(meNow())).toBe('password')
+    // 비밀번호를 바꾸기 전 52는 403 PASSWORD_CHANGE_REQUIRED (08 52 에러)
+    expect((mockAgreeTerms({ termsVersion: MOCK_TERMS_VERSION }).body as { error: { code: string } }).error.code).toBe('PASSWORD_CHANGE_REQUIRED')
+    expect(mockChangePassword({ currentPassword: '1234', newPassword: 'newpass1!' }).status).toBe(200)
+    expect(nextOnboardingStep(meNow())).toBe('terms')
+    expect(meNow().termsVersion).toBe(MOCK_TERMS_VERSION)
+    expect(mockAgreeTerms({ termsVersion: MOCK_TERMS_VERSION }).status).toBe(200)
+    expect(meNow()).toMatchObject({ passwordChangeRequired: false, termsAgreementRequired: false, termsVersion: null })
+    expect(nextOnboardingStep(meNow())).toBeNull()
+  })
+
+  it('(단계 가드) 새 정비사: 비밀번호 단계만, 약관 단계 없음 (D-61)', () => {
+    mockLogin({ loginId: 'mech_new', password: '1234' })
+    expect(nextOnboardingStep(meNow())).toBe('password')
+    mockChangePassword({ currentPassword: '1234', newPassword: 'newpass1!' })
+    expect(nextOnboardingStep(meNow())).toBeNull()
+  })
+
+  it('(단계 가드) 비활성 정비사는 01이 403 ACCOUNT_INACTIVE, 비밀번호가 틀리면 같은 LOGIN_FAILED', () => {
+    const inactive = mockLogin({ loginId: 'mech_off', password: '1234' })
+    expect(inactive.status).toBe(403)
+    expect((inactive.body as { error: { code: string } }).error.code).toBe('ACCOUNT_INACTIVE')
+    expect(mockLogin({ loginId: 'mech_off', password: 'x' }).status).toBe(401)
+  })
+})
+
+describe('nextOnboardingStep (09 S-01 순서, 단계는 03이 정함)', () => {
+  it('비밀번호 → 약관 → 없음. true일 때만 단계(P1 필드가 없는 서버는 단계 없음)', () => {
+    expect(nextOnboardingStep({ passwordChangeRequired: true, termsAgreementRequired: true })).toBe('password')
+    expect(nextOnboardingStep({ passwordChangeRequired: false, termsAgreementRequired: true })).toBe('terms')
+    expect(nextOnboardingStep({ passwordChangeRequired: false, termsAgreementRequired: false })).toBeNull()
+    expect(nextOnboardingStep({} as Me)).toBeNull()
+    expect(nextOnboardingStep(null)).toBeNull()
   })
 })
 

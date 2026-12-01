@@ -1,7 +1,10 @@
 // 모든 HTTP 요청은 이 파일에서만 보낸다 (CONVENTIONS 7장). 화면은 features/*/api.ts를 거친다.
 // 응답 해석: 08 0.2 공통 응답 { success, data, error }. 오류 처리: 05 POL-120~129, 08 0.2 표.
 // - 성공이면 data를 돌려주고, 실패면 ApiError를 던진다. 화면은 ApiError.code로 갈라 처리한다.
-// - 401 AUTH_REQUIRED: 토큰을 지우고 onUnauthorized 구독자(app의 로그인 가드)에게 알린다. 라우터는 모른다.
+// - 401 AUTH_REQUIRED: 토큰을 지우고 onUnauthorized 구독자(app의 로그인 가드)에게 'expired'로 알린다. 라우터는 모른다.
+// - (P1) 계정 상태 403 세 가지 (08 0.2 표·0.6, 09 S-01 「단계 가드」). 공통 403 안내가 아니라 S-01로 보낸다:
+//   ACCOUNT_INACTIVE → 토큰을 지우고 'inactive'. PASSWORD_CHANGE_REQUIRED·TERMS_AGREEMENT_REQUIRED → 토큰은 그대로 두고 'onboarding'
+//   (같은 토큰으로 03을 다시 불러 남은 단계를 보인다). 어느 경우든 ApiError는 그대로 던진다(화면의 입력값 유지, POL-122).
 // - 자동으로 다시 보내지 않는다 (POL-125). 재시도는 사람이 한다.
 // - 응답 없음·시간 초과(REQUEST_TIMEOUT_MS)·본문 읽기 실패는 ApiError{status 0, NETWORK_ERROR} (POL-125, #14).
 // - 일시 문자열("2026-11-24T10:00:00")은 바꾸지 않고 그대로 넘긴다 (08 0.1).
@@ -68,11 +71,24 @@ export class ApiError extends Error {
   }
 }
 
-// ---- 401 알림 (app의 로그인 가드가 구독) ----
-type UnauthorizedListener = () => void
+// ---- 로그인 화면(S-01)으로 보내는 알림 (app의 로그인 가드가 구독) ----
+/** expired: 401 AUTH_REQUIRED · inactive: 403 ACCOUNT_INACTIVE · onboarding: 403 PASSWORD_CHANGE_REQUIRED·TERMS_AGREEMENT_REQUIRED */
+export type AuthRedirectReason = 'expired' | 'inactive' | 'onboarding'
+type UnauthorizedListener = (reason: AuthRedirectReason) => void
 const unauthorizedListeners = new Set<UnauthorizedListener>()
 
-/** 401 AUTH_REQUIRED가 오면 부른다. 반환값을 부르면 구독을 끊는다. */
+/** 08 0.6 계정 상태 확인에서 남은 단계를 알리는 403 코드 */
+const ONBOARDING_CODES: ReadonlySet<string> = new Set(['PASSWORD_CHANGE_REQUIRED', 'TERMS_AGREEMENT_REQUIRED'])
+
+/** S-01로 보낼 응답이면 그 이유, 아니면 null. LOGIN_FAILED(401)·FORBIDDEN(403)은 화면이 직접 보여 준다 (08 0.3) */
+function authRedirectReason(status: number, code: ErrorCode): AuthRedirectReason | null {
+  if (status === 401 && code === 'AUTH_REQUIRED') return 'expired'
+  if (status === 403 && code === 'ACCOUNT_INACTIVE') return 'inactive'
+  if (status === 403 && ONBOARDING_CODES.has(code)) return 'onboarding'
+  return null
+}
+
+/** 401 AUTH_REQUIRED·(P1) 계정 상태 403 세 가지가 오면 이유와 함께 부른다. 반환값을 부르면 구독을 끊는다. */
 export function onUnauthorized(listener: UnauthorizedListener): () => void {
   unauthorizedListeners.add(listener)
   return () => {
@@ -134,10 +150,11 @@ export function parseResponse<T>(status: number, body: unknown): T {
   const fieldErrors = Array.isArray(error?.fieldErrors) ? error.fieldErrors : []
   const details = error?.details ?? null
 
-  // 토큰 없음·만료·위조만 로그인 화면으로. LOGIN_FAILED(401)는 로그인 화면이 직접 보여 준다 (08 0.3)
-  if (status === 401 && code === 'AUTH_REQUIRED') {
-    clearToken()
-    unauthorizedListeners.forEach((listener) => listener())
+  // 토큰 없음·만료·위조, (P1) 계정 상태 403만 로그인 화면으로. 남은 단계(onboarding)는 같은 토큰을 계속 쓰므로 지우지 않는다 (08 0.6)
+  const redirect = authRedirectReason(status, code)
+  if (redirect !== null) {
+    if (redirect !== 'onboarding') clearToken()
+    unauthorizedListeners.forEach((listener) => listener(redirect))
   }
 
   throw new ApiError(status, code, message, fieldErrors, details)

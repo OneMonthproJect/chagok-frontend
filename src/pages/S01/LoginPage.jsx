@@ -1,7 +1,15 @@
+import { useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import LoginForm from '@/features/auth/components/LoginForm.jsx'
-import { loginNotice, returnPath } from '@/features/auth/loginFlow'
+import PasswordChangeStep from '@/features/auth/components/PasswordChangeStep.jsx'
+import TermsAgreementStep from '@/features/auth/components/TermsAgreementStep.jsx'
+import { logout } from '@/features/auth/api'
+import { isOnboardingRedirect, loginNotice, returnPath } from '@/features/auth/loginFlow'
+import { nextOnboardingStep } from '@/features/auth/onboardingFlow'
+import { useOnboardingStep } from '@/features/auth/useOnboardingStep'
 import { getToken } from '@/shared/lib/tokenStore'
+import Button from '@/shared/ui/Button.jsx'
+import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
 import { PATHS } from '@/app/paths'
 import repairShopImage from './assets/login-repair-shop.webp'
 import mascotImage from './assets/login-mascot-wrench.png'
@@ -9,18 +17,73 @@ import './LoginPage.css'
 
 // S-01 로그인 (09 S-01, D-68, 디자인 v3.0 S-01). 넓은 화면은 왼쪽 브랜드 영역 + 오른쪽 로그인 카드, 900px 이하는 카드만.
 // - 성공: state.from(로그인 가드·401 처리가 넘긴 원래 화면)이 있으면 그곳, 없으면 홈(S-02).
-// - 이미 토큰이 있으면 from 또는 홈으로 바로 간다. (S-02 화면이 생기기 전에는 AppLayout의 404가 보인다, #17)
-// - 안내: 401 만료(reason='expired'), 로그아웃(reason='logout', 앱 골격 #17이 넘김)
+// - 안내: 401 만료(reason='expired'), 로그아웃(reason='logout', 앱 골격 #17이 넘김), (P1) 비활성 계정(reason='inactive')
+// - (P1) 단계 (09 S-01, 08 0.6): 로그인 성공 또는 이미 토큰이 있으면 03을 불러 남은 단계를 이 화면 안에서 보인다(새 라우트 없음).
+//   비밀번호 변경 → (사장이면) 약관 동의 → S-02. 단계를 거쳤으면 from이 아니라 S-02로 간다(09 S-01). 단계 도중 로그아웃은 항상 가능.
+//   403 PASSWORD_CHANGE_REQUIRED·TERMS_AGREEMENT_REQUIRED로 보내져 왔는데(reason='onboarding') 03이 남은 단계가 없다고 하면
+//   자동으로 다시 보내지 않고 사람이 「홈으로」를 누르게 한다(서버 응답이 엇갈릴 때 S-01↔S-02 반복 이동을 막음).
 // - 이미지: design/improved-v3.0/prototype/의 정비소 사진·마스코트(렌치)를 이 화면 전용으로 복사해 쓴다.
 //   글꼴 Pretendard는 공통 토큰(#18)이 정할 때까지 설치된 경우에만 쓰이고, 없으면 시스템 글꼴.
+
+// 약관 전문은 법률 검토 전이다(04 F-AUTH-04, chagok-docs#245). 확정 전에는 확정되지 않은 문구임을 드러낸다(09 S-01) 💡.
+// 전문·개인정보 처리방침 주소가 정해지면 TermsAgreementStep의 terms·privacyHref로 넘긴다(#128 ❓).
+const TERMS_DRAFT_NOTICE = '약관 전문은 법률 검토 전이라 아직 확정되지 않았습니다. 확정되면 이 화면에서 전문을 볼 수 있습니다.'
+const NO_STEP_LEFT_MESSAGE = '남은 확인 단계가 없습니다. 홈으로 이동해 주세요.' // 💡
+
 export default function LoginPage() {
   const location = useLocation()
   const navigate = useNavigate()
+  // 로그인 성공·로그아웃 때 다시 그리기 위한 값(토큰 자체는 tokenStore에만 있다)
+  const [session, setSession] = useState(0)
+  // 로그인 한 번·S-01 이동 한 번. 바뀌면 앞 계정의 03 응답·지난 단계 표시를 쓰지 않는다
+  const sessionKey = `${location.key}:${session}`
+  // 이번 sessionKey에서 단계를 하나라도 마쳤으면 from이 아니라 S-02로 (09 S-01). 로그아웃 뒤 늦게 온 24 응답은 다른 키라 무시된다
+  const [passedKey, setPassedKey] = useState(null)
+  const passedStep = passedKey === sessionKey
   const target = returnPath(location.state, PATHS.LOGIN)
   const loggedIn = getToken() !== null
+  const onboarding = useOnboardingStep(loggedIn, sessionKey)
+  // 다시 부르는 동안에도 직전 단계를 그대로 보인다(같은 sessionKey의 data만 남음 — 비밀번호를 바꾼 뒤 03 재호출 사이)
+  const step = nextOnboardingStep(onboarding.data)
 
-  if (loggedIn) {
-    return <Navigate to={target ?? PATHS.HOME} replace />
+  const handleLogout = () => {
+    logout()
+    setSession((n) => n + 1)
+    navigate(PATHS.LOGIN, { replace: true, state: { reason: 'logout' } })
+  }
+
+  let content
+  if (!loggedIn) {
+    content = <LoginForm mascotSrc={mascotImage} notice={loginNotice(location.state)} onSuccess={() => setSession((n) => n + 1)} />
+  } else if (step === 'password') {
+    content = (
+      <PasswordChangeStep
+        onChanged={() => {
+          setPassedKey(sessionKey)
+          onboarding.reload()
+        }}
+      />
+    )
+  } else if (step === 'terms') {
+    content = (
+      <TermsAgreementStep
+        termsVersion={onboarding.data?.termsVersion ?? null}
+        draftNotice={TERMS_DRAFT_NOTICE}
+        onAgreed={() => navigate(PATHS.HOME, { replace: true })}
+        onVersionMismatch={onboarding.reload}
+      />
+    )
+  } else if (onboarding.status !== 'success') {
+    content = null // 03 응답을 기다리는 중, 또는 아래 오류 안내만
+  } else if (isOnboardingRedirect(location.state) && !passedStep) {
+    content = (
+      <div className="login-card login-page__notice">
+        <p>{NO_STEP_LEFT_MESSAGE}</p>
+        <Button onClick={() => navigate(PATHS.HOME, { replace: true })}>홈으로</Button>
+      </div>
+    )
+  } else {
+    return <Navigate to={passedStep ? PATHS.HOME : (target ?? PATHS.HOME)} replace />
   }
 
   return (
@@ -34,12 +97,18 @@ export default function LoginPage() {
           <p>정비 이력과 재점검 일정을 한눈에 관리하세요.</p>
         </div>
       </section>
-      <section className="login-page__form">
-        <LoginForm
-          mascotSrc={mascotImage}
-          notice={loginNotice(location.state)}
-          onSuccess={() => navigate(target ?? PATHS.HOME, { replace: true })}
-        />
+      <section className="login-page__form" aria-busy={onboarding.status === 'loading'}>
+        {onboarding.status === 'error' && (
+          <div className="login-page__error">
+            <ErrorNotice error={onboarding.error} onRetry={onboarding.reload} />
+          </div>
+        )}
+        {content}
+        {loggedIn && (
+          <button type="button" className="login-page__logout" onClick={handleLogout}>
+            로그아웃
+          </button>
+        )}
         <p className="login-page__footer">© 2026 ChaGok</p>
       </section>
     </main>

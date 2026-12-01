@@ -1,0 +1,312 @@
+// @vitest-environment jsdom
+import { act } from 'react'
+import { Outlet, RouterProvider, createMemoryRouter, useLocation } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, click, render } from '@/shared/lib/domTest'
+import RequireAuth from '@/app/RequireAuth.jsx'
+import UnauthorizedRedirect from '@/app/UnauthorizedRedirect.jsx'
+import { PATHS } from '@/app/paths'
+import { request } from '@/shared/api/client'
+import { clearToken, getToken, setToken } from '@/shared/lib/tokenStore'
+import LoginPage from './LoginPage.jsx'
+
+// S-01 P1 단계·단계 가드 (09 S-01, 08 0.6·03·24·52, chagok-frontend#128). App.jsx와 같은 모양(Root + 공개 S-01 + RequireAuth)을
+// 메모리 라우터로 그리고, 서버는 가짜 fetch가 흉내 낸다(계정 상태는 24·52 성공 때 바뀜 — 08 0.6 「같은 토큰으로 다음 단계」).
+// 비밀번호 값은 시험용 가상 값이다. 이슈 테스트 L7~L12는 #128 「할 일」의 화면 쪽 번호.
+// LIMIT: 라우트 트리는 App.jsx의 사본(AppLayout·NotFound 층은 뺌). App.jsx 배선이 바뀌면 함께 고친다.
+
+function Root() {
+  return (
+    <>
+      <UnauthorizedRedirect />
+      <Outlet />
+    </>
+  )
+}
+
+function PageProbe() {
+  const location = useLocation()
+  return <p data-testid="page">{location.pathname + location.search}</p>
+}
+
+function renderAt(path, state) {
+  const router = createMemoryRouter(
+    [
+      {
+        element: <Root />,
+        children: [
+          { path: PATHS.LOGIN, element: <LoginPage /> },
+          {
+            element: <RequireAuth />,
+            children: [
+              { path: PATHS.HOME, element: <PageProbe /> },
+              { path: PATHS.CUSTOMERS, element: <PageProbe /> },
+            ],
+          },
+        ],
+      },
+    ],
+    { initialEntries: [state ? { pathname: path, state } : path] },
+  )
+  render(<RouterProvider router={router} />)
+  return router
+}
+
+// ── 가짜 서버 ──
+const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+const ok = (data) => json(200, { success: true, data, error: null })
+const fail = (status, code, message = '오류 문구', fieldErrors = []) => json(status, { success: false, data: null, error: { code, message, fieldErrors, details: null } })
+const OWNER = { staffId: 1, name: '박사장', role: 'OWNER', shopId: 1, shopName: '차곡카센터' }
+const MECHANIC = { staffId: 2, name: '김정비', role: 'MECHANIC', shopId: 1, shopName: '차곡카센터' }
+const VERSION = '2026-11-23'
+
+let account // 서버가 보는 계정 상태 (08 03 data)
+let server // 경로별 응답을 바꿀 때 덮어쓴다
+let fetchMock
+
+function defaultServer() {
+  return {
+    login: () => ok({ accessToken: 'step-token', tokenType: 'Bearer', expiresIn: 43200, staff: account }),
+    me: () => ok(account),
+    password: () => {
+      account = { ...account, passwordChangeRequired: false }
+      return ok(null)
+    },
+    terms: (body) => {
+      if (body.termsVersion !== account.termsVersion) return fail(400, 'INVALID_INPUT', '입력값을 확인해 주세요.')
+      account = { ...account, termsAgreementRequired: false, termsVersion: null }
+      return ok({ shopId: account.shopId, termsVersion: body.termsVersion, acceptedAt: '2026-11-24T09:10:00' })
+    },
+  }
+}
+
+const ROUTES = {
+  '/api/auth/login': 'login',
+  '/api/me': 'me',
+  '/api/me/password': 'password',
+  '/api/me/terms-agreement': 'terms',
+}
+
+beforeEach(() => {
+  clearToken()
+  sessionStorage.clear()
+  account = { ...OWNER, passwordChangeRequired: true, termsAgreementRequired: true, termsVersion: VERSION }
+  server = defaultServer()
+  fetchMock = vi.fn((url, init) => {
+    const handler = server[ROUTES[url]]
+    if (!handler) return Promise.resolve(fail(404, 'NOT_FOUND'))
+    return Promise.resolve(handler(init?.body ? JSON.parse(init.body) : undefined))
+  })
+  vi.stubGlobal('fetch', fetchMock)
+})
+afterEach(() => {
+  cleanup()
+  clearToken()
+  vi.unstubAllGlobals()
+})
+
+// ── 화면 조작 ──
+const settle = async () => {
+  for (let i = 0; i < 6; i += 1) await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+}
+const $ = (selector) => document.querySelector(selector)
+const byText = (selector, text) => [...document.querySelectorAll(selector)].find((el) => el.textContent.includes(text))
+const calls = (url) => fetchMock.mock.calls.filter(([u]) => u === url)
+function type(el, value) {
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
+  act(() => {
+    setter.call(el, value)
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+}
+async function login(loginId = 'owner_new', password = '1234') {
+  type($('#login-id'), loginId)
+  type($('#login-pw'), password)
+  click($('.login-submit'))
+  await settle()
+}
+async function changePassword() {
+  type($('#pw-step-currentPassword'), 'temp!234')
+  type($('#pw-step-newPassword'), 'newpass1!')
+  type($('#pw-step-confirmPassword'), 'newpass1!')
+  click(byText('button[type="submit"]', '비밀번호 변경'))
+  await settle()
+}
+async function agreeTerms() {
+  click($('input[type="checkbox"]'))
+  click(byText('button[type="submit"]', '동의하고 시작하기'))
+  await settle()
+}
+const passwordStepShown = () => Boolean($('#pw-step-title'))
+const termsStepShown = () => Boolean($('#terms-step-title'))
+
+describe('S-01 P1 단계 (09 S-01)', () => {
+  it('L7·L8: 로그인 → 03 비밀번호 단계 → 24 성공 → 03 약관 단계(버전 표시) → 52 성공 → S-02', async () => {
+    const router = renderAt(PATHS.LOGIN)
+    await login()
+    expect(router.state.location.pathname).toBe(PATHS.LOGIN) // 새 라우트 없음
+    expect(passwordStepShown()).toBe(true)
+
+    await changePassword()
+    expect(calls('/api/me/password')).toHaveLength(1)
+    expect(termsStepShown()).toBe(true)
+    expect($('.onboarding-step__version').textContent).toBe(`버전 ${VERSION}`)
+    expect($('.onboarding-step__draft').textContent).toContain('확정되지 않았습니다') // 최종 약관처럼 보이지 않게
+
+    await agreeTerms()
+    expect(JSON.parse(calls('/api/me/terms-agreement')[0][1].body)).toEqual({ termsVersion: VERSION })
+    expect(router.state.location.pathname).toBe(PATHS.HOME)
+    expect($('[data-testid="page"]').textContent).toBe('/')
+  })
+
+  it('L9: 정비사는 비밀번호 단계만, 약관 단계 없이 S-02 — 단계를 거쳤으면 from이 아니라 S-02', async () => {
+    account = { ...MECHANIC, passwordChangeRequired: true, termsAgreementRequired: false, termsVersion: null }
+    const router = renderAt('/customers?q=kim') // 토큰 없음 → S-01, from = /customers?q=kim
+    await settle()
+    await login('mech_new')
+    expect(passwordStepShown()).toBe(true)
+
+    await changePassword()
+    expect(termsStepShown()).toBe(false)
+    expect(calls('/api/me/terms-agreement')).toHaveLength(0)
+    expect(router.state.location.pathname).toBe(PATHS.HOME)
+  })
+
+  it('D-68 회귀: 단계가 없으면 로그인 뒤 from으로 돌아간다', async () => {
+    account = { ...OWNER, passwordChangeRequired: false, termsAgreementRequired: false, termsVersion: null }
+    const router = renderAt('/customers?q=kim')
+    await settle()
+    await login('owner_a')
+    expect(router.state.location.pathname + router.state.location.search).toBe('/customers?q=kim')
+    expect($('[data-testid="page"]').textContent).toBe('/customers?q=kim')
+  })
+
+  it('L10: 52가 버전 불일치(400)면 03을 다시 불러 새 버전을 보이고, 체크가 풀려 다시 체크해야 한다', async () => {
+    account = { ...OWNER, passwordChangeRequired: false, termsAgreementRequired: true, termsVersion: VERSION }
+    setToken('step-token')
+    const router = renderAt(PATHS.LOGIN)
+    await settle()
+    expect(termsStepShown()).toBe(true)
+    const meCalls = calls('/api/me').length
+
+    account = { ...account, termsVersion: '2026-12-01' } // 그사이 서버 약관 버전이 바뀜
+    await agreeTerms()
+    expect(calls('/api/me').length).toBe(meCalls + 1)
+    expect($('.onboarding-step__version').textContent).toBe('버전 2026-12-01')
+    expect($('input[type="checkbox"]').checked).toBe(false)
+    expect(router.state.location.pathname).toBe(PATHS.LOGIN)
+
+    await agreeTerms()
+    expect(router.state.location.pathname).toBe(PATHS.HOME)
+  })
+
+  it('L12·단계 가드: 단계가 남은 토큰으로 S-05 주소를 직접 열면 S-01의 그 단계, 칸은 비어 있다', async () => {
+    setToken('step-token')
+    const router = renderAt('/customers')
+    await settle()
+    expect(router.state.location.pathname).toBe(PATHS.LOGIN)
+    expect(passwordStepShown()).toBe(true)
+    expect($('[data-testid="page"]')).toBeNull()
+    for (const id of ['currentPassword', 'newPassword', 'confirmPassword']) expect($(`#pw-step-${id}`).value).toBe('')
+  })
+
+  it('단계 가드: 업무 API가 403 TERMS_AGREEMENT_REQUIRED면 S-01이 03을 다시 불러 약관 단계', async () => {
+    account = { ...OWNER, passwordChangeRequired: false, termsAgreementRequired: false, termsVersion: null }
+    setToken('step-token')
+    const router = renderAt('/customers')
+    await settle()
+    expect($('[data-testid="page"]').textContent).toBe('/customers')
+
+    account = { ...account, termsAgreementRequired: true, termsVersion: VERSION } // 약관 버전이 올라감
+    // 화면이 부르는 업무 API 하나가 403을 받는다 (0.6 허용 API 밖)
+    fetchMock.mockImplementationOnce(() => Promise.resolve(fail(403, 'TERMS_AGREEMENT_REQUIRED')))
+    await act(async () => { await request('GET', '/api/customers').catch(() => {}) })
+    await settle()
+
+    expect(router.state.location.pathname).toBe(PATHS.LOGIN)
+    expect(termsStepShown()).toBe(true)
+    expect(getToken()).toBe('step-token')
+  })
+
+  it('단계 도중 로그아웃: 토큰을 지우고 로그인 칸으로, 「로그아웃했습니다.」', async () => {
+    setToken('step-token')
+    renderAt(PATHS.LOGIN)
+    await settle()
+    expect(passwordStepShown()).toBe(true)
+
+    click(byText('button', '로그아웃'))
+    await settle()
+    expect(getToken()).toBeNull()
+    expect($('#login-id')).not.toBeNull()
+    expect($('.login-notice').textContent).toBe('로그아웃했습니다.')
+  })
+
+  it('단계 도중 로그아웃 → 다른 계정 로그인: 그 계정의 03이 실패해도 앞 계정의 단계 폼을 보이지 않는다', async () => {
+    setToken('step-token')
+    renderAt(PATHS.LOGIN)
+    await settle()
+    expect(passwordStepShown()).toBe(true) // 앞 계정: 비밀번호 단계
+
+    click(byText('button', '로그아웃'))
+    await settle()
+    account = { ...MECHANIC, passwordChangeRequired: false, termsAgreementRequired: false, termsVersion: null }
+    server.me = () => fail(500, 'INTERNAL_ERROR', '일시적인 오류가 발생했습니다.')
+    await login('mech_a')
+
+    expect(passwordStepShown()).toBe(false)
+    expect(termsStepShown()).toBe(false)
+    expect($('.error-notice').textContent).toContain('일시적인 오류가 발생했습니다.')
+    expect(calls('/api/me/password')).toHaveLength(0)
+  })
+
+  it('01이 403 ACCOUNT_INACTIVE면 위 안내 하나만(폼 아래 문구 없음), 토큰 없음 (08 0.2 표)', async () => {
+    server.login = () => fail(403, 'ACCOUNT_INACTIVE', '사용할 수 없는 계정입니다.')
+    renderAt(PATHS.LOGIN)
+    await login('mech_off')
+    expect($('.login-notice').textContent).toBe('사용할 수 없는 계정입니다. 사장에게 문의해 주세요.')
+    expect($('.login-error')).toBeNull()
+    expect(getToken()).toBeNull()
+    expect($('#login-id').value).toBe('mech_off') // 입력값 유지 (POL-122)
+  })
+
+  it('403 단계 코드로 왔는데 03이 남은 단계 없음이면 자동으로 다시 보내지 않는다(반복 이동 방지) — 「홈으로」는 사람이 누른다', async () => {
+    account = { ...OWNER, passwordChangeRequired: false, termsAgreementRequired: false, termsVersion: null }
+    setToken('step-token')
+    const router = renderAt(PATHS.LOGIN, { reason: 'onboarding' })
+    await settle()
+    expect(router.state.location.pathname).toBe(PATHS.LOGIN)
+    expect($('.login-page__notice').textContent).toContain('남은 확인 단계가 없습니다.')
+
+    click(byText('button', '홈으로'))
+    await settle()
+    expect(router.state.location.pathname).toBe(PATHS.HOME)
+  })
+
+  it('03이 500이면 공통 안내 + 수동 「다시 시도」(자동 재전송 없음, POL-125), 로그아웃 가능', async () => {
+    setToken('step-token')
+    server.me = () => fail(500, 'INTERNAL_ERROR', '일시적인 오류가 발생했습니다.')
+    renderAt(PATHS.LOGIN)
+    await settle()
+    expect(calls('/api/me')).toHaveLength(1)
+    expect($('.error-notice').textContent).toContain('일시적인 오류가 발생했습니다.')
+    expect(byText('button', '로그아웃')).toBeTruthy()
+
+    server.me = () => ok(account)
+    click(byText('button', '다시 시도'))
+    await settle()
+    expect(calls('/api/me')).toHaveLength(2)
+    expect(passwordStepShown()).toBe(true)
+    expect($('.error-notice')).toBeNull()
+  })
+
+  it('비밀번호를 브라우저 저장소에 두지 않는다 (09 S-01, POL-148)', async () => {
+    setToken('step-token')
+    renderAt(PATHS.LOGIN)
+    await settle()
+    type($('#pw-step-currentPassword'), 'temp!234')
+    type($('#pw-step-newPassword'), 'newpass1!')
+    const stored = [localStorage, sessionStorage].flatMap((s) => Object.keys(s).map((k) => s.getItem(k))).join('|')
+    expect(stored).not.toContain('temp!234')
+    expect(stored).not.toContain('newpass1!')
+  })
+})
