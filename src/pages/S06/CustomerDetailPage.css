@@ -68,6 +68,13 @@
   justify-content: space-between;
   gap: var(--ck-space-3);
 }
+/* [수정] · (P1, 사장) [비활성화][삭제] 또는 [활성화] — 좁은 화면에서는 줄을 바꾼다 */
+.s06__info-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--ck-space-2);
+}
 .s06__edit {
   margin-top: var(--ck-space-4);
   border-radius: var(--ck-radius-md);

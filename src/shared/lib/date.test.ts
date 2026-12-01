@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { dateDotText, todaySeoul } from './date'
 
-// #133 R14: 세 feature(maintenance dateText·reservation visitDateText·customer visitDateText)가 쓰는 한 함수.
+// #133 R14: maintenance·reservation·customer가 직접 import해 쓰는 한 함수(R14-b에서 feature별 별칭을 걷어냄).
 describe('dateDotText', () => {
   it('08 date는 글자만 바꾼다', () => {
     expect(dateDotText('2026-05-20')).toBe('2026.05.20')

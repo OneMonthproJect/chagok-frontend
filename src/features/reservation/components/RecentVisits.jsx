@@ -1,3 +1,4 @@
+import { dateDotText } from '@/shared/lib/date'
 import { ItemLabel } from '@/shared/ui/ItemIcon.jsx'
 import {
   CUSTOMER_STATEMENT_LABEL,
@@ -5,7 +6,6 @@ import {
   isCustomerStatement,
   mileageText,
   recordTypeLabel,
-  visitDateText,
 } from '../panelFlow'
 
 // 예약 상세 패널 「최근 정비 이력」 (09 S-02 4번, 08 17 recentVisits = 11의 방문 모양, 최대 2회, D-54).
@@ -17,7 +17,7 @@ export default function RecentVisits({ visits }) {
       {visits.map((visit) => (
         <li key={visit.visitKey} className="rsv-visits__visit">
           <p className="rsv-visits__head">
-            <strong>{visitDateText(visit.visitDate)}</strong>
+            <strong>{dateDotText(visit.visitDate)}</strong>
             <span>{mileageText(visit.mileage)}</span>
           </p>
           <ul className="rsv-visits__records">

@@ -1,6 +1,8 @@
 import { Link, useNavigate } from 'react-router-dom'
+import { dateDotText } from '@/shared/lib/date'
 import LicensePlate from '@/shared/ui/LicensePlate.jsx'
-import { NO_VISIT_SR_TEXT, NO_VISIT_TEXT, UPCOMING_CHECK_LABEL, visitCountText, visitDateText } from '../metricsFlow'
+import { INACTIVE_TAG } from '../lifecycleFlow'
+import { NO_VISIT_SR_TEXT, NO_VISIT_TEXT, UPCOMING_CHECK_LABEL, visitCountText } from '../metricsFlow'
 import './customer.css'
 
 // S-05 결과 줄 하나: 고객명 · 연락처 · 동의 · 지표 3종(P1: 최근 방문·방문 횟수·점검 예정, #119) · 차량번호들 (09 S-05, 08 05 items[]).
@@ -13,7 +15,7 @@ import './customer.css'
 export default function CustomerRow({ customer, link }) {
   const navigate = useNavigate()
   const { name, phone, consent, vehicles, lastVisitDate, visitCount, hasUpcomingCheck } = customer
-  const lastVisit = visitDateText(lastVisitDate)
+  const lastVisit = dateDotText(lastVisitDate)
 
   function handleRowClick(event) {
     if (!link || event.target.closest('a')) return // 링크를 직접 누르면 링크가 이동한다(두 번 이동 방지)
@@ -33,6 +35,7 @@ export default function CustomerRow({ customer, link }) {
         ) : (
           <span className="customer-row__name-text">{name}</span>
         )}
+        {customer.status === 'INACTIVE' && <span className="customer-inactive">{INACTIVE_TAG}</span>}
       </th>
       <td className="customer-row__phone">{phone}</td>
       <td>

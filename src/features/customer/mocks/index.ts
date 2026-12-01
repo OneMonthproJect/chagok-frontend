@@ -1,4 +1,4 @@
-// 개발용 Mock (CONVENTIONS 7장 「Mock」). 08 05~09·22·23의 사본이며 계약의 기준은 08이다.
+// 개발용 Mock (CONVENTIONS 7장 「Mock」). 08 05~09·22·23·(P1) 43~47의 사본이며 계약의 기준은 08이다.
 // 값은 07 7.2 A 정비소 시드(고객 10명·차량 11대)와 08 JSON 예시. 실제 개인정보 없음.
 // 로그인은 A 정비소 기준이고, A에 없는 id(B 정비소 고객 11·차량 12 포함, 07 7.4)는 404 NOT_FOUND(격리).
 // 응답 함수는 상태를 쌓지 않는다(등록해도 목록에 더하지 않음 — 프론트에 데이터를 쌓지 않음).
@@ -31,7 +31,7 @@ const CUSTOMERS = customersOk.data.items as CustomerSearchItem[]
  * 07 7.2 차량 표의 차종·연식·최근 주행거리와 기대 상태(도래·임박 항목 수).
  * dueCount·soonCount는 07 7.2 「기대」 칸을 옮긴 고정 값이다(화면·Mock이 계산하지 않음).
  */
-const VEHICLE_SPECS: Record<number, Omit<CustomerDetailVehicle, 'vehicleId' | 'plateNumber'>> = {
+const VEHICLE_SPECS: Record<number, Omit<CustomerDetailVehicle, 'vehicleId' | 'plateNumber' | 'active'>> = {
   1: { model: '아반떼', modelYear: 2019, latestMileage: 40000, dueCount: 1, soonCount: 0 },
   2: { model: '쏘나타', modelYear: 2018, latestMileage: 60000, dueCount: 1, soonCount: 0 },
   3: { model: '그랜저', modelYear: 2017, latestMileage: 80000, dueCount: 0, soonCount: 1 },
@@ -80,14 +80,16 @@ export function mockSearchCustomers(params: CustomerSearchParams = {}): MockResp
   const size = Math.min(requested, MAX_SIZE)
 
   const keyword = searchKey(params.q ?? '')
+  // (P1, D-56) 기본은 ACTIVE만, includeInactive면 INACTIVE도. 시드 고객은 모두 ACTIVE라 지금은 결과가 같다
+  const visible = CUSTOMERS.filter((c) => c.status === 'ACTIVE' || params.includeInactive === true)
   const matched = keyword
-    ? CUSTOMERS.filter(
+    ? visible.filter(
         (c) =>
           searchKey(c.name).includes(keyword) ||
           searchKey(c.phone).includes(keyword) ||
           c.vehicles.some((v) => searchKey(v.plateNumber).includes(keyword)),
       )
-    : CUSTOMERS
+    : visible
 
   return ok({
     items: matched.slice(page * size, page * size + size).map((c) => ({ ...c, phone: maskPhone(c.phone) })),
@@ -155,7 +157,8 @@ export function mockGetCustomer(customerId: number): MockResponse {
     lastVisitDate: customer.lastVisitDate,
     visitCount: customer.visitCount,
     hasUpcomingCheck: customer.hasUpcomingCheck,
-    vehicles: customer.vehicles.map((v) => ({ vehicleId: v.vehicleId, plateNumber: v.plateNumber, ...VEHICLE_SPECS[v.vehicleId] })),
+    status: customer.status,
+    vehicles: customer.vehicles.map((v) => ({ vehicleId: v.vehicleId, plateNumber: v.plateNumber, active: true, ...VEHICLE_SPECS[v.vehicleId] })),
   }
   return ok(detail)
 }
@@ -181,10 +184,59 @@ export function mockGetVehicle(vehicleId: number): MockResponse {
     model,
     modelYear,
     latestMileage,
+    active: true,
     version: 0,
     customer: { customerId: owner.customerId, name: owner.name, phone: owner.phone, consent: owner.consent },
   }
   return ok(detail)
+}
+
+// 08 8.5 43~47. 상태를 쌓지 않으므로 시드 상태(고객 ACTIVE·차량 활성) 기준으로 답한다. 확인 순서는 08 8.5대로
+// 소유(404) → 지금 상태(409 INVALID_STATUS_TRANSITION, 멱등 아님) → 업무 조건(409 HAS_ACTIVE_RESERVATION·HAS_HISTORY).
+// 409 문구는 서버 ErrorCode와 같다(chagok-backend global/error/ErrorCode). A 정비소에 없는 id는 404(X15).
+/** 07 7.3 A 정비소 예약 차량: 유효 예약(오늘·D+2 예약, 진행중) 2·4·5·7, 어제 예약(처리 필요, 유효 예약 아님) 10 */
+const ACTIVE_RESERVATION_VEHICLES = new Set([2, 4, 5, 7])
+const RESERVATION_VEHICLES = new Set([2, 4, 5, 7, 10])
+const transition = () => error(409, 'INVALID_STATUS_TRANSITION', '지금 상태에서는 할 수 없는 변경입니다.')
+const hasHistory = () => error(409, 'HAS_HISTORY', '정비 기록이나 예약이 있어 삭제할 수 없습니다. 비활성화를 사용해 주세요.')
+const hasActiveReservation = () => error(409, 'HAS_ACTIVE_RESERVATION', '유효한 예약이 있어 처리할 수 없습니다. 예약을 먼저 정리해 주세요.')
+const findCustomer = (customerId: number) => CUSTOMERS.find((c) => c.customerId === customerId)
+const vehicleExists = (vehicleId: number) => CUSTOMERS.some((c) => c.vehicles.some((v) => v.vehicleId === vehicleId))
+
+/** 08 43 — 고객 차량 중 하나라도 유효 예약이면 409 HAS_ACTIVE_RESERVATION */
+export function mockDeactivateCustomer(customerId: number): MockResponse {
+  const customer = findCustomer(customerId)
+  if (!customer) return notFound()
+  if (customer.status !== 'ACTIVE') return transition()
+  if (customer.vehicles.some((v) => ACTIVE_RESERVATION_VEHICLES.has(v.vehicleId))) return hasActiveReservation()
+  return ok({ customerId, status: 'INACTIVE' })
+}
+
+/** 08 44 */
+export function mockActivateCustomer(customerId: number): MockResponse {
+  const customer = findCustomer(customerId)
+  if (!customer) return notFound()
+  return customer.status === 'INACTIVE' ? ok({ customerId, status: 'ACTIVE' }) : transition()
+}
+
+/** 08 45 — 이력(방문 기록·예약(취소·노쇼 포함)·연락 기록)이 있으면 409 HAS_HISTORY, 없으면 data null. 시드 연락 기록은 0건 */
+export function mockDeleteCustomer(customerId: number): MockResponse {
+  const customer = findCustomer(customerId)
+  if (!customer) return notFound()
+  const hasReservation = customer.vehicles.some((v) => RESERVATION_VEHICLES.has(v.vehicleId))
+  return customer.visitCount > 0 || hasReservation ? hasHistory() : ok(null)
+}
+
+/** 08 46 — 그 차량의 유효 예약이 있으면 409 HAS_ACTIVE_RESERVATION */
+export function mockDeactivateVehicle(vehicleId: number): MockResponse {
+  if (!vehicleExists(vehicleId)) return notFound()
+  return ACTIVE_RESERVATION_VEHICLES.has(vehicleId) ? hasActiveReservation() : ok({ vehicleId, active: false })
+}
+
+/** 08 47 — 시드 차량은 모두 활성이라 409 */
+export function mockActivateVehicle(vehicleId: number): MockResponse {
+  if (!vehicleExists(vehicleId)) return notFound()
+  return transition()
 }
 
 /** Mock의 07·09 version (상태를 쌓지 않아 늘 0) */
