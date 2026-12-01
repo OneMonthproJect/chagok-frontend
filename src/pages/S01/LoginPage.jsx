@@ -15,7 +15,7 @@ import repairShopImage from './assets/login-repair-shop.webp'
 import mascotImage from './assets/login-mascot-wrench.png'
 import './LoginPage.css'
 
-// S-01 로그인 (09 S-01, D-68, 디자인 v3.0 S-01). 넓은 화면은 왼쪽 브랜드 영역 + 오른쪽 로그인 카드, 900px 이하는 카드만.
+// S-01 로그인 (09 S-01, D-68, 디자인 v3.0 S-01). 넓은 화면은 왼쪽 브랜드 영역 + 오른쪽 로그인 카드, 1023px 이하는 카드만(#144).
 // - 성공: state.from(로그인 가드·401 처리가 넘긴 원래 화면)이 있으면 그곳, 없으면 홈(S-02).
 // - 안내: 401 만료(reason='expired'), 로그아웃(reason='logout', 앱 골격 #17이 넘김), (P1) 비활성 계정(reason='inactive')
 // - (P1) 단계 (09 S-01, 08 0.6): 로그인 성공 또는 이미 토큰이 있으면 03을 불러 남은 단계를 이 화면 안에서 보인다(새 라우트 없음).

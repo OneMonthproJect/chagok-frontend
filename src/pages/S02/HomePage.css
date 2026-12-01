@@ -1,12 +1,37 @@
 /* S-02 홈 (P0-핵심 목록 + P0-나머지 월 캘린더 #30·주 캘린더 #36) — 디자인 v3.0 page-header·card-panel·reservation-empty-state. --ck-* 는 #18 토큰, 기본값 포함 */
-.home-page { max-width: 1280px; }
+/* 홈은 가용 너비 전체를 쓴다(#144, 예전 max-width 1280px 제거). 늘어나는 것은 캘린더 칸·주 보기 시간 열 수뿐이고
+   요약 카드(최대 250px)·버튼·글자 크기는 고정이라 넓은 화면에서도 커지지 않는다 */
+/* --home-sticky-gap: 요약 카드(SummaryCards.css)와 우측 패널이 화면 위에 붙을 때의 여백 — 두 곳이 이 값 하나를 쓴다 */
+.home-page { --home-sticky-gap: 8px; }
 
-/* 예약 상세 패널(#26): 넓은 화면은 목록 오른쪽 열, 좁은 화면은 패널이 화면을 덮는다(ReservationPanel.css) */
-.home-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ck-space-5, 20px); align-items: start; }
+/* 홈 그리드(#144): 1행 = 요약 카드, 2행 = 캘린더(+ 월 보기 날짜 목록). 우측 패널은 2열에서 1~2행을 함께 차지한다.
+   요약 카드와 패널이 같은 행에서 시작하고 둘 다 sticky라, 요약 카드 높이가 줄바꿈·폭·배율로 바뀌어도
+   패널을 고정 높이만큼 내려 붙일 필요가 없다(예전 108px 가정 제거). 좁은 화면은 패널이 화면을 덮는다(ReservationPanel.css) */
+.home-layout { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: var(--ck-space-5, 20px); align-items: start; }
+.home-layout > .summary-cards { grid-column: 1; min-width: 0; }
 /* 왼쪽 열: 월 캘린더 카드 + 고른 날짜의 예약 목록 카드 (#30) */
-.home-main { min-width: 0; display: flex; flex-direction: column; gap: var(--ck-space-5, 20px); }
+.home-main { grid-column: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--ck-space-5, 20px); }
 @media (min-width: 1024px) {
   .has-panel .home-layout { grid-template-columns: minmax(0, 1fr) var(--ck-panel-w, 380px); }
+  /* 오늘 예약 목록·예약 상세가 함께 쓰는 칸. 크기는 그리드가 정하고(size containment: 패널 내용 길이가 행 높이를 늘리지 않음),
+     패널은 그 칸 높이와 화면 높이 중 작은 쪽을 쓴다 → 목록↔상세 전환 때 너비·높이·위치가 같다. 긴 내용은 패널 안에서 스크롤 */
+  .home-panel-slot {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: stretch;
+    min-height: 0;
+    contain: size;
+  }
+  .home-panel-slot > .rsv-panel {
+    top: var(--home-sticky-gap); /* 요약 카드가 붙는 위치와 같다 */
+    /* 화면 높이 − 위 여백 − 본문 아래 여백(.app-main --app-main-pad-bottom). 끝까지 스크롤해도 위쪽이 요약 카드와 같은
+       높이에 남고 아래쪽은 캘린더 끝과 맞는다(칸보다 길면 sticky가 위로 밀려 올라가므로).
+       주의: 칸 높이는 grid-row span·align-self: stretch에서만 나온다 — 둘을 바꾸면 패널 높이가 0이 된다 */
+    /* dvh를 모르는 브라우저(Chrome 107·Safari 15.3 이하)는 아래 dvh 선언을 통째로 버리므로 vh 대체값을 먼저 둔다 */
+    height: min(100%, calc(100vh - var(--home-sticky-gap) - var(--app-main-pad-bottom, 24px)));
+    height: min(100%, calc(100dvh - var(--home-sticky-gap) - var(--app-main-pad-bottom, 24px)));
+    max-height: none;
+  }
 }
 
 .page-header {
@@ -163,10 +188,3 @@
   white-space: nowrap;
 }
 
-/* 넓은 화면: 요약 카드(sticky, 높이 92 + 위아래 8)가 위에 붙어 있으므로 우측 패널은 그 아래에 붙인다 (#110 5절) */
-@media (min-width: 1024px) {
-  .home-page .rsv-panel {
-    top: calc(108px + var(--ck-space-3));
-    max-height: calc(100vh - 108px - var(--ck-space-3) - var(--ck-space-4));
-  }
-}

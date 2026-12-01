@@ -86,7 +86,7 @@ describe('AnonymizeConfirmDialog', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
-  it('409·404(final)는 닫지 않고 안내 + 「목록을 다시 불러왔습니다.」, [익명화]를 빼고 [돌아가기]만 (#166 PM 리뷰)', async () => {
+  it('409·404(final)는 닫지 않고 안내 + 「목록을 다시 불러옵니다.」, [익명화]를 빼고 [돌아가기]만 (#166 PM 리뷰)', async () => {
     const onConfirm = vi.fn(() => Promise.resolve({ ok: false, final: true, reloaded: true, notice: { tone: 'warn', title: '익명화할 수 없습니다.', error: { message: '보관 5년이 지나지 않았습니다.' } } }))
     render(<AnonymizeConfirmDialog target={TARGET} onConfirm={onConfirm} onClose={onClose} />)
     click(confirmButton())
@@ -95,7 +95,7 @@ describe('AnonymizeConfirmDialog', () => {
     expect(onClose).not.toHaveBeenCalled()
     expect(document.body.textContent).toContain('익명화할 수 없습니다.')
     expect(document.body.textContent).toContain('보관 5년이 지나지 않았습니다.')
-    expect(document.body.textContent).toContain('목록을 다시 불러왔습니다.')
+    expect(document.body.textContent).toContain('목록을 다시 불러옵니다.')
     expect(confirmButton()).toBeNull()
     expect(button('돌아가기').disabled).toBe(false)
   })
@@ -108,7 +108,7 @@ describe('AnonymizeConfirmDialog', () => {
     await settle()
     expect(onClose).not.toHaveBeenCalled()
     expect(document.body.textContent).toContain('익명화하지 못했을 수 있습니다.')
-    expect(document.body.textContent).not.toContain('목록을 다시 불러왔습니다.')
+    expect(document.body.textContent).not.toContain('목록을 다시 불러옵니다.')
     expect(confirmButton().disabled).toBe(false)
     expect(onConfirm).toHaveBeenCalledTimes(1)
   })

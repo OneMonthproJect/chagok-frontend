@@ -38,8 +38,8 @@ export function retentionDateText(date: string | null | undefined): string {
 
 /** 49 성공 안내 — 익명화 전 이름을 남기지 않는다(05 POL-43, #166 PM 리뷰) */
 export const ANONYMIZE_DONE = '고객 정보를 익명화했습니다.'
-/** 409·404 뒤 목록(48)을 다시 읽었다는 별도 줄 */
-export const RELOADED_NOTE = '목록을 다시 불러왔습니다.'
+/** 409·404 뒤 목록(48)을 다시 읽는다는 별도 줄 — 대화상자가 열린 채 재조회가 진행되므로 진행형(#165·#166 PM 리뷰) */
+export const RELOADED_NOTE = '목록을 다시 불러옵니다.'
 /** 409 공통 짧은 제목 — 본문은 서버 문구 그대로(09 S-09, FE#161·#162 규칙) */
 export const ANONYMIZE_BLOCKED_TITLE = '익명화할 수 없습니다.'
 

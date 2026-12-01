@@ -7,8 +7,8 @@ export const DEACTIVATE_CONFIRM_TEXT =
 
 export const DEACTIVATE_HAS_RESERVATION_MESSAGE =
   '이 정비사가 담당한 유효한 예약이 있어 비활성화할 수 없습니다. 예약의 담당을 다른 사람으로 바꾼 뒤 다시 시도해 주세요.'
-export const DEACTIVATE_ALREADY_MESSAGE = '이미 비활성화된 계정입니다. 목록을 다시 불러왔습니다.'
-export const DEACTIVATE_NOT_FOUND_MESSAGE = '계정을 찾을 수 없습니다. 목록을 다시 불러왔습니다.'
+export const DEACTIVATE_ALREADY_MESSAGE = '이미 비활성화된 계정입니다. 목록을 다시 불러옵니다.'
+export const DEACTIVATE_NOT_FOUND_MESSAGE = '계정을 찾을 수 없습니다. 목록을 다시 불러옵니다.'
 
 export interface DeactivateFailure {
   /** 화면이 정한 안내. null이면 서버·client 문구(ErrorNotice error)를 그대로 보인다 */

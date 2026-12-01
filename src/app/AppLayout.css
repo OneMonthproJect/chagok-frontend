@@ -33,6 +33,9 @@
   letter-spacing: -0.03em;
 }
 .app-sidebar--collapsed .sidebar-brand { justify-content: center; padding-inline: 0; }
+/* 로고 = 홈 링크(#144). 모양은 그대로, 키보드 초점만 보인다 */
+a.sidebar-brand { color: inherit; text-decoration: none; border-radius: var(--ck-radius-md, 12px); }
+a.sidebar-brand:focus-visible { outline: 3px solid var(--ck-brand-ring, #1f2bff52); outline-offset: 2px; }
 
 .sidebar-nav,
 .sidebar-foot {
@@ -196,7 +199,8 @@
 .app-main {
   box-sizing: border-box;
   min-height: 100vh;
-  padding: 20px 24px 24px;
+  --app-main-pad-bottom: 24px; /* S-02 우측 패널 높이가 이 값을 뺀다(HomePage.css, #144) */
+  padding: 20px 24px var(--app-main-pad-bottom);
   transition: margin 0.16s;
 }
 .app-main--expanded { margin-left: var(--ck-sidebar-w, 216px); }

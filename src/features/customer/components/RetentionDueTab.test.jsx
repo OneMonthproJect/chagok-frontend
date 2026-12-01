@@ -126,7 +126,7 @@ describe('RetentionDueTab — 익명화 (49)', () => {
     ['RETENTION_NOT_REACHED', '보관 기간이 지나지 않았습니다.'],
     ['HAS_ACTIVE_RESERVATION', '유효한 예약이 있어 처리할 수 없습니다.'],
     ['INVALID_STATUS_TRANSITION', '지금 상태에서는 할 수 없는 변경입니다.'],
-  ])('409 %s: 대화상자 안에 짧은 제목 + 서버 문구 + 「다시 불러왔습니다」, [익명화] 없음, 48 다시 읽기', async (code, message) => {
+  ])('409 %s: 대화상자 안에 짧은 제목 + 서버 문구 + 「다시 불러옵니다」, [익명화] 없음, 48 다시 읽기', async (code, message) => {
     await renderTab(pageOf([A]), fail(409, code, message), pageOf([A]))
     await confirmAnonymize()
     expect(dialogText()).toContain(ANONYMIZE_BLOCKED_TITLE)
