@@ -282,6 +282,43 @@ describe('S-01 P1 단계 (09 S-01)', () => {
     expect(router.state.location.pathname).toBe(PATHS.HOME)
   })
 
+  it('03 자신이 403 단계 코드면 S-01에 머물러 안내 + 수동 「다시 시도」 — S-01↔03 반복 이동 없음 (08 0.6 허용 API가 엇갈린 응답)', async () => {
+    setToken('step-token')
+    server.me = () => fail(403, 'PASSWORD_CHANGE_REQUIRED', '비밀번호를 먼저 변경해 주세요.')
+    const router = renderAt(PATHS.LOGIN)
+    await settle()
+    await settle()
+    expect(calls('/api/me')).toHaveLength(1)
+    expect(router.state.location.pathname).toBe(PATHS.LOGIN)
+    expect($('.error-notice').textContent).toContain('비밀번호를 먼저 변경해 주세요.')
+    expect(getToken()).toBe('step-token') // 단계 403은 토큰을 지우지 않는다
+    expect(byText('button', '로그아웃')).toBeTruthy()
+
+    server.me = () => ok(account)
+    click(byText('button', '다시 시도'))
+    await settle()
+    expect(calls('/api/me')).toHaveLength(2)
+    expect(passwordStepShown()).toBe(true)
+  })
+
+  it('가드의 03이 403 단계 코드면 화면을 그대로 그리고(500과 같음), 업무 API 403으로 S-01에 한 번 온 뒤 멈춘다', async () => {
+    setToken('step-token')
+    server.me = () => fail(403, 'TERMS_AGREEMENT_REQUIRED', '약관 동의가 필요합니다.')
+    const router = renderAt('/customers')
+    await settle()
+    expect(calls('/api/me')).toHaveLength(1)
+    expect($('[data-testid="page"]').textContent).toBe('/customers') // 막는 것은 서버 (08 0.6)
+
+    fetchMock.mockImplementationOnce(() => Promise.resolve(fail(403, 'TERMS_AGREEMENT_REQUIRED')))
+    await act(async () => { await request('GET', '/api/customers').catch(() => {}) })
+    await settle()
+    await settle()
+    expect(router.state.location.pathname).toBe(PATHS.LOGIN)
+    expect(calls('/api/me')).toHaveLength(2) // S-01이 한 번 더 부르고 끝
+    expect($('.error-notice').textContent).toContain('약관 동의가 필요합니다.')
+    expect(getToken()).toBe('step-token')
+  })
+
   it('03이 500이면 공통 안내 + 수동 「다시 시도」(자동 재전송 없음, POL-125), 로그아웃 가능', async () => {
     setToken('step-token')
     server.me = () => fail(500, 'INTERNAL_ERROR', '일시적인 오류가 발생했습니다.')

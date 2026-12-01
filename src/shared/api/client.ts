@@ -5,6 +5,7 @@
 // - (P1) 계정 상태 403 세 가지 (08 0.2 표·0.6, 09 S-01 「단계 가드」). 공통 403 안내가 아니라 S-01로 보낸다:
 //   ACCOUNT_INACTIVE → 토큰을 지우고 'inactive'. PASSWORD_CHANGE_REQUIRED·TERMS_AGREEMENT_REQUIRED → 토큰은 그대로 두고 'onboarding'
 //   (같은 토큰으로 03을 다시 불러 남은 단계를 보인다). 어느 경우든 ApiError는 그대로 던진다(화면의 입력값 유지, POL-122).
+//   단, 03 자신(onboardingAllowed)의 단계 403은 보내지 않는다 — S-01↔03 반복 이동 방지(RequestOptions.onboardingAllowed).
 // - 자동으로 다시 보내지 않는다 (POL-125). 재시도는 사람이 한다.
 // - 응답 없음·시간 초과(REQUEST_TIMEOUT_MS)·본문 읽기 실패는 ApiError{status 0, NETWORK_ERROR} (POL-125, #14).
 // - 일시 문자열("2026-11-24T10:00:00")은 바꾸지 않고 그대로 넘긴다 (08 0.1).
@@ -127,7 +128,17 @@ export interface RequestOptions {
   body?: unknown
   /** 개발용 Mock 응답. MOCK_ENABLED일 때만 쓰인다 (CONVENTIONS 7장) */
   mock?: () => MockResponse | Promise<MockResponse>
+  /**
+   * (P1) 08 0.6에서 남은 단계가 있어도 부를 수 있는 03 `GET /api/me`만 켠다(features/auth의 getMe).
+   * 켜면 403 PASSWORD_CHANGE_REQUIRED·TERMS_AGREEMENT_REQUIRED가 와도 S-01로 보내지 않고 ApiError만 던진다.
+   * 03은 단계를 읽는 API라 여기서 단계 403이 오면 서버 응답이 엇갈린 것이고, S-01로 보내면 S-01이 03을 다시 불러
+   * 이동이 끝없이 반복된다. 401 AUTH_REQUIRED·403 ACCOUNT_INACTIVE는 켜도 그대로 처리한다.
+   */
+  onboardingAllowed?: boolean
 }
+
+/** parseResponse가 쓰는 요청 정보 (RequestOptions 중 응답 해석에 필요한 것만) */
+export type ParseOptions = Pick<RequestOptions, 'onboardingAllowed'>
 
 interface RequestConfig {
   /** 테스트에서만 바꾼다. 기본은 MOCK_ENABLED */
@@ -137,7 +148,7 @@ interface RequestConfig {
 export type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
 
 /** 응답 하나를 해석한다. 실제 응답과 Mock 응답이 모두 이 함수를 거친다. */
-export function parseResponse<T>(status: number, body: unknown): T {
+export function parseResponse<T>(status: number, body: unknown, options: ParseOptions = {}): T {
   const envelope = isEnvelope(body) ? body : null
 
   if (status >= 200 && status < 300 && envelope?.success === true) {
@@ -151,8 +162,9 @@ export function parseResponse<T>(status: number, body: unknown): T {
   const details = error?.details ?? null
 
   // 토큰 없음·만료·위조, (P1) 계정 상태 403만 로그인 화면으로. 남은 단계(onboarding)는 같은 토큰을 계속 쓰므로 지우지 않는다 (08 0.6)
+  // 03(onboardingAllowed)의 단계 403은 알리지 않는다 — 위 RequestOptions.onboardingAllowed 설명(반복 이동 방지)
   const redirect = authRedirectReason(status, code)
-  if (redirect !== null) {
+  if (redirect !== null && !(redirect === 'onboarding' && options.onboardingAllowed === true)) {
     if (redirect !== 'onboarding') clearToken()
     unauthorizedListeners.forEach((listener) => listener(redirect))
   }
@@ -173,7 +185,7 @@ export async function request<T>(
   const mockEnabled = config.mockEnabled ?? MOCK_ENABLED
   if (options.mock && mockEnabled) {
     const { status, body } = await options.mock()
-    return parseResponse<T>(status, body)
+    return parseResponse<T>(status, body, options)
   }
 
   const headers: Record<string, string> = { Accept: 'application/json' }
@@ -186,7 +198,7 @@ export async function request<T>(
     headers,
     body: options.body === undefined ? undefined : JSON.stringify(options.body),
   })
-  return parseResponse<T>(status, body)
+  return parseResponse<T>(status, body, options)
 }
 
 /** 서버 확인용 (`/actuator/health`는 08 공통 응답이 아니라 { status }만 준다). 인증 없이 부른다. */
