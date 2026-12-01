@@ -12,9 +12,11 @@ import type {
   CustomerDetail,
   CustomerSearchParams,
   CustomerSearchResponse,
+  CustomerStatusResponse,
   CustomerUpdateRequest,
   CustomerUpdateResponse,
   VehicleAddRequest,
+  VehicleActiveResponse,
   VehicleAddResponse,
   VehicleDetail,
   VehicleUpdateRequest,
@@ -28,6 +30,7 @@ export function customerSearchQuery(params: CustomerSearchParams = {}): string {
   if (q) query.set('q', q)
   if (params.page !== undefined) query.set('page', String(params.page))
   if (params.size !== undefined) query.set('size', String(params.size))
+  if (params.includeInactive) query.set('includeInactive', 'true') // (P1) 기본 false는 보내지 않는다
   const text = query.toString()
   return text ? `?${text}` : ''
 }
@@ -102,5 +105,43 @@ export function getRetentionDue(page = 0, size = 20): Promise<RetentionDuePage> 
 export function anonymizeCustomer(customerId: number): Promise<CustomerAnonymizeResponse> {
   return request<CustomerAnonymizeResponse>('POST', `/api/customers/${encodeURIComponent(customerId)}/anonymize`, {
     mock: MOCK_ENABLED ? () => import('./mocks/retention').then((m) => m.mockAnonymize(customerId)) : undefined,
+  })
+}
+
+// 08 8.5 43~47 고객·차량 비활성화·활성화·삭제 (S-06·S-07, 사장, F-CUS-10). 모두 요청 본문이 없다.
+// 같은 요청을 다시 부르면 409 INVALID_STATUS_TRANSITION(멱등 아님). 409·404를 받으면 화면이 07·09를 다시 불러온다.
+
+/** 08 43 고객 비활성화. 409 INVALID_STATUS_TRANSITION·HAS_ACTIVE_RESERVATION */
+export function deactivateCustomer(customerId: number): Promise<CustomerStatusResponse> {
+  return request<CustomerStatusResponse>('POST', `/api/customers/${encodeURIComponent(customerId)}/deactivate`, {
+    mock: MOCK_ENABLED ? () => import('./mocks').then((m) => m.mockDeactivateCustomer(customerId)) : undefined,
+  })
+}
+
+/** 08 44 고객 활성화. 409 INVALID_STATUS_TRANSITION */
+export function activateCustomer(customerId: number): Promise<CustomerStatusResponse> {
+  return request<CustomerStatusResponse>('POST', `/api/customers/${encodeURIComponent(customerId)}/activate`, {
+    mock: MOCK_ENABLED ? () => import('./mocks').then((m) => m.mockActivateCustomer(customerId)) : undefined,
+  })
+}
+
+/** 08 45 고객 삭제(이력 없는 차량도 함께). 응답 data null. 409 INVALID_STATUS_TRANSITION·HAS_HISTORY */
+export function deleteCustomer(customerId: number): Promise<null> {
+  return request<null>('DELETE', `/api/customers/${encodeURIComponent(customerId)}`, {
+    mock: MOCK_ENABLED ? () => import('./mocks').then((m) => m.mockDeleteCustomer(customerId)) : undefined,
+  })
+}
+
+/** 08 46 차량 비활성화. 409 INVALID_STATUS_TRANSITION(이미 비활성·고객이 ACTIVE 아님)·HAS_ACTIVE_RESERVATION */
+export function deactivateVehicle(vehicleId: number): Promise<VehicleActiveResponse> {
+  return request<VehicleActiveResponse>('POST', `/api/vehicles/${encodeURIComponent(vehicleId)}/deactivate`, {
+    mock: MOCK_ENABLED ? () => import('./mocks').then((m) => m.mockDeactivateVehicle(vehicleId)) : undefined,
+  })
+}
+
+/** 08 47 차량 활성화. 409 INVALID_STATUS_TRANSITION(이미 활성·고객이 ACTIVE 아님) */
+export function activateVehicle(vehicleId: number): Promise<VehicleActiveResponse> {
+  return request<VehicleActiveResponse>('POST', `/api/vehicles/${encodeURIComponent(vehicleId)}/activate`, {
+    mock: MOCK_ENABLED ? () => import('./mocks').then((m) => m.mockActivateVehicle(vehicleId)) : undefined,
   })
 }

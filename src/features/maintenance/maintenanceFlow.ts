@@ -2,7 +2,7 @@
 // 상태(미확인/여유/임박/도래)·도래 근거·다음 정비일·다음 정비 km는 서버(08 10) 값 그대로 쓴다.
 // 여기서 날짜·주행거리로 상태나 다음 정비일을 계산하지 않는다(CONVENTIONS 7장). 바꾸는 것은 글자 모양(날짜 점 표기·천 단위 쉼표)뿐이다.
 
-import { dateDotText as dateText } from '@/shared/lib/date'
+import { dateDotText } from '@/shared/lib/date'
 import { itemNoteTag } from '@/shared/lib/noteTag'
 import { CUSTOMER_STATEMENT_LABEL } from '@/shared/lib/recordDisplay'
 import type { BaseRecord, ItemStatusItem, RecordType, Visit, VisitListResponse } from './types'
@@ -48,9 +48,6 @@ export const DUE_REASON_SUFFIX = ' (도래 근거)'
 export const SHOW_MORE_LABEL = '더 보기'
 export const MORE_FAILED_MESSAGE = '이력을 더 불러오지 못했습니다.'
 
-/** "2026-09-24" → "2026.09.24" (글자만 바꾼다, 시간대 변환 없음). 구현은 shared/lib/date 한 곳(#133 R14) */
-export { dateText }
-
 /** 45000 → "45,000 km", 비었으면 null */
 export function kmText(mileage: number | null): string | null {
   return mileage == null ? null : `${mileage.toLocaleString('ko-KR')} km`
@@ -60,7 +57,7 @@ export function kmText(mileage: number | null): string | null {
 export function baseRecordText(baseRecord: BaseRecord | null): string | null {
   if (!baseRecord) return null
   const type = baseRecord.type === 'EXTERNAL' ? `${RECORD_TYPE_LABELS.EXTERNAL}(${CUSTOMER_STATEMENT_LABEL})` : RECORD_TYPE_LABELS[baseRecord.type]
-  return [dateText(baseRecord.date), kmText(baseRecord.mileage), type].filter(Boolean).join(' · ')
+  return [dateDotText(baseRecord.date), kmText(baseRecord.mileage), type].filter(Boolean).join(' · ')
 }
 
 /** shared/ui/ItemStatusList의 한 줄 모양 (API 타입을 모르는 공통 UI에 넘긴다) */
@@ -75,7 +72,7 @@ export interface ItemStatusRow {
 /** 08 10 items[] → ItemStatusList variant="table"·"preview" 줄. 순서는 받은 순서(sortOrder) 그대로 */
 export function itemStatusTableRows(items: ItemStatusItem[]): ItemStatusRow[] {
   return items.map((item) => {
-    const nextDate = item.nextDueDate == null ? null : dateText(item.nextDueDate)
+    const nextDate = item.nextDueDate == null ? null : dateDotText(item.nextDueDate)
     const nextKm = kmText(item.nextDueMileage)
     return {
       id: item.itemId,
@@ -136,5 +133,5 @@ export const PREVIEW_MESSAGES = {
 export function previewBasisText(data: { asOf: string; inputMileage: number | null }): string {
   const basis =
     data.inputMileage == null ? '날짜 기준만 — 주행거리를 넣으면 거리 기준도 봅니다' : `날짜 + 입력한 주행거리 ${kmText(data.inputMileage)} 기준`
-  return `판정 기준일 오늘(${dateText(data.asOf)}) · ${basis}. 방문일은 미리보기 기준을 바꾸지 않습니다.`
+  return `판정 기준일 오늘(${dateDotText(data.asOf)}) · ${basis}. 방문일은 미리보기 기준을 바꾸지 않습니다.`
 }

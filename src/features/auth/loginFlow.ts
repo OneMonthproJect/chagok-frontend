@@ -16,6 +16,9 @@ export const EMPTY_PASSWORD_MESSAGE = '비밀번호를 입력해 주세요.'
 export const EXPIRED_MESSAGE = '로그인이 만료되었습니다. 다시 로그인해 주세요.'
 export const LOGGED_OUT_MESSAGE = '로그아웃했습니다.'
 
+/** 다른 탭에서 로그아웃해 이동해 왔을 때 (09 S-01, D-90) */
+export const OTHER_TAB_LOGOUT_MESSAGE = '다른 탭에서 로그아웃했습니다.'
+
 /** (P1) 403 ACCOUNT_INACTIVE로 이동해 왔을 때 (09 S-01 「단계 가드」 💡, 08 0.2 표) */
 export const INACTIVE_MESSAGE = '사용할 수 없는 계정입니다. 사장에게 문의해 주세요.'
 
@@ -45,10 +48,11 @@ export function isExpired(state: LoginLocationState | null | undefined): boolean
   return state?.reason === 'expired'
 }
 
-/** 로그인 화면 위 안내: 401 만료, 로그아웃 (디자인 S-01 상태 06·07), (P1) 비활성 계정 (09 S-01) */
+/** 로그인 화면 위 안내: 401 만료, 로그아웃 (디자인 S-01 상태 06·07), 다른 탭 로그아웃 (D-90, 로그아웃과 같은 모양), (P1) 비활성 계정 (09 S-01) */
 export function loginNotice(state: LoginLocationState | null | undefined): LoginNotice | null {
   if (state?.reason === 'expired') return { kind: 'expired', message: EXPIRED_MESSAGE }
   if (state?.reason === 'logout') return { kind: 'logout', message: LOGGED_OUT_MESSAGE }
+  if (state?.reason === 'other-tab-logout') return { kind: 'logout', message: OTHER_TAB_LOGOUT_MESSAGE }
   if (state?.reason === 'inactive') return { kind: 'inactive', message: INACTIVE_MESSAGE }
   return null
 }

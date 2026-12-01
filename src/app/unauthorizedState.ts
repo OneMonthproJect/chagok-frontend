@@ -11,6 +11,7 @@ export type LoginRedirectState =
   | { reason: 'expired'; from?: string }
   | { reason: 'inactive' }
   | { reason: 'onboarding' }
+  | { reason: 'other-tab-logout'; from?: string }
 
 /**
  * - expired(401): from은 401이 난 화면(쿼리 포함). 로그인 화면에서 난 401이면 from을 넘기지 않는다 (D-68)
@@ -23,4 +24,12 @@ export function unauthorizedState(location: CurrentLocation, loginPath: string, 
   if (reason === 'onboarding') return { reason: 'onboarding' }
   if (location.pathname === loginPath) return { reason: 'expired' }
   return { reason: 'expired', from: location.pathname + (location.search ?? '') }
+}
+
+/**
+ * 다른 탭에서 로그아웃(토큰 지움)했을 때 (D-90, 09 S-01). 401과 같은 방식으로 from을 남긴다(로그인 화면이면 넘기지 않음).
+ */
+export function otherTabLogoutState(location: CurrentLocation, loginPath: string): LoginRedirectState {
+  if (location.pathname === loginPath) return { reason: 'other-tab-logout' }
+  return { reason: 'other-tab-logout', from: location.pathname + (location.search ?? '') }
 }

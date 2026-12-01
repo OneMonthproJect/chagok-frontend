@@ -1,3 +1,4 @@
+import { dateDotText } from '@/shared/lib/date'
 import Button from '@/shared/ui/Button.jsx'
 import EmptyState from '@/shared/ui/EmptyState.jsx'
 import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
@@ -10,7 +11,6 @@ import {
   RECORD_VISIT_LABEL,
   RECORD_TYPE_LABELS,
   SHOW_MORE_LABEL,
-  dateText,
   isCustomerStatement,
   kmText,
   visitCountText,
@@ -50,7 +50,7 @@ function RecordLine({ record, visit, actions }) {
         </span>
       )}
       {isCustomerStatement(record) && <span className="visit-record__source">{CUSTOMER_STATEMENT_LABEL}</span>}
-      {record.date !== visit.visitDate && <span className="visit-record__date">{dateText(record.date)}</span>}
+      {record.date !== visit.visitDate && <span className="visit-record__date">{dateDotText(record.date)}</span>}
       {record.mileage != null && record.mileage !== visit.mileage && <span className="visit-record__mileage">{kmText(record.mileage)}</span>}
       {record.edited && actions && (
         <button
@@ -118,7 +118,7 @@ export default function VisitHistory({
           {visits.map((visit, index) => (
             <li key={visit.visitKey} className={`visit-item${index === 0 ? ' is-latest' : ''}`}>
               <div className="visit-item__head">
-                <strong className="visit-item__date">{dateText(visit.visitDate)}</strong>
+                <strong className="visit-item__date">{dateDotText(visit.visitDate)}</strong>
                 <span className="visit-item__meta">{visitMetaText(visit)}</span>
               </div>
               <ul className="visit-item__records">

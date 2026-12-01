@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import {
   appendVisits,
   baseRecordText,
-  dateText,
   hasMoreVisits,
   itemStatusTableRows,
   kmText,
@@ -30,8 +29,7 @@ const ITEM = (over: Partial<ItemStatusItem>): ItemStatusItem => ({
 const VISIT = (visitKey: string): Visit => ({ visitKey, visitDate: '2026-10-24', mileage: null, staffName: '김정비', records: [] })
 
 describe('글자 모양', () => {
-  it('날짜는 점 표기, km는 천 단위 쉼표', () => {
-    expect(dateText('2026-09-24')).toBe('2026.09.24')
+  it('km는 천 단위 쉼표 (날짜 점 표기는 shared/lib/date.test.ts)', () => {
     expect(kmText(45000)).toBe('45,000 km')
     expect(kmText(null)).toBeNull()
   })
