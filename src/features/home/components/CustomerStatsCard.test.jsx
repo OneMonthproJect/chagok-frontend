@@ -1,0 +1,155 @@
+// @vitest-environment jsdom
+import { act } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, click, render } from '@/shared/lib/domTest'
+import { validateCustomRange } from '../statsPeriod'
+import CustomerStatsCard from './CustomerStatsCard.jsx'
+
+// 홈 「고객 집계」 카드 (09 S-02 P1, F-STAT-01, 08 30, chagok-frontend#116)
+// 서버 숫자 그대로, 기간 전환 때 from·to, 직접 선택은 [조회] 때만 요청, 실패 안내·수동 다시 시도(자동 재요청 없음)
+
+const TODAY = '2026-11-30'
+let fetchMock
+
+const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+const ok = (data) => json(200, { success: true, data, error: null })
+const fail = (status, code) => json(status, { success: false, data: null, error: { code, message: '오류', fieldErrors: [], details: null } })
+
+beforeEach(() => {
+  vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {}, removeItem: () => {} })
+  fetchMock = vi.fn(() => Promise.resolve(ok({ newCustomers: 3, returningCustomers: 5 })))
+  vi.stubGlobal('fetch', fetchMock)
+})
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+const button = (text) => Array.from(document.querySelectorAll('button')).find((b) => b.textContent.trim() === text)
+const statsCalls = () => fetchMock.mock.calls.map(([url]) => url).filter((u) => u.startsWith('/api/stats/customers?'))
+const numbers = () => Array.from(document.querySelectorAll('.stats-card__number')).map((n) => n.textContent)
+function type(input, value) {
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
+  act(() => {
+    setter.call(input, value)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+}
+const dateInputs = () => Array.from(document.querySelectorAll('input[type="date"]'))
+
+describe('CustomerStatsCard', () => {
+  it('처음에는 이번 달(1일~말일)로 한 번 부르고, 서버 숫자를 그대로 보인다', async () => {
+    render(<CustomerStatsCard today={TODAY} />)
+    await settle()
+    expect(statsCalls()).toEqual(['/api/stats/customers?from=2026-11-01&to=2026-11-30'])
+    expect(numbers()).toEqual(['신규 고객3명', '재방문 고객5명'])
+    expect(document.body.textContent).toContain('2026. 11. 1. ~ 2026. 11. 30.')
+    expect(button('이번 달').getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('0명도 숫자 0으로 보인다(빈 상태 문구로 바꾸지 않음)', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(ok({ newCustomers: 0, returningCustomers: 0 })))
+    render(<CustomerStatsCard today={TODAY} />)
+    await settle()
+    expect(numbers()).toEqual(['신규 고객0명', '재방문 고객0명'])
+  })
+
+  it('요청 중에는 숫자 대신 「–」와 aria-busy', async () => {
+    fetchMock.mockImplementation(() => new Promise(() => {}))
+    render(<CustomerStatsCard today={TODAY} />)
+    await settle()
+    expect(numbers()).toEqual(['신규 고객–명', '재방문 고객–명'])
+    expect(document.querySelector('.stats-card__numbers').getAttribute('aria-busy')).toBe('true')
+  })
+
+  it('지난달을 누르면 지난달 1일~말일로 다시 부른다', async () => {
+    render(<CustomerStatsCard today={TODAY} />)
+    await settle()
+    click(button('지난달'))
+    await settle()
+    expect(statsCalls().at(-1)).toBe('/api/stats/customers?from=2026-10-01&to=2026-10-31')
+    expect(button('지난달').getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('지난달은 해를 넘긴다 (1월 → 전년 12월)', async () => {
+    render(<CustomerStatsCard today="2027-01-15" />)
+    await settle()
+    click(button('지난달'))
+    await settle()
+    expect(statsCalls().at(-1)).toBe('/api/stats/customers?from=2026-12-01&to=2026-12-31')
+  })
+
+  it('직접 선택: 누르기만 해서는 부르지 않고, [조회]를 눌러야 고른 기간으로 부른다', async () => {
+    render(<CustomerStatsCard today={TODAY} />)
+    await settle()
+    click(button('직접 선택'))
+    await settle()
+    expect(statsCalls()).toHaveLength(1)
+    const [from, to] = dateInputs()
+    expect(from.value).toBe('2026-11-01') // 지금 보는 기간에서 시작
+    type(from, '2026-01-01')
+    type(to, '2026-06-30')
+    await settle()
+    expect(statsCalls()).toHaveLength(1) // 입력 중에는 부르지 않음
+    click(button('조회'))
+    await settle()
+    expect(statsCalls().at(-1)).toBe('/api/stats/customers?from=2026-01-01&to=2026-06-30')
+    expect(document.body.textContent).toContain('2026. 1. 1. ~ 2026. 6. 30.')
+  })
+
+  it('직접 선택: 시작일이 종료일보다 늦으면 시작일 칸 오류, 요청하지 않음, 입력하면 오류가 지워진다', async () => {
+    render(<CustomerStatsCard today={TODAY} />)
+    await settle()
+    click(button('직접 선택'))
+    const [from, to] = dateInputs()
+    type(from, '2026-07-01')
+    type(to, '2026-06-30')
+    click(button('조회'))
+    await settle()
+    expect(statsCalls()).toHaveLength(1)
+    expect(from.getAttribute('aria-invalid')).toBe('true')
+    const describedBy = from.getAttribute('aria-describedby')
+    expect(document.getElementById(describedBy).textContent).toContain('시작일은 종료일보다 늦을 수 없습니다.')
+    expect(from.value).toBe('2026-07-01') // 입력값 유지
+    type(from, '2026-06-01')
+    expect(from.getAttribute('aria-invalid')).toBeNull()
+  })
+
+  it('실패하면 안내 + [다시 시도], 자동으로 다시 부르지 않는다', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(fail(500, 'INTERNAL_ERROR')))
+    render(<CustomerStatsCard today={TODAY} />)
+    await settle()
+    expect(document.body.textContent).toContain('고객 집계를 불러오지 못했습니다.')
+    expect(statsCalls()).toHaveLength(1)
+    await settle()
+    expect(statsCalls()).toHaveLength(1)
+    fetchMock.mockImplementation(() => Promise.resolve(ok({ newCustomers: 1, returningCustomers: 2 })))
+    click(button('다시 시도'))
+    await settle()
+    expect(statsCalls()).toHaveLength(2)
+    expect(numbers()).toEqual(['신규 고객1명', '재방문 고객2명'])
+  })
+
+  it('기간을 빠르게 바꾸면 늦게 온 이전 기간 응답은 버린다', async () => {
+    let resolveFirst
+    fetchMock
+      .mockImplementationOnce(() => new Promise((r) => { resolveFirst = r }))
+      .mockImplementation(() => Promise.resolve(ok({ newCustomers: 7, returningCustomers: 8 })))
+    render(<CustomerStatsCard today={TODAY} />)
+    click(button('지난달'))
+    await settle()
+    resolveFirst(ok({ newCustomers: 99, returningCustomers: 99 }))
+    await settle()
+    expect(numbers()).toEqual(['신규 고객7명', '재방문 고객8명'])
+  })
+})
+
+describe('validateCustomRange', () => {
+  it('빈 칸·잘못된 날짜·역순', () => {
+    expect(validateCustomRange('', '2026-11-30')).toEqual({ from: '필수 입력입니다.' })
+    expect(validateCustomRange('2026-11-01', '2026-02-30')).toEqual({ to: '필수 입력입니다.' })
+    expect(validateCustomRange('2026-12-01', '2026-11-30')).toEqual({ from: '시작일은 종료일보다 늦을 수 없습니다.' })
+    expect(validateCustomRange('2026-11-30', '2026-11-30')).toEqual({})
+  })
+})

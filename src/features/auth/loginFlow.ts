@@ -16,6 +16,12 @@ export const EMPTY_PASSWORD_MESSAGE = '비밀번호를 입력해 주세요.'
 export const EXPIRED_MESSAGE = '로그인이 만료되었습니다. 다시 로그인해 주세요.'
 export const LOGGED_OUT_MESSAGE = '로그아웃했습니다.'
 
+/** 다른 탭에서 로그아웃해 이동해 왔을 때 (09 S-01, D-90) */
+export const OTHER_TAB_LOGOUT_MESSAGE = '다른 탭에서 로그아웃했습니다.'
+
+/** (P1) 403 ACCOUNT_INACTIVE로 이동해 왔을 때 (09 S-01 「단계 가드」 💡, 08 0.2 표) */
+export const INACTIVE_MESSAGE = '사용할 수 없는 계정입니다. 사장에게 문의해 주세요.'
+
 /** 로그인 화면이 받는 router state: 로그인 가드·401 처리·로그아웃이 넘긴다 */
 export interface LoginLocationState {
   from?: unknown
@@ -23,7 +29,7 @@ export interface LoginLocationState {
 }
 
 export interface LoginNotice {
-  kind: 'expired' | 'logout'
+  kind: 'expired' | 'logout' | 'inactive'
   message: string
 }
 
@@ -42,11 +48,18 @@ export function isExpired(state: LoginLocationState | null | undefined): boolean
   return state?.reason === 'expired'
 }
 
-/** 로그인 화면 위 안내: 401 만료 또는 로그아웃 (디자인 S-01 상태 06·07) */
+/** 로그인 화면 위 안내: 401 만료, 로그아웃 (디자인 S-01 상태 06·07), 다른 탭 로그아웃 (D-90, 로그아웃과 같은 모양), (P1) 비활성 계정 (09 S-01) */
 export function loginNotice(state: LoginLocationState | null | undefined): LoginNotice | null {
   if (state?.reason === 'expired') return { kind: 'expired', message: EXPIRED_MESSAGE }
   if (state?.reason === 'logout') return { kind: 'logout', message: LOGGED_OUT_MESSAGE }
+  if (state?.reason === 'other-tab-logout') return { kind: 'logout', message: OTHER_TAB_LOGOUT_MESSAGE }
+  if (state?.reason === 'inactive') return { kind: 'inactive', message: INACTIVE_MESSAGE }
   return null
+}
+
+/** 403 PASSWORD_CHANGE_REQUIRED·TERMS_AGREEMENT_REQUIRED로 S-01에 보내져 왔는지 (09 S-01 「단계 가드」) */
+export function isOnboardingRedirect(state: LoginLocationState | null | undefined): boolean {
+  return state?.reason === 'onboarding'
 }
 
 /** 빈 칸 검사. 로그인 칸에는 신규 아이디·비밀번호 규칙을 적용하지 않는다 (08 01, 시연 1234) */
@@ -60,9 +73,11 @@ export function emptyFieldErrors(loginId: string, password: string): { loginId?:
 /**
  * 실패 문구. 아이디·비밀번호 문제(LOGIN_FAILED, 입력 검증 INVALID_INPUT)는 문구 하나로,
  * 응답 없음은 연결 확인 문구로, 그 밖의 서버 오류는 client가 정한 문구(05 POL-128)로 보인다.
+ * (P1) ACCOUNT_INACTIVE는 null — client가 로그인 화면으로 다시 보내 위 안내(INACTIVE_MESSAGE)로 한 번만 보인다(08 0.2 표).
  */
-export function loginErrorMessage(error: unknown): string {
+export function loginErrorMessage(error: unknown): string | null {
   const code = (error as { code?: unknown } | null)?.code
+  if (code === 'ACCOUNT_INACTIVE') return null
   if (code === 'LOGIN_FAILED' || code === 'INVALID_INPUT') return LOGIN_FAILED_MESSAGE
   if (code === NETWORK_ERROR) return LOGIN_NETWORK_MESSAGE
   const message = (error as { message?: unknown } | null)?.message

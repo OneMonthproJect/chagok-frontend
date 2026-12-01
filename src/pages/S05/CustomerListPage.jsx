@@ -6,10 +6,14 @@ import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
 import CustomerResultList from '@/features/customer/components/CustomerResultList.jsx'
 import CustomerSearchBox from '@/features/customer/components/CustomerSearchBox.jsx'
 import CustomerVehicleFormModal from '@/features/customer/components/CustomerVehicleFormModal.jsx'
+import { INCLUDE_INACTIVE_LABEL } from '@/features/customer/lifecycleFlow'
 import { SEARCH_DELAY_MS, countText, rangeText } from '@/features/customer/searchFlow'
 import { useCustomerSearch, useDebouncedValue } from '@/features/customer/useCustomerSearch'
 import Pagination from './Pagination.jsx'
 import './CustomerListPage.css'
+
+/** 한 쪽 10개 (#144). 08 05 `size` 계약 안(기본 20·최대 50). 화면이 정하는 값이라 여기 한 곳에 둔다 */
+const PAGE_SIZE = 10
 
 // S-05 고객·차량 목록 (09 S-05, F-CUS-01·02, 08 05·06, 디자인 v3.0 Customer-List-* · Modal-Register-*).
 // - 검색창 하나 → 05. 입력 중 글자는 화면 상태, 멈춘 뒤 0.3초에 URL `?q=&page=`로 옮긴다(replace, FRONTEND_STRUCTURE 2장).
@@ -22,7 +26,9 @@ import './CustomerListPage.css'
 //   "기존 고객 수정"(09 M-01 ③, #32)도 같은 방식으로 `state.openEdit`을 보내 S-06 고객 수정 입력을 연 채 시작한다.
 // - 연락처는 05가 준 값 그대로 보인다(P0-나머지부터 서버가 마스킹, 08 0.5). 화면이 다시 가리거나 풀지 않는다.
 // - 줄 → S-06 (#20). 지금 검색어·쪽(`?q=&page=`)을 state로 넘겨 S-06의 "고객·차량"이 같은 목록으로 돌아오게 한다.
-// - P1(비활성 포함 토글·최근 방문·방문 횟수·점검 예정)은 넣지 않는다.
+// - P1 지표(최근 방문·방문 횟수·점검 예정)는 #119. P1 「비활성 포함」 토글(#134, 09 S-05, 08 05 includeInactive): 기본 제외,
+//   켜면 URL `?includeInactive=true`(검색어·쪽처럼 S-06에서 돌아와도 유지), 바꾸면 1쪽부터. 비활성 고객 줄에는 「비활성」 꼬리표.
+//   S-06에서 고객을 삭제하고 돌아오면 state.lifecycleNotice(완료 안내)를 한 번 보인다.
 
 /** URL page(1부터) → 08 page(0부터). 숫자가 아니거나 1보다 작으면 0 */
 function pageFromUrl(value) {
@@ -36,10 +42,18 @@ export default function CustomerListPage() {
   const navigate = useNavigate()
   const urlQuery = searchParams.get(QUERY.Q) ?? ''
   const page = pageFromUrl(searchParams.get(QUERY.PAGE))
+  const includeInactive = searchParams.get(QUERY.INCLUDE_INACTIVE) === 'true'
 
   const [input, setInput] = useState(urlQuery)
   const [registerQuery, setRegisterQuery] = useState(null) // null이면 M-01 닫힘
-  const [notice, setNotice] = useState(null)
+  const [notice, setNotice] = useState(() => location.state?.lifecycleNotice ?? null)
+  // 삭제 완료 안내는 한 번만: 화면 상태에서 지워 새로 고치거나 뒤로 와도 다시 뜨지 않게 한다(S-07 저장 안내와 같은 방식)
+  useEffect(() => {
+    if (location.state?.lifecycleNotice == null) return
+    const rest = { ...location.state }
+    delete rest.lifecycleNotice
+    navigate({ pathname: location.pathname, search: location.search }, { replace: true, state: Object.keys(rest).length > 0 ? rest : null })
+  }, [location, navigate])
   const settledInput = useDebouncedValue(input.trim(), SEARCH_DELAY_MS)
 
   // URL q가 화면 밖에서 바뀌면(메뉴 「고객·차량」 다시 누름·뒤로 가기 등, 같은 라우트라 다시 마운트되지 않음) 입력 칸을 URL에 맞춘다(#122).
@@ -49,7 +63,15 @@ export default function CustomerListPage() {
     setShownQuery(urlQuery)
     if (urlQuery !== settledInput) setInput(urlQuery)
   }
-  const search = useCustomerSearch(urlQuery, page, undefined, 0)
+  const search = useCustomerSearch(urlQuery, page, PAGE_SIZE, 0, includeInactive)
+
+  function toggleInactive(checked) {
+    const params = new URLSearchParams(searchParams)
+    if (checked) params.set(QUERY.INCLUDE_INACTIVE, 'true')
+    else params.delete(QUERY.INCLUDE_INACTIVE)
+    params.delete(QUERY.PAGE)
+    setSearchParams(params, { replace: true })
+  }
   const range = search.data ? rangeText(search.data) : null
 
   function updateUrl(q, nextPage) {
@@ -107,6 +129,10 @@ export default function CustomerListPage() {
       <section className="s05__card" aria-label="고객·차량 목록">
         <div className="s05__toolbar">
           <CustomerSearchBox value={input} onChange={setInput} hint="일부만 입력해도 찾습니다. 띄어쓰기·하이픈은 무시합니다." />
+          <label className="s05__toggle">
+            <input type="checkbox" checked={includeInactive} onChange={(event) => toggleInactive(event.target.checked)} />
+            {INCLUDE_INACTIVE_LABEL}
+          </label>
         </div>
         <CustomerResultList
           search={search}

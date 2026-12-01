@@ -1,5 +1,24 @@
 import { describe, expect, it } from 'vitest'
-import { todaySeoul } from './date'
+import { dateDotText, todaySeoul } from './date'
+
+// #133 R14: maintenance·reservation·customer가 직접 import해 쓰는 한 함수(R14-b에서 feature별 별칭을 걷어냄).
+describe('dateDotText', () => {
+  it('08 date는 글자만 바꾼다', () => {
+    expect(dateDotText('2026-05-20')).toBe('2026.05.20')
+    expect(dateDotText('2027-01-01')).toBe('2027.01.01')
+  })
+
+  it('null이면 null (방문 없음 등, 화면이 「—」를 정한다)', () => {
+    expect(dateDotText(null)).toBeNull()
+  })
+
+  it('YYYY-MM-DD 모양이 아니면 받은 그대로 — 계산·추측하지 않는다', () => {
+    expect(dateDotText('20260520')).toBe('20260520')
+    expect(dateDotText('2026-5-20')).toBe('2026-5-20')
+    expect(dateDotText('2026-05-20T10:00:00')).toBe('2026-05-20T10:00:00')
+    expect(dateDotText('')).toBe('')
+  })
+})
 
 // 08 0.1 날짜는 Asia/Seoul. 브라우저 시간대가 달라도 같은 날짜여야 한다(#23 시간대 확인).
 describe('todaySeoul', () => {

@@ -24,6 +24,7 @@ export const QUERY = {
   VEHICLE: 'vehicle',
   VEHICLE_ID: 'vehicleId',
   RESERVATION_ID: 'reservationId',
+  INCLUDE_INACTIVE: 'includeInactive', // S-05 「비활성 포함」(P1, 08 05와 같은 이름, 값 'true')
 }
 
 export const customerPath = (customerId) => `/customers/${customerId}`

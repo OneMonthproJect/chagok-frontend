@@ -18,6 +18,10 @@ const CUSTOMER: CustomerDetail = {
   phone: '010-0000-0001',
   consent: true,
   version: 2,
+  lastVisitDate: null,
+  visitCount: 0,
+  hasUpcomingCheck: false,
+  status: 'ACTIVE',
   vehicles: [],
 }
 
@@ -28,6 +32,7 @@ const VEHICLE: VehicleDetail = {
   modelYear: 2020,
   latestMileage: 45000,
   version: 5,
+  active: true,
   customer: { customerId: 4, name: '최지은', phone: '010-0000-0004', consent: true },
 }
 

@@ -89,6 +89,33 @@
   justify-content: safe center;
   align-items: center;
 }
+/* (P1) 단계 화면: 위 오류 안내, 카드 아래 로그아웃(단계 도중 항상 가능, 09 S-01), 남은 단계 없음 안내 */
+.login-page__error {
+  width: 420px;
+  max-width: 100%;
+  margin-bottom: 16px;
+}
+.login-page__notice {
+  display: grid;
+  gap: 16px;
+  justify-items: center;
+  text-align: center;
+}
+.login-page__notice p { margin: 0; }
+.login-page__logout {
+  margin-top: 16px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: var(--ck-text-3, #5f646d);
+  font: inherit;
+  font-size: var(--ck-fs-small, 14px);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.login-page__logout:focus-visible { outline: 3px solid var(--ck-brand-ring, #1f2bff52); border-radius: 6px; }
+
 .login-page__footer {
   margin: 20px 0 0;
   color: var(--ck-text-4, #626770);

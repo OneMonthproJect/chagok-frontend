@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, NETWORK_ERROR, onUnauthorized, parseResponse } from '@/shared/api/client'
 import { getToken, setToken } from '@/shared/lib/tokenStore'
-import { ROLE_LABEL, getMe, login, logout } from './api'
+import { ROLE_LABEL, agreeTerms, changePassword, getMe, login, logout } from './api'
 import {
   EXPIRED_MESSAGE, LOGIN_FAILED_MESSAGE, LOGIN_NETWORK_MESSAGE,
   emptyFieldErrors, isExpired, loginErrorMessage, loginNotice, returnPath,
@@ -109,6 +109,22 @@ describe('getMe (08 03)', () => {
     expect(getToken()).toBeNull()
     expect(listener).toHaveBeenCalledTimes(1)
   })
+
+  it('(P1) 단계 403을 받아도 S-01로 보내지 않는 것은 03(getMe)뿐 — 24·52는 그대로 onboarding으로 알린다 (08 0.6 순서 3·4)', async () => {
+    setToken('step-token')
+    const listener = vi.fn()
+    const unsubscribe = onUnauthorized(listener)
+    fetchMock.mockImplementation(() => Promise.resolve(jsonResponse(403, errorBody('PASSWORD_CHANGE_REQUIRED', '비밀번호를 먼저 변경해 주세요.'))))
+
+    await caught(getMe())
+    expect(listener).not.toHaveBeenCalled()
+    await caught(changePassword({ currentPassword: 'temp!234', newPassword: 'newpass1!' }))
+    await caught(agreeTerms({ termsVersion: '2026-11-23' }))
+    unsubscribe()
+
+    expect(listener.mock.calls).toEqual([['onboarding'], ['onboarding']])
+    expect(getToken()).toBe('step-token')
+  })
 })
 
 describe('loginFlow (09 S-01)', () => {
@@ -118,6 +134,8 @@ describe('loginFlow (09 S-01)', () => {
     expect(loginErrorMessage(new ApiError(0, NETWORK_ERROR, '서버에 연결하지 못했습니다.'))).toBe(LOGIN_NETWORK_MESSAGE)
     expect(loginErrorMessage(new ApiError(500, 'INTERNAL_ERROR', '일시적인 오류가 발생했습니다.'))).toBe('일시적인 오류가 발생했습니다.')
     expect(loginErrorMessage(null)).toContain('일시적인 오류')
+    // (P1) 비활성 계정은 폼 문구 없이 — 로그인 화면 위 안내로 한 번만 (08 0.2 표)
+    expect(loginErrorMessage(new ApiError(403, 'ACCOUNT_INACTIVE', '사용할 수 없는 계정입니다.'))).toBeNull()
   })
 
   it('빈 칸: 칸별 문구, 로그인 칸에는 신규 아이디·비밀번호 규칙을 적용하지 않는다(1234 허용)', () => {
@@ -129,6 +147,9 @@ describe('loginFlow (09 S-01)', () => {
   it('안내: 401 만료 또는 로그아웃', () => {
     expect(loginNotice({ reason: 'expired' })).toEqual({ kind: 'expired', message: EXPIRED_MESSAGE })
     expect(loginNotice({ reason: 'logout' })?.message).toBe('로그아웃했습니다.')
+    expect(loginNotice({ reason: 'other-tab-logout' })).toEqual({ kind: 'logout', message: '다른 탭에서 로그아웃했습니다.' }) // D-90
+    expect(loginNotice({ reason: 'inactive' })).toEqual({ kind: 'inactive', message: '사용할 수 없는 계정입니다. 사장에게 문의해 주세요.' })
+    expect(loginNotice({ reason: 'onboarding' })).toBeNull()
     expect(loginNotice({})).toBeNull()
     expect(loginNotice(null)).toBeNull()
   })

@@ -13,7 +13,12 @@ let fetchMock
 
 beforeEach(() => {
   fetchMock = vi.fn()
-  vi.stubGlobal('fetch', fetchMock)
+  // 03(로그인 계정)은 따로 정비사로 답한다(#134 사장 전용 버튼이 보이지 않음). 이 파일의 호출 기록(fetchMock)은 고객 API만
+  vi.stubGlobal('fetch', (url, init) =>
+    url === '/api/me'
+      ? Promise.resolve(new Response(JSON.stringify({ success: true, data: { staffId: 2, name: '김정비', role: 'MECHANIC', shopId: 1, shopName: '차곡카센터' }, error: null }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      : fetchMock(url, init),
+  )
 })
 
 afterEach(() => {

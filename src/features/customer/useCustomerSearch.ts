@@ -26,8 +26,14 @@ export function useDebouncedValue<T>(value: T, delay: number): T {
   return debounced
 }
 
-/** delay: 검색어가 이미 멈춘 값(예: URL에 반영된 검색어)이면 0 */
-export function useCustomerSearch(query: string, page = 0, size?: number, delay = SEARCH_DELAY_MS): CustomerSearchState {
+/** delay: 검색어가 이미 멈춘 값(예: URL에 반영된 검색어)이면 0. includeInactive(P1, S-05 토글)는 08 05 쿼리 그대로 */
+export function useCustomerSearch(
+  query: string,
+  page = 0,
+  size?: number,
+  delay = SEARCH_DELAY_MS,
+  includeInactive = false,
+): CustomerSearchState {
   const debouncedQuery = useDebouncedValue(query.trim(), delay)
   const [reloadKey, setReloadKey] = useState(0)
   const [result, setResult] = useState<Omit<CustomerSearchState, 'reload'>>({
@@ -40,7 +46,7 @@ export function useCustomerSearch(query: string, page = 0, size?: number, delay 
   useEffect(() => {
     let current = true
     setResult((prev) => ({ ...prev, status: 'loading', error: null }))
-    searchCustomers({ q: debouncedQuery, page, size }).then(
+    searchCustomers({ q: debouncedQuery, page, size, includeInactive }).then(
       (data) => {
         if (current) setResult({ status: 'ready', data, error: null, query: debouncedQuery })
       },
@@ -51,7 +57,7 @@ export function useCustomerSearch(query: string, page = 0, size?: number, delay 
     return () => {
       current = false
     }
-  }, [debouncedQuery, page, size, reloadKey])
+  }, [debouncedQuery, page, size, includeInactive, reloadKey])
 
   return { ...result, reload: () => setReloadKey((key) => key + 1) }
 }

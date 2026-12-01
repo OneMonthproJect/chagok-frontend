@@ -10,9 +10,9 @@ import { appRoutes, publicRoutes } from '@/app/routes'
 // - data router(createBrowserRouter): 이탈 확인(useBlocker)·스크롤 복원을 쓸 수 있게 골랐다 (설계 Q3). 둘 다 09에 없어 지금은 쓰지 않는다.
 // - 화면은 pages/Sxx/route.jsx 를 routes.js가 모은다. 화면 이슈는 이 파일을 고치지 않는다.
 //
-//   Root (UnauthorizedRedirect: 401 → /login, from·reason) — errorElement: 화면을 그리다 예외가 나면 RouteErrorPage (#133 R2)
-//   ├─ 공개 라우트 (S-01)
-//   └─ RequireAuth (토큰 없으면 /login, from)
+//   Root (UnauthorizedRedirect: 401·(P1) 계정 상태 403 → /login, from·reason) — errorElement: 화면을 그리다 예외가 나면 RouteErrorPage (#133 R2)
+//   ├─ 공개 라우트 (S-01 — P1 단계 화면 포함)
+//   └─ RequireAuth (토큰 없으면 /login, from. (P1) 03에 남은 단계가 있으면 /login)
 //      └─ AppLayout (사이드바·위쪽 탭 + Outlet)
 //         ├─ 화면 라우트 (S-02 …)
 //         └─ *  NotFoundPage (로그인한 상태의 없는 주소)
