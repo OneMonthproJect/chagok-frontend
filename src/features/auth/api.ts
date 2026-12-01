@@ -1,9 +1,10 @@
-// features/auth의 API 호출 (08 01·03, P1 24·52). 요청은 shared/api/client를 거친다(fetch 직접 호출 없음).
+// features/auth의 API 호출 (08 01·02·03, P1 24·52). 요청은 shared/api/client를 거친다(fetch 직접 호출 없음).
 // Mock은 개발 서버에서 VITE_USE_MOCK=true일 때만, 동적 import()로 불러 운영 번들에 들어가지 않는다 (CONVENTIONS 7장 「Mock」).
 
 import { MOCK_ENABLED, request } from '@/shared/api/client'
 import { clearToken, setToken } from '@/shared/lib/tokenStore'
 import type {
+  AdminLoginResponse,
   LoginRequest,
   LoginResponse,
   Me,
@@ -27,7 +28,20 @@ export async function login(body: LoginRequest): Promise<LoginResponse> {
     body,
     mock: MOCK_ENABLED ? () => import('./mocks').then((m) => m.mockLogin(body)) : undefined,
   })
-  setToken(data.accessToken)
+  setToken(data.accessToken, 'staff')
+  return data
+}
+
+/**
+ * 08 02 서비스 관리자 로그인 (S-01 「서비스 관리자 로그인」 전환, chagok-frontend#128 31-b). 요청·실패 응답은 01과 같다
+ * (LOGIN_FAILED·INVALID_INPUT). 성공하면 토큰을 관리자 종류로 저장한다 — 화면은 03을 부르지 않고 S-10으로 간다.
+ */
+export async function adminLogin(body: LoginRequest): Promise<AdminLoginResponse> {
+  const data = await request<AdminLoginResponse>('POST', '/api/admin/auth/login', {
+    body,
+    mock: MOCK_ENABLED ? () => import('./mocks').then((m) => m.mockAdminLogin(body)) : undefined,
+  })
+  setToken(data.accessToken, 'admin')
   return data
 }
 

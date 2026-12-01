@@ -6,9 +6,13 @@ import { describe, expect, it } from 'vitest'
 // (#28에서 HomePage가 그렇게 해 개발 서버 홈이 빈 화면이 된 적이 있음).
 describe('app/routes 불러오기', () => {
   it('모든 화면 라우트를 순환 없이 모으고, P0-핵심 메뉴 순서가 홈 · 재점검 대상 · 고객·차량', async () => {
-    const { appRoutes, publicRoutes, menu } = await import('@/app/routes')
+    const { adminRoutes, appRoutes, publicRoutes, menu } = await import('@/app/routes')
     expect(publicRoutes.map((r) => r.path)).toContain('/login')
     expect(appRoutes.map((r) => r.path)).toContain('/')
+    // (P1) S-10은 서비스 관리자 라우트로만(업무 라우트·메뉴에 없음, #128 31-b)
+    expect(adminRoutes.map((r) => r.path)).toEqual(['/admin'])
+    expect(appRoutes.map((r) => r.path)).not.toContain('/admin')
+    expect(menu.map((m) => m.path)).not.toContain('/admin')
     expect(menu.map((m) => m.label).filter((l) => ['홈', '재점검 대상', '고객·차량'].includes(l))).toEqual(['홈', '재점검 대상', '고객·차량'])
   })
 })
