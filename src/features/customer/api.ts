@@ -6,6 +6,7 @@
 import { MOCK_ENABLED, request } from '@/shared/api/client'
 import type {
   CustomerAnonymizeResponse,
+  RetentionDuePage,
   CustomerCreateRequest,
   CustomerCreateResponse,
   CustomerDetail,
@@ -85,11 +86,21 @@ export function updateVehicle(vehicleId: number, body: VehicleUpdateRequest): Pr
 }
 
 /**
+ * 08 8.4 48 보관 기간 경과 고객 목록 (S-09, 사장, F-CUS-11, #134 34-5-b). 쪽 나누기(0.1, size 기본 20·최대 50).
+ * 오류: 400 INVALID_INPUT(쪽 값), 403 FORBIDDEN. 기준일·5년 경과는 서버가 정한다(화면은 계산하지 않음).
+ */
+export function getRetentionDue(page = 0, size = 20): Promise<RetentionDuePage> {
+  return request<RetentionDuePage>('GET', `/api/customers/retention-due?${new URLSearchParams({ page: String(page), size: String(size) })}`, {
+    mock: MOCK_ENABLED ? () => import('./mocks/retention').then((m) => m.mockRetentionDue(page, size)) : undefined,
+  })
+}
+
+/**
  * 08 49 보관 기간 경과 고객 익명화 (S-09, 사장, F-CUS-11). 요청 본문 없음, 되돌릴 수 없다(05 POL-43).
- * 오류: 409 RETENTION_NOT_REACHED·HAS_ACTIVE_RESERVATION, 404 NOT_FOUND, 403 FORBIDDEN.
- * LIMIT: Mock이 없다 — 판정이 48 목록·보관 기간 시드(❓, #134)에 기대므로 48 계약이 확정되면 함께 만든다.
- *        그 전에는 VITE_USE_MOCK이어도 실제 서버로 보낸다(화면 연결은 S-09 골격 #115 뒤).
+ * 오류: 409 INVALID_STATUS_TRANSITION(이미 익명화)·RETENTION_NOT_REACHED·HAS_ACTIVE_RESERVATION·CONCURRENT_MODIFICATION, 404 NOT_FOUND, 403 FORBIDDEN (08 8.4).
  */
 export function anonymizeCustomer(customerId: number): Promise<CustomerAnonymizeResponse> {
-  return request<CustomerAnonymizeResponse>('POST', `/api/customers/${encodeURIComponent(customerId)}/anonymize`)
+  return request<CustomerAnonymizeResponse>('POST', `/api/customers/${encodeURIComponent(customerId)}/anonymize`, {
+    mock: MOCK_ENABLED ? () => import('./mocks/retention').then((m) => m.mockAnonymize(customerId)) : undefined,
+  })
 }

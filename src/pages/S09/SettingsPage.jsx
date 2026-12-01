@@ -1,6 +1,8 @@
 import { useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import StaffAccountsTab from '@/features/staff/components/StaffAccountsTab.jsx'
+import RetentionDueTab from '@/features/customer/components/RetentionDueTab.jsx'
+import { RETENTION_TAB_LABEL } from '@/features/customer/retentionFlow'
 import { PATHS, QUERY } from '@/app/paths'
 import './SettingsPage.css'
 
@@ -16,6 +18,7 @@ const reservationHref = (reservationId) => `${PATHS.HOME}?${new URLSearchParams(
 
 const TABS = [
   { id: 'staff', label: '정비사 계정', render: () => <StaffAccountsTab reservationHref={reservationHref} /> },
+  { id: 'retention', label: RETENTION_TAB_LABEL, render: () => <RetentionDueTab /> }, // #134 34-5-b (F-CUS-11)
 ]
 
 const TAB_QUERY = QUERY.TAB
