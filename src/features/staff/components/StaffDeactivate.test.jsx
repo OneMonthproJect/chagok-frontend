@@ -95,6 +95,11 @@ describe('StaffAccountsTab — 비활성화 (50)', () => {
     const dialog = $('[role="dialog"]')
     expect(dialog.textContent).toContain(DEACTIVATE_HAS_RESERVATION_MESSAGE)
     expect(dialog.querySelector('a').getAttribute('href')).toBe('/?reservation=5')
+    // 설명 → 안내 → 링크 순서 (#165 리뷰)
+    const text = dialog.textContent
+    expect(text.indexOf('다시 활성화하는 기능은 없습니다')).toBeLessThan(text.indexOf(DEACTIVATE_HAS_RESERVATION_MESSAGE))
+    expect(text.indexOf(DEACTIVATE_HAS_RESERVATION_MESSAGE)).toBeLessThan(text.indexOf('담당 예약 열기'))
+    expect(dialogButton('비활성화').disabled).toBe(true) // 같은 요청은 다시 성공할 수 없다
     expect(calls()).toEqual(['GET /api/staff', 'POST /api/staff/2/deactivate']) // 자동으로 다시 보내거나 다시 읽지 않음
   })
 
@@ -108,6 +113,34 @@ describe('StaffAccountsTab — 비활성화 (50)', () => {
 
     expect($('[role="dialog"]').textContent).toContain(DEACTIVATE_ALREADY_MESSAGE)
     expect(calls()).toEqual(['GET /api/staff', 'POST /api/staff/2/deactivate', 'GET /api/staff'])
+    expect(dialogButton('비활성화').disabled).toBe(true)
+  })
+
+  it('404(없는 계정)도 안내 + 25 다시 읽기 + [비활성화] 잠금', async () => {
+    await renderTab(fail(404, 'NOT_FOUND', '찾을 수 없습니다.'), ok([OWNER]))
+    click(rowButton('비활성화'))
+    await settle()
+    click(dialogButton('비활성화'))
+    await settle()
+    await settle()
+    expect(calls()).toEqual(['GET /api/staff', 'POST /api/staff/2/deactivate', 'GET /api/staff'])
+    expect(dialogButton('비활성화').disabled).toBe(true)
+  })
+
+  it('[비활성화]를 두 번 눌러도 요청은 한 번 (POL-120)', async () => {
+    let resolve
+    await renderTab()
+    queue.length = 0
+    fetchMock.mockImplementationOnce(() => new Promise((r) => { resolve = r }))
+    click(rowButton('비활성화'))
+    await settle()
+    const button = dialogButton('비활성화')
+    click(button)
+    click(button)
+    await settle()
+    expect(calls().filter((c) => c.startsWith('POST'))).toHaveLength(1)
+    resolve(ok({ staffId: 2, active: false }))
+    await settle()
   })
 
   it('응답 없음은 공통 연결 문구, 다시 보내지 않고 [비활성화]를 다시 누를 수 있다 (POL-125)', async () => {

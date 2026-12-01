@@ -269,12 +269,15 @@ function ResetPasswordDialog({ target, onClose, onDone }) {
 function DeactivateDialog({ target, reservationHref, onClose, onStale, onDone }) {
   const [pending, setPending] = useState(false)
   const [failure, setFailure] = useState(null) // { error, message, reservationId }
+  // 409(담당 예약·이미 비활성)·404 뒤에는 같은 요청이 다시 성공할 수 없어 [비활성화]를 잠근다(#165 리뷰). 응답 없음 등은 사람이 다시 누를 수 있다
+  const blocked = failure !== null && failure.message !== null
 
+  // Promise를 돌려줘 Button이 끝날 때까지 잠근다(두 번 눌러도 요청 한 번, POL-120 — #165 리뷰)
   const confirm = () => {
-    if (pending) return
+    if (pending || blocked) return Promise.resolve()
     setPending(true)
     setFailure(null)
-    deactivateStaff(target.staffId)
+    return deactivateStaff(target.staffId)
       .then(() => onDone(target))
       .catch((e) => {
         const f = deactivateFailure(e)
@@ -294,18 +297,18 @@ function DeactivateDialog({ target, reservationHref, onClose, onStale, onDone })
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={pending} data-autofocus>돌아가기</Button>
-          <Button variant="danger" onClick={confirm} loading={pending} pendingText="비활성화 중…">비활성화</Button>
+          <Button variant="danger" onClick={confirm} loading={pending} pendingText="비활성화 중…" disabled={blocked}>비활성화</Button>
         </>
       }
     >
       <div className="staff-reset">
+        <p className="staff-reset__text">{DEACTIVATE_CONFIRM_TEXT}</p>
         {failure && (failure.message ? <ErrorNotice title={failure.message} /> : <ErrorNotice error={failure.error} />)}
         {href && (
           <p className="staff-reset__text">
             <Link to={href}>담당 예약 열기</Link>
           </p>
         )}
-        <p className="staff-reset__text">{DEACTIVATE_CONFIRM_TEXT}</p>
       </div>
     </Modal>
   )
