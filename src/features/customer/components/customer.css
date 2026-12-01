@@ -206,6 +206,19 @@
   white-space: nowrap;
 }
 .customer-row__metric { white-space: nowrap; }
+/* 09 0장 보조 표시 「비활성」(P1, F-CUS-10) — 상태 색(StatusBadge)이 아닌 흐린 꼬리표, 글자로 구분 */
+.customer-inactive {
+  display: inline-flex;
+  padding: 3px 10px;
+  border-radius: var(--ck-radius-pill);
+  border: 1px solid var(--ck-border);
+  background: var(--ck-surface-muted);
+  color: var(--ck-text-2);
+  font-size: var(--ck-fs-meta);
+  font-weight: var(--ck-fw-semibold);
+  white-space: nowrap;
+}
+.lifecycle-confirm__target { margin: 0; }
 
 /* 좁은 화면(< 1024): 표를 카드형 줄로 (디자인 RWD-768-Customer-List) */
 @media (max-width: 1023px) {

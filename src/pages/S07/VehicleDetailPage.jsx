@@ -15,7 +15,10 @@ import {
   listSearchFrom,
   parseVehicleId,
 } from '@/features/customer/detailFlow'
+import LifecycleActions from '@/features/customer/components/LifecycleActions.jsx'
 import { EDIT_LABEL } from '@/features/customer/editFlow'
+import { INACTIVE_VEHICLE_NOTE, vehicleAction } from '@/features/customer/lifecycleFlow'
+import { useLifecycleAction } from '@/features/customer/useLifecycleAction'
 import { LOAD_FAILED_MESSAGE, RELOAD_LABEL } from '@/features/customer/searchFlow'
 import { useVehicleDetail } from '@/features/customer/useVehicleDetail'
 import RecordEditModal from '@/features/maintenance/components/RecordEditModal.jsx'
@@ -52,7 +55,11 @@ import './VehicleDetailPage.css'
 //   [수정] 활성은 로그인 계정(08 03)·기록 담당(11 staff)·오늘(서울)로 미리 알려 주고(recordEditFlow.editPermission) 최종 판정은 서버(403).
 //   M-03 담당 후보는 08 36(features/reservation useAssignees)을 이 화면에서 받아 넘긴다(feature끼리 import 금지). 항목은 08 13.
 //   저장하면 닫고 11·10을 다시 불러온다(수정 즉시 다음 정비일·상태 반영, H2). 409면 11만 다시 불러 모달의 기록을 최신으로 바꾸고 입력은 둔다.
-// - 아직 연결하지 않는 것(연결 안 된 버튼 금지, 09 0장): [비활성화]·약식 도면은 P1.
+// - (P1 #134, F-CUS-10, 09 S-07, 08 8.5) [비활성화]/[활성화]: 사장(03 role)만, 확인 대화상자를 거쳐 46·47. 성공하면 09를 다시 부른다.
+//   비활성 차량은 [예약]·[방문 기록](이력 없음 버튼 포함)을 막고 안내한다(서버도 409).
+//   고객 상태는 08 09 응답에 없어 「고객이 비활성이면 미리 막기」를 하지 못한다 — 46·47의 409 INVALID_STATUS_TRANSITION을 받으면
+//   「고객을 먼저 활성화해 주세요」로 안내하고 09를 다시 부른다(#134 ❓, 08이 기준이라 프론트에서 우회하지 않음).
+// - 아직 연결하지 않는 것(연결 안 된 버튼 금지, 09 0장): 약식 도면은 P1.
 
 export default function VehicleDetailPage() {
   const { vehicleId: rawId } = useParams()
@@ -100,10 +107,13 @@ export default function VehicleDetailPage() {
     onShowRevisions: (record) => setRevisionRecord(record),
   }
 
+  const lifecycle = useLifecycleAction({ onSuccess: () => vehicle.reload(), onReload: vehicle.reload })
   const notFound = [vehicle.status, itemStatus.status, history.status].includes('notFound')
   const loaded = vehicle.data && !notFound ? vehicle.data : null
+  const inactive = loaded?.active === false
   const recordVisit = () =>
     navigate(`${PATHS.VISIT_NEW}?${new URLSearchParams({ [QUERY.VEHICLE_ID]: String(loaded.vehicleId) })}`)
+  const notice = lifecycle.notice
 
   return (
     <div className="s07">
@@ -121,20 +131,27 @@ export default function VehicleDetailPage() {
                 {EDIT_LABEL}
               </Button>
             )}
-            <Button variant="secondary" onClick={() => { setSavedNotice(false); setReserving(true) }}>
+            <LifecycleActions
+              actions={me?.role === 'OWNER' ? [vehicleAction(loaded.active)] : []}
+              targetLabel={`${loaded.plateNumber} 차량`}
+              onRun={(action) => { setSavedNotice(false); return lifecycle.run(action, loaded.vehicleId) }}
+            />
+            <Button variant="secondary" disabled={inactive} onClick={() => { setSavedNotice(false); setReserving(true) }}>
               예약
             </Button>
-            <Button onClick={recordVisit}>{RECORD_VISIT_LABEL}</Button>
+            <Button disabled={inactive} onClick={recordVisit}>{RECORD_VISIT_LABEL}</Button>
           </div>
         )}
       </header>
       {savedNotice && <ErrorNotice tone="success" title={VISIT_SAVED_MESSAGE} />}
+      {notice && <ErrorNotice tone={notice.tone} title={notice.title} body={notice.body} error={notice.error} />}
+      {inactive && <ErrorNotice tone="info" title={INACTIVE_VEHICLE_NOTE} />}
       <VehicleDetailBody
         vehicle={vehicle}
         itemStatus={itemStatus}
         history={history}
         listSearch={listSearch}
-        onRecordVisit={loaded ? recordVisit : undefined}
+        onRecordVisit={loaded && !inactive ? recordVisit : undefined}
         recordActions={loaded ? recordActions : undefined}
         editForm={
           loaded &&
@@ -177,7 +194,7 @@ export default function VehicleDetailPage() {
           onClose={() => setRevisionRecord(null)}
         />
       )}
-      {loaded && reserving && (
+      {loaded && reserving && !inactive && (
         <ReserveModal
           vehicle={loaded}
           me={me}

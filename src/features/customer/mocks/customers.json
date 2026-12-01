@@ -11,6 +11,7 @@
           { "vehicleId": 10, "plateNumber": "55차0010" },
           { "vehicleId": 11, "plateNumber": "66카0011" }
         ],
+        "status": "ACTIVE",
         "lastVisitDate": "2026-10-24",
         "visitCount": 3,
         "hasUpcomingCheck": true
@@ -23,6 +24,7 @@
         "vehicles": [
           { "vehicleId": 9, "plateNumber": "44자0009" }
         ],
+        "status": "ACTIVE",
         "lastVisitDate": "2026-04-24",
         "visitCount": 1,
         "hasUpcomingCheck": true
@@ -35,6 +37,7 @@
         "vehicles": [
           { "vehicleId": 8, "plateNumber": "33아0008" }
         ],
+        "status": "ACTIVE",
         "lastVisitDate": "2026-09-24",
         "visitCount": 2,
         "hasUpcomingCheck": true
@@ -47,6 +50,7 @@
         "vehicles": [
           { "vehicleId": 7, "plateNumber": "22사0007" }
         ],
+        "status": "ACTIVE",
         "lastVisitDate": "2025-10-24",
         "visitCount": 1,
         "hasUpcomingCheck": false
@@ -59,6 +63,7 @@
         "vehicles": [
           { "vehicleId": 6, "plateNumber": "11바0006" }
         ],
+        "status": "ACTIVE",
         "lastVisitDate": "2026-10-24",
         "visitCount": 2,
         "hasUpcomingCheck": true
@@ -71,6 +76,7 @@
         "vehicles": [
           { "vehicleId": 5, "plateNumber": "90마0005" }
         ],
+        "status": "ACTIVE",
         "lastVisitDate": null,
         "visitCount": 0,
         "hasUpcomingCheck": false
@@ -83,6 +89,7 @@
         "vehicles": [
           { "vehicleId": 4, "plateNumber": "78라0004" }
         ],
+        "status": "ACTIVE",
         "lastVisitDate": "2026-09-24",
         "visitCount": 1,
         "hasUpcomingCheck": false
@@ -95,6 +102,7 @@
         "vehicles": [
           { "vehicleId": 3, "plateNumber": "56다0003" }
         ],
+        "status": "ACTIVE",
         "lastVisitDate": "2025-12-14",
         "visitCount": 1,
         "hasUpcomingCheck": true
@@ -107,6 +115,7 @@
         "vehicles": [
           { "vehicleId": 2, "plateNumber": "34나0002" }
         ],
+        "status": "ACTIVE",
         "lastVisitDate": "2026-05-14",
         "visitCount": 1,
         "hasUpcomingCheck": true
@@ -119,6 +128,7 @@
         "vehicles": [
           { "vehicleId": 1, "plateNumber": "12가0001" }
         ],
+        "status": "ACTIVE",
         "lastVisitDate": "2026-09-24",
         "visitCount": 2,
         "hasUpcomingCheck": true
