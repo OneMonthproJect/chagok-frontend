@@ -15,7 +15,7 @@
 // api.ts만 동적 import()로 부른다. 화면·pages는 import하지 않는다.
 
 import type { FieldError, MockResponse } from '@/shared/api/client'
-import type { ItemStatusItem, ItemStatusResponse, RecordUpdateRequest, Visit, VisitListParams, VisitSaveRequest } from '../types'
+import type { ItemStatusItem, ItemStatusResponse, ItemUpdateRequest, RecordUpdateRequest, Visit, VisitListParams, VisitSaveRequest } from '../types'
 import itemStatusPreviewFixture from './item-status-preview.json'
 import itemStatusFixture from './item-status.json'
 import itemsOk from './items.json'
@@ -221,6 +221,27 @@ export function mockSaveVisit(vehicleId: number, body: VisitSaveRequest): MockRe
 /** 08 13 — 로그인한 정비소(A)의 항목만 */
 export function mockGetItems(): MockResponse {
   return { status: 200, body: itemsOk }
+}
+
+/**
+ * 08 27 (P1, #115) — 검사만 하고 바뀐 항목 하나를 돌려준다. 위 원칙대로 상태를 쌓지 않아, 13을 다시 부르면 처음 값이다
+ * (화면은 27 응답으로 그 줄을 바꾼다). 값은 07 3.6 「0보다 큼」, 정수.
+ * LIMIT: Mock은 로그인 계정을 모른다 — 정비사 토큰의 403 FORBIDDEN은 백엔드 연결로 확인한다.
+ */
+export function mockUpdateItem(itemId: number, body: ItemUpdateRequest): MockResponse {
+  const item = itemsOk.data.find((i) => i.itemId === itemId)
+  if (!item) return notFound()
+  const fieldErrors: FieldError[] = []
+  for (const field of ['cycleMonths', 'cycleKm'] as const) {
+    const value = body[field]
+    if (value !== undefined && !(Number.isInteger(value) && value > 0)) fieldErrors.push({ field, reason: '0보다 큰 정수로 입력해 주세요.' })
+  }
+  if (body.active !== undefined && typeof body.active !== 'boolean') fieldErrors.push({ field: 'active', reason: 'true 또는 false만 입력할 수 있습니다.' })
+  if (body.cycleMonths === undefined && body.cycleKm === undefined && body.active === undefined) {
+    fieldErrors.push({ field: 'cycleMonths', reason: '바꿀 항목을 하나 이상 보내 주세요.' })
+  }
+  if (fieldErrors.length > 0) return invalid(fieldErrors)
+  return ok({ ...item, ...body })
 }
 
 // ---- 37·38 정비 기록 수정·수정 이력 (P0-나머지 #34, 08 7.1 37·38) ----

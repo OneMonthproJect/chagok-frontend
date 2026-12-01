@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import StaffAccountsTab from '@/features/staff/components/StaffAccountsTab.jsx'
+import ItemCycleSettings from '@/features/maintenance/components/ItemCycleSettings.jsx'
 import { PATHS, QUERY } from '@/app/paths'
 import './SettingsPage.css'
 
@@ -16,6 +17,7 @@ const reservationHref = (reservationId) => `${PATHS.HOME}?${new URLSearchParams(
 
 const TABS = [
   { id: 'staff', label: '정비사 계정', render: () => <StaffAccountsTab reservationHref={reservationHref} /> },
+  { id: 'items', label: '항목 기준표', render: () => <ItemCycleSettings /> },
 ]
 
 const TAB_QUERY = QUERY.TAB
