@@ -227,6 +227,9 @@
 
 /* ---- 화면 오류 (RouteErrorPage, #133 R2) — 404와 같은 모양, 버튼 둘 ---- */
 .route-error__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+/* 화면이 뜰 때 코드가 옮기는 제목 초점(#133 R2-b) — 예약 패널 제목(.rsv-panel__title)과 같은 표시 */
+.route-error__title:focus { outline: none; }
+.route-error__title:focus-visible { outline: 2px solid var(--ck-brand-ring); outline-offset: 2px; }
 button.not-found__link { border: 0; font: inherit; font-weight: 700; cursor: pointer; }
 .not-found__link--subtle {
   background: var(--ck-surface);
