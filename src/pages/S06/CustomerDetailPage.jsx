@@ -15,9 +15,13 @@ import {
   listSearchFrom,
   parseCustomerId,
 } from '@/features/customer/detailFlow'
+import LifecycleActions from '@/features/customer/components/LifecycleActions.jsx'
 import { EDIT_LABEL } from '@/features/customer/editFlow'
+import { LIFECYCLE_TEXT, customerActions } from '@/features/customer/lifecycleFlow'
 import { LOAD_FAILED_MESSAGE, RELOAD_LABEL } from '@/features/customer/searchFlow'
 import { useCustomerDetail } from '@/features/customer/useCustomerDetail'
+import { useLifecycleAction } from '@/features/customer/useLifecycleAction'
+import { useMe } from '@/features/auth/useMe'
 import './CustomerDetailPage.css'
 
 // S-06 고객 상세 (09 S-06·5장, F-CUS-04, 08 07, 디자인 v3.0 Customer-Detail-*).
@@ -32,13 +36,18 @@ import './CustomerDetailPage.css'
 //   409 동시 수정이면 07을 다시 불러 카드에 최신 값을 보이고 입력은 그대로 둔다(최신 version은 다시 부른 07 값을 쓴다, POL-124).
 //   S-05 M-01의 "기존 고객 수정"은 `state.openEdit`로 보내 이 입력을 연 채 시작한다.
 //   다시 불러오기(07)가 실패해도 이전 data를 남겨 입력을 보존하고, 카드 위에 "불러오지 못했습니다." + [다시 불러오기]를 보인다.
-// - 이 화면에 아직 없는 것: 지표·비활성화·삭제(P1). 버튼을 미리 두지 않는다.
+// - (P1 #134, F-CUS-10, 09 S-06, 08 8.5) 비활성화·활성화·삭제: 사장(03 role)만 카드 옆에 버튼, 확인 대화상자를 거쳐 43·44·45.
+//   활성 고객은 「비활성화」·「삭제」, 비활성 고객은 「활성화」, 익명화 고객은 버튼 없음(lifecycleFlow.customerActions).
+//   성공하면 07을 다시 불러 상태를 보이고, 삭제 성공은 S-05(돌아갈 목록)로 가서 완료 안내를 한 번 보인다.
+//   409(HAS_HISTORY·HAS_ACTIVE_RESERVATION·INVALID_STATUS_TRANSITION)·404는 서버 문구를 보이고 07을 다시 불러온다.
+//   비활성 고객은 「차량 추가」를 막는다(서버도 409). 03을 아직 받지 못했거나 실패하면 버튼을 보이지 않는다(정비사에게 보이면 안 됨).
 
 export default function CustomerDetailPage() {
   const { customerId: rawId } = useParams()
   const location = useLocation()
   const customerId = parseCustomerId(rawId)
   const detail = useCustomerDetail(customerId)
+  const { me } = useMe()
   const listSearch = listSearchFrom(location.state)
   const backTo = `${PATHS.CUSTOMERS}${listSearch}`
   const vehicleLink = (vehicle) => ({ to: vehiclePath(vehicle.vehicleId), state: { listSearch } })
@@ -55,6 +64,8 @@ export default function CustomerDetailPage() {
         detail={detail}
         vehicleLink={vehicleLink}
         customerId={customerId}
+        isOwner={me?.role === 'OWNER'}
+        backTo={backTo}
         openAddVehicle={location.state?.openAddVehicle === true}
         openEdit={location.state?.openEdit === true}
       />
@@ -62,11 +73,22 @@ export default function CustomerDetailPage() {
   )
 }
 
-function CustomerDetailBody({ detail, vehicleLink, customerId, openAddVehicle, openEdit }) {
+function CustomerDetailBody({ detail, vehicleLink, customerId, isOwner, backTo, openAddVehicle, openEdit }) {
   const navigate = useNavigate()
   const [adding, setAdding] = useState(openAddVehicle)
   const [editing, setEditing] = useState(openEdit)
   const { status, data, error, reload } = detail
+  const lifecycle = useLifecycleAction({
+    onSuccess: (action) => {
+      if (action === 'deleteCustomer') {
+        navigate(backTo, { replace: true, state: { lifecycleNotice: LIFECYCLE_TEXT.deleteCustomer.done } })
+        return
+      }
+      setAdding(false)
+      reload()
+    },
+    onReload: reload,
+  })
 
   if (status === 'notFound') {
     return (
@@ -97,17 +119,28 @@ function CustomerDetailBody({ detail, vehicleLink, customerId, openAddVehicle, o
     )
   }
 
+  const inactive = data.status === 'INACTIVE'
+  const notice = lifecycle.notice
   return (
     <div className={`s06__body${status === 'loading' ? ' s06__body--refreshing' : ''}`} aria-busy={status === 'loading'}>
+      {notice && <ErrorNotice tone={notice.tone} title={notice.title} body={notice.body} error={notice.error} />}
       <section className="s06__card s06__card--padded">
         {status === 'error' && <ErrorNotice title={LOAD_FAILED_MESSAGE} error={error} onRetry={reload} retryLabel={RELOAD_LABEL} />}
         <div className="s06__info-row">
           <CustomerInfoCard customer={data} />
-          {!editing && (
-            <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
-              {EDIT_LABEL}
-            </Button>
-          )}
+          <div className="s06__info-actions">
+            {!editing && (
+              <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
+                {EDIT_LABEL}
+              </Button>
+            )}
+            <LifecycleActions
+              actions={isOwner ? customerActions(data.status) : []}
+              targetLabel={`${data.name} 고객`}
+              onRun={(action) => lifecycle.run(action, data.customerId)}
+              size="sm"
+            />
+          </div>
         </div>
         {editing && (
           <div className="s06__edit">
@@ -128,9 +161,11 @@ function CustomerDetailBody({ detail, vehicleLink, customerId, openAddVehicle, o
         <CustomerVehicleList
           vehicles={data.vehicles}
           vehicleLink={vehicleLink}
-          onAddVehicle={adding ? undefined : () => setAdding(true)}
+          customerStatus={data.status}
+          onAddVehicle={adding || inactive ? undefined : () => setAdding(true)}
           addForm={
-            adding && (
+            adding &&
+            !inactive && (
               <AddVehicleInline
                 customerId={customerId}
                 onAdded={() => {

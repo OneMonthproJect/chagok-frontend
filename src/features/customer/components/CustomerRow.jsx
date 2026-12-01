@@ -1,6 +1,7 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { dateDotText } from '@/shared/lib/date'
 import LicensePlate from '@/shared/ui/LicensePlate.jsx'
+import { INACTIVE_TAG } from '../lifecycleFlow'
 import { NO_VISIT_SR_TEXT, NO_VISIT_TEXT, UPCOMING_CHECK_LABEL, visitCountText } from '../metricsFlow'
 import './customer.css'
 
@@ -34,6 +35,7 @@ export default function CustomerRow({ customer, link }) {
         ) : (
           <span className="customer-row__name-text">{name}</span>
         )}
+        {customer.status === 'INACTIVE' && <span className="customer-inactive">{INACTIVE_TAG}</span>}
       </th>
       <td className="customer-row__phone">{phone}</td>
       <td>
