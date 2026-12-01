@@ -51,10 +51,11 @@
   border-radius: 4px;
   background: var(--ck-cal-holiday-bg);
   color: var(--ck-cal-holiday-name);
-  font-size: 10px;
+  font-size: var(--ck-fs-caption);
   font-weight: 600;
   line-height: 1.3;
   word-break: keep-all;
+  overflow-wrap: anywhere; /* 12px에서 「대체공휴일(부처님오신날)」처럼 띄어쓰기 없는 긴 이름이 열 밖으로 넘치지 않게 (#133 R4) */
 }
 .wcal__holiday-notice { margin: 0; color: var(--ck-text-3); font-size: var(--ck-fs-caption, 12px); }
 
@@ -65,7 +66,7 @@
   padding: 6px 6px;
   border-left: 1px solid #f0f1f4;
   color: var(--ck-text-4, #626770);
-  font-size: 11px;
+  font-size: var(--ck-fs-caption);
   font-weight: 500;
   text-align: left;
   white-space: nowrap;
@@ -113,5 +114,5 @@
 .wcal-card__time { color: var(--ck-text-3, #5f646d); font-weight: 600; }
 .wcal-card__plate { max-width: 100%; }
 .wcal-card__name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wcal-card__needs-action { color: var(--ck-needs-action-fg); font-size: 11px; font-style: normal; font-weight: 700; }
+.wcal-card__needs-action { color: var(--ck-needs-action-fg); font-size: var(--ck-fs-caption); font-style: normal; font-weight: 700; }
 

@@ -10,6 +10,18 @@ export function todaySeoul(now: Date = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: SEOUL, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now)
 }
 
+/**
+ * 08 date "2026-05-20" → 화면 "2026.05.20" (chagok-frontend#133 R14 — maintenance·reservation·customer의 같은 변환을 한 곳으로).
+ * 글자만 바꾸고 날짜 계산·시간대 변환은 하지 않는다. null이면 null, 'YYYY-MM-DD' 모양이 아니면 받은 그대로 돌려준다.
+ */
+export function dateDotText(date: string): string
+export function dateDotText(date: string | null): string | null
+export function dateDotText(date: string | null): string | null {
+  if (date === null) return null
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date)
+  return m ? `${m[1]}.${m[2]}.${m[3]}` : date
+}
+
 /** 'YYYY-MM-DD' 이고 실제 있는 날짜인지 (2026-02-30 거부) */
 export function isValidDate(value: unknown): value is string {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
