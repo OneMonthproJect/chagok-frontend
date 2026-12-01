@@ -13,9 +13,14 @@ describe('Mock 48 (08 8.4)', () => {
     expect(data).toMatchObject({ page: 0, size: 20, totalElements: 2, totalPages: 1 })
   })
 
-  it('size는 50까지(0.1), 잘못된 쪽 값은 400', () => {
+  it('size는 50까지(0.1), 잘못된 쪽 값은 400 + 서버(PageLimit)와 같은 fieldErrors', () => {
     expect((parse(mockRetentionDue(0, 80)) as { size: number }).size).toBe(50)
-    expect(() => parse(mockRetentionDue(-1, 20))).toThrowError(expect.objectContaining({ code: 'INVALID_INPUT' }))
+    expect(() => parse(mockRetentionDue(-1, 20))).toThrowError(
+      expect.objectContaining({ code: 'INVALID_INPUT', fieldErrors: [{ field: 'page', reason: '0 이상이어야 합니다.' }] }),
+    )
+    expect(() => parse(mockRetentionDue(0, 0))).toThrowError(
+      expect.objectContaining({ fieldErrors: [{ field: 'size', reason: '1 이상이어야 합니다.' }] }),
+    )
   })
 })
 
@@ -27,7 +32,10 @@ describe('Mock 49 (08 8.4 확인 순서)', () => {
   })
 
   it('시드 고객 7은 409 RETENTION_NOT_REACHED, 없는 고객 404', () => {
-    expect(() => parse(mockAnonymize(7))).toThrowError(expect.objectContaining({ code: 'RETENTION_NOT_REACHED', status: 409 }))
+    // 문구는 서버 ErrorCode 그대로(화면 본문에 나가므로 Mock과 실서버 화면이 같게)
+    expect(() => parse(mockAnonymize(7))).toThrowError(
+      expect.objectContaining({ code: 'RETENTION_NOT_REACHED', status: 409, message: '보관 기간 5년이 지나지 않아 익명화할 수 없습니다.' }),
+    )
     expect(() => parse(mockAnonymize(999))).toThrowError(expect.objectContaining({ code: 'NOT_FOUND', status: 404 }))
   })
 })

@@ -26,11 +26,13 @@ function error(status: number, code: string, message: string, fieldErrors: unkno
   return { status, body: { success: false, data: null, error: { code, message, fieldErrors, details: null } } }
 }
 
-/** 08 8.4 48 — baseDate 오름차순, 같으면 customerId 오름차순 */
+/** 08 8.4 48 — baseDate 오름차순, 같으면 customerId 오름차순. 쪽 나누기 오류는 서버(PageLimit)·05 Mock과 같은 fieldErrors */
 export function mockRetentionDue(page = 0, size = 20): MockResponse {
-  if (!Number.isInteger(page) || page < 0 || !Number.isInteger(size) || size <= 0) {
-    return error(400, 'INVALID_INPUT', '입력값을 확인해 주세요.')
-  }
+  const invalid = (field: string, reason: string) => error(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', [{ field, reason }])
+  if (!Number.isInteger(page)) return invalid('page', '형식이 올바르지 않습니다.')
+  if (!Number.isInteger(size)) return invalid('size', '형식이 올바르지 않습니다.')
+  if (page < 0) return invalid('page', '0 이상이어야 합니다.')
+  if (size <= 0) return invalid('size', '1 이상이어야 합니다.')
   const pageSize = Math.min(size, 50)
   const all = DUE.filter((c) => !anonymized.has(c.customerId))
     .sort((a, b) => a.baseDate.localeCompare(b.baseDate) || a.customerId - b.customerId)
@@ -44,7 +46,7 @@ export function mockAnonymize(customerId: number): MockResponse {
   const due = DUE.some((c) => c.customerId === customerId)
   if (!due && !SEED_CUSTOMER_IDS.has(customerId)) return error(404, 'NOT_FOUND', '찾을 수 없습니다.')
   if (anonymized.has(customerId)) return error(409, 'INVALID_STATUS_TRANSITION', '지금 상태에서는 할 수 없는 변경입니다.')
-  if (!due) return error(409, 'RETENTION_NOT_REACHED', '보관 기간이 지나지 않았습니다.')
+  if (!due) return error(409, 'RETENTION_NOT_REACHED', '보관 기간 5년이 지나지 않아 익명화할 수 없습니다.') // 서버 ErrorCode 문구 그대로(화면 본문에 나감)
   anonymized = new Set(anonymized).add(customerId)
   return { status: 200, body: { success: true, data: { customerId, anonymizedAt: ANONYMIZED_AT }, error: null } }
 }

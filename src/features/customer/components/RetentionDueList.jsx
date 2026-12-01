@@ -5,7 +5,7 @@ import './retention.css'
 
 // S-09 「보관 기간 경과 고객」 목록 (09 S-09: 이름 · 마지막 방문일 · 기준일 · [익명화], 빈 상태는 09 5장). F-CUS-11, 사장만.
 // 48 응답 모양과 묶지 않고 09 칸만 받는다: items = [{ customerId, name, lastVisitDate, baseDate }].
-//   48 items[].vehicles는 08에서 확정되지 않았고(chagok-backend#155) 09 칸에도 없어 쓰지 않는다.
+//   48 items[].vehicles(08 8.4 `{ vehicleId, plateNumber }[]`)는 09 칸에 없어 쓰지 않는다.
 // 이름은 서버 값 그대로(48은 마스킹 없음), 연락처는 보이지 않는다(#134 완료 정의). 날짜·5년 경과는 서버 값 그대로 보인다.
 // [익명화]는 onAnonymize(item)만 부른다 — 확인 대화상자(AnonymizeConfirmDialog)를 여는 것은 조립하는 화면(S-09)이 한다.
 // onAnonymize가 없으면 버튼을 그리지 않는다(연결 안 된 버튼 없음).
