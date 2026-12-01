@@ -130,7 +130,7 @@ a.sidebar-brand:focus-visible { outline: 3px solid var(--ck-brand-ring, #1f2bff5
   padding: 6px 10px;
   border-radius: var(--ck-radius-sm, 8px);
   background: var(--ck-ink, #111);
-  color: #fff;
+  color: var(--ck-text-inverse, #fff);
   font-size: var(--ck-fs-meta, 13px);
   font-weight: 600;
   white-space: nowrap;
@@ -227,7 +227,7 @@ a.sidebar-brand:focus-visible { outline: 3px solid var(--ck-brand-ring, #1f2bff5
   align-items: center;
   border-radius: var(--ck-radius-pill, 999px);
   background: var(--ck-brand, #1f2bff);
-  color: #fff;
+  color: var(--ck-text-inverse, #fff);
   font-weight: 700;
   text-decoration: none;
 }

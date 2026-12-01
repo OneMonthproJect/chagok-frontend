@@ -89,7 +89,7 @@
   cursor: pointer;
 }
 .time-slots__slot:hover:not(:disabled) { border-color: var(--ck-brand); }
-.time-slots__slot.is-selected { border-color: var(--ck-brand); background: var(--ck-brand); color: #fff; }
+.time-slots__slot.is-selected { border-color: var(--ck-brand); background: var(--ck-brand); color: var(--ck-text-inverse); }
 .time-slots__slot:disabled { background: var(--ck-surface-muted); color: var(--ck-text-disabled); cursor: not-allowed; }
 .time-slots__slot:focus-visible,
 .purpose-chip:focus-within { outline: 3px solid var(--ck-brand-ring); outline-offset: 2px; }

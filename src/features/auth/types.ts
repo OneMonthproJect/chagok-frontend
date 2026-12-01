@@ -1,4 +1,4 @@
-// 08 01 POST /api/auth/login · 03 GET /api/me · (P1) 24·52 — 필드 이름·타입은 08 표·JSON 예시와 글자까지 같게 둔다.
+// 08 01 POST /api/auth/login · 02 POST /api/admin/auth/login · 03 GET /api/me · (P1) 24·52 — 필드 이름·타입은 08 표·JSON 예시와 글자까지 같게 둔다.
 // P1 계정 상태 필드(passwordChangeRequired·termsAgreementRequired·termsVersion)는 08 03 표대로 필수다. 01 응답의 staff도 같은 모양.
 // chagok-backend#151 머지 전 서버는 아직 보내지 않지만, 화면에서 맞춰 우회하지 않는다(단계 가드는 BE#151 머지 뒤 연결, L3).
 
@@ -50,4 +50,19 @@ export interface LoginResponse {
   tokenType: string
   expiresIn: number
   staff: Me
+}
+
+/** 08 02 응답 data의 admin. role은 항상 "ADMIN" (토큰에 shop_id 없음) */
+export interface AdminAccount {
+  adminId: number
+  name: string
+  role: 'ADMIN'
+}
+
+/** 08 02 응답 data (요청은 01과 같은 LoginRequest) */
+export interface AdminLoginResponse {
+  accessToken: string
+  tokenType: string
+  expiresIn: number
+  admin: AdminAccount
 }

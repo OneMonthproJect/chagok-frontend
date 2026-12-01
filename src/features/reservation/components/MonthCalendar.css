@@ -79,7 +79,7 @@
   align-items: center;
   border-radius: 999px;
   background: var(--ck-brand, #1f2bff);
-  color: #fff;
+  color: var(--ck-text-inverse, #fff);
 }
 .mcal-day__total { color: #25282e; font-size: var(--ck-fs-meta, 13px); font-weight: 700; }
 .mcal-day__counts { display: flex; flex-wrap: wrap; gap: 2px 4px; }

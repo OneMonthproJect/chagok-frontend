@@ -42,7 +42,7 @@
 .wcal__day.is-saturday .wcal__date { color: var(--ck-cal-saturday); }
 .wcal__day.is-holiday .wcal__weekday,
 .wcal__day.is-holiday .wcal__date { color: var(--ck-cal-holiday); }
-.wcal__day.is-today .wcal__date { border-radius: 999px; background: var(--ck-brand, #1f2bff); color: #fff; }
+.wcal__day.is-today .wcal__date { border-radius: 999px; background: var(--ck-brand, #1f2bff); color: var(--ck-text-inverse, #fff); }
 /* 공휴일 이름 (#110 9절): 날짜 아래 작은 상자. 날짜 열 폭(64px)을 넘기지 않고 줄을 바꾼다 */
 .wcal__holiday {
   display: block;
