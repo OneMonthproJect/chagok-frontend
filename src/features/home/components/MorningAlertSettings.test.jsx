@@ -52,11 +52,21 @@ describe('MorningAlertSettings', () => {
     expect(time().value).toBe('06:45')
   })
 
-  it('시각을 바꾸면 오늘 판단 기록을 지워 새 시각으로 다시 판단한다', () => {
+  it('시각을 바꿔도 오늘 판단 기록은 그대로(새 시각은 다음 날부터, 하루 1회)', () => {
     localStorage.setItem(MORNING_ALERT_KEY, JSON.stringify({ enabled: true, time: '06:45', lastCheckedDate: '2026-12-01' }))
     render(<MorningAlertSettings />)
     setTime('11:00')
-    expect(loadSettings().lastCheckedDate).toBeNull()
+    expect(loadSettings()).toMatchObject({ time: '11:00', lastCheckedDate: '2026-12-01' })
+  })
+
+  it('화면을 연 뒤 앱 틀이 저장한 「오늘 판단함」을 토글이 되돌리지 않는다 (하루 1회)', () => {
+    localStorage.setItem(MORNING_ALERT_KEY, JSON.stringify({ enabled: true, time: '08:00', lastCheckedDate: null }))
+    render(<MorningAlertSettings />)
+    // 그사이 useMorningAlert가 알림을 보내고 기록함
+    localStorage.setItem(MORNING_ALERT_KEY, JSON.stringify({ enabled: true, time: '08:00', lastCheckedDate: '2026-12-01' }))
+    act(() => { toggle().click() })
+    act(() => { toggle().click() })
+    expect(loadSettings()).toEqual({ enabled: true, time: '08:00', lastCheckedDate: '2026-12-01' })
   })
 
   it('알림 허용을 아직 묻지 않았으면 [브라우저 알림 허용] → 허용되면 안내가 바뀐다', async () => {

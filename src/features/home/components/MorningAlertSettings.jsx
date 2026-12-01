@@ -28,7 +28,8 @@ export default function MorningAlertSettings() {
   const [timeError, setTimeError] = useState(undefined)
 
   const update = (patch) => {
-    const next = { ...settings, ...patch }
+    // 저장소의 최신 값에 바꾼 칸만 얹는다 — 그사이 앱 틀(useMorningAlert)이 저장한 「오늘 판단함」을 되돌리지 않게(하루 1회)
+    const next = { ...loadSettings(), ...patch }
     setSettings(next)
     setStorageFailed(!saveSettings(next))
   }
@@ -40,8 +41,8 @@ export default function MorningAlertSettings() {
       return
     }
     setTimeError(undefined)
-    // 시각을 바꾸면 오늘 이미 판단했더라도 새 시각으로 다시 판단한다(그날 아직 안 받았을 수 있음)
-    update({ time: value, lastCheckedDate: null })
+    // 오늘 이미 판단했으면 새 시각은 다음 날부터 적용된다(하루 1회, 04 F-NTF-01)
+    update({ time: value })
   }
 
   const askPermission = () => requestNotificationPermission().then(setPermission)

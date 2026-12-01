@@ -29,6 +29,8 @@ export function useMorningAlert(enabled: boolean, onOpen: () => void): void {
         .then((home) => {
           const message = alertMessage(home.todayContactCount)
           if (!alive || message === null) return
+          // LIMIT: 일부 모바일 브라우저(Android Chrome 등)는 Notification 생성자를 막아 오류를 던진다 — 그날은 알림 없이 넘어간다
+          //        (서비스 워커 알림은 이번 범위 밖, F-NTF-01은 「탭이 열려 있는 동안」)
           const notification = new Notification('차곡 아침 알림', { body: message, tag: NOTIFICATION_TAG })
           notification.onclick = () => {
             window.focus()

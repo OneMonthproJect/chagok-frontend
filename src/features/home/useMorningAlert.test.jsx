@@ -109,4 +109,24 @@ describe('useMorningAlert', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(FakeNotification.created).toHaveLength(0)
   })
+
+  it('저장소에 쓸 수 없으면 04를 부르지 않는다(하루 1회를 지킬 수 없음)', async () => {
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('QuotaExceeded') })
+    render(<Probe enabled onOpen={() => {}} />)
+    await settle()
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(FakeNotification.created).toHaveLength(0)
+    setItem.mockRestore()
+  })
+
+  it('탭이 다시 보이면(visibilitychange) 바로 판단한다', async () => {
+    localStorage.setItem(MORNING_ALERT_KEY, JSON.stringify({ enabled: true, time: '09:30', lastCheckedDate: null }))
+    render(<Probe enabled onOpen={() => {}} />)
+    await settle()
+    expect(fetchMock).not.toHaveBeenCalled()
+    vi.setSystemTime(new Date('2026-12-01T00:31:00Z')) // 서울 09:31, 타이머는 돌리지 않음
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    await settle()
+    expect(FakeNotification.created).toHaveLength(1)
+  })
 })
