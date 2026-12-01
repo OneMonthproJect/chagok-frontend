@@ -55,7 +55,7 @@ describe('S-05 비활성 포함 (P1 #134)', () => {
     renderPage()
     await settle()
     expect(toggle().checked).toBe(false)
-    expect(urls()).toEqual(['/api/customers?page=0'])
+    expect(urls()).toEqual(['/api/customers?page=0&size=10'])
   })
 
   it('켜면 includeInactive=true로 1쪽부터 다시 부르고 URL에 남긴다, 끄면 뺀다', async () => {
@@ -63,12 +63,12 @@ describe('S-05 비활성 포함 (P1 #134)', () => {
     await settle()
     click(toggle())
     await settle()
-    expect(urls().at(-1)).toBe(`/api/customers?q=${encodeURIComponent('김')}&page=0&includeInactive=true`)
+    expect(urls().at(-1)).toBe(`/api/customers?q=${encodeURIComponent('김')}&page=0&size=10&includeInactive=true`)
     expect(new URLSearchParams(location.search).get('includeInactive')).toBe('true')
     expect(new URLSearchParams(location.search).get('page')).toBeNull()
     click(toggle())
     await settle()
-    expect(urls().at(-1)).toBe(`/api/customers?q=${encodeURIComponent('김')}&page=0`)
+    expect(urls().at(-1)).toBe(`/api/customers?q=${encodeURIComponent('김')}&page=0&size=10`)
     expect(location.search).toBe(`?q=${encodeURIComponent('김')}`)
   })
 
@@ -76,7 +76,7 @@ describe('S-05 비활성 포함 (P1 #134)', () => {
     renderPage('/customers?includeInactive=true')
     await settle()
     expect(toggle().checked).toBe(true)
-    expect(urls()).toEqual(['/api/customers?page=0&includeInactive=true'])
+    expect(urls()).toEqual(['/api/customers?page=0&size=10&includeInactive=true'])
     const rows = Array.from(document.querySelectorAll('tbody tr'))
     expect(rows.map((row) => row.querySelector('.customer-inactive')?.textContent ?? null)).toEqual([null, '비활성'])
   })
