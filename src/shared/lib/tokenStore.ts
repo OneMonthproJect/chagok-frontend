@@ -3,6 +3,13 @@
 // 로그아웃은 화면에서 토큰을 지우는 것뿐이다 (05 POL-12, 서버 강제 로그아웃은 P2).
 
 const KEY = 'chagok.accessToken'
+// (P1) 토큰이 어느 로그인(01 사장·정비사 / 02 서비스 관리자)에서 왔는지 (chagok-frontend#128 31-b). 토큰 내용은 풀지 않는다.
+// 화면 이동(관리자 → S-10, 사장·정비사 → 업무 화면)에만 쓴다. 막는 것은 서버다(06 2.1, 08 0.1 공통 오류·X18).
+// LIMIT: 사용자가 저장소 값을 직접 바꾸면 맞지 않는 화면으로 갈 수 있지만, 그 화면의 API가 403 FORBIDDEN이라 데이터는 보이지 않는다
+const KIND_KEY = 'chagok.accountKind'
+
+/** staff: 01 로그인(사장·정비사) · admin: 02 로그인(서비스 관리자) */
+export type AccountKind = 'staff' | 'admin'
 
 function storage(): Storage | null {
   try {
@@ -16,12 +23,23 @@ export function getToken(): string | null {
   return storage()?.getItem(KEY) ?? null
 }
 
-export function setToken(token: string): void {
-  storage()?.setItem(KEY, token)
+/** 계정 종류를 먼저 쓰고 토큰을 나중에 쓴다 — 다른 탭은 토큰 키의 storage 이벤트로 새로 불러오므로(D-90) 그때 종류가 이미 있다 */
+export function setToken(token: string, kind: AccountKind = 'staff'): void {
+  const s = storage()
+  s?.setItem(KIND_KEY, kind)
+  s?.setItem(KEY, token)
 }
 
 export function clearToken(): void {
-  storage()?.removeItem(KEY)
+  const s = storage()
+  s?.removeItem(KEY)
+  s?.removeItem(KIND_KEY)
+}
+
+/** 로그인한 계정의 종류. 토큰이 없으면 null. 종류 값이 없으면(이 값을 저장하기 전에 받은 토큰) 사장·정비사로 본다 */
+export function getAccountKind(): AccountKind | null {
+  if (getToken() === null) return null
+  return storage()?.getItem(KIND_KEY) === 'admin' ? 'admin' : 'staff'
 }
 
 // ---- 다른 탭에서 바뀐 토큰 (D-90, 05 POL-12, 09 S-01) ----

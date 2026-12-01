@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, NETWORK_ERROR, onUnauthorized, parseResponse } from '@/shared/api/client'
-import { getToken, setToken } from '@/shared/lib/tokenStore'
-import { ROLE_LABEL, agreeTerms, changePassword, getMe, login, logout } from './api'
+import { getAccountKind, getToken, setToken } from '@/shared/lib/tokenStore'
+import { ROLE_LABEL, adminLogin, agreeTerms, changePassword, getMe, login, logout } from './api'
 import {
   EXPIRED_MESSAGE, LOGIN_FAILED_MESSAGE, LOGIN_NETWORK_MESSAGE,
-  emptyFieldErrors, isExpired, loginErrorMessage, loginNotice, returnPath,
+  emptyFieldErrors, isAdminReturn, isExpired, loginErrorMessage, loginNotice, returnPath,
 } from './loginFlow'
-import { mockLogin, mockMe } from './mocks'
+import { mockAdminLogin, mockLogin, mockMe } from './mocks'
+import adminLoginOk from './mocks/admin-login.json'
 import loginOk from './mocks/login.json'
 import meOk from './mocks/me.json'
 
@@ -84,6 +85,67 @@ describe('login (08 01)', () => {
     const error = await caught(login({ loginId: 'owner_a', password: '1234' }))
     expect(error.code).toBe(NETWORK_ERROR)
     expect(getToken()).toBeNull()
+  })
+})
+
+describe('adminLogin (08 02, P1 #128 31-b)', () => {
+  it('성공하면 토큰을 서비스 관리자 종류로 저장하고 08 02 응답 그대로 돌려준다', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, adminLoginOk))
+    const res = await adminLogin({ loginId: 'admin', password: '1234' })
+
+    expect(res).toEqual(adminLoginOk.data)
+    expect(res.admin).toEqual({ adminId: 1, name: '운영관리자', role: 'ADMIN' })
+    expect(getToken()).toBe(adminLoginOk.data.accessToken)
+    expect(getAccountKind()).toBe('admin')
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('/api/admin/auth/login')
+    expect(init.method).toBe('POST')
+    expect(JSON.parse(init.body)).toEqual({ loginId: 'admin', password: '1234' })
+  })
+
+  it('01 login은 사장·정비사 종류로 저장한다 — 앞서 관리자로 로그인했어도 바뀐다', async () => {
+    setToken('admin-token', 'admin')
+    fetchMock.mockResolvedValue(jsonResponse(200, loginOk))
+    await login({ loginId: 'owner_a', password: '1234' })
+    expect(getAccountKind()).toBe('staff')
+  })
+
+  it('LOGIN_FAILED(401)는 토큰을 저장하지 않고 로그인 화면 이동 알림도 없다 (01과 같음)', async () => {
+    const listener = vi.fn()
+    const unsubscribe = onUnauthorized(listener)
+    fetchMock.mockResolvedValue(jsonResponse(401, errorBody('LOGIN_FAILED', '아이디 또는 비밀번호를 확인해 주세요.')))
+
+    const error = await caught(adminLogin({ loginId: 'admin', password: 'wrong' }))
+    unsubscribe()
+
+    expect(error.code).toBe('LOGIN_FAILED')
+    expect(loginErrorMessage(error)).toBe(LOGIN_FAILED_MESSAGE)
+    expect(getToken()).toBeNull()
+    expect(getAccountKind()).toBeNull()
+    expect(listener).not.toHaveBeenCalled()
+  })
+
+  it('Mock: 시드 admin + 1234만 성공(08 02 예시), 정비소 계정은 LOGIN_FAILED, 빈 칸은 INVALID_INPUT', () => {
+    const ok = mockAdminLogin({ loginId: 'admin', password: '1234' })
+    expect(ok).toEqual({ status: 200, body: adminLoginOk })
+    expect(mockAdminLogin({ loginId: 'ADMIN', password: '1234' }).status).toBe(200) // 아이디 대소문자 무시(08 0.1 D-72)
+    const owner = mockAdminLogin({ loginId: 'owner_a', password: '1234' })
+    expect(owner.status).toBe(401)
+    expect(owner).toEqual(mockAdminLogin({ loginId: 'admin', password: 'x' }))
+    expect((mockAdminLogin({ loginId: '', password: '' }).body as { error: { code: string } }).error.code).toBe('INVALID_INPUT')
+    // 01 Mock은 관리자 아이디를 받지 않는다(다른 표)
+    expect(mockLogin({ loginId: 'admin', password: '1234' }).status).toBe(401)
+  })
+
+  it('isAdminReturn: 돌아갈 곳이 관리자 화면일 때만 관리자 로그인으로 연다', () => {
+    expect(isAdminReturn({ from: '/admin' }, '/login', '/admin')).toBe(true)
+    expect(isAdminReturn({ from: '/admin?x=1' }, '/login', '/admin')).toBe(true)
+    expect(isAdminReturn({ from: '/admin/shops' }, '/login', '/admin')).toBe(true)
+    expect(isAdminReturn({ from: '/administrator' }, '/login', '/admin')).toBe(false)
+    expect(isAdminReturn({ from: '/customers' }, '/login', '/admin')).toBe(false)
+    expect(isAdminReturn({ reason: 'logout' }, '/login', '/admin')).toBe(false)
+    expect(isAdminReturn(null, '/login', '/admin')).toBe(false)
+    expect(isAdminReturn({ from: '//evil.example/admin' }, '/login', '/admin')).toBe(false)
   })
 })
 

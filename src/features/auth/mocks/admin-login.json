@@ -1,0 +1,10 @@
+{
+  "success": true,
+  "data": {
+    "accessToken": "eyJhbGciOiJIUzI1NiJ9.admin.signature",
+    "tokenType": "Bearer",
+    "expiresIn": 43200,
+    "admin": { "adminId": 1, "name": "운영관리자", "role": "ADMIN" }
+  },
+  "error": null
+}
