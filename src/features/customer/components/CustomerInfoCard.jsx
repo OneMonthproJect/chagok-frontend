@@ -1,5 +1,6 @@
+import { dateDotText } from '@/shared/lib/date'
 import { consentText } from '../detailFlow'
-import { NO_VISIT_SR_TEXT, NO_VISIT_TEXT, UPCOMING_CHECK_LABEL, visitCountText, visitDateText } from '../metricsFlow'
+import { NO_VISIT_SR_TEXT, NO_VISIT_TEXT, UPCOMING_CHECK_LABEL, visitCountText } from '../metricsFlow'
 import './customer.css'
 import './customerDetail.css'
 
@@ -10,7 +11,7 @@ import './customerDetail.css'
 
 export default function CustomerInfoCard({ customer }) {
   const { name, phone, consent, lastVisitDate, visitCount, hasUpcomingCheck } = customer
-  const lastVisit = visitDateText(lastVisitDate)
+  const lastVisit = dateDotText(lastVisitDate)
   return (
     <section className="customer-info" aria-label="고객 정보">
       <span className="customer-info__avatar" aria-hidden="true">
