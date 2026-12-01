@@ -44,7 +44,11 @@ export function classifyTokenChange(event: Pick<StorageEvent, 'key' | 'oldValue'
   return event.newValue === event.oldValue ? null : 'switched'
 }
 
-/** 다른 탭에서 토큰이 지워지거나 바뀌면 부른다. 반환값을 부르면 구독을 끊는다. */
+/**
+ * 다른 탭에서 토큰이 지워지거나 바뀌면 부른다. 반환값을 부르면 구독을 끊는다.
+ * LIMIT: 다른 탭이 계정을 바꾼 순간부터 이 탭이 새로 불러올 때까지 이 탭이 보낸 요청은 새 계정 토큰으로 나간다(client가 요청마다 getToken).
+ *        새로 불러오기 전 아주 짧은 틈이고 서버가 정비소 격리로 막는다 / 막으려면 탭마다 처음 토큰을 기억해 다르면 보내지 않는 방식을 결정 이슈로 정한다
+ */
 export function onTokenChangedElsewhere(listener: (change: TokenChange) => void): () => void {
   if (typeof window === 'undefined') return () => {}
   const handle = (event: StorageEvent) => {
