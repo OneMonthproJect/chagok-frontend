@@ -10,6 +10,7 @@ import './LoginForm.css'
 //   응답 없음은 연결 확인 문구(상태 05), 만료·로그아웃 안내는 notice로 받는다(상태 06·07).
 // - 입력값은 컴포넌트 상태에만 둔다(브라우저 저장소에 두지 않음). 실패해도 입력값을 지우지 않는다 (05 POL-122).
 // - Enter로도 보내고, 요청 중 두 번 보내지 않는다 (05 POL-120).
+// - (P1) 403 ACCOUNT_INACTIVE는 폼 아래 문구를 비운다 — client가 로그인 화면으로 다시 보내 notice(kind 'inactive')로 한 번만 보인다.
 // 사용: <LoginForm mascotSrc={img} notice={{ kind: 'expired', message: '…' }} onSuccess={(res) => ...} />
 //   mascotSrc: 카드 위에 걸치는 마스코트 이미지(장식). 이미지 파일은 화면(pages)이 넘긴다.
 export default function LoginForm({ notice = null, mascotSrc = null, onSuccess }) {

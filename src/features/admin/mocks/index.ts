@@ -1,0 +1,83 @@
+// 개발용 Mock (CONVENTIONS 7장 「Mock」). 08 31~35의 사본이며 계약의 기준은 08(31·33·34는 chagok-docs#288)이다.
+// 값은 07 7.1 시드 정비소(A 차곡카센터·B 바른카센터)와 08 예시의 가상 정비소 3(정지). 실제 사업자등록번호·주소·비밀번호 없음.
+// 응답 함수는 상태를 쌓지 않는다: 개설해도 목록에 더하지 않고, 정지·재개해도 다시 조회하면 시드 상태로 돌아온다.
+// 오류 문구는 서버 ErrorCode와 같다(chagok-backend global/error/ErrorCode). api.ts만 동적 import()로 부른다.
+
+import type { FieldError, MockResponse } from '@/shared/api/client'
+import { NEW_PASSWORD_ERROR } from '@/shared/lib/accountRules'
+import { EMPTY_SHOP_FORM, shopFieldError } from '../shopFlow'
+import type { ShopFormField } from '../shopFlow'
+import type { OwnerPasswordResetRequest, ShopCreateRequest, ShopSummary } from '../types'
+
+/** 08 31 예시 (chagok-docs#288) — shopId 오름차순 */
+const SHOPS: ShopSummary[] = [
+  { shopId: 1, name: '차곡카센터', status: 'ACTIVE', createdAt: '2026-11-01T09:00:00' },
+  { shopId: 2, name: '바른카센터', status: 'ACTIVE', createdAt: '2026-11-01T09:00:00' },
+  { shopId: 3, name: '새길카센터', status: 'SUSPENDED', createdAt: '2026-11-24T10:00:00' },
+]
+
+/** 07 7.1 시드 계정 아이디 — 32 사장 아이디 중복(409 CONFLICT). 비교는 대소문자를 구분하지 않는다(08 0.1 D-72) */
+const TAKEN_LOGIN_IDS = ['owner_a', 'mech_a', 'owner_b']
+const NEXT_SHOP = { shopId: 4, ownerStaffId: 5 }
+
+function ok(data: unknown): MockResponse {
+  return { status: 200, body: { success: true, data, error: null } }
+}
+
+function error(status: number, code: string, message: string, fieldErrors: FieldError[] = []): MockResponse {
+  return { status, body: { success: false, data: null, error: { code, message, fieldErrors, details: null } } }
+}
+
+const invalid = (fieldErrors: FieldError[]) => error(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', fieldErrors)
+const notFound = () => error(404, 'NOT_FOUND', '찾을 수 없습니다.')
+const transition = () => error(409, 'INVALID_STATUS_TRANSITION', '지금 상태에서는 할 수 없는 변경입니다.')
+const findShop = (shopId: number) => SHOPS.find((shop) => shop.shopId === shopId)
+
+/** 08 31 */
+export function mockListShops(): MockResponse {
+  return ok(SHOPS)
+}
+
+/** 08 32 — 형식(400, 칸 오류를 모아서) → 아이디 중복(409, 정비소도 만들지 않음) → 성공 */
+export function mockCreateShop(body: ShopCreateRequest): MockResponse {
+  const values: Record<ShopFormField, string> = {
+    name: body.name ?? '',
+    phone: body.phone ?? '',
+    brn: body.brn ?? '',
+    shopAddress: body.shopAddress ?? '',
+    'owner.loginId': body.owner?.loginId ?? '',
+    'owner.name': body.owner?.name ?? '',
+    'owner.temporaryPassword': body.owner?.temporaryPassword ?? '',
+  }
+  const fieldErrors: FieldError[] = []
+  for (const field of Object.keys(EMPTY_SHOP_FORM) as ShopFormField[]) {
+    const reason = shopFieldError(field, values[field])
+    // 비밀번호 규칙 위반은 빈 값 포함 문구 하나(08 8.1, chagok-docs#288 PM 결정 — 서버 @PasswordRule)
+    if (reason) fieldErrors.push({ field, reason: field === 'owner.temporaryPassword' ? NEW_PASSWORD_ERROR : reason })
+  }
+  if (fieldErrors.length > 0) return invalid(fieldErrors)
+  if (TAKEN_LOGIN_IDS.includes(values['owner.loginId'].toLowerCase())) return error(409, 'CONFLICT', '이미 사용 중인 값입니다.')
+  return ok(NEXT_SHOP)
+}
+
+/** 08 33 — 이미 정지면 409 */
+export function mockSuspendShop(shopId: number): MockResponse {
+  const shop = findShop(shopId)
+  if (!shop) return notFound()
+  return shop.status === 'ACTIVE' ? ok({ shopId, status: 'SUSPENDED' }) : transition()
+}
+
+/** 08 34 — 이미 이용 중이면 409 */
+export function mockResumeShop(shopId: number): MockResponse {
+  const shop = findShop(shopId)
+  if (!shop) return notFound()
+  return shop.status === 'SUSPENDED' ? ok({ shopId, status: 'ACTIVE' }) : transition()
+}
+
+/** 08 35 — 비밀번호 규칙(400) → 없는 정비소(404) → data null. 정비소 상태와 관계없다 */
+export function mockResetOwnerPassword(shopId: number, body: OwnerPasswordResetRequest): MockResponse {
+  // 서버(@PasswordRule)는 빈 문자열도 규칙 위반 한 가지로 답한다 — 문구는 09 S-01과 같은 하나(chagok-docs#288 PM 결정)
+  const password = body.temporaryPassword ?? ''
+  if (shopFieldError('owner.temporaryPassword', password)) return invalid([{ field: 'temporaryPassword', reason: NEW_PASSWORD_ERROR }])
+  return findShop(shopId) ? ok(null) : notFound()
+}

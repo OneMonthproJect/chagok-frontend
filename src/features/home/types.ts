@@ -17,6 +17,17 @@ export interface HomeReservation {
   assignee?: { staffId: number; name: string; colorIndex: number }
 }
 
+// 08 30 GET /api/stats/customers?from=&to= — 신규·재방문 고객 집계 (P1, F-STAT-01, 8.2). 서버 값 그대로 보인다(재방문을 화면에서 세지 않음).
+export interface CustomerStatsQuery {
+  from: string // YYYY-MM-DD, 포함
+  to: string // YYYY-MM-DD, 포함
+}
+
+export interface CustomerStats {
+  newCustomers: number
+  returningCustomers: number
+}
+
 export interface HomeSummary {
   date: string // 오늘
   todayReservationCount: number // 오늘 예약 중 취소 제외 (서버 값 그대로)
