@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { collectRoutes } from '@/app/routeCollect'
+import { collectRoutes, menuForRole } from '@/app/routeCollect'
 import { menuMode } from '@/app/menuMode'
 
 // 앱 골격 (chagok-frontend#17): 라우트 수집·메뉴·메뉴 모양 (화면 없이)
@@ -86,5 +86,22 @@ describe('menuMode (디자인 v3.0 RWD)', () => {
     expect(menuMode(1366, true)).toBe('expanded')
     expect(menuMode(1920, false)).toBe('collapsed')
     expect(menuMode(768, true)).toBe('top')
+  })
+})
+
+describe('menuForRole (#115, 09 S-09 「정비사에게는 메뉴가 보이지 않는다」)', () => {
+  const items = [
+    { path: '/', label: '홈', order: 10, icon: 'home' },
+    { path: '/settings', label: '설정', order: 90, icon: 'settings', roles: ['OWNER'] },
+  ]
+
+  it('roles가 없는 메뉴는 늘, roles가 있는 메뉴는 그 역할일 때만', () => {
+    expect(menuForRole(items, 'OWNER').map((i) => i.path)).toEqual(['/', '/settings'])
+    expect(menuForRole(items, 'MECHANIC').map((i) => i.path)).toEqual(['/'])
+  })
+
+  it('역할을 아직 모르면(03 응답 전·실패) 역할 메뉴를 숨긴다', () => {
+    expect(menuForRole(items, null).map((i) => i.path)).toEqual(['/'])
+    expect(menuForRole(items, undefined).map((i) => i.path)).toEqual(['/'])
   })
 })

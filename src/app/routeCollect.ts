@@ -5,13 +5,15 @@
 //   - public: true  → 로그인 없이, AppLayout 밖 (S-01)
 //   - admin: true   → (P1) 서비스 관리자만, AdminLayout 안 (S-10, #128). 메뉴에 넣지 않는다(관리자 화면은 하나)
 //   - menu: { label, order, icon } → 사이드바·위쪽 탭 항목. 라우트가 있는 화면만 메뉴에 보인다(빈 메뉴 없음)
-//   - icon: app/menuIcons.jsx 의 이름 ('home' | 'targets' | 'customers')
+//   - icon: app/menuIcons.jsx 의 이름 ('home' | 'targets' | 'customers' | 'settings')
+//   - roles: 이 역할에게만 메뉴를 보인다(없으면 모두). 표시만 정하고 막는 것은 서버다(403, 09 S-09 「정비사에게는 메뉴가 보이지 않는다」)
 //   - menuGroup: 메뉴 항목이 없는 화면이 켤 메뉴의 path (09 0장 D-89: S-07·S-08 → 「고객·차량」). 메뉴 쪽 activePaths로 모은다
 
 export interface RouteMenu {
   label: string
   order: number
   icon?: string
+  roles?: string[]
 }
 
 export interface PageRoute {
@@ -76,4 +78,12 @@ export function collectRoutes(modules: Record<string, { default?: PageRoute }>):
     adminRoutes: routes.filter((r) => r.admin),
     menu,
   }
+}
+
+/**
+ * 지금 역할에게 보일 메뉴. roles가 없는 항목은 늘 보이고, roles가 있는 항목은 그 역할일 때만 보인다.
+ * 역할을 아직 모르면(03 응답 전·실패) roles가 있는 항목을 숨긴다 — 사장 전용 메뉴가 정비사에게 잠깐 보이지 않게.
+ */
+export function menuForRole(items: MenuItem[], role: string | null | undefined): MenuItem[] {
+  return items.filter((item) => item.roles === undefined || (role != null && item.roles.includes(role)))
 }
