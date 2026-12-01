@@ -89,7 +89,8 @@ describe('S-07 차량 비활성화 (P1 #134)', () => {
   })
 
   it('09에 active가 없으면(43~47 이전 서버) 사장에게도 버튼이 없고 [예약]·[방문 기록]은 그대로 — 연결 안 된 버튼 금지', async () => {
-    const { active: _omit, ...withoutActive } = VEHICLE
+    const withoutActive = { ...VEHICLE }
+    delete withoutActive.active
     setRoutes(withoutActive)
     renderPage()
     await settle()

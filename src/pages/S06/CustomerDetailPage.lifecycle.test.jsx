@@ -192,7 +192,8 @@ describe('S-06 비활성화·삭제 (P1 #134)', () => {
     fetchMock.mockImplementation((path, init) =>
       path === '/api/me' ? jsonResponse(200, { success: true, data: me, error: null }) : routes[`${init?.method ?? 'GET'} ${path}`](),
     )
-    const { status: _omit, ...withoutStatus } = OH
+    const withoutStatus = { ...OH }
+    delete withoutStatus.status
     routes['GET /api/customers/10'] = ok(withoutStatus)
     renderPage()
     await settle()
