@@ -4,6 +4,7 @@
 // 오류 문구는 서버 ErrorCode와 같다(chagok-backend global/error/ErrorCode). api.ts만 동적 import()로 부른다.
 
 import type { FieldError, MockResponse } from '@/shared/api/client'
+import { NEW_PASSWORD_ERROR } from '@/shared/lib/accountRules'
 import { EMPTY_SHOP_FORM, shopFieldError } from '../shopFlow'
 import type { ShopFormField } from '../shopFlow'
 import type { OwnerPasswordResetRequest, ShopCreateRequest, ShopSummary } from '../types'
@@ -74,7 +75,8 @@ export function mockResumeShop(shopId: number): MockResponse {
 
 /** 08 35 — 비밀번호 규칙(400) → 없는 정비소(404) → data null. 정비소 상태와 관계없다 */
 export function mockResetOwnerPassword(shopId: number, body: OwnerPasswordResetRequest): MockResponse {
-  const reason = shopFieldError('owner.temporaryPassword', body.temporaryPassword ?? '')
-  if (reason) return invalid([{ field: 'temporaryPassword', reason }])
+  // 서버(@PasswordRule)는 빈 문자열도 규칙 위반 한 가지로 답한다 — 필수 문구가 아니라 규칙 문구(문구 통일은 PM 확인 대기, #128)
+  const password = body.temporaryPassword ?? ''
+  if (shopFieldError('owner.temporaryPassword', password)) return invalid([{ field: 'temporaryPassword', reason: NEW_PASSWORD_ERROR }])
   return findShop(shopId) ? ok(null) : notFound()
 }
