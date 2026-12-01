@@ -216,15 +216,17 @@ export default function HomePage() {
         </div>
       </header>
 
-      <SummaryCards
-        state={summary.state}
-        onReload={summary.reload}
-        onOpenToday={openTodayList}
-        todayActive={todayListOpen}
-        onShowTargets={hasTargetsPage() ? () => navigate(PATHS.TARGETS) : undefined}
-      />
-
+      {/* 요약 카드와 우측 패널은 같은 그리드의 첫 행에서 시작한다(#144). 둘 다 sticky top이 같아서
+          요약 카드 높이(줄바꿈·폭·배율)가 바뀌어도 패널을 고정 높이만큼 내려 붙일 필요가 없다 */}
       <div className="home-layout">
+        <SummaryCards
+          state={summary.state}
+          onReload={summary.reload}
+          onOpenToday={openTodayList}
+          todayActive={todayListOpen}
+          onShowTargets={hasTargetsPage() ? () => navigate(PATHS.TARGETS) : undefined}
+        />
+
         <div className="home-main">
           <section className="home-card" aria-labelledby="home-calendar-title">
             <div className="home-card__head">
@@ -310,38 +312,43 @@ export default function HomePage() {
           <CustomerStatsCard today={today} />
         </div>
 
-        {todayListOpen && (
-          <ReservationListPanel
-            title="오늘 예약"
-            state={summary.state.kind === 'ok' ? { kind: 'ok', items: summary.state.data.todayReservations } : summary.state}
-            onClose={closePanel}
-            onRetry={summary.reload}
-            onSelect={openReservation}
-            emptyTitle={emptyDayMessage(today, today)}
-            emptyAction={{ label: '예약 등록', onClick: () => setCreateOpen(true) }}
-            failTitle="오늘 예약을 불러오지 못했습니다."
-          />
-        )}
+        {/* 오늘 예약 목록과 예약 상세는 같은 자리(공통 패널 칸)를 쓴다 — 전환해도 너비·높이·위치가 같다(#144) */}
+        {panelOpen && (
+          <div className="home-panel-slot">
+            {todayListOpen && (
+              <ReservationListPanel
+                title="오늘 예약"
+                state={summary.state.kind === 'ok' ? { kind: 'ok', items: summary.state.data.todayReservations } : summary.state}
+                onClose={closePanel}
+                onRetry={summary.reload}
+                onSelect={openReservation}
+                emptyTitle={emptyDayMessage(today, today)}
+                emptyAction={{ label: '예약 등록', onClick: () => setCreateOpen(true) }}
+                failTitle="오늘 예약을 불러오지 못했습니다."
+              />
+            )}
 
-        {reservationId !== undefined && (
-          <HomeReservationPanel
-            reservationId={reservationId}
-            items={items}
-            login={me}
-            onClose={closePanel}
-            onConflict={reloadLatest}
-            onStatusChanged={reloadLatest}
-            onEdited={showSaved}
-            onCompleted={(done) => {
-              const params = new URLSearchParams({
-                [QUERY.VEHICLE_ID]: String(done.vehicleId),
-                [QUERY.RESERVATION_ID]: String(done.reservationId),
-              })
-              navigate(`${PATHS.VISIT_NEW}?${params}`)
-            }}
-            onOpenVehicle={(vehicleId) => navigate(vehiclePath(vehicleId))}
-            onOpenReservation={openReservation}
-          />
+            {reservationId !== undefined && (
+              <HomeReservationPanel
+                reservationId={reservationId}
+                items={items}
+                login={me}
+                onClose={closePanel}
+                onConflict={reloadLatest}
+                onStatusChanged={reloadLatest}
+                onEdited={showSaved}
+                onCompleted={(done) => {
+                  const params = new URLSearchParams({
+                    [QUERY.VEHICLE_ID]: String(done.vehicleId),
+                    [QUERY.RESERVATION_ID]: String(done.reservationId),
+                  })
+                  navigate(`${PATHS.VISIT_NEW}?${params}`)
+                }}
+                onOpenVehicle={(vehicleId) => navigate(vehiclePath(vehicleId))}
+                onOpenReservation={openReservation}
+              />
+            )}
+          </div>
         )}
       </div>
 
