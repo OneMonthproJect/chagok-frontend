@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { parseResponse } from '@/shared/api/client'
-import { anonymizeErrorNotice } from './retentionFlow'
 import { mockAnonymize, mockRetentionDue, resetRetentionMocks } from './mocks/retention'
 
 // 08 8.4 48·49 Mock과 49 실패 안내 추가분 (chagok-frontend#134 34-5-b, 화면 없이)
@@ -30,12 +29,5 @@ describe('Mock 49 (08 8.4 확인 순서)', () => {
   it('시드 고객 7은 409 RETENTION_NOT_REACHED, 없는 고객 404', () => {
     expect(() => parse(mockAnonymize(7))).toThrowError(expect.objectContaining({ code: 'RETENTION_NOT_REACHED', status: 409 }))
     expect(() => parse(mockAnonymize(999))).toThrowError(expect.objectContaining({ code: 'NOT_FOUND', status: 404 }))
-  })
-})
-
-describe('anonymizeErrorNotice 추가분', () => {
-  it('이미 익명화·동시 수정은 안내 + 48 다시 읽기 (08 8.4 49)', () => {
-    expect(anonymizeErrorNotice('INVALID_STATUS_TRANSITION')).toMatchObject({ tone: 'warn', reloadList: true, title: '이미 익명화된 고객입니다.' })
-    expect(anonymizeErrorNotice('CONCURRENT_MODIFICATION')).toMatchObject({ tone: 'warn', reloadList: true })
   })
 })

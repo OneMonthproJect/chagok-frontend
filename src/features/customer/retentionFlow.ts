@@ -36,34 +36,39 @@ export function retentionDateText(date: string | null | undefined): string {
   return date ? date.replaceAll('-', '.') : NO_VISIT
 }
 
+/** 49 성공 안내 — 익명화 전 이름을 남기지 않는다(05 POL-43, #166 PM 리뷰) */
+export const ANONYMIZE_DONE = '고객 정보를 익명화했습니다.'
+/** 409·404 뒤 목록(48)을 다시 읽었다는 별도 줄 */
+export const RELOADED_NOTE = '목록을 다시 불러왔습니다.'
+/** 409 공통 짧은 제목 — 본문은 서버 문구 그대로(09 S-09, FE#161·#162 규칙) */
+export const ANONYMIZE_BLOCKED_TITLE = '익명화할 수 없습니다.'
+
 export interface AnonymizeErrorNotice {
-  title: string
-  /** undefined면 ErrorNotice가 error.message(서버 문구 또는 client 기본 문구)를 아래 줄에 보인다 */
-  body?: string
+  /** undefined면 ErrorNotice가 error.message(서버 문구 또는 client 기본 문구)를 제목으로 보인다 */
+  title?: string
   tone: 'warn' | 'error'
   /** 목록(48)을 다시 불러와 최신 상태를 보일지. 요청(49)은 자동으로 다시 보내지 않는다(POL-125) */
   reloadList: boolean
+  /** 같은 요청이 다시 성공할 수 없음(409·404) — 확인 대화상자에서 [익명화]를 뺀다 */
+  final: boolean
 }
 
 /**
- * 49 실패를 안내로 바꾼다. 409 두 가지는 서버가 판정한 상태를 그대로 알리고 목록을 다시 불러오게 한다.
- * 응답 없음(NETWORK_ERROR)은 저장 여부를 알 수 없으므로 다시 보내지 않고, 사람이 목록에서 확인하게 한다(POL-125).
+ * 49 실패를 안내로 바꾼다(#166 PM 리뷰). 409는 짧은 제목 + 서버 문구(본문), 404는 서버 문구만 — 둘 다 목록을 다시 읽고 [익명화]를 뺀다.
+ * 응답 없음(NETWORK_ERROR)은 저장 여부를 알 수 없으므로 다시 보내지 않고(POL-125) 대화상자를 닫지 않은 채 안내한다.
  */
 export function anonymizeErrorNotice(code: string): AnonymizeErrorNotice {
   switch (code) {
-    case 'RETENTION_NOT_REACHED': // 08 0.3 「보관 5년이 지나지 않음」
-      return { title: '아직 보관 기간(5년)이 지나지 않은 고객입니다.', body: '목록을 다시 불러옵니다.', tone: 'warn', reloadList: true }
-    case 'HAS_ACTIVE_RESERVATION': // 08 0.3 「유효 예약이 있어 … 익명화 … 불가」
-      return { title: '유효한 예약이 있어 익명화할 수 없습니다.', body: '예약을 정리한 뒤 다시 시도해 주세요.', tone: 'warn', reloadList: true }
-    case 'INVALID_STATUS_TRANSITION': // 08 8.4 49 「이미 익명화」 — 다른 탭·다른 사람이 먼저 처리
-      return { title: '이미 익명화된 고객입니다.', body: '목록을 다시 불러옵니다.', tone: 'warn', reloadList: true }
-    case 'CONCURRENT_MODIFICATION': // 08 8.4 49 「화면은 48 목록을 다시 읽는다」
-      return { title: '다른 곳에서 이 고객 정보가 바뀌었습니다.', body: '목록을 다시 불러옵니다.', tone: 'warn', reloadList: true }
-    case 'NOT_FOUND': // 찾을 수 없는 고객 (POL-128)
-      return { title: '익명화하지 못했습니다.', tone: 'error', reloadList: true }
+    case 'RETENTION_NOT_REACHED': // 08 8.4 49 확인 순서의 409들
+    case 'HAS_ACTIVE_RESERVATION':
+    case 'INVALID_STATUS_TRANSITION':
+    case 'CONCURRENT_MODIFICATION':
+      return { title: ANONYMIZE_BLOCKED_TITLE, tone: 'warn', reloadList: true, final: true }
+    case 'NOT_FOUND': // 찾을 수 없는 고객 (POL-128) — 서버 문구만
+      return { tone: 'error', reloadList: true, final: true }
     case NETWORK_ERROR:
-      return { title: '익명화하지 못했을 수 있습니다.', tone: 'error', reloadList: false }
+      return { title: '익명화하지 못했을 수 있습니다.', tone: 'error', reloadList: false, final: false }
     default:
-      return { title: '익명화하지 못했습니다.', tone: 'error', reloadList: false }
+      return { title: '익명화하지 못했습니다.', tone: 'error', reloadList: false, final: false }
   }
 }

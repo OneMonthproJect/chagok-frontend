@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { NETWORK_ERROR } from '@/shared/api/client'
-import { ANONYMIZE_CONFIRM, NO_VISIT, RETENTION_EMPTY, anonymizeErrorNotice, retentionDateText } from './retentionFlow'
+import { ANONYMIZE_BLOCKED_TITLE, ANONYMIZE_CONFIRM, ANONYMIZE_DONE, NO_VISIT, RETENTION_EMPTY, anonymizeErrorNotice, retentionDateText } from './retentionFlow'
 
 // S-09 보관 기간 탭 문구·판단 (#134 34-5-b). 09 5장 빈 상태, 04 F-CUS-11, 05 POL-43·125, 08 0.3·49.
 
@@ -27,30 +27,27 @@ describe('retentionDateText — 서버 날짜 글자만 바꾼다', () => {
   })
 })
 
-describe('anonymizeErrorNotice — 49 실패 안내 (자동 재전송 없음)', () => {
-  it('409 RETENTION_NOT_REACHED·HAS_ACTIVE_RESERVATION은 서버 판정을 알리고 목록을 다시 불러온다', () => {
-    expect(anonymizeErrorNotice('RETENTION_NOT_REACHED')).toMatchObject({ tone: 'warn', reloadList: true })
-    expect(anonymizeErrorNotice('RETENTION_NOT_REACHED').title).toContain('5년')
-    expect(anonymizeErrorNotice('HAS_ACTIVE_RESERVATION')).toMatchObject({ tone: 'warn', reloadList: true })
-    expect(anonymizeErrorNotice('HAS_ACTIVE_RESERVATION').title).toContain('예약')
-  })
-
-  it('404는 목록을 다시 불러온다 (찾을 수 없는 고객, POL-128)', () => {
-    expect(anonymizeErrorNotice('NOT_FOUND')).toMatchObject({ tone: 'error', reloadList: true })
-    expect(anonymizeErrorNotice('NOT_FOUND').body).toBeUndefined()
-  })
-
-  it('응답 없음은 저장 여부를 단정하지 않고, 목록 재조회도 자동으로 하지 않는다 (POL-125)', () => {
-    const notice = anonymizeErrorNotice(NETWORK_ERROR)
-    expect(notice).toMatchObject({ tone: 'error', reloadList: false })
-    expect(notice.body).toBeUndefined()
-    expect(notice.title).toContain('못했을 수 있습니다')
-  })
-
-  it('그 밖의 코드(403·500 등)는 서버·client 문구를 아래 줄에 보이고 목록은 그대로', () => {
-    for (const code of ['FORBIDDEN', 'INTERNAL_ERROR']) {
-      expect(anonymizeErrorNotice(code)).toMatchObject({ tone: 'error', reloadList: false })
-      expect(anonymizeErrorNotice(code).body).toBeUndefined()
+describe('anonymizeErrorNotice — 49 실패 안내 (자동 재전송 없음, #166 PM 리뷰)', () => {
+  it('409 네 가지는 짧은 제목 + 서버 문구(본문), 목록 다시 읽기, [익명화] 뺌(final)', () => {
+    for (const code of ['RETENTION_NOT_REACHED', 'HAS_ACTIVE_RESERVATION', 'INVALID_STATUS_TRANSITION', 'CONCURRENT_MODIFICATION']) {
+      expect(anonymizeErrorNotice(code)).toEqual({ title: ANONYMIZE_BLOCKED_TITLE, tone: 'warn', reloadList: true, final: true })
     }
+  })
+
+  it('404는 서버 문구만(제목 없음), 목록 다시 읽기, final (POL-128)', () => {
+    expect(anonymizeErrorNotice('NOT_FOUND')).toEqual({ tone: 'error', reloadList: true, final: true })
+  })
+
+  it('응답 없음은 저장 여부를 단정하지 않고 다시 읽거나 보내지 않으며 final이 아니다 (POL-125)', () => {
+    expect(anonymizeErrorNotice(NETWORK_ERROR)).toMatchObject({ tone: 'error', reloadList: false, final: false })
+    expect(anonymizeErrorNotice(NETWORK_ERROR).title).toContain('못했을 수 있습니다')
+  })
+
+  it('그 밖의 코드(403·500 등)는 목록 그대로, final 아님', () => {
+    for (const code of ['FORBIDDEN', 'INTERNAL_ERROR']) expect(anonymizeErrorNotice(code)).toMatchObject({ tone: 'error', reloadList: false, final: false })
+  })
+
+  it('완료 안내에는 이름이 없다 (05 POL-43)', () => {
+    expect(ANONYMIZE_DONE).toBe('고객 정보를 익명화했습니다.')
   })
 })
