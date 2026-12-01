@@ -8,6 +8,10 @@ import UnauthorizedRedirect from '@/app/UnauthorizedRedirect.jsx'
 import { PATHS } from '@/app/paths'
 import { request } from '@/shared/api/client'
 import { clearToken, getToken, setToken } from '@/shared/lib/tokenStore'
+import { restartAppAt } from '@/app/restartApp'
+
+// D-90: 페이지 새로 불러오기는 jsdom에서 바꿀 수 없어 모듈을 대신 바꾼다
+vi.mock('@/app/restartApp', () => ({ restartAppAt: vi.fn() }))
 
 // chagok-frontend#132: 401 → 로그인 이동 배선 (05 POL-126, D-68). App.jsx와 같은 모양
 // (Root = UnauthorizedRedirect + Outlet, 공개 라우트, RequireAuth 자식)을 메모리 라우터로 그리고,
@@ -83,10 +87,21 @@ async function callWith(status, body, method = 'GET', path = '/api/home') {
   return error
 }
 
+/** 다른 탭이 토큰을 바꾼 것처럼: 저장소 값을 바꾸고 이 탭에 storage 이벤트를 보낸다 (D-90) */
+function otherTabSets(newValue) {
+  const oldValue = getToken()
+  if (newValue === null) localStorage.removeItem('chagok.accessToken')
+  else localStorage.setItem('chagok.accessToken', newValue)
+  act(() => {
+    window.dispatchEvent(new StorageEvent('storage', { key: 'chagok.accessToken', oldValue, newValue, storageArea: localStorage }))
+  })
+}
+
 let fetchMock
 
 beforeEach(() => {
   clearToken()
+  vi.mocked(restartAppAt).mockClear()
   queued = []
   fetchMock = vi.fn((url) => Promise.resolve(url === '/api/me' ? jsonResponse(200, ME_DONE) : queued.shift()))
   vi.stubGlobal('fetch', fetchMock)
@@ -227,5 +242,68 @@ describe('UnauthorizedRedirect', () => {
     expect(error?.code).toBe('FORBIDDEN')
     expect(getToken()).toBe('keep')
     expect(router.state.location.pathname).toBe(PATHS.CUSTOMERS)
+  })
+
+  describe('다른 탭 동기화 (D-90, chagok-frontend#136)', () => {
+    it('다른 탭에서 토큰을 지우면 401과 같은 방식으로 S-01(replace), reason other-tab-logout·from = 그 화면', async () => {
+      setToken('token-a')
+      const router = renderAt('/customers?q=kim')
+      await settle()
+      expect(router.state.location.pathname).toBe(PATHS.CUSTOMERS)
+
+      otherTabSets(null)
+
+      expect(router.state.location.pathname).toBe(PATHS.LOGIN)
+      expect(router.state.historyAction).toBe('REPLACE')
+      expect(loginState()).toEqual({ reason: 'other-tab-logout', from: '/customers?q=kim' })
+      expect(restartAppAt).not.toHaveBeenCalled()
+    })
+
+    it('다른 탭에서 다른 토큰으로 바뀌면 페이지를 새로 불러 S-02부터 다시 시작한다(S-01을 거치지 않음)', async () => {
+      setToken('token-a')
+      const router = renderAt('/vehicles/3')
+      await settle()
+
+      otherTabSets('token-b')
+
+      expect(restartAppAt).toHaveBeenCalledTimes(1)
+      expect(restartAppAt).toHaveBeenCalledWith(PATHS.HOME)
+      expect(router.state.location.pathname).not.toBe(PATHS.LOGIN)
+    })
+
+    it('같은 토큰 이벤트는 아무것도 하지 않는다', async () => {
+      setToken('token-a')
+      const router = renderAt('/customers')
+      await settle()
+
+      otherTabSets('token-a')
+
+      expect(router.state.location.pathname).toBe(PATHS.CUSTOMERS)
+      expect(restartAppAt).not.toHaveBeenCalled()
+    })
+
+    it('S-01 단계 화면(토큰 있음)에 있어도 같은 경로로 다시 보내 안내를 보인다 (from 없음, 단계 화면이 토큰 없이 남지 않게)', () => {
+      setToken('step-token')
+      const router = renderAt(PATHS.LOGIN)
+      const before = router.state.location.key
+
+      otherTabSets(null)
+
+      expect(router.state.location.pathname).toBe(PATHS.LOGIN)
+      expect(router.state.location.key).not.toBe(before)
+      expect(router.state.historyAction).toBe('REPLACE')
+      expect(loginState()).toEqual({ reason: 'other-tab-logout' })
+    })
+
+    it('로그인하지 않은 탭은 다른 탭의 로그인에 반응하지 않는다 (#136 범위 밖)', () => {
+      const router = renderAt(PATHS.LOGIN)
+      const before = router.state.location.key
+
+      otherTabSets('token-new')
+
+      expect(router.state.location.key).toBe(before)
+      expect(loginState()).toBeNull()
+      expect(restartAppAt).not.toHaveBeenCalled()
+    })
   })
 })

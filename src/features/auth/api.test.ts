@@ -147,6 +147,7 @@ describe('loginFlow (09 S-01)', () => {
   it('안내: 401 만료 또는 로그아웃', () => {
     expect(loginNotice({ reason: 'expired' })).toEqual({ kind: 'expired', message: EXPIRED_MESSAGE })
     expect(loginNotice({ reason: 'logout' })?.message).toBe('로그아웃했습니다.')
+    expect(loginNotice({ reason: 'other-tab-logout' })).toEqual({ kind: 'logout', message: '다른 탭에서 로그아웃했습니다.' }) // D-90
     expect(loginNotice({ reason: 'inactive' })).toEqual({ kind: 'inactive', message: '사용할 수 없는 계정입니다. 사장에게 문의해 주세요.' })
     expect(loginNotice({ reason: 'onboarding' })).toBeNull()
     expect(loginNotice({})).toBeNull()
