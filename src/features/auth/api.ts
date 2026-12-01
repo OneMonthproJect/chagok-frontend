@@ -51,5 +51,7 @@ export function agreeTerms(body: TermsAgreementRequest): Promise<TermsAgreement>
 export function getMe(): Promise<Me> {
   return request<Me>('GET', '/api/me', {
     mock: MOCK_ENABLED ? () => import('./mocks').then((m) => m.mockMe()) : undefined,
+    // 08 0.6: 03은 단계가 남아도 부를 수 있다. 단계 403이 와도 S-01로 다시 보내지 않는다(반복 이동 방지, client.ts)
+    onboardingAllowed: true,
   })
 }
