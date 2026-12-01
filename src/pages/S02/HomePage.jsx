@@ -53,6 +53,9 @@ import './HomePage.css'
 //   요약 숫자와 같은 응답 — 따로 부르지 않음). 목록·캘린더에서 예약을 누르면 ?reservation=으로 같은 패널이 예약 상세로 바뀐다(list는 지움).
 //   카드를 다시 누르면 목록으로 돌아온다. 닫기는 두 쿼리를 함께 지운다. 날짜·보기·선택은 그대로 둔다.
 //   월 보기 아래 날짜 목록은 고른 날짜의 목록(날짜 이동 포함)이라 그대로 둔다 — 오늘 목록 패널이 그 기능을 다 대신하지 않는다.
+//   단 고른 날짜가 오늘이면 아래 목록을 그리지 않고(15도 부르지 않음) 우측 패널의 오늘 예약 목록만 쓴다 — 같은 목록을 두 곳에 두지 않는다(#144 후속).
+//   월 보기에서 오늘 칸을 누르거나 아래 목록의 날짜 이동으로 오늘에 오면, 상세 패널이 열려 있지 않을 때 우측 패널을 오늘 예약 목록으로 연다.
+//   달 이동(이전·다음 달·오늘로)은 날짜만 바꾼다(패널을 저절로 열지 않음).
 // - 머리 가운데 정비소명(08 03 shopName, #110 4절). 영업 상태·영업시간은 00 범위에서 P2라 보이지 않는다.
 
 /** ?view= 값 (09 S-02 월/주 전환). 기본(주)은 URL에 넣지 않는다 */
@@ -87,7 +90,9 @@ export default function HomePage() {
   const { me, error: meError } = useMe()
   const meFailed = me === null && meError !== null
   const mine = !isMonth && searchParams.get(QUERY.MINE) === MINE_ON && !meFailed // 월 보기에서는 쿼리가 남아 있어도 끈 것
-  const { state, reload: reloadList } = useDayReservations(date, isMonth)
+  // 월 보기 아래 날짜 목록 카드. 오늘이면 우측 패널의 오늘 예약 목록(04)과 겹치므로 두지 않는다(#144 후속)
+  const showDayList = isMonth && date !== today
+  const { state, reload: reloadList } = useDayReservations(date, showDayList)
   const month = useMonthSummary(date, isMonth)
   const weekPeriod = weekRange(date)
   const week = usePeriodReservations(weekPeriod.from, weekPeriod.to, !isMonth && (!mine || me !== null), mine ? me?.staffId : undefined)
@@ -135,6 +140,21 @@ export default function HomePage() {
     if (next === today) params.delete(QUERY.DATE)
     else params.set(QUERY.DATE, next)
     // 패널을 연 채 날짜를 바꾸면 닫기는 뒤로 가기가 아니라 쿼리 지우기(뒤로 가면 이전 날짜로 돌아가므로)
+    setSearchParams(params, { replace: true, state: null })
+  }
+
+  /**
+   * 월 보기에서 날짜 고르기(날짜 칸·아래 목록의 날짜 이동). 오늘이면 아래 목록이 없으므로 우측 패널을 오늘 예약 목록으로 연다.
+   * 예약 상세가 열려 있으면 changeDate처럼 패널은 그대로 둔다. 기록은 changeDate와 같이 바꿔 쓴다(닫기 = 쿼리 지우기)
+   */
+  function selectMonthDate(next) {
+    if (next !== today) {
+      changeDate(next)
+      return
+    }
+    const params = new URLSearchParams(searchParams)
+    params.delete(QUERY.DATE)
+    if (reservationId === undefined) params.set(QUERY.LIST, LIST_TODAY)
     setSearchParams(params, { replace: true, state: null })
   }
 
@@ -256,7 +276,7 @@ export default function HomePage() {
             </div>
             <div className="home-card__body">
               {isMonth ? (
-                <MonthCalendar date={date} today={today} state={month.state} onSelectDate={changeDate} onReload={month.reload} />
+                <MonthCalendar date={date} today={today} state={month.state} onSelectDate={changeDate} onPickDay={selectMonthDate} onReload={month.reload} />
               ) : (
                 <WeekCalendar
                   date={date}
@@ -271,14 +291,14 @@ export default function HomePage() {
             </div>
           </section>
 
-          {isMonth && (
+          {showDayList && (
             <section className="home-card" aria-labelledby="home-list-title">
               <div className="home-card__head">
                 <div>
                   <h2 id="home-list-title" className="home-card__title">{listTitle(date, today)}</h2>
                   <p className="home-card__sub">시각순</p>
                 </div>
-                <DateNavigator date={date} today={today} onChange={changeDate} />
+                <DateNavigator date={date} today={today} onChange={selectMonthDate} />
               </div>
 
               <div className="home-card__body" aria-busy={state.kind === 'loading'}>
