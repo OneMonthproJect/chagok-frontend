@@ -178,6 +178,79 @@ describe('S-06 비활성화·삭제 (P1 #134)', () => {
     expect(location.state).toEqual({ lifecycleNotice: '고객을 삭제했습니다.' })
   })
 
+  it('03이 실패하거나 07에 status가 없으면(43~47 이전 서버) 버튼을 두지 않는다 — 정비사에게 보이면 안 되고, 연결 안 된 버튼 금지', async () => {
+    routes['GET /api/customers/10'] = ok(OH)
+    fetchMock.mockImplementation((path, init) => {
+      if (path === '/api/me') return fail(500, 'INTERNAL_ERROR', '일시적인 오류가 발생했습니다.')()
+      return routes[`${init?.method ?? 'GET'} ${path}`]()
+    })
+    renderPage()
+    await settle()
+    expect(['비활성화', '삭제'].map(button)).toEqual([undefined, undefined])
+    cleanup()
+
+    fetchMock.mockImplementation((path, init) =>
+      path === '/api/me' ? jsonResponse(200, { success: true, data: me, error: null }) : routes[`${init?.method ?? 'GET'} ${path}`](),
+    )
+    const { status: _omit, ...withoutStatus } = OH
+    routes['GET /api/customers/10'] = ok(withoutStatus)
+    renderPage()
+    await settle()
+    expect(['비활성화', '활성화', '삭제'].map(button)).toEqual([undefined, undefined, undefined])
+  })
+
+  it('[확인]을 두 번 눌러도 요청은 한 번 (POL-120)', async () => {
+    routes['GET /api/customers/10'] = ok(OH)
+    let resolve
+    routes['POST /api/customers/10/deactivate'] = () => new Promise((r) => (resolve = r))
+    renderPage()
+    await settle()
+    click(button('비활성화'))
+    await settle()
+    click(dialogButton('비활성화'))
+    click(dialogButton('처리 중…') ?? dialogButton('비활성화'))
+    await settle()
+    expect(calls('POST', '/api/customers/10/deactivate')).toHaveLength(1)
+    resolve(new Response(JSON.stringify({ success: true, data: { customerId: 10, status: 'INACTIVE' }, error: null }), { status: 200 }))
+    await settle()
+  })
+
+  it('[활성화] 성공 → 07 다시 불러오기 / 고객 409 INVALID_STATUS_TRANSITION은 서버 문구 그대로 / 404는 찾을 수 없음 화면', async () => {
+    routes['GET /api/customers/10'] = ok({ ...OH, status: 'INACTIVE' })
+    routes['POST /api/customers/10/activate'] = ok({ customerId: 10, status: 'ACTIVE' })
+    renderPage()
+    await settle()
+    click(button('활성화'))
+    await settle()
+    click(dialogButton('활성화'))
+    await settle()
+    await settle()
+    expect(document.body.textContent).toContain('고객을 활성화했습니다.')
+    expect(calls('GET', '/api/customers/10')).toHaveLength(2)
+
+    routes['POST /api/customers/10/activate'] = fail(409, 'INVALID_STATUS_TRANSITION', '지금 상태에서는 할 수 없는 변경입니다.')
+    click(button('활성화'))
+    await settle()
+    click(dialogButton('활성화'))
+    await settle()
+    await settle()
+    const alert = document.querySelector('.error-notice--warn')
+    expect(alert.textContent).toContain('고객 상태를 바꿀 수 없습니다.')
+    expect(alert.textContent).toContain('지금 상태에서는 할 수 없는 변경입니다.')
+    expect(calls('GET', '/api/customers/10')).toHaveLength(3)
+
+    routes['POST /api/customers/10/activate'] = fail(404, 'NOT_FOUND', '찾을 수 없습니다.')
+    routes['GET /api/customers/10'] = fail(404, 'NOT_FOUND', '찾을 수 없습니다.')
+    click(button('활성화'))
+    await settle()
+    click(dialogButton('활성화'))
+    await settle()
+    await settle()
+    expect(calls('GET', '/api/customers/10')).toHaveLength(4)
+    expect(document.body.textContent).toContain('찾을 수 없습니다')
+    expect(button('활성화')).toBeUndefined()
+  })
+
   it('43 409 HAS_ACTIVE_RESERVATION: 안내 + 07 다시 불러오기, 응답 없음은 다시 부르지 않는다 (POL-125)', async () => {
     routes['GET /api/customers/10'] = ok(OH)
     routes['POST /api/customers/10/deactivate'] = fail(409, 'HAS_ACTIVE_RESERVATION', '유효한 예약이 있어 처리할 수 없습니다. 예약을 먼저 정리해 주세요.')

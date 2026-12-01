@@ -107,7 +107,7 @@ export function lifecycleErrorNotice(code: string, action: LifecycleAction): Lif
       // 46·47은 고객이 ACTIVE가 아닐 때도 이 코드다. 09 응답에 고객 상태가 없어 미리 막지 못하므로 여기서 안내한다(09 S-07)
       return isVehicle(action)
         ? { title: '차량 상태를 바꿀 수 없습니다.', body: '고객이 비활성이면 고객을 먼저 활성화해 주세요. 최신 상태를 다시 불러옵니다.', tone: 'warn', reload: true }
-        : { title: '고객 상태가 이미 바뀌었습니다.', body: '최신 상태를 다시 불러옵니다.', tone: 'warn', reload: true }
+        : { title: '고객 상태를 바꿀 수 없습니다.', tone: 'warn', reload: true } // body 없음 → 서버 문구가 아래 줄에
     case 'NOT_FOUND':
       return { title: '찾을 수 없습니다.', tone: 'error', reload: true }
     case NETWORK_ERROR:

@@ -132,7 +132,8 @@ export default function VehicleDetailPage() {
               </Button>
             )}
             <LifecycleActions
-              actions={me?.role === 'OWNER' ? [vehicleAction(loaded.active)] : []}
+              // 09 응답에 active가 없으면(43~47 이전 서버) 버튼을 두지 않는다 — 연결 안 된 버튼 금지(09 0장), S-06의 status 없음과 같은 판단
+              actions={me?.role === 'OWNER' && typeof loaded.active === 'boolean' ? [vehicleAction(loaded.active)] : []}
               targetLabel={`${loaded.plateNumber} 차량`}
               onRun={(action) => { setSavedNotice(false); return lifecycle.run(action, loaded.vehicleId) }}
             />

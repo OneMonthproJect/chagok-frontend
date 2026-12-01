@@ -44,7 +44,8 @@ describe('lifecycleFlow', () => {
 
   it('차량 409 INVALID_STATUS_TRANSITION은 「고객을 먼저 활성화해 주세요」 안내 (09 S-07, 09 응답에 고객 상태가 없음)', () => {
     expect(lifecycleErrorNotice('INVALID_STATUS_TRANSITION', 'activateVehicle').body).toContain('고객을 먼저 활성화해 주세요')
-    expect(lifecycleErrorNotice('INVALID_STATUS_TRANSITION', 'activateCustomer').body).not.toContain('고객을 먼저')
+    // 고객 쪽은 body를 비워 서버 문구(「지금 상태에서는 할 수 없는 변경입니다.」)가 그대로 보인다(09 S-06)
+    expect(lifecycleErrorNotice('INVALID_STATUS_TRANSITION', 'activateCustomer').body).toBeUndefined()
   })
 
   it('응답 없음은 처리 여부를 모르므로 다시 부르거나 보내지 않는다 (POL-125)', () => {

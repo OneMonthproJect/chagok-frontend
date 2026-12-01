@@ -88,6 +88,17 @@ describe('S-07 차량 비활성화 (P1 #134)', () => {
     expect(headerButton('활성화')).toBeUndefined()
   })
 
+  it('09에 active가 없으면(43~47 이전 서버) 사장에게도 버튼이 없고 [예약]·[방문 기록]은 그대로 — 연결 안 된 버튼 금지', async () => {
+    const { active: _omit, ...withoutActive } = VEHICLE
+    setRoutes(withoutActive)
+    renderPage()
+    await settle()
+    expect(headerButton('비활성화')).toBeUndefined()
+    expect(headerButton('활성화')).toBeUndefined()
+    expect(headerButton('예약').disabled).toBe(false)
+    expect(document.querySelector('.vehicle-header .customer-inactive')).toBeNull()
+  })
+
   it('비활성 차량: [활성화], 「비활성」 꼬리표, [예약]·[방문 기록]·이력 없음의 [방문 기록]을 막고 안내 (09 S-07)', async () => {
     setRoutes({ ...VEHICLE, active: false })
     renderPage()
