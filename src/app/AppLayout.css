@@ -177,8 +177,11 @@ a.sidebar-brand:focus-visible { outline: 3px solid var(--ck-brand-ring, #1f2bff5
 }
 .app-logout:hover { background: var(--ck-surface-muted, #f5f6f8); color: var(--ck-text-1, #111318); }
 
-.top-tabs { padding: 0 12px; display: flex; gap: 4px; }
+/* 메뉴가 늘어도(사장의 「설정」, #115) 글자를 끊지 않고 가로로 넘긴다 */
+.top-tabs { padding: 0 12px; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
 .top-tabs a {
+  flex: none;
+  white-space: nowrap;
   min-height: 48px;
   padding: 0 14px;
   display: inline-flex;

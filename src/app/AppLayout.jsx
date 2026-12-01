@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { Outlet } from 'react-router-dom'
 import AppMenu from '@/app/AppMenu.jsx'
 import { menu } from '@/app/routes'
+import { menuForRole } from '@/app/routeCollect'
+import { useMe } from '@/features/auth/useMe'
 import { menuMode } from '@/app/menuMode'
 import './AppLayout.css'
 
@@ -12,10 +14,13 @@ export default function AppLayout() {
   const width = useViewportWidth()
   const [userExpanded, setUserExpanded] = useState(null)
   const mode = menuMode(width, userExpanded)
+  // 역할별 메뉴(S-09는 사장만, #115). 03은 공통 머리(AppHeader)도 부른다 — 한 번 더 부르는 비용은 화면 묶음 진입 때 한 번
+  const { me } = useMe()
+  const items = menuForRole(menu, me?.role)
 
   return (
     <div className="app-shell">
-      <AppMenu items={menu} mode={mode} onToggle={() => setUserExpanded(mode !== 'expanded')} />
+      <AppMenu items={items} mode={mode} onToggle={() => setUserExpanded(mode !== 'expanded')} />
       <main className={`app-main app-main--${mode}`}>
         <Outlet />
       </main>
