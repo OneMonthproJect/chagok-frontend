@@ -1,0 +1,84 @@
+import { useRef } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import StaffAccountsTab from '@/features/staff/components/StaffAccountsTab.jsx'
+import { QUERY } from '@/app/paths'
+import './SettingsPage.css'
+
+// S-09 설정 (P1, 사장, 09 S-09, chagok-frontend#115).
+// 탭은 아래 TABS 배열 한 곳에서 정한다: { id, label, render }. 각 탭은 feature 컴포넌트를 여기서만 조립한다
+// (feature끼리 import 금지, CONVENTIONS 7장). 다른 이슈가 탭을 더할 때는 이 배열에 한 줄을 더한다
+// (항목 기준표·아침 알림 #115 후속 PR, 보관 기간 경과 고객 #134).
+// - 고른 탭은 주소 ?tab= 에 둔다(새로 고쳐도 그 탭). 모르는 값이면 첫 탭.
+// - 메뉴는 사장에게만 보인다(route.jsx roles). 정비사가 주소로 들어와도 막는 것은 서버다 — 각 탭의 API가 403 FORBIDDEN을 주면 탭이 안내를 보인다.
+// - 탭 키보드: ←/→로 옮기고 Home/End로 처음·끝 (WAI-ARIA tabs, 자동 선택).
+const TABS = [
+  { id: 'staff', label: '정비사 계정', render: () => <StaffAccountsTab /> },
+]
+
+const TAB_QUERY = QUERY.TAB
+
+export default function SettingsPage({ tabs = TABS }) {
+  const [params, setParams] = useSearchParams()
+  const tabRefs = useRef({})
+  const current = tabs.find((t) => t.id === params.get(TAB_QUERY)) ?? tabs[0]
+
+  const select = (id) => {
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        if (id === tabs[0].id) next.delete(TAB_QUERY)
+        else next.set(TAB_QUERY, id)
+        return next
+      },
+      { replace: true },
+    )
+  }
+
+  const onKeyDown = (event) => {
+    const index = tabs.findIndex((t) => t.id === current.id)
+    const target =
+      event.key === 'ArrowRight' ? tabs[(index + 1) % tabs.length]
+        : event.key === 'ArrowLeft' ? tabs[(index - 1 + tabs.length) % tabs.length]
+          : event.key === 'Home' ? tabs[0]
+            : event.key === 'End' ? tabs[tabs.length - 1]
+              : null
+    if (!target) return
+    event.preventDefault()
+    select(target.id)
+    tabRefs.current[target.id]?.focus()
+  }
+
+  return (
+    <div className="settings-page">
+      <header className="settings-page__header">
+        <h1>설정</h1>
+      </header>
+
+      <div className="settings-tabs" role="tablist" aria-label="설정 메뉴" onKeyDown={onKeyDown}>
+        {tabs.map((tab) => {
+          const selected = tab.id === current.id
+          return (
+            <button
+              key={tab.id}
+              ref={(el) => { tabRefs.current[tab.id] = el }}
+              type="button"
+              role="tab"
+              id={`settings-tab-${tab.id}`}
+              aria-selected={selected}
+              aria-controls={`settings-panel-${tab.id}`}
+              tabIndex={selected ? 0 : -1}
+              className={`settings-tabs__tab${selected ? ' is-active' : ''}`}
+              onClick={() => select(tab.id)}
+            >
+              {tab.label}
+            </button>
+          )
+        })}
+      </div>
+
+      <div role="tabpanel" id={`settings-panel-${current.id}`} aria-labelledby={`settings-tab-${current.id}`} className="settings-page__panel">
+        {current.render()}
+      </div>
+    </div>
+  )
+}

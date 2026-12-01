@@ -1,0 +1,148 @@
+/* S-09 정비사 계정 탭 (#115). 색·크기는 theme.css 토큰만 쓴다 */
+.staff-tab {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ck-space-6);
+}
+.staff-tab__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ck-space-3);
+  padding: var(--ck-space-5);
+  border: 1px solid var(--ck-border-soft);
+  border-radius: var(--ck-radius-lg);
+  background: var(--ck-surface);
+}
+.staff-tab__title {
+  margin: 0;
+  font-size: var(--ck-fs-card-title);
+  color: var(--ck-text-1);
+}
+.staff-tab__loading {
+  margin: 0;
+  color: var(--ck-text-2);
+}
+
+.staff-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--ck-fs-body);
+}
+.staff-table th {
+  padding: var(--ck-space-2) var(--ck-space-3);
+  border-bottom: 1px solid var(--ck-border);
+  text-align: left;
+  font-size: var(--ck-fs-small);
+  font-weight: var(--ck-fw-semibold);
+  color: var(--ck-text-2);
+}
+.staff-table td {
+  padding: var(--ck-space-3);
+  border-bottom: 1px solid var(--ck-border-soft);
+  color: var(--ck-text-1);
+  overflow-wrap: anywhere;
+}
+.staff-table__action {
+  text-align: right;
+}
+.staff-link {
+  min-height: 40px;
+  padding: 0 var(--ck-space-2);
+  border: 0;
+  background: none;
+  color: var(--ck-accent);
+  font: inherit;
+  font-size: var(--ck-fs-small);
+  font-weight: var(--ck-fw-semibold);
+  cursor: pointer;
+}
+.staff-link:hover {
+  text-decoration: underline;
+}
+.staff-link:focus-visible {
+  outline: 2px solid var(--ck-brand-ring);
+  outline-offset: 2px;
+  border-radius: var(--ck-radius-sm);
+}
+
+.staff-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ck-space-4);
+}
+.staff-form__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--ck-space-4);
+}
+.staff-form__handover {
+  margin: 0;
+  font-size: var(--ck-fs-meta);
+  color: var(--ck-text-2);
+}
+.staff-form__actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.staff-reset {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ck-space-4);
+}
+.staff-reset__text {
+  margin: 0;
+  font-size: var(--ck-fs-body);
+  color: var(--ck-text-1);
+}
+
+
+/* 좁은 화면: 표 머리를 숨기고 줄마다 「이름 · 역할 / 아이디 / 재발급」으로 쌓는다(글자가 한 자씩 끊기지 않게) */
+@media (max-width: 640px) {
+  .staff-tab__section {
+    padding: var(--ck-space-4);
+  }
+  .staff-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .staff-table tbody tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    column-gap: var(--ck-space-3);
+    padding: var(--ck-space-3) 0;
+    border-bottom: 1px solid var(--ck-border-soft);
+  }
+  .staff-table td {
+    padding: 0;
+    border-bottom: 0;
+  }
+  .staff-table td:nth-child(1) {
+    font-weight: var(--ck-fw-semibold);
+  }
+  .staff-table td:nth-child(2) {
+    grid-row: 2;
+    color: var(--ck-text-2);
+    font-size: var(--ck-fs-small);
+  }
+  .staff-table td:nth-child(3) {
+    grid-column: 2;
+    grid-row: 1;
+    text-align: right;
+    color: var(--ck-text-2);
+    font-size: var(--ck-fs-small);
+  }
+  .staff-table__action {
+    grid-column: 1 / -1;
+    text-align: left;
+  }
+  .staff-table__action:empty {
+    display: none;
+  }
+  .staff-link {
+    padding: 0;
+  }
+}

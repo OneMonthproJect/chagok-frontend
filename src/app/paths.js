@@ -8,10 +8,12 @@ export const PATHS = {
   CUSTOMER_DETAIL: '/customers/:customerId', // S-06
   VEHICLE_DETAIL: '/vehicles/:vehicleId', // S-07
   VISIT_NEW: '/visits/new', // S-08 (?vehicleId ?reservationId)
+  SETTINGS: '/settings', // S-09 (P1, 사장. 09에 주소가 없어 #115에서 정함 ❓)
 }
 
 /** 쿼리 키 (FRONTEND_STRUCTURE 2장). 기본값이면 URL에서 뺀다 */
 export const QUERY = {
+  TAB: 'tab', // S-09 설정 탭 (#115, 첫 탭이면 URL에서 뺀다)
   RESERVATION: 'reservation',
   LIST: 'list', // S-02 우측 패널의 목록 보기 (값 'today' = 오늘 예약, #110)
   DATE: 'date',

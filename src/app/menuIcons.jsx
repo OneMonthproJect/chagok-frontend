@@ -1,6 +1,6 @@
 // 메뉴 아이콘 (사이드바·위쪽 탭의 선 아이콘). route.jsx 의 menu.icon 이름으로 고른다.
 // UI·UX 통합 개선 18절(#110): 메뉴 뜻이 보이는 Lucide 계열 모양으로 바꿨다(라이브러리는 설치하지 않고 경로만 둔다).
-//   home = LayoutDashboard · targets(재점검 대상) = ClipboardCheck · customers(고객·차량) = CarFront · logout = LogOut.
+//   home = LayoutDashboard · targets(재점검 대상) = ClipboardCheck · customers(고객·차량) = CarFront · settings(설정) = Settings2 · logout = LogOut.
 //   크기·선 굵기(1.7)·색(currentColor — 기본 보조 글자색, 활성 메뉴는 흰색)은 이전과 같다.
 const SHAPES_BY_ICON = {
   home: [
@@ -19,6 +19,11 @@ const SHAPES_BY_ICON = {
     ['path', { d: 'M7 14h.01M17 14h.01' }],
     ['rect', { x: 3, y: 10, width: 18, height: 8, rx: 2 }],
     ['path', { d: 'M5 18v2M19 18v2' }],
+  ],
+  settings: [
+    ['path', { d: 'M20 7h-9M14 17H5' }],
+    ['circle', { cx: 17, cy: 17, r: 3 }],
+    ['circle', { cx: 7, cy: 7, r: 3 }],
   ],
   logout: [['path', { d: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4' }], ['path', { d: 'm16 17 5-5-5-5M21 12H9' }]],
   // 정비소(Lucide Store 단순화) — 홈 머리의 정비소명 앞 (#110 4절)

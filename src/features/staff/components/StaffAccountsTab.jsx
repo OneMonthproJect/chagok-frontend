@@ -1,0 +1,237 @@
+import { useState } from 'react'
+import Button from '@/shared/ui/Button.jsx'
+import EmptyState from '@/shared/ui/EmptyState.jsx'
+import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
+import FormField from '@/shared/ui/FormField.jsx'
+import Modal from '@/shared/ui/Modal.jsx'
+import { createStaff, resetStaffPassword } from '../api'
+import { useStaffList } from '../useStaffList'
+import {
+  HANDOVER_NOTICE,
+  TEMP_PASSWORD_HINT,
+  staffCreateBody,
+  staffFieldError,
+  staffSubmitDisabled,
+  staffSubmitFailure,
+} from '../staffForm'
+import './StaffAccountsTab.css'
+
+// S-09 「정비사 계정」 탭 (09 S-09, 04 F-STF-01, 08 25·26·51, chagok-frontend#115).
+// - 목록(25): 활성 계정만, 사장 포함(역할로 구분). 정비사 줄에만 [임시 비밀번호 재발급].
+// - 추가(26): 아이디·이름·임시 비밀번호. 칸 규칙은 blur 때 보이고, 보인 뒤에는 입력마다 다시 검사(09 S-01과 같음).
+//   409 아이디 중복은 아이디 칸 오류. 성공하면 칸을 모두 비우고(임시 비밀번호를 다시 보여 주지 않음) 목록을 다시 읽는다.
+// - 재발급(51): 확인 대화상자에서 새 임시 비밀번호를 받는다. 취소하면 아무 요청도 없다.
+// - 임시 비밀번호는 컴포넌트 상태에만 잠깐 두고 성공·닫기 때 지운다(브라우저 저장소·로그에 두지 않음, D-60 A03).
+// - 비활성화(50) 버튼은 이 이슈 범위 밖이라 두지 않는다(빈 버튼 없음, #115 범위).
+const EMPTY = { loginId: '', name: '', temporaryPassword: '' }
+const CREATE_FIELDS = ['loginId', 'name', 'temporaryPassword']
+const ROLE_LABEL = { OWNER: '사장', MECHANIC: '정비사' }
+
+export default function StaffAccountsTab() {
+  const list = useStaffList()
+  const [resetTarget, setResetTarget] = useState(null)
+  const [done, setDone] = useState(null)
+
+  return (
+    <div className="staff-tab">
+      <section className="staff-tab__section" aria-labelledby="staff-list-title">
+        <h2 id="staff-list-title" className="staff-tab__title">계정 목록</h2>
+        {done && <ErrorNotice tone="success" title={done} />}
+        <StaffList list={list} onReset={(account) => { setDone(null); setResetTarget(account) }} />
+      </section>
+
+      <section className="staff-tab__section" aria-labelledby="staff-create-title">
+        <h2 id="staff-create-title" className="staff-tab__title">정비사 추가</h2>
+        <StaffCreateForm
+          onCreated={(name) => {
+            setDone(`${name} 정비사 계정을 추가했습니다.`)
+            list.reload()
+          }}
+        />
+      </section>
+
+      <ResetPasswordModal
+        target={resetTarget}
+        onClose={() => setResetTarget(null)}
+        onDone={(account) => {
+          setResetTarget(null)
+          setDone(`${account.name} 정비사의 임시 비밀번호를 재발급했습니다.`)
+        }}
+      />
+    </div>
+  )
+}
+
+function StaffList({ list, onReset }) {
+  if (list.status === 'error' && !list.data) {
+    return <ErrorNotice title="계정 목록을 불러오지 못했습니다." error={list.error} onRetry={list.reload} retryLabel="다시 불러오기" />
+  }
+  if (!list.data) return <p className="staff-tab__loading" role="status">불러오는 중…</p>
+  if (list.data.length === 0) return <EmptyState compact title="계정이 없습니다." />
+  return (
+    <>
+      {list.status === 'error' && <ErrorNotice title="계정 목록을 다시 불러오지 못했습니다." error={list.error} onRetry={list.reload} retryLabel="다시 불러오기" />}
+      <table className="staff-table">
+        <thead>
+          <tr>
+            <th scope="col">이름</th>
+            <th scope="col">아이디</th>
+            <th scope="col">역할</th>
+            <th scope="col"><span className="visually-hidden">작업</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {list.data.map((account) => (
+            <tr key={account.staffId}>
+              <td>{account.name}</td>
+              <td>{account.loginId}</td>
+              <td>{ROLE_LABEL[account.role] ?? account.role}</td>
+              <td className="staff-table__action">
+                {account.role === 'MECHANIC' && (
+                  <button type="button" className="staff-link" onClick={() => onReset(account)}>
+                    임시 비밀번호 재발급<span className="visually-hidden"> — {account.name}</span>
+                  </button>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
+  )
+}
+
+function StaffCreateForm({ onCreated }) {
+  const [values, setValues] = useState(EMPTY)
+  const [errors, setErrors] = useState({})
+  const [serverErrors, setServerErrors] = useState({})
+  const [pending, setPending] = useState(false)
+  const [notice, setNotice] = useState(null)
+
+  const validate = (field, next) => setErrors((prev) => ({ ...prev, [field]: staffFieldError(field, next) }))
+  const change = (field) => (event) => {
+    const next = { ...values, [field]: event.target.value }
+    setValues(next)
+    if (serverErrors[field]) setServerErrors((prev) => ({ ...prev, [field]: undefined }))
+    if (errors[field] !== undefined) validate(field, next)
+  }
+  const blur = (field) => () => validate(field, values)
+
+  const submit = (event) => {
+    event.preventDefault()
+    if (staffSubmitDisabled(values, pending)) return
+    const body = staffCreateBody(values)
+    setPending(true)
+    setNotice(null)
+    createStaff(body)
+      .then(() => {
+        setValues(EMPTY)
+        setErrors({})
+        setServerErrors({})
+        onCreated(body.name)
+      })
+      .catch((e) => {
+        const failure = staffSubmitFailure(e, CREATE_FIELDS)
+        setServerErrors(failure.fieldErrors)
+        setNotice(failure.notice)
+      })
+      .finally(() => setPending(false))
+  }
+
+  const errorOf = (field) => serverErrors[field] ?? errors[field]
+  return (
+    <form className="staff-form" onSubmit={submit} noValidate aria-busy={pending}>
+      {notice && <ErrorNotice error={notice} />}
+      <div className="staff-form__fields">
+        <FormField id="staff-loginId" label="아이디" required error={errorOf('loginId')}>
+          <input autoComplete="off" value={values.loginId} onChange={change('loginId')} onBlur={blur('loginId')} />
+        </FormField>
+        <FormField id="staff-name" label="이름" required error={errorOf('name')}>
+          <input autoComplete="off" value={values.name} onChange={change('name')} onBlur={blur('name')} />
+        </FormField>
+        <FormField id="staff-temporaryPassword" label="임시 비밀번호" required hint={TEMP_PASSWORD_HINT} error={errorOf('temporaryPassword')}>
+          <input type="password" autoComplete="new-password" value={values.temporaryPassword} onChange={change('temporaryPassword')} onBlur={blur('temporaryPassword')} />
+        </FormField>
+      </div>
+      <p className="staff-form__handover">{HANDOVER_NOTICE}</p>
+      <div className="staff-form__actions">
+        <Button type="submit" loading={pending} pendingText="추가 중…" disabled={staffSubmitDisabled(values, pending)}>
+          정비사 추가
+        </Button>
+      </div>
+    </form>
+  )
+}
+
+function ResetPasswordModal({ target, onClose, onDone }) {
+  // 대상이 바뀔 때마다 칸을 새로 그려(키) 앞 대상의 입력이 남지 않게 한다
+  return target ? <ResetPasswordDialog key={target.staffId} target={target} onClose={onClose} onDone={onDone} /> : null
+}
+
+function ResetPasswordDialog({ target, onClose, onDone }) {
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState(undefined)
+  const [serverError, setServerError] = useState(undefined)
+  const [pending, setPending] = useState(false)
+  const [notice, setNotice] = useState(null)
+
+  const values = { loginId: '', name: '', temporaryPassword: password }
+  const disabled = pending || password === '' || staffFieldError('temporaryPassword', values) !== undefined
+
+  const change = (event) => {
+    const next = event.target.value
+    setPassword(next)
+    setServerError(undefined)
+    if (error !== undefined) setError(staffFieldError('temporaryPassword', { ...values, temporaryPassword: next }))
+  }
+
+  const confirm = () => {
+    if (disabled) return Promise.resolve()
+    setPending(true)
+    setNotice(null)
+    return resetStaffPassword(target.staffId, { temporaryPassword: password })
+      .then(() => {
+        setPassword('')
+        onDone(target)
+      })
+      .catch((e) => {
+        const failure = staffSubmitFailure(e, ['temporaryPassword'])
+        setServerError(failure.fieldErrors.temporaryPassword)
+        setNotice(failure.notice)
+      })
+      .finally(() => setPending(false))
+  }
+
+  return (
+    <Modal
+      open
+      title="임시 비밀번호 재발급"
+      subtitle={`${target.name} (${target.loginId})`}
+      onClose={pending ? undefined : onClose}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={pending}>취소</Button>
+          <Button onClick={confirm} loading={pending} pendingText="재발급 중…" disabled={disabled}>재발급</Button>
+        </>
+      }
+    >
+      <div className="staff-reset">
+        {notice && <ErrorNotice error={notice} />}
+        <p className="staff-reset__text">
+          새 임시 비밀번호를 넣으면 이 정비사는 다음 요청부터 비밀번호를 다시 바꿔야 합니다. 계정·정비 기록·담당 예약은 그대로입니다.
+        </p>
+        <FormField id="staff-reset-password" label="새 임시 비밀번호" required hint={TEMP_PASSWORD_HINT} error={serverError ?? error}>
+          <input
+            type="password"
+            autoComplete="new-password"
+            data-autofocus
+            value={password}
+            onChange={change}
+            onBlur={() => setError(staffFieldError('temporaryPassword', values))}
+          />
+        </FormField>
+        <p className="staff-form__handover">{HANDOVER_NOTICE}</p>
+      </div>
+    </Modal>
+  )
+}
