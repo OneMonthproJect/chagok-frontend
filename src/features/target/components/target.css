@@ -17,7 +17,9 @@
   min-height: 72px;
   padding: 14px 18px;
   display: grid;
-  grid-template-columns: minmax(120px, 1fr) minmax(100px, 0.8fr) minmax(0, 2fr) auto;
+  /* 고객·번호판 칸은 고정 폭 — 오른쪽 행동 칸(문자 초안·결과 기록·예약 등록·예약 있음…)이 줄마다 넓이가 달라도
+     번호판·항목이 시작하는 자리가 모든 줄에서 같다. 남는 폭은 항목 칸이 받는다(#144 후속) */
+  grid-template-columns: 168px 128px minmax(0, 1fr) auto;
   align-items: center;
   gap: 16px;
 }
