@@ -4,10 +4,10 @@ import LoginForm from '@/features/auth/components/LoginForm.jsx'
 import PasswordChangeStep from '@/features/auth/components/PasswordChangeStep.jsx'
 import TermsAgreementStep from '@/features/auth/components/TermsAgreementStep.jsx'
 import { logout } from '@/features/auth/api'
-import { isOnboardingRedirect, loginNotice, returnPath } from '@/features/auth/loginFlow'
+import { isAdminReturn, isOnboardingRedirect, loginNotice, returnPath } from '@/features/auth/loginFlow'
 import { nextOnboardingStep } from '@/features/auth/onboardingFlow'
 import { useOnboardingStep } from '@/features/auth/useOnboardingStep'
-import { getToken } from '@/shared/lib/tokenStore'
+import { getAccountKind } from '@/shared/lib/tokenStore'
 import Button from '@/shared/ui/Button.jsx'
 import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
 import { PATHS } from '@/app/paths'
@@ -22,6 +22,9 @@ import './LoginPage.css'
 //   비밀번호 변경 → (사장이면) 약관 동의 → S-02. 단계를 거쳤으면 from이 아니라 S-02로 간다(09 S-01). 단계 도중 로그아웃은 항상 가능.
 //   403 PASSWORD_CHANGE_REQUIRED·TERMS_AGREEMENT_REQUIRED로 보내져 왔는데(reason='onboarding') 03이 남은 단계가 없다고 하면
 //   자동으로 다시 보내지 않고 사람이 「홈으로」를 누르게 한다(서버 응답이 엇갈릴 때 S-01↔S-02 반복 이동을 막음).
+// - (P1) 「서비스 관리자 로그인」 전환 (09 S-01 💡, 08 02, #128 31-b): 같은 카드에서 02로 로그인하고 S-10으로 간다. 03·단계는 거치지 않는다.
+//   돌아갈 곳(from)이 관리자 화면이면(관리자 화면의 401·다른 탭 로그아웃·로그아웃) 관리자 로그인으로 연다(#128 결정 3).
+//   사람이 전환한 값은 이번 S-01 이동(location.key) 동안만 쓴다. 이미 관리자 토큰이 있으면 S-10으로 바로.
 // - 이미지: design/improved-v3.0/prototype/의 정비소 사진·마스코트(렌치)를 이 화면 전용으로 복사해 쓴다.
 //   글꼴 Pretendard는 공통 토큰(#18)이 정할 때까지 설치된 경우에만 쓰이고, 없으면 시스템 글꼴.
 
@@ -41,8 +44,13 @@ export default function LoginPage() {
   const [passedKey, setPassedKey] = useState(null)
   const passedStep = passedKey === sessionKey
   const target = returnPath(location.state, PATHS.LOGIN)
-  const loggedIn = getToken() !== null
-  const onboarding = useOnboardingStep(loggedIn, sessionKey)
+  const kind = getAccountKind()
+  const loggedIn = kind !== null
+  // 서비스 관리자 토큰은 03이 403이라 부르지 않는다(08 0.1 공통 오류)
+  const onboarding = useOnboardingStep(kind === 'staff', sessionKey)
+  // 사람이 고른 로그인 종류 { key, admin }. 다른 S-01 이동(location.key)에서는 from으로 다시 정한다
+  const [modeChoice, setModeChoice] = useState(null)
+  const adminMode = modeChoice?.key === location.key ? modeChoice.admin : isAdminReturn(location.state, PATHS.LOGIN, PATHS.ADMIN)
   // 다시 부르는 동안에도 직전 단계를 그대로 보인다(같은 sessionKey의 data만 남음 — 비밀번호를 바꾼 뒤 03 재호출 사이)
   const step = nextOnboardingStep(onboarding.data)
 
@@ -52,9 +60,19 @@ export default function LoginPage() {
     navigate(PATHS.LOGIN, { replace: true, state: { reason: 'logout' } })
   }
 
+  if (kind === 'admin') return <Navigate to={PATHS.ADMIN} replace />
+
   let content
   if (!loggedIn) {
-    content = <LoginForm mascotSrc={mascotImage} notice={loginNotice(location.state)} onSuccess={() => setSession((n) => n + 1)} />
+    content = (
+      <LoginForm
+        mascotSrc={mascotImage}
+        notice={loginNotice(location.state)}
+        admin={adminMode}
+        onSwitchMode={() => setModeChoice({ key: location.key, admin: !adminMode })}
+        onSuccess={() => setSession((n) => n + 1)}
+      />
+    )
   } else if (step === 'password') {
     content = (
       <PasswordChangeStep

@@ -14,7 +14,7 @@ import './ShopAdminPage.css'
 // - [정비소 개설] → 개설 폼(32). 성공하면 완료 안내 + 목록 다시 불러오기, 폼 닫기. 임시 비밀번호는 다시 보여 주지 않는다(D-60 A03).
 // - 정지(33)·재개(34)·사장 비밀번호 재발급(35)은 확인 대화상자를 거친다. 성공하면 완료 안내 + 목록 다시 불러오기,
 //   409·404는 안내 + 목록 다시 불러오기, 응답 없음은 다시 부르지 않는다(shopFlow.shopActionErrorNotice).
-// - 서비스 관리자 전용이다. 라우트 등록·관리자 로그인 전환·가드(사장·정비사는 못 들어옴)는 L3 다음 PR(#128)이 맡는다 — 지금은 화면 미노출.
+// - 서비스 관리자 전용이다. 주소·가드·틀은 app(route.jsx `admin: true` → RequireAdmin·AdminLayout), 들어오는 길은 S-01 「서비스 관리자 로그인」(#128 31-b).
 
 const RUN = {
   suspend: (shop) => suspendShop(shop.shopId),

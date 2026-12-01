@@ -19,6 +19,10 @@ export const LOGGED_OUT_MESSAGE = '로그아웃했습니다.'
 /** 다른 탭에서 로그아웃해 이동해 왔을 때 (09 S-01, D-90) */
 export const OTHER_TAB_LOGOUT_MESSAGE = '다른 탭에서 로그아웃했습니다.'
 
+/** (P1) 로그인 종류 전환 버튼·카드 문구 (09 S-01 「"서비스 관리자 로그인" 전환」 💡, #128 31-b) */
+export const ADMIN_LOGIN_LABEL = '서비스 관리자 로그인'
+export const STAFF_LOGIN_LABEL = '정비소 계정으로 로그인'
+
 /** (P1) 403 ACCOUNT_INACTIVE로 이동해 왔을 때 (09 S-01 「단계 가드」 💡, 08 0.2 표) */
 export const INACTIVE_MESSAGE = '사용할 수 없는 계정입니다. 사장에게 문의해 주세요.'
 
@@ -42,6 +46,17 @@ export function returnPath(state: LoginLocationState | null | undefined, loginPa
   if (typeof from !== 'string' || !from.startsWith('/') || from.startsWith('//')) return null
   const pathname = from.split(/[?#]/)[0]
   return pathname === loginPath ? null : from
+}
+
+/**
+ * (P1) 로그인 화면을 「서비스 관리자 로그인」으로 열지 (chagok-frontend#128 31-b). 돌아갈 곳(from)이 관리자 화면이면 true —
+ * 관리자 화면에서 401·다른 탭 로그아웃·로그아웃으로 왔을 때. 그 밖에는 사장·정비사 로그인으로 연다.
+ */
+export function isAdminReturn(state: LoginLocationState | null | undefined, loginPath: string, adminPath: string): boolean {
+  const from = returnPath(state, loginPath)
+  if (from === null) return false
+  const pathname = from.split(/[?#]/)[0]
+  return pathname === adminPath || pathname.startsWith(`${adminPath}/`)
 }
 
 export function isExpired(state: LoginLocationState | null | undefined): boolean {

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { createSubmitGuard } from '@/shared/lib/submitGuard'
-import { login } from '../api'
-import { emptyFieldErrors, loginErrorMessage } from '../loginFlow'
+import { adminLogin, login } from '../api'
+import { ADMIN_LOGIN_LABEL, STAFF_LOGIN_LABEL, emptyFieldErrors, loginErrorMessage } from '../loginFlow'
 import ChagokLogo from './ChagokLogo.jsx'
 import './LoginForm.css'
 
@@ -11,9 +11,12 @@ import './LoginForm.css'
 // - 입력값은 컴포넌트 상태에만 둔다(브라우저 저장소에 두지 않음). 실패해도 입력값을 지우지 않는다 (05 POL-122).
 // - Enter로도 보내고, 요청 중 두 번 보내지 않는다 (05 POL-120).
 // - (P1) 403 ACCOUNT_INACTIVE는 폼 아래 문구를 비운다 — client가 로그인 화면으로 다시 보내 notice(kind 'inactive')로 한 번만 보인다.
-// 사용: <LoginForm mascotSrc={img} notice={{ kind: 'expired', message: '…' }} onSuccess={(res) => ...} />
+// - (P1) 「서비스 관리자 로그인」 전환 (09 S-01 💡, #128 31-b): admin이면 02, 아니면 01을 부른다. 칸·검사·실패 문구는 같다(08 02).
+//   전환해도 입력값은 그대로 두고(POL-122) 실패 문구만 지운다. 요청 중에는 바꾸지 않는다.
+// 사용: <LoginForm mascotSrc={img} notice={{ kind: 'expired', message: '…' }} admin={false} onSwitchMode={() => ...} onSuccess={(res) => ...} />
 //   mascotSrc: 카드 위에 걸치는 마스코트 이미지(장식). 이미지 파일은 화면(pages)이 넘긴다.
-export default function LoginForm({ notice = null, mascotSrc = null, onSuccess }) {
+//   onSwitchMode가 없으면 전환 버튼을 그리지 않는다.
+export default function LoginForm({ notice = null, mascotSrc = null, admin = false, onSwitchMode, onSuccess }) {
   const guardRef = useRef(null)
   if (guardRef.current === null) guardRef.current = createSubmitGuard()
   const [loginId, setLoginId] = useState('')
@@ -33,7 +36,7 @@ export default function LoginForm({ notice = null, mascotSrc = null, onSuccess }
     setPending(true)
     setError(null)
     guardRef.current
-      .run(() => login({ loginId: loginId.trim(), password }))
+      .run(() => (admin ? adminLogin : login)({ loginId: loginId.trim(), password }))
       .then((response) => onSuccess?.(response))
       .catch((e) => setError(loginErrorMessage(e)))
       .finally(() => setPending(false))
@@ -53,7 +56,7 @@ export default function LoginForm({ notice = null, mascotSrc = null, onSuccess }
       )}
       <ChagokLogo size={72} />
       <h1 className="login-card__title">차곡</h1>
-      <p className="login-card__caption">정비 기록을 차곡차곡, 다음 방문까지</p>
+      <p className="login-card__caption">{admin ? ADMIN_LOGIN_LABEL : '정비 기록을 차곡차곡, 다음 방문까지'}</p>
 
       {notice && (
         <p className={`login-notice${notice.kind === 'logout' ? ' login-notice--logout' : ''}`} role="status">
@@ -112,6 +115,21 @@ export default function LoginForm({ notice = null, mascotSrc = null, onSuccess }
       </button>
 
       {error && <p className="login-error" role="alert">{error}</p>}
+
+      {onSwitchMode && (
+        <button
+          type="button"
+          className="login-switch"
+          disabled={pending}
+          onClick={() => {
+            setError(null)
+            setFieldErrors({})
+            onSwitchMode()
+          }}
+        >
+          {admin ? STAFF_LOGIN_LABEL : ADMIN_LOGIN_LABEL}
+        </button>
+      )}
     </form>
   )
 }

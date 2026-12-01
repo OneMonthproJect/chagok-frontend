@@ -6,6 +6,23 @@ import { menuMode } from '@/app/menuMode'
 const mod = (route: object) => ({ default: route as never })
 
 describe('collectRoutes', () => {
+  it('(P1) admin 라우트는 업무·공개 라우트와 따로 모으고 메뉴에 넣지 않는다 (S-10, #128 31-b)', () => {
+    const r = collectRoutes({
+      '../pages/S01/route.jsx': mod({ path: '/login', element: 'S01', public: true }),
+      '../pages/S02/route.jsx': mod({ path: '/', element: 'S02', menu: { label: '홈', order: 10, icon: 'home' } }),
+      '../pages/S10/route.jsx': mod({ path: '/admin', element: 'S10', admin: true, menu: { label: '정비소 관리', order: 90 } }),
+    })
+    expect(r.adminRoutes.map((x) => x.path)).toEqual(['/admin'])
+    expect(r.appRoutes.map((x) => x.path)).toEqual(['/'])
+    expect(r.publicRoutes.map((x) => x.path)).toEqual(['/login'])
+    expect(r.menu.map((m) => m.path)).toEqual(['/'])
+  })
+
+  it('(P1) public과 admin을 함께 둔 라우트는 오류', () => {
+    expect(() => collectRoutes({ '../pages/S10/route.jsx': mod({ path: '/admin', element: 'S10', admin: true, public: true }) }))
+      .toThrow('public과 admin')
+  })
+
   it('공개 라우트와 로그인 라우트를 나누고, 메뉴는 menu를 선언한 화면만 order 순으로', () => {
     const r = collectRoutes({
       '../pages/S05/route.jsx': mod({ path: '/customers', element: 'S05', menu: { label: '고객·차량', order: 30, icon: 'customers' } }),

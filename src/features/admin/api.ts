@@ -1,7 +1,7 @@
 // features/admin의 API 호출 (08 31~35, 서비스 관리자, S-10). 요청은 shared/api/client를 거친다(fetch 직접 호출 없음).
 // 오류는 client가 ApiError로 던진다(05 POL-120~129). 자동으로 다시 보내지 않는다(POL-125).
 // Mock은 개발 서버에서 VITE_USE_MOCK=true일 때만, 동적 import()로 불러 운영 번들에 들어가지 않는다 (CONVENTIONS 7장 「Mock」).
-// 사장·정비사 토큰이면 서버가 403 FORBIDDEN(X18). 관리자 토큰·라우팅은 features/auth·app(L3, chagok-frontend#128 다음 PR)이 맡는다.
+// 사장·정비사 토큰이면 서버가 403 FORBIDDEN(X18). 관리자 토큰(02)·라우팅은 features/auth(adminLogin)·app(RequireAdmin)이 맡는다(#128 31-b).
 
 import { MOCK_ENABLED, request } from '@/shared/api/client'
 import type { OwnerPasswordResetRequest, ShopCreateRequest, ShopCreateResponse, ShopStatusResponse, ShopSummary } from './types'

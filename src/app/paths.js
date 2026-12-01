@@ -8,6 +8,7 @@ export const PATHS = {
   CUSTOMER_DETAIL: '/customers/:customerId', // S-06
   VEHICLE_DETAIL: '/vehicles/:vehicleId', // S-07
   VISIT_NEW: '/visits/new', // S-08 (?vehicleId ?reservationId)
+  ADMIN: '/admin', // S-10 (P1, 서비스 관리자. 09에 주소가 없어 FRONTEND_STRUCTURE Q12 제안대로, #128)
 }
 
 /** 쿼리 키 (FRONTEND_STRUCTURE 2장). 기본값이면 URL에서 뺀다 */
