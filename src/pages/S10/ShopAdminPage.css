@@ -1,0 +1,18 @@
+/* S-10 정비소 관리 화면 배치. 색은 theme.css 토큰만. */
+.s10 { display: grid; gap: var(--ck-space-4); }
+.s10__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ck-space-3);
+}
+.s10__title { margin: 0; font-size: var(--ck-fs-card-title); }
+.s10__card {
+  border: 1px solid var(--ck-border-soft);
+  border-radius: var(--ck-radius-md);
+  background: var(--ck-surface, transparent);
+  overflow-x: auto;
+}
+.s10__card--padded { padding: var(--ck-space-4); }
+.s10__loading { display: block; min-height: 120px; }
