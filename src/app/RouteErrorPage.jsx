@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { PATHS } from '@/app/paths'
 
@@ -7,10 +8,20 @@ import { PATHS } from '@/app/paths'
 // 오류 메시지·스택은 화면에 보이지 않는다(내부 정보 노출 없음). 다시 시도는 사람이 누르는 새로 고침뿐이다(자동 재시도 없음, POL-125).
 // Root 대신 그려지므로 메뉴는 없다. 「홈으로」를 누르면 라우터가 오류 상태를 풀고 홈을 다시 그린다.
 // 모양은 NotFoundPage(AppLayout.css의 .not-found)와 같다. 마스코트는 09가 404·빈 목록에만 둬서 넣지 않는다.
+// 화면이 뜨면 초점을 제목(h1)으로 옮긴다(#133 R2-b): 오류 직전 초점이 사라진 요소에 남지 않고, 스크린리더가 화면이 바뀐 것을 읽는다.
+// 예약 패널 제목(ReservationListPanel)과 같은 방식 — tabIndex -1(Tab 순서에는 넣지 않음), 마우스 초점 테두리는 숨기고 키보드는 보인다.
 export default function RouteErrorPage() {
+  const headingRef = useRef(null)
+
+  useEffect(() => {
+    headingRef.current?.focus()
+  }, [])
+
   return (
     <section className="not-found" role="alert">
-      <h1>일시적인 오류가 발생했습니다.</h1>
+      <h1 className="route-error__title" tabIndex={-1} ref={headingRef}>
+        일시적인 오류가 발생했습니다.
+      </h1>
       <p>새로 고침하거나 홈으로 이동해 주세요.</p>
       <div className="route-error__actions">
         <button type="button" className="not-found__link" onClick={() => window.location.reload()}>

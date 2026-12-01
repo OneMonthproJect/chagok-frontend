@@ -97,6 +97,10 @@
   background: var(--ck-surface);
 }
 .vehicle-card__plate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
   margin: 0;
   font-size: var(--ck-fs-card-title);
   font-weight: var(--ck-fw-bold);
@@ -188,6 +192,10 @@
   min-width: 0;
 }
 .vehicle-header__plate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
   margin: 0;
   font-size: var(--ck-fs-number);
   font-weight: var(--ck-fw-bold);

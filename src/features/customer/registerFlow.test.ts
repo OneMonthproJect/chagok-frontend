@@ -40,6 +40,7 @@ const customer = (customerId: number, phone: string, plates: string[]): Customer
   lastVisitDate: null,
   visitCount: 0,
   hasUpcomingCheck: false,
+  status: 'ACTIVE',
 })
 
 describe('처음 값', () => {

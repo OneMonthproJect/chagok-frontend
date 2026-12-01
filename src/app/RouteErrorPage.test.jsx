@@ -64,6 +64,13 @@ describe('RouteErrorPage (App.jsx Root errorElement)', () => {
     expect(text).not.toContain('Unexpected Application Error')
   })
 
+  it('화면이 뜨면 초점이 제목(h1)에 있고, 제목은 Tab 순서에 들어가지 않는다 (#133 R2-b)', () => {
+    renderAt('/vehicles/3')
+    const heading = document.querySelector('[role="alert"] h1')
+    expect(document.activeElement).toBe(heading)
+    expect(heading.getAttribute('tabindex')).toBe('-1')
+  })
+
   it('「홈으로」를 누르면 오류가 풀리고 홈 화면을 그린다', () => {
     const router = renderAt('/vehicles/3')
     click(document.querySelector('a[href="/"]'))

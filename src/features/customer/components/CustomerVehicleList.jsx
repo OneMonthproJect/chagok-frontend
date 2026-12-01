@@ -1,6 +1,7 @@
 import Button from '@/shared/ui/Button.jsx'
 import EmptyState from '@/shared/ui/EmptyState.jsx'
 import { NO_VEHICLES_MESSAGE, vehicleCountText } from '../detailFlow'
+import { vehicleShownInactive } from '../lifecycleFlow'
 import VehicleRow from './VehicleRow.jsx'
 import './customerDetail.css'
 
@@ -10,7 +11,8 @@ import './customerDetail.css'
 // addForm은 pages가 넘기는 인라인 입력(AddVehicleInline). 열려 있으면 pages가 onAddVehicle을 빼서 버튼이 사라진다.
 // vehicleLink(차량) → { to, state }: 카드를 눌러 갈 곳(S-07). pages가 정한다. 없으면 카드를 누를 수 없다.
 
-export default function CustomerVehicleList({ vehicles, vehicleLink, onAddVehicle, addForm }) {
+// customerStatus(P1, 08 07 status): INACTIVE면 차량 자신의 active와 관계없이 차량 카드에 「비활성」 꼬리표.
+export default function CustomerVehicleList({ vehicles, vehicleLink, onAddVehicle, addForm, customerStatus }) {
   return (
     <section className="customer-vehicles" aria-labelledby="customer-vehicles-title">
       <header className="customer-vehicles__header">
@@ -37,7 +39,7 @@ export default function CustomerVehicleList({ vehicles, vehicleLink, onAddVehicl
         <ul className="customer-vehicles__grid">
           {vehicles.map((vehicle) => (
             <li key={vehicle.vehicleId}>
-              <VehicleRow vehicle={vehicle} link={vehicleLink?.(vehicle)} />
+              <VehicleRow vehicle={vehicle} link={vehicleLink?.(vehicle)} inactive={vehicleShownInactive(vehicle.active, customerStatus)} />
             </li>
           ))}
         </ul>

@@ -134,4 +134,16 @@ describe('RequireAuth', () => {
     expect(byTestId('page').textContent).toBe('/vehicles/3')
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
+
+  it('다른 탭에서 토큰이 지워진 뒤 화면을 옮기면 보호 화면을 그리지 않고 S-01로 (D-90, 가드가 저장소를 다시 읽음)', async () => {
+    setToken('token-a')
+    const router = renderAt(PATHS.HOME)
+    await settle()
+    localStorage.removeItem('chagok.accessToken') // 다른 탭의 로그아웃. 이 탭의 storage 이벤트 처리는 UnauthorizedRedirect.test.jsx
+
+    await act(() => router.navigate('/customers'))
+
+    expect(router.state.location.pathname).toBe(PATHS.LOGIN)
+    expect(byTestId('page')).toBeNull()
+  })
 })

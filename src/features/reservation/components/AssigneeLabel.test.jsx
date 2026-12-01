@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import AssigneeLabel, { assigneeColorClass } from './AssigneeLabel.jsx'
+import AssigneeLabel from './AssigneeLabel.jsx'
+import { assigneeColorClass } from '../assigneeColor'
 
 // 담당 파스텔 (#110 8절): 04 F-RSV-05대로 colorIndex 8색 순환, 이름은 항상 함께
 describe('AssigneeLabel', () => {
