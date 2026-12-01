@@ -1,10 +1,12 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import Button from '@/shared/ui/Button.jsx'
 import EmptyState from '@/shared/ui/EmptyState.jsx'
 import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
 import FormField from '@/shared/ui/FormField.jsx'
 import Modal from '@/shared/ui/Modal.jsx'
-import { createStaff, resetStaffPassword } from '../api'
+import { createStaff, deactivateStaff, resetStaffPassword } from '../api'
+import { DEACTIVATE_CONFIRM_TEXT, deactivateFailure } from '../deactivateFlow'
 import { useStaffList } from '../useStaffList'
 import {
   HANDOVER_NOTICE,
@@ -22,14 +24,18 @@ import './StaffAccountsTab.css'
 //   409 아이디 중복은 아이디 칸 오류. 성공하면 칸을 모두 비우고(임시 비밀번호를 다시 보여 주지 않음) 목록을 다시 읽는다.
 // - 재발급(51): 확인 대화상자에서 새 임시 비밀번호를 받는다. 취소하면 아무 요청도 없다.
 // - 임시 비밀번호는 컴포넌트 상태에만 잠깐 두고 성공·닫기 때 지운다(브라우저 저장소·로그에 두지 않음, D-60 A03).
-// - 비활성화(50) 버튼은 이 이슈 범위 밖이라 두지 않는다(빈 버튼 없음, #115 범위).
+// - 비활성화(50, #134 34-5-c): 정비사 줄에만 [비활성화] → 확인 대화상자(되돌릴 수 없음 💡). 성공하면 25를 다시 읽어 그 줄이 사라진다.
+//   409 HAS_ACTIVE_RESERVATION은 대화상자 안에 안내 + 그 예약 열기(reservationHref — 주소는 화면(pages)이 정함, 08 8.1 50).
+//   409 이미 비활성·404는 안내 + 목록 다시 읽기. 그 밖의 실패는 공통 문구, 자동으로 다시 보내지 않는다(POL-125).
+// 사용: <StaffAccountsTab reservationHref={(id) => `/?reservation=${id}`} />
 const EMPTY = { loginId: '', name: '', temporaryPassword: '' }
 const CREATE_FIELDS = ['loginId', 'name', 'temporaryPassword']
 const ROLE_LABEL = { OWNER: '사장', MECHANIC: '정비사' }
 
-export default function StaffAccountsTab() {
+export default function StaffAccountsTab({ reservationHref }) {
   const list = useStaffList()
   const [resetTarget, setResetTarget] = useState(null)
+  const [deactivateTarget, setDeactivateTarget] = useState(null)
   const [done, setDone] = useState(null)
 
   return (
@@ -37,7 +43,11 @@ export default function StaffAccountsTab() {
       <section className="staff-tab__section" aria-labelledby="staff-list-title">
         <h2 id="staff-list-title" className="staff-tab__title">계정 목록</h2>
         {done && <ErrorNotice tone="success" title={done} />}
-        <StaffList list={list} onReset={(account) => { setDone(null); setResetTarget(account) }} />
+        <StaffList
+          list={list}
+          onReset={(account) => { setDone(null); setResetTarget(account) }}
+          onDeactivate={(account) => { setDone(null); setDeactivateTarget(account) }}
+        />
       </section>
 
       <section className="staff-tab__section" aria-labelledby="staff-create-title">
@@ -58,11 +68,26 @@ export default function StaffAccountsTab() {
           setDone(`${account.name} 정비사의 임시 비밀번호를 재발급했습니다.`)
         }}
       />
+
+      {deactivateTarget && (
+        <DeactivateDialog
+          key={deactivateTarget.staffId}
+          target={deactivateTarget}
+          reservationHref={reservationHref}
+          onClose={() => setDeactivateTarget(null)}
+          onStale={list.reload}
+          onDone={(account) => {
+            setDeactivateTarget(null)
+            setDone(`${account.name} 정비사를 비활성화했습니다.`)
+            list.reload()
+          }}
+        />
+      )}
     </div>
   )
 }
 
-function StaffList({ list, onReset }) {
+function StaffList({ list, onReset, onDeactivate }) {
   if (list.status === 'error' && !list.data) {
     return <ErrorNotice title="계정 목록을 불러오지 못했습니다." error={list.error} onRetry={list.reload} retryLabel="다시 불러오기" />
   }
@@ -88,9 +113,14 @@ function StaffList({ list, onReset }) {
               <td>{ROLE_LABEL[account.role] ?? account.role}</td>
               <td className="staff-table__action">
                 {account.role === 'MECHANIC' && (
-                  <button type="button" className="staff-link" onClick={() => onReset(account)}>
-                    임시 비밀번호 재발급<span className="visually-hidden"> — {account.name}</span>
-                  </button>
+                  <>
+                    <button type="button" className="staff-link" onClick={() => onReset(account)}>
+                      임시 비밀번호 재발급<span className="visually-hidden"> — {account.name}</span>
+                    </button>
+                    <button type="button" className="staff-link staff-link--danger" onClick={() => onDeactivate(account)}>
+                      비활성화<span className="visually-hidden"> — {account.name}</span>
+                    </button>
+                  </>
                 )}
               </td>
             </tr>
@@ -231,6 +261,54 @@ function ResetPasswordDialog({ target, onClose, onDone }) {
           />
         </FormField>
         <p className="staff-form__handover">{HANDOVER_NOTICE}</p>
+      </div>
+    </Modal>
+  )
+}
+
+function DeactivateDialog({ target, reservationHref, onClose, onStale, onDone }) {
+  const [pending, setPending] = useState(false)
+  const [failure, setFailure] = useState(null) // { error, message, reservationId }
+  // 409(담당 예약·이미 비활성)·404 뒤에는 같은 요청이 다시 성공할 수 없어 [비활성화]를 잠근다(#165 리뷰). 응답 없음 등은 사람이 다시 누를 수 있다
+  const blocked = failure !== null && failure.message !== null
+
+  // Promise를 돌려줘 Button이 끝날 때까지 잠근다(두 번 눌러도 요청 한 번, POL-120 — #165 리뷰)
+  const confirm = () => {
+    if (pending || blocked) return Promise.resolve()
+    setPending(true)
+    setFailure(null)
+    return deactivateStaff(target.staffId)
+      .then(() => onDone(target))
+      .catch((e) => {
+        const f = deactivateFailure(e)
+        setFailure({ error: e, message: f.message, reservationId: f.reservationId })
+        if (f.reload) onStale()
+      })
+      .finally(() => setPending(false))
+  }
+
+  const href = failure?.reservationId != null && reservationHref ? reservationHref(failure.reservationId) : null
+  return (
+    <Modal
+      open
+      title="정비사 비활성화"
+      subtitle={`${target.name} (${target.loginId})`}
+      onClose={pending ? undefined : onClose}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={pending} data-autofocus>돌아가기</Button>
+          <Button variant="danger" onClick={confirm} loading={pending} pendingText="비활성화 중…" disabled={blocked}>비활성화</Button>
+        </>
+      }
+    >
+      <div className="staff-reset">
+        <p className="staff-reset__text">{DEACTIVATE_CONFIRM_TEXT}</p>
+        {failure && (failure.message ? <ErrorNotice title={failure.message} /> : <ErrorNotice error={failure.error} />)}
+        {href && (
+          <p className="staff-reset__text">
+            <Link to={href}>담당 예약 열기</Link>
+          </p>
+        )}
       </div>
     </Modal>
   )

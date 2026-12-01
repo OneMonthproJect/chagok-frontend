@@ -1,7 +1,7 @@
 import { useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import StaffAccountsTab from '@/features/staff/components/StaffAccountsTab.jsx'
-import { QUERY } from '@/app/paths'
+import { PATHS, QUERY } from '@/app/paths'
 import './SettingsPage.css'
 
 // S-09 설정 (P1, 사장, 09 S-09, chagok-frontend#115).
@@ -11,8 +11,11 @@ import './SettingsPage.css'
 // - 고른 탭은 주소 ?tab= 에 둔다(새로 고쳐도 그 탭). 모르는 값이면 첫 탭.
 // - 메뉴는 사장에게만 보인다(route.jsx roles). 정비사가 주소로 들어와도 막는 것은 서버다 — 각 탭의 API가 403 FORBIDDEN을 주면 탭이 안내를 보인다.
 // - 탭 키보드: ←/→로 옮기고 Home/End로 처음·끝 (WAI-ARIA tabs, 자동 선택).
+// 정비사 비활성화가 담당 예약 때문에 막히면(409 HAS_ACTIVE_RESERVATION) 홈(S-02)의 예약 상세 패널을 연다(08 8.1 50, #134 34-5-c)
+const reservationHref = (reservationId) => `${PATHS.HOME}?${new URLSearchParams({ [QUERY.RESERVATION]: String(reservationId) })}`
+
 const TABS = [
-  { id: 'staff', label: '정비사 계정', render: () => <StaffAccountsTab /> },
+  { id: 'staff', label: '정비사 계정', render: () => <StaffAccountsTab reservationHref={reservationHref} /> },
 ]
 
 const TAB_QUERY = QUERY.TAB
