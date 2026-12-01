@@ -1,6 +1,7 @@
+import { dateDotText } from '@/shared/lib/date'
 import Button from '@/shared/ui/Button.jsx'
 import EmptyState from '@/shared/ui/EmptyState.jsx'
-import { NO_SHOPS, SHOP_ACTION_TEXT, SHOP_COLUMNS, SHOP_STATUS_LABEL, createdDateText, shopActions } from '../shopFlow'
+import { NO_SHOPS, SHOP_ACTION_TEXT, SHOP_COLUMNS, SHOP_STATUS_LABEL, shopActions } from '../shopFlow'
 import './admin.css'
 
 // S-10 정비소 목록: 정비소 · 상태 · 생성일 · 관리 (09 S-10, 04 F-ADM-01, 08 31). 정비소 안의 숫자·연락처·사업자등록번호·주소는 보이지 않는다.
@@ -26,7 +27,7 @@ export default function ShopList({ shops, onAction }) {
             <td>
               <span className={`shop-status shop-status--${shop.status.toLowerCase()}`}>{SHOP_STATUS_LABEL[shop.status] ?? shop.status}</span>
             </td>
-            <td className="shop-list__date">{createdDateText(shop.createdAt)}</td>
+            <td className="shop-list__date">{dateDotText(shop.createdAt.slice(0, 10))}</td>
             <td>
               <div className="shop-list__actions">
                 {shopActions(shop.status).map((action) => (

@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { NETWORK_ERROR } from '@/shared/api/client'
 import { createSubmitGuard } from '@/shared/lib/submitGuard'
 import Button from '@/shared/ui/Button.jsx'
 import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
@@ -36,7 +37,8 @@ const OWNER_FIELDS = [
 ]
 const PASSWORD_FIELD = 'owner.temporaryPassword'
 
-export default function ShopCreateForm({ onCreated, onCancel }) {
+// onUnknownResult(): 32가 응답 없이 끝났을 때(만들어졌는지 모름) — 화면이 31을 다시 불러 목록에서 확인하게 한다
+export default function ShopCreateForm({ onCreated, onCancel, onUnknownResult }) {
   const guardRef = useRef(null)
   if (guardRef.current === null) guardRef.current = createSubmitGuard()
   const [values, setValues] = useState(EMPTY_SHOP_FORM)
@@ -77,6 +79,8 @@ export default function ShopCreateForm({ onCreated, onCancel }) {
         const failure = shopSubmitFailure(e)
         setServerErrors(failure.fieldErrors)
         setNotice(failure.notice)
+        // 응답 없음: 만들어졌는지 모르므로 다시 보내지 않고, 화면이 목록을 한 번 다시 불러 사람이 확인하게 한다(POL-125)
+        if (e?.code === NETWORK_ERROR) onUnknownResult?.()
       })
       .finally(() => setPending(false))
   }

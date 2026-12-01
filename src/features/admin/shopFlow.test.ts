@@ -6,8 +6,9 @@ import {
   EMPTY_SHOP_FORM,
   LOGIN_ID_ERROR,
   LOGIN_ID_TAKEN,
+  PHONE_LENGTH_ERROR,
+  PHONE_PATTERN_ERROR,
   REQUIRED,
-  createdDateText,
   shopActionErrorNotice,
   shopActions,
   shopCreateBody,
@@ -90,7 +91,10 @@ describe('shopFlow', () => {
     expect(shopActionErrorNotice(NETWORK_ERROR)).toMatchObject({ reload: false, tone: 'error' })
   })
 
-  it('생성일은 글자만 바꾼다', () => {
-    expect(createdDateText('2026-11-24T10:00:00')).toBe('2026.11.24')
+  it('정비소 연락처: 06 고객 연락처와 같은 형식·문구 (chagok-docs#288 ⑤)', () => {
+    expect(shopFieldError('phone', '02-0000-0003')).toBeUndefined()
+    expect(shopFieldError('phone', '02)0000')).toBe(PHONE_PATTERN_ERROR)
+    expect(shopFieldError('phone', '02-000')).toBe(PHONE_LENGTH_ERROR)
+    expect(shopFieldError('owner.name', '가'.repeat(51))).not.toBeUndefined()
   })
 })

@@ -142,6 +142,43 @@ describe('S-10 정비소 관리', () => {
     expect(calls('GET', '/api/admin/shops')).toHaveLength(2)
   })
 
+  it('개설: 두 번 눌러도 요청 한 번, 409 아이디 칸 문구, 응답 없음은 값 유지·다시 보내지 않고 목록만 한 번 다시, 저장소에 비밀번호 없음, [취소]', async () => {
+    routes['GET /api/admin/shops'] = ok(SHOPS)
+    renderPage()
+    await settle()
+    click(button('+ 정비소 개설'))
+    await settle()
+    for (const [id, value] of Object.entries(FORM)) type(input(id), value)
+
+    let resolve
+    routes['POST /api/admin/shops'] = () => new Promise((r) => (resolve = r))
+    const form = document.querySelector('form.shop-form')
+    act(() => form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
+    act(() => form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
+    await settle()
+    expect(calls('POST', '/api/admin/shops')).toHaveLength(1) // POL-120
+    resolve(new Response(JSON.stringify({ success: false, data: null, error: { code: 'CONFLICT', message: '이미 사용 중인 값입니다.', fieldErrors: [], details: null } }), { status: 409 }))
+    await settle()
+    await settle()
+    expect(document.body.textContent).toContain('이미 사용 중인 아이디입니다.')
+
+    routes['POST /api/admin/shops'] = () => Promise.reject(new TypeError('Failed to fetch'))
+    type(input('shop-owner.loginId'), 'owner_new02')
+    click(button('개설'))
+    await settle()
+    await settle()
+    expect(calls('POST', '/api/admin/shops')).toHaveLength(2) // 자동으로 다시 보내지 않음
+    expect(calls('GET', '/api/admin/shops')).toHaveLength(2) // 만들어졌는지 목록에서 확인하도록 한 번만
+    expect(input('shop-owner.temporaryPassword').value).toBe('Temp1234!') // 값 유지(POL-121)
+
+    const stored = JSON.stringify({ ...window.localStorage }) + JSON.stringify({ ...window.sessionStorage })
+    expect(stored).not.toContain('Temp1234!') // POL-148
+    click(button('취소'))
+    await settle()
+    expect(document.querySelector('form.shop-form')).toBeNull()
+    expect(button('+ 정비소 개설')).toBeDefined()
+  })
+
   it('[정지] → 확인 대화상자(초점 [돌아가기]) → 33 한 번 → 안내·목록 다시 / 409는 안내·목록 다시', async () => {
     routes['GET /api/admin/shops'] = ok(SHOPS)
     routes['POST /api/admin/shops/1/suspend'] = ok({ shopId: 1, status: 'SUSPENDED' })

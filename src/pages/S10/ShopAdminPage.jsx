@@ -50,6 +50,7 @@ export default function ShopAdminPage() {
               shops.reload()
             }}
             onCancel={() => setCreating(false)}
+            onUnknownResult={shops.reload}
           />
         </section>
       )}

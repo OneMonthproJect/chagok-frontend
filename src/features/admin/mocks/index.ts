@@ -52,7 +52,8 @@ export function mockCreateShop(body: ShopCreateRequest): MockResponse {
   const fieldErrors: FieldError[] = []
   for (const field of Object.keys(EMPTY_SHOP_FORM) as ShopFormField[]) {
     const reason = shopFieldError(field, values[field])
-    if (reason) fieldErrors.push({ field, reason })
+    // 비밀번호 규칙 위반은 빈 값 포함 문구 하나(08 8.1, chagok-docs#288 PM 결정 — 서버 @PasswordRule)
+    if (reason) fieldErrors.push({ field, reason: field === 'owner.temporaryPassword' ? NEW_PASSWORD_ERROR : reason })
   }
   if (fieldErrors.length > 0) return invalid(fieldErrors)
   if (TAKEN_LOGIN_IDS.includes(values['owner.loginId'].toLowerCase())) return error(409, 'CONFLICT', '이미 사용 중인 값입니다.')
@@ -75,7 +76,7 @@ export function mockResumeShop(shopId: number): MockResponse {
 
 /** 08 35 — 비밀번호 규칙(400) → 없는 정비소(404) → data null. 정비소 상태와 관계없다 */
 export function mockResetOwnerPassword(shopId: number, body: OwnerPasswordResetRequest): MockResponse {
-  // 서버(@PasswordRule)는 빈 문자열도 규칙 위반 한 가지로 답한다 — 필수 문구가 아니라 규칙 문구(문구 통일은 PM 확인 대기, #128)
+  // 서버(@PasswordRule)는 빈 문자열도 규칙 위반 한 가지로 답한다 — 문구는 09 S-01과 같은 하나(chagok-docs#288 PM 결정)
   const password = body.temporaryPassword ?? ''
   if (shopFieldError('owner.temporaryPassword', password)) return invalid([{ field: 'temporaryPassword', reason: NEW_PASSWORD_ERROR }])
   return findShop(shopId) ? ok(null) : notFound()

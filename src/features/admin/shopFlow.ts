@@ -1,6 +1,7 @@
 // S-10 정비소 관리(09 S-10, 04 F-ADM-01·02, 08 31~35)의 문구·검사·오류 안내. 화면 없이 테스트하도록 순수 함수로 둔다.
 // - 아이디·임시 비밀번호 규칙은 shared/lib/accountRules 한 곳(08 8.1 공통 입력 규칙, S-01·S-09와 같음).
 // - 사업자등록번호·정비소 주소 검사·문구는 08 8.1 32·09 S-10 원문 그대로. 정규화(하이픈 제거)는 서버가 한다 — 화면은 입력한 그대로 보낸다.
+// - 이름·연락처 규칙과 owner 칸 오류 경로(owner.loginId 등)는 chagok-docs#288(PM 채택)대로. 날짜 표시는 shared/lib/date dateDotText.
 // - 상태는 서버 값(31 status) 그대로 보인다. 정지·재개 버튼은 그 값만 보고 정하고, 같은 상태 409는 서버가 판정한다.
 // 💡 표시한 문구는 09에 원문이 없어 04·08 내용으로 만든 제안값이다(chagok-frontend#128 PR 본문 목록, PM 확인 요청).
 
@@ -16,8 +17,9 @@ export const BRN_ERROR = '사업자등록번호는 숫자 10자리로 입력해 
 export const ADDRESS_MAX_ERROR = '200자 이하로 입력해 주세요.'
 /** 💡 07 3.2 shop.name·3.3 staff.name VARCHAR(50) */
 export const NAME_MAX_ERROR = '50자 이하로 입력해 주세요.'
-/** 💡 07 3.2 shop.phone VARCHAR(20) */
-export const PHONE_ERROR = '숫자와 하이픈으로 9~20자를 입력해 주세요.'
+/** 08 8.1 32 정비소 phone = 06 고객 연락처와 같은 형식(숫자·하이픈 9~20자, chagok-docs#288) — 문구도 06 서버 문구와 같다 */
+export const PHONE_PATTERN_ERROR = '숫자와 하이픈만 입력할 수 있습니다.'
+export const PHONE_LENGTH_ERROR = '9~20자로 입력해 주세요.'
 /** 💡 08 8.1 신규 아이디 규칙을 풀어 쓴 문구 (09에 원문 없음) */
 export const LOGIN_ID_HINT = '영문 소문자로 시작, 영문 소문자·숫자·_ 6~20자'
 export const LOGIN_ID_ERROR = '영문 소문자로 시작하는 6~20자(영문 소문자·숫자·_)로 입력해 주세요.'
@@ -31,11 +33,6 @@ export const SHOP_STATUS_LABEL: Record<ShopStatus, string> = { ACTIVE: '이용 �
 export const SHOP_COLUMNS = { name: '정비소', status: '상태', createdAt: '생성일', action: '관리' } as const
 /** 💡 빈 상태 (09 5장에 S-10 줄이 없음) */
 export const NO_SHOPS = '정비소가 없습니다.'
-
-/** 08 0.1 일시 "2026-11-24T10:00:00" → "2026.11.24" (글자만 바꾼다, 시간대 변환 없음) */
-export function createdDateText(createdAt: string): string {
-  return createdAt.slice(0, 10).replaceAll('-', '.')
-}
 
 /** 개설 폼 칸 (08 32 요청 필드 경로 그대로 — 서버 fieldErrors[].field와 같은 키) */
 export type ShopFormField = 'name' | 'phone' | 'brn' | 'shopAddress' | 'owner.loginId' | 'owner.name' | 'owner.temporaryPassword'
@@ -61,7 +58,8 @@ export function shopFieldError(field: ShopFormField, value: string): string | un
       return trimmed.length > 50 ? NAME_MAX_ERROR : undefined
     case 'phone':
       if (!trimmed) return REQUIRED
-      return /^[0-9-]{9,20}$/.test(trimmed) ? undefined : PHONE_ERROR
+      if (!/^[0-9-]+$/.test(trimmed)) return PHONE_PATTERN_ERROR
+      return trimmed.length < 9 || trimmed.length > 20 ? PHONE_LENGTH_ERROR : undefined
     case 'brn': // 08 8.1 32: 앞뒤 공백을 뺀 뒤 숫자·하이픈만, 하이픈을 뺀 숫자 10자리. 체크섬 없음
       if (!trimmed) return REQUIRED
       return /^[0-9-]+$/.test(trimmed) && trimmed.replaceAll('-', '').length === 10 ? undefined : BRN_ERROR
