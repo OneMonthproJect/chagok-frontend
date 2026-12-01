@@ -1,0 +1,64 @@
+/* S-01 P1 단계(비밀번호 변경·약관 동의). 카드·칸·버튼은 LoginForm.css(login-card·login-field·login-submit)를 그대로 쓰고 차이만 둔다 */
+.onboarding-step { gap: 16px; }
+
+.onboarding-step__hint {
+  display: block;
+  margin-top: 6px;
+  color: var(--ck-text-4, #626770);
+  font-size: var(--ck-fs-caption, 12px);
+}
+.onboarding-step__done {
+  margin: 0;
+  color: var(--ck-text-2, #3a3f47);
+  font-size: var(--ck-fs-small, 14px);
+}
+
+.onboarding-step__terms {
+  width: 100%;
+  display: grid;
+  gap: 8px;
+  text-align: left;
+}
+.onboarding-step__terms-head { margin: 0; font-weight: 700; }
+.onboarding-step__version {
+  margin-left: 6px;
+  color: var(--ck-text-4, #626770);
+  font-size: var(--ck-fs-caption, 12px);
+  font-weight: 600;
+}
+.onboarding-step__draft {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--ck-radius-md, 12px);
+  background: var(--ck-surface-muted, #f6f7f9);
+  color: var(--ck-text-3, #5f646d);
+  font-size: var(--ck-fs-small, 14px);
+}
+.onboarding-step__terms-body {
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 12px;
+  border: 1px solid var(--ck-border-soft, #eeeff2);
+  border-radius: var(--ck-radius-md, 12px);
+  font-size: var(--ck-fs-small, 14px);
+  line-height: 1.6;
+}
+.onboarding-step__terms-body:focus-visible { outline: 3px solid var(--ck-brand-ring, #1f2bff52); }
+
+.onboarding-step__check {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+}
+.onboarding-step__check input { width: 20px; height: 20px; }
+.onboarding-step__check label { cursor: pointer; font-weight: 600; }
+
+.onboarding-step__privacy {
+  width: 100%;
+  margin: 0;
+  color: var(--ck-text-4, #626770);
+  font-size: var(--ck-fs-caption, 12px);
+  text-align: left;
+}
