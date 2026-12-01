@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, NETWORK_ERROR, onUnauthorized, parseResponse } from '@/shared/api/client'
 import { getToken, setToken } from '@/shared/lib/tokenStore'
-import { ROLE_LABEL, getMe, login, logout } from './api'
+import { ROLE_LABEL, agreeTerms, changePassword, getMe, login, logout } from './api'
 import {
   EXPIRED_MESSAGE, LOGIN_FAILED_MESSAGE, LOGIN_NETWORK_MESSAGE,
   emptyFieldErrors, isExpired, loginErrorMessage, loginNotice, returnPath,
@@ -108,6 +108,22 @@ describe('getMe (08 03)', () => {
 
     expect(getToken()).toBeNull()
     expect(listener).toHaveBeenCalledTimes(1)
+  })
+
+  it('(P1) 단계 403을 받아도 S-01로 보내지 않는 것은 03(getMe)뿐 — 24·52는 그대로 onboarding으로 알린다 (08 0.6 순서 3·4)', async () => {
+    setToken('step-token')
+    const listener = vi.fn()
+    const unsubscribe = onUnauthorized(listener)
+    fetchMock.mockImplementation(() => Promise.resolve(jsonResponse(403, errorBody('PASSWORD_CHANGE_REQUIRED', '비밀번호를 먼저 변경해 주세요.'))))
+
+    await caught(getMe())
+    expect(listener).not.toHaveBeenCalled()
+    await caught(changePassword({ currentPassword: 'temp!234', newPassword: 'newpass1!' }))
+    await caught(agreeTerms({ termsVersion: '2026-11-23' }))
+    unsubscribe()
+
+    expect(listener.mock.calls).toEqual([['onboarding'], ['onboarding']])
+    expect(getToken()).toBe('step-token')
   })
 })
 

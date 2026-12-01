@@ -282,6 +282,24 @@ describe('S-01 P1 단계 (09 S-01)', () => {
     expect(router.state.location.pathname).toBe(PATHS.HOME)
   })
 
+  it('약관 단계에서 52가 403 PASSWORD_CHANGE_REQUIRED면(그사이 사장 재발급) 03을 다시 불러 비밀번호 단계 — 정상 흐름은 그대로 (08 0.6 순서 3·4)', async () => {
+    account = { ...OWNER, passwordChangeRequired: false, termsAgreementRequired: true, termsVersion: VERSION }
+    setToken('step-token')
+    const router = renderAt(PATHS.LOGIN)
+    await settle()
+    expect(termsStepShown()).toBe(true)
+    const meCalls = calls('/api/me').length
+
+    account = { ...account, passwordChangeRequired: true } // 35 재발급으로 임시 비밀번호 상태가 됨
+    server.terms = () => fail(403, 'PASSWORD_CHANGE_REQUIRED', '비밀번호를 먼저 변경해 주세요.')
+    await agreeTerms()
+    await settle()
+    expect(router.state.location.pathname).toBe(PATHS.LOGIN)
+    expect(calls('/api/me').length).toBe(meCalls + 1) // 한 번 다시 부르고 멈춤
+    expect(passwordStepShown()).toBe(true)
+    expect(getToken()).toBe('step-token')
+  })
+
   it('03 자신이 403 단계 코드면 S-01에 머물러 안내 + 수동 「다시 시도」 — S-01↔03 반복 이동 없음 (08 0.6 허용 API가 엇갈린 응답)', async () => {
     setToken('step-token')
     server.me = () => fail(403, 'PASSWORD_CHANGE_REQUIRED', '비밀번호를 먼저 변경해 주세요.')

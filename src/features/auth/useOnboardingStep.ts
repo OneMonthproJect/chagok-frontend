@@ -9,7 +9,8 @@ import type { Me } from './types'
 // - sessionKey(로그인 한 번·S-01 이동 한 번)가 같은 동안만 직전 data를 남긴다 — reload() 중에도 단계 화면이 사라지지 않게.
 //   sessionKey가 바뀌면(로그아웃·다른 계정 로그인·401·403으로 다시 옴) 앞 계정의 data를 버린다(남의 단계를 보이지 않음).
 //   data를 다시 불러오는 동안(status 'loading') 쓸지는 화면이 정한다(D-91 ③).
-// - 실패해도 다시 보내지 않는다. reload는 사람이 누르거나 단계 하나를 마쳤을 때만(POL-125). 401·계정 상태 403은 client가 로그인 화면으로 보낸다.
+// - 실패해도 다시 보내지 않는다. reload는 사람이 누르거나 단계 하나를 마쳤을 때만(POL-125). 401·403 비활성은 client가 로그인 화면으로 보내고,
+//   03의 단계 403(08 0.6과 다른 응답)은 보내지 않고 error로 남는다(client.ts onboardingAllowed — 반복 이동 방지).
 // 사용: const { status, data, error, reload } = useOnboardingStep(enabled, sessionKey)
 //   enabled가 false(토큰 없음)면 03을 부르지 않고 status 'idle'.
 
