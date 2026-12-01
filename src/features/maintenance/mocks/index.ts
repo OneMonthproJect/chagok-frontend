@@ -226,6 +226,7 @@ export function mockGetItems(): MockResponse {
 /**
  * 08 27 (P1, #115) — 검사만 하고 바뀐 항목 하나를 돌려준다. 위 원칙대로 상태를 쌓지 않아, 13을 다시 부르면 처음 값이다
  * (화면은 27 응답으로 그 줄을 바꾼다). 값은 07 3.6 「0보다 큼」, 정수.
+ * LIMIT: 08 27의 오류 목록·문구·빈 본문 처리·상한은 아직 없다 ❓(08 8장 머리말: P1 착수 PR에서 채움). 아래 400은 임시 — 08이 정해지면 맞춘다.
  * LIMIT: Mock은 로그인 계정을 모른다 — 정비사 토큰의 403 FORBIDDEN은 백엔드 연결로 확인한다.
  */
 export function mockUpdateItem(itemId: number, body: ItemUpdateRequest): MockResponse {
