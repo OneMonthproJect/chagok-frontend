@@ -59,6 +59,13 @@
 .staff-link:hover {
   text-decoration: underline;
 }
+/* 비활성화(50, #134 34-5-c): 되돌릴 수 없는 동작이라 위험 색 */
+.staff-link--danger {
+  color: var(--ck-due-fg);
+}
+.staff-link + .staff-link {
+  margin-left: var(--ck-space-2);
+}
 .staff-link:focus-visible {
   outline: 2px solid var(--ck-brand-ring);
   outline-offset: 2px;
