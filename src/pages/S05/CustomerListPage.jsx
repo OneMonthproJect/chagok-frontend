@@ -12,6 +12,9 @@ import { useCustomerSearch, useDebouncedValue } from '@/features/customer/useCus
 import Pagination from './Pagination.jsx'
 import './CustomerListPage.css'
 
+/** 한 쪽 10개 (#144). 08 05 `size` 계약 안(기본 20·최대 50). 화면이 정하는 값이라 여기 한 곳에 둔다 */
+const PAGE_SIZE = 10
+
 // S-05 고객·차량 목록 (09 S-05, F-CUS-01·02, 08 05·06, 디자인 v3.0 Customer-List-* · Modal-Register-*).
 // - 검색창 하나 → 05. 입력 중 글자는 화면 상태, 멈춘 뒤 0.3초에 URL `?q=&page=`로 옮긴다(replace, FRONTEND_STRUCTURE 2장).
 //   기준은 URL이다: 메뉴·뒤로 가기로 URL q가 바뀌면 검색창도 그 값으로 바뀐다(#122).
@@ -60,7 +63,7 @@ export default function CustomerListPage() {
     setShownQuery(urlQuery)
     if (urlQuery !== settledInput) setInput(urlQuery)
   }
-  const search = useCustomerSearch(urlQuery, page, undefined, 0, includeInactive)
+  const search = useCustomerSearch(urlQuery, page, PAGE_SIZE, 0, includeInactive)
 
   function toggleInactive(checked) {
     const params = new URLSearchParams(searchParams)

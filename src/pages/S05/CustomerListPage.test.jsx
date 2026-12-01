@@ -27,7 +27,7 @@ const jsonResponse = (status, body) =>
 
 const listBody = (items, totalElements = items.length, page = 0) => ({
   success: true,
-  data: { items, page, size: 20, totalElements, totalPages: Math.ceil(totalElements / 20) },
+  data: { items, page, size: 10, totalElements, totalPages: Math.ceil(totalElements / 10) },
   error: null,
 })
 
@@ -85,7 +85,7 @@ describe('S-05 고객·차량 목록', () => {
     renderPage()
     await waitSearch()
 
-    expect(fetchMock.mock.calls[0][0]).toBe('/api/customers?page=0')
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/customers?page=0&size=10')
     const rows = document.querySelectorAll('tbody tr')
     expect(rows).toHaveLength(2)
     expect(rows[0].textContent).toContain('오세훈')
@@ -135,7 +135,7 @@ describe('S-05 고객·차량 목록', () => {
     await waitSearch() // URL → 05 요청·응답
 
     expect(new URLSearchParams(location.search).get('q')).toBe('홍길동')
-    expect(fetchMock.mock.calls.at(-1)[0]).toBe(`/api/customers?q=${encodeURIComponent('홍길동')}&page=0`)
+    expect(fetchMock.mock.calls.at(-1)[0]).toBe(`/api/customers?q=${encodeURIComponent('홍길동')}&page=0&size=10`)
     expect(document.body.textContent).toContain('검색 결과가 없습니다.')
     click(button('‘홍길동’로 신규 등록'))
     const dialog = document.querySelector('[role="dialog"]')
@@ -147,13 +147,13 @@ describe('S-05 고객·차량 목록', () => {
     fetchMock.mockImplementation(() => Promise.resolve(jsonResponse(200, listBody([KIM], 41, 1))))
     renderPage('/customers?q=%EA%B9%80&page=2')
     await waitSearch()
-    expect(fetchMock.mock.calls[0][0]).toBe(`/api/customers?q=${encodeURIComponent('김')}&page=1`)
+    expect(fetchMock.mock.calls[0][0]).toBe(`/api/customers?q=${encodeURIComponent('김')}&page=1&size=10`)
     expect(document.querySelector('input[type="search"]').value).toBe('김')
 
     click(button('3'))
     await waitSearch()
     expect(new URLSearchParams(location.search).get('page')).toBe('3')
-    expect(fetchMock.mock.calls.at(-1)[0]).toBe(`/api/customers?q=${encodeURIComponent('김')}&page=2`)
+    expect(fetchMock.mock.calls.at(-1)[0]).toBe(`/api/customers?q=${encodeURIComponent('김')}&page=2&size=10`)
   })
 
   it('검색 중 메뉴로 /customers 를 다시 열면 검색창도 비고 전체 목록 (#122)', async () => {
@@ -167,7 +167,7 @@ describe('S-05 고객·차량 목록', () => {
     await waitSearch()
 
     expect(document.querySelector('input[type="search"]').value).toBe('')
-    expect(fetchMock.mock.calls.at(-1)[0]).toBe('/api/customers?page=0')
+    expect(fetchMock.mock.calls.at(-1)[0]).toBe('/api/customers?page=0&size=10')
     expect(document.querySelector('.s05__count').textContent).toBe('등록 고객 2명')
     expect(location.search).toBe('') // 비운 검색창이 옛 검색어를 URL로 되돌리지 않는다
   })
@@ -183,7 +183,7 @@ describe('S-05 고객·차량 목록', () => {
     act(() => navigate(-1))
     await waitSearch()
     expect(document.querySelector('input[type="search"]').value).toBe('김')
-    expect(fetchMock.mock.calls.at(-1)[0]).toBe(`/api/customers?q=${encodeURIComponent('김')}&page=0`)
+    expect(fetchMock.mock.calls.at(-1)[0]).toBe(`/api/customers?q=${encodeURIComponent('김')}&page=0&size=10`)
   })
 
   it('입력이 멈춰 URL로 옮긴 뒤에도 사람이 친 값(끝 공백·더 친 글자)은 그대로 둔다 (#122)', async () => {
