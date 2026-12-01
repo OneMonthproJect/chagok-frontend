@@ -154,7 +154,7 @@
   border: 0;
   border-radius: var(--ck-radius-pill, 999px);
   background: var(--ck-brand, #1f2bff);
-  color: #fff;
+  color: var(--ck-text-inverse, #fff);
   font: inherit;
   font-size: var(--ck-fs-body-lg, 16px);
   font-weight: 700;

@@ -11,11 +11,6 @@ import { describe, expect, it } from 'vitest'
 const SRC = fileURLToPath(new URL('../../', import.meta.url))
 const THEME = 'shared/ui/theme.css'
 
-// 2차로 미룬 곳: 열린 PR과 같은 파일이라 그 PR 머지 뒤 정리한다(#133 R5 2차). 정리하면 여기서 지운다.
-const PENDING = {
-  'features/auth/components/LoginForm.css': 1, // #164(관리자 로그인)와 같은 파일
-}
-
 const COLOR = /#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)/g
 
 /** #fff·rgb(…)를 #rrggbb로 맞춘다. 알파가 있는 값은 그대로(토큰 값과 같지 않음) */
@@ -65,12 +60,10 @@ describe('토큰 값과 같은 색은 토큰으로 (#133 R5)', () => {
     expect(files.length).toBeGreaterThan(10)
   })
 
-  it('src 아래 CSS가 토큰 값과 같은 색을 직접 쓰지 않는다 (2차로 미룬 곳은 개수만큼)', () => {
-    const violations = []
-    for (const f of files) {
-      const found = literalTokenColors(readFileSync(f.abs, 'utf8'), tokens)
-      if (found.length !== (PENDING[f.rel] ?? 0)) violations.push(`${f.rel}: ${found.length}곳 ${found.join(', ')}`)
-    }
+  it('src 아래 CSS가 토큰 값과 같은 색을 직접 쓰지 않는다', () => {
+    const violations = files.flatMap((f) =>
+      literalTokenColors(readFileSync(f.abs, 'utf8'), tokens).map((v) => `${f.rel}: ${v}`),
+    )
     expect(violations).toEqual([])
   })
 
