@@ -74,8 +74,9 @@ describe('S-02 공통 패널 칸 (#144)', () => {
     expect(slot()).toBeNull()
     expect(document.querySelector('.rsv-panel')).toBeNull()
     expect(homePage().classList.contains('has-panel')).toBe(false)
-    // 요약 카드는 패널과 같은 그리드에 있다(요약 높이를 가정하지 않는 sticky 정렬)
-    expect(document.querySelector('.home-layout > .summary-cards')).not.toBeNull()
+    // 요약 줄(요약 카드 + 고객 집계)은 패널과 같은 그리드에 있다(요약 높이를 가정하지 않는 sticky 정렬, #144 후속)
+    expect(document.querySelector('.home-layout > .home-summary-row > .summary-cards')).not.toBeNull()
+    expect(document.querySelector('.home-layout > .home-summary-row > .stats-card--compact')).not.toBeNull()
   })
 
   it('오늘 예약 목록 → 예약 상세: 같은 칸(DOM)에서 바뀌고, URL은 list가 빠지고 reservation이 들어간다', async () => {

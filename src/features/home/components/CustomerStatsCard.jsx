@@ -10,14 +10,15 @@ import './CustomerStatsCard.css'
 // - 숫자는 30 응답 그대로. 재방문·신규를 화면에서 다시 세지 않는다(정의는 04 한 곳).
 // - 기간: 이번 달(기본)·지난달은 그 달 1일~말일. 직접 선택은 시작일·종료일을 고르고 [조회]를 눌러야 요청한다(입력 중에는 부르지 않음).
 // - 실패하면 공통 안내 + [다시 시도](자동 재요청 없음, POL-125). 숫자 칸 누르기(드릴다운)는 09에 없어 두지 않는다.
-// 사용: <CustomerStatsCard today={todaySeoul()} />
+// - compact: 홈 위쪽 요약 줄에서 [오늘 예약]·[오늘 연락할 고객] 카드 옆에 같은 높이로 둘 때(#144 후속). 내용·동작은 같고 모양만 작다.
+// 사용: <CustomerStatsCard today={todaySeoul()} compact />
 const PRESETS = [
   { key: 'thisMonth', label: '이번 달' },
   { key: 'lastMonth', label: '지난달' },
   { key: 'custom', label: '직접 선택' },
 ]
 
-export default function CustomerStatsCard({ today }) {
+export default function CustomerStatsCard({ today, compact = false }) {
   const titleId = useId()
   const [preset, setPreset] = useState('thisMonth')
   const [period, setPeriod] = useState(() => presetRange('thisMonth', today))
@@ -49,7 +50,7 @@ export default function CustomerStatsCard({ today }) {
   const value = (n) => (data ? n : '–')
 
   return (
-    <section className="stats-card" aria-labelledby={titleId}>
+    <section className={`stats-card${compact ? ' stats-card--compact' : ''}`} aria-labelledby={titleId}>
       <div className="stats-card__head">
         <div>
           <h2 id={titleId} className="stats-card__title">고객 집계</h2>

@@ -4,6 +4,7 @@ import TargetList from '@/features/target/components/TargetList.jsx'
 import { LOAD_FAILED_MESSAGE, NO_TARGETS_MESSAGE, itemRows, reservationQuery, vehicleOf } from '@/features/target/targetFlow'
 import { useTargets } from '@/features/target/useTargets'
 import { useMe } from '@/features/auth/useMe'
+import { useHomeSummaryContext } from '@/features/home/homeSummaryContext'
 import ContactActions from '@/features/contact/components/ContactActions.jsx'
 import { contactSavedText, nextStepOf } from '@/features/contact/contactFlow'
 import ReservationFormModal from '@/features/reservation/components/ReservationFormModal.jsx'
@@ -30,6 +31,8 @@ export default function TargetsPage() {
   const { state, reload } = useTargets()
   const items = useServiceItems()
   const { me } = useMe() // M-02 담당 기본값 (08 03, #37)
+  // 사이드바 건수(08 04, #144 후속): 예약 등록·동의 철회는 「오늘 연락할 고객」을 바꾸므로 공유 요약을 다시 부른다(앱 틀 밖이면 null)
+  const homeSummary = useHomeSummaryContext()
   const [reserveTarget, setReserveTarget] = useState(null)
   const [consentTarget, setConsentTarget] = useState(null)
   const [contactNotice, setContactNotice] = useState(null)
@@ -95,6 +98,7 @@ export default function TargetsPage() {
           onReleased={() => {
             setConsentTarget(null)
             reload()
+            homeSummary?.reload()
           }}
         />
       )}
@@ -110,6 +114,7 @@ export default function TargetsPage() {
           onSaved={() => {
             setReserveTarget(null)
             reload()
+            homeSummary?.reload()
           }}
           onClose={() => setReserveTarget(null)}
           onOpenExisting={(reservationId) => {

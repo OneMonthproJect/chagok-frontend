@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 // 화면이 app/routes를 다시 import하면 순환이 생기므로, 모듈 최상단에서 appRoutes·menu를 읽으면 여기서 실패한다
 // (#28에서 HomePage가 그렇게 해 개발 서버 홈이 빈 화면이 된 적이 있음).
 describe('app/routes 불러오기', () => {
-  it('모든 화면 라우트를 순환 없이 모으고, P0-핵심 메뉴 순서가 홈 · 재점검 대상 · 고객·차량', async () => {
+  it('모든 화면 라우트를 순환 없이 모으고, 메뉴는 예약 관리(예약 현황) · 고객 관리(고객·차량 · 재점검 대상) 순서 (#144 후속)', async () => {
     const { adminRoutes, appRoutes, publicRoutes, menu } = await import('@/app/routes')
     expect(publicRoutes.map((r) => r.path)).toContain('/login')
     expect(appRoutes.map((r) => r.path)).toContain('/')
@@ -13,6 +13,11 @@ describe('app/routes 불러오기', () => {
     expect(adminRoutes.map((r) => r.path)).toEqual(['/admin'])
     expect(appRoutes.map((r) => r.path)).not.toContain('/admin')
     expect(menu.map((m) => m.path)).not.toContain('/admin')
-    expect(menu.map((m) => m.label).filter((l) => ['홈', '재점검 대상', '고객·차량'].includes(l))).toEqual(['홈', '재점검 대상', '고객·차량'])
+    expect(menu.map((m) => [m.group, m.label])).toEqual([
+      ['예약 관리', '예약 현황'],
+      ['고객 관리', '고객·차량'],
+      ['고객 관리', '재점검 대상'],
+      ['정비소 관리', '정비소 설정'],
+    ])
   })
 })

@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, click, keyDown, render } from '@/shared/lib/domTest'
 import { shiftMonth, todaySeoul } from '@/features/reservation/dates'
+import HomeSummaryProvider from '@/features/home/HomeSummaryProvider.jsx'
 import HomePage from './HomePage.jsx'
 
 // S-02 예약 상세 패널 (09 S-02, 08 17·18, chagok-frontend#26 테스트):
@@ -140,7 +141,8 @@ const dialog = () => document.querySelector('.modal')
 
 describe('S-02 예약 상세 패널', () => {
   it('줄을 누르면 ?reservation=으로 패널을 열고 17을 부른다, 닫기는 쿼리를 지운다(뒤로 가기)', async () => {
-    renderHome('/?view=month') // 줄(날짜 목록)은 월 보기에만 있다 (#36)
+    // 줄(날짜 목록)은 월 보기의 오늘이 아닌 날에만 있다 (#36, 오늘은 우측 패널 — #144 후속)
+    renderHome('/?date=2030-03-10&view=month')
     await settle()
     expect(panel()).toBeNull()
     expect(panelCalls()).toHaveLength(0)
@@ -148,14 +150,14 @@ describe('S-02 예약 상세 패널', () => {
     const row = document.querySelector('.rsv-row')
     click(row)
     await settle()
-    expect(location.search).toBe('?view=month&reservation=4')
+    expect(location.search).toBe('?date=2030-03-10&view=month&reservation=4')
     expect(panelCalls()).toHaveLength(1)
     expect(panel()).not.toBeNull()
     expect(row.getAttribute('aria-current')).toBe('true')
 
     click(document.querySelector('[aria-label="예약 상세 닫기"]'))
     await settle()
-    expect(location.search).toBe('?view=month')
+    expect(location.search).toBe('?date=2030-03-10&view=month')
     expect(panel()).toBeNull()
   })
 
@@ -302,7 +304,7 @@ describe('S-02 예약 상세 패널', () => {
       panelVersion = 1 // 다른 직원이 먼저 바꿈
       return fail(409, 'CONCURRENT_MODIFICATION', '다른 직원이 먼저 수정했습니다. 최신 내용을 다시 불러와 주세요.')
     }
-    renderHome('/?view=month&reservation=4')
+    renderHome('/?date=2030-03-10&view=month&reservation=4')
     await settle()
     const listBefore = listCalls().length
     const summaryBefore = summaryCalls().length
@@ -315,7 +317,7 @@ describe('S-02 예약 상세 패널', () => {
     expect(listCalls().length).toBe(listBefore + 1) // 목록도 최신으로
     expect(summaryCalls().length).toBe(summaryBefore + 1) // 캘린더 건수(42)도 다시 부른다(#30)
     expect(location.pathname).toBe('/')
-    expect(location.search).toBe('?view=month&reservation=4')
+    expect(location.search).toBe('?date=2030-03-10&view=month&reservation=4')
     const notice = panel().querySelector('.error-notice--warn')
     expect(notice.textContent).toContain('다른 직원이 먼저 수정했습니다.')
     expect(notice.textContent).toContain('최신 내용을 다시 불러와 주세요.') // 서버 message 그대로(문구를 새로 만들지 않음)
@@ -421,14 +423,15 @@ describe('S-02 예약 등록·변경 (M-02)', () => {
   }
   const patchCalls = () => calls((url, init) => url === '/api/reservations/4' && init?.method === 'PATCH')
 
-  it('[+ 예약 등록]은 M-02를 연다 (담당 기본값 = 로그인 계정, #37)', async () => {
-    renderHome('/')
-    await settle()
-    click(button('+ 예약 등록'))
+  it('사이드바 [+ 예약 등록](location.state openCreate)은 M-02를 열고 표시를 지운다 (담당 기본값 = 로그인 계정, #37·#144 후속)', async () => {
+    renderHome({ pathname: '/', search: '?view=month', state: { openCreate: true } })
     await settle()
     const dialog = document.querySelector('[role="dialog"]')
     expect(dialog.textContent).toContain('예약 등록')
     expect(dialog.querySelector('select[id$="-assignee"]').value).toBe('2')
+    expect(location.state).toBeNull() // 새로 고침·뒤로 가기로 다시 열리지 않게
+    expect(location.search).toBe('?view=month') // 보던 화면은 그대로
+    expect(button('+ 예약 등록')).toBeUndefined() // 머리 버튼은 사이드바로 옮겼다
   })
 
   it('패널 [변경] → 지금 담당(17 assignee)으로 열고, 재배정은 { version, assigneeId }. 409 담당 중복이면 [겹친 예약 보기]로 그 예약 패널 (#37)', async () => {
@@ -535,7 +538,7 @@ describe('S-02 예약 취소·노쇼', () => {
       status = 'CANCELED'
       return ok({ reservationId: 4, status: 'CANCELED', vehicleId: 10, version: 4 })
     }
-    renderHome('/?view=month&reservation=4')
+    renderHome('/?date=2030-03-10&view=month&reservation=4')
     await settle()
     const listBefore = listCalls().length
     const summaryBefore = summaryCalls().length
@@ -595,7 +598,7 @@ describe('S-02 예약 취소·노쇼', () => {
       status = 'COMPLETED' // 다른 직원이 이미 방문 완료
       return fail(409, 'INVALID_STATUS_TRANSITION', '지금 상태에서는 할 수 없는 변경입니다.')
     }
-    renderHome('/?view=month&reservation=4')
+    renderHome('/?date=2030-03-10&view=month&reservation=4')
     await settle()
     const listBefore = listCalls().length
     const summaryBefore = summaryCalls().length
@@ -712,6 +715,23 @@ describe('S-02 요약 숫자', () => {
     expect(panel()).toBeNull()
   })
 
+  it('앱 틀의 공유 요약(HomeSummaryProvider) 안이면 04를 스스로 부르지 않는다 — 사이드바 건수와 한 번만 (#144 후속)', async () => {
+    withHome(() => ok(home))
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <HomeSummaryProvider>
+          <Routes>
+            <Route path="/" element={<HomePage />} />
+          </Routes>
+        </HomeSummaryProvider>
+        <LocationProbe />
+      </MemoryRouter>,
+    )
+    await settle()
+    expect(calls((url) => url === '/api/home')).toHaveLength(1)
+    expect(document.querySelector('.summary-cards').textContent).toContain('2건')
+  })
+
   it('오늘 예약이 0건이면 패널에 09 5장 빈 문구 + [예약 등록]', async () => {
     withHome(() => ok(home))
     renderHome('/?list=today')
@@ -722,7 +742,7 @@ describe('S-02 요약 숫자', () => {
 
   it('04가 실패해도 목록은 그대로 보이고, 요약만 안내 + 다시 시도', async () => {
     withHome(() => fail(500, 'INTERNAL_ERROR', '일시적인 오류가 발생했습니다.'))
-    renderHome('/?view=month')
+    renderHome('/?date=2030-03-10&view=month')
     await settle()
     expect(document.body.textContent).toContain('요약 숫자를 불러오지 못했습니다.')
     expect(document.querySelectorAll('.rsv-row').length).toBe(1)
@@ -855,6 +875,49 @@ describe('S-02 월 캘린더 (F-RSV-05, #30) — ?view=month', () => {
     await settle()
     expect(location.search).toBe('?view=month')
     expect(cell(today).getAttribute('aria-pressed')).toBe('true')
+  })
+
+  // 오늘 예약은 우측 패널 한 곳에만 (#144 후속): 월 보기 아래 목록 카드는 오늘이 아닌 날에만
+  const listCard = () => document.querySelector('#home-list-title')
+  /** 오늘과 같은 달의 다른 날 (오늘 칸이 같은 달력에 보이게) */
+  const otherDayThisMonth = (today) => `${today.slice(0, 8)}${today.slice(8) === '15' ? '16' : '15'}`
+
+  it('월 보기에서 오늘을 고르면 아래 목록 카드가 없고 15도 부르지 않는다 (패널도 저절로 열지 않음)', async () => {
+    renderHome('/?view=month')
+    await settle()
+    expect(listCard()).toBeNull()
+    expect(document.querySelector('.rsv-row')).toBeNull()
+    expect(listCalls()).toHaveLength(0)
+    expect(panel()).toBeNull()
+  })
+
+  it('오늘 칸을 누르면 아래 카드 대신 우측 패널이 오늘 예약 목록으로 열린다', async () => {
+    const today = todaySeoul()
+    renderHome(`/?date=${otherDayThisMonth(today)}&view=month`)
+    await settle()
+    expect(listCard().textContent).toBe('예약 목록')
+
+    click(cell(today))
+    await settle()
+    expect(location.search).toBe('?view=month&list=today')
+    expect(listCard()).toBeNull()
+    expect(panel().querySelector('#rsv-list-panel-title').textContent).toBe('오늘 예약')
+
+    click(document.querySelector('[aria-label="오늘 예약 닫기"]'))
+    await settle()
+    expect(location.search).toBe('?view=month') // 닫으면 오늘에 머문다(쿼리만 지움)
+    expect(panel()).toBeNull()
+  })
+
+  it('예약 상세가 열려 있으면 오늘 칸을 눌러도 상세 패널은 그대로', async () => {
+    const today = todaySeoul()
+    renderHome(`/?date=${otherDayThisMonth(today)}&view=month&reservation=4`)
+    await settle()
+    click(cell(today))
+    await settle()
+    expect(location.search).toBe('?view=month&reservation=4')
+    expect(panel().querySelector('#rsv-panel-title').textContent).toContain('예약 상세')
+    expect(listCard()).toBeNull()
   })
 })
 
@@ -1226,20 +1289,21 @@ describe('S-02 "내 담당만" 토글 (F-RSV-05, #36) — 주 보기만', () => 
 })
 
 describe('S-02 고객 집계 카드 (P1, F-STAT-01, #116)', () => {
-  it('주·월 보기 모두 홈 본문(.home-main) 끝에 카드가 있고, 이번 달로 30을 한 번 부른다', async () => {
+  it('주·월 보기 모두 요약 카드 옆(같은 요약 줄)에 작은 카드가 있고, 이번 달로 30을 한 번 부른다 (#144 후속)', async () => {
     renderHome('/')
     await settle()
-    const card = document.querySelector('.home-main > .stats-card')
+    const card = document.querySelector('.home-summary-row > .stats-card--compact')
     expect(card).not.toBeNull()
+    expect(card.previousElementSibling.classList.contains('summary-cards')).toBe(true)
     expect(card.textContent).toContain('고객 집계')
     expect(card.textContent).toContain('3명')
     expect(card.textContent).toContain('5명')
-    expect(document.querySelector('.home-main').lastElementChild).toBe(card)
+    expect(document.querySelector('.home-main .stats-card')).toBeNull() // 아래쪽에는 없다
     const statsCalls = calls((url) => url.startsWith('/api/stats/customers?'))
     expect(statsCalls).toHaveLength(1)
     cleanup()
     renderHome('/?view=month')
     await settle()
-    expect(document.querySelector('.home-main').lastElementChild.classList.contains('stats-card')).toBe(true)
+    expect(document.querySelector('.home-summary-row > .stats-card--compact')).not.toBeNull()
   })
 })
