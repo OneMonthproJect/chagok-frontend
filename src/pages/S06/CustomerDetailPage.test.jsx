@@ -148,7 +148,7 @@ describe('S-06 고객 상세', () => {
       '/api/vehicles/10/visits': { items: [SONATA_VISIT], page: 0, size: 20, totalElements: 1, totalPages: 1, visitCount: 1 },
       '/api/vehicles/11/visits': { items: [], page: 0, size: 20, totalElements: 0, totalPages: 0, visitCount: 0 },
     }
-    fetchMock.mockImplementation((url) => (url in visitsOf ? ok(visitsOf[url]) : ok(OH)))
+    fetchMock.mockImplementation((url) => (url in visitsOf ? ok(visitsOf[url]) : url === '/api/items' ? ok([]) : ok(OH)))
     renderPage()
     await settle()
 

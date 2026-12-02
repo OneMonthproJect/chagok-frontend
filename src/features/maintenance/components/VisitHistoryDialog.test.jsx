@@ -11,8 +11,15 @@ import VisitHistoryDialog from './VisitHistoryDialog.jsx'
 let fetchMock
 let routes
 
+/** 08 13 — 끈 항목(배터리) 포함 */
+const ITEMS = [
+  { itemId: 3, code: 'AC_FILTER', name: '에어컨필터', cycleMonths: 12, cycleKm: 20000, active: true, sortOrder: 3 },
+  { itemId: 1, code: 'ENGINE_OIL', name: '엔진오일', cycleMonths: 6, cycleKm: 10000, active: true, sortOrder: 1 },
+  { itemId: 6, code: 'BATTERY', name: '배터리', cycleMonths: 36, cycleKm: 60000, active: false, sortOrder: 6 },
+]
+
 beforeEach(() => {
-  routes = {}
+  routes = { '/api/items': () => jsonResponse(200, { success: true, data: ITEMS, error: null }) }
   fetchMock = vi.fn((path) => {
     const handler = routes[path]
     if (!handler) return Promise.reject(new Error(`unexpected ${path}`))
@@ -45,7 +52,17 @@ const HISTORY = [
   visit(2, '2026-10-24', [record({ recordId: 2 }), record({ recordId: 3, itemId: 5, itemName: '타이어 상태 점검', type: 'INSPECT', inspectResult: 'CAUTION', memo: '앞 타이어 마모' })], 52000),
   visit(1, '2026-06-01', [record({ recordId: 1, itemId: 3, itemName: '에어컨필터', type: 'EXTERNAL', date: '2026-06-01', source: 'CUSTOMER_STATEMENT' })]),
 ]
-const page = (items, over = {}) => ({ items, page: 0, size: 20, totalElements: items.length, totalPages: items.length ? 1 : 0, visitCount: 1, ...over })
+const page = (items, over = {}) => ({
+  items, page: 0, size: 20, totalElements: items.length, totalPages: items.length ? 1 : 0, visitCount: 1,
+  recordCount: items.reduce((n, v) => n + v.records.length, 0), ...over,
+})
+const visitCalls = () => fetchMock.mock.calls.map((c) => c[0]).filter((path) => path.startsWith('/api/vehicles/'))
+const field = (label) => Array.from(dialog().querySelectorAll('.form-field')).find((f) => f.querySelector('label').textContent.startsWith(label))
+const setValue = (el, value) => act(() => {
+  const proto = el.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype
+  Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, value)
+  el.dispatchEvent(new Event(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }))
+})
 
 const READY = { status: 'ready', plateNumber: '78라0004', model: 'K5', modelYear: 2020, latestMileage: 45000, customerName: '최지은' }
 
@@ -77,7 +94,8 @@ describe('공통 정비 이력 대화상자 (P1-보완 03)', () => {
     // 읽기 전용
     expect(d.querySelector('.visit-record__edit')).toBeNull()
     expect(buttonIn(d, '방문 기록')).toBeUndefined()
-    expect(fetchMock.mock.calls.map((c) => c[0])).toEqual(['/api/vehicles/4/visits'])
+    expect(visitCalls()).toEqual(['/api/vehicles/4/visits'])
+    expect(d.querySelector('.history-dialog__result').textContent).toBe('전체 기록 3건') // 방문(묶음)과 기록 건수를 나눠 보인다
   })
 
   it('연식·주행거리가 비어 있으면 「미입력」 — 불러오지 못한 것과 구분', async () => {
@@ -126,12 +144,12 @@ describe('공통 정비 이력 대화상자 (P1-보완 03)', () => {
     renderDialog()
     await settle()
     expect(dialog().textContent).toContain('정비 이력을 불러오지 못했습니다.')
-    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(visitCalls()).toHaveLength(1)
 
     routes['/api/vehicles/4/visits'] = ok(page(HISTORY))
     click(buttonIn(dialog(), '다시 불러오기'))
     await settle()
-    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(visitCalls()).toHaveLength(2)
     expect(dialog().querySelectorAll('.visit-item')).toHaveLength(2)
   })
 
@@ -155,6 +173,86 @@ describe('공통 정비 이력 대화상자 (P1-보완 03)', () => {
     await settle()
     expect(dialog().querySelectorAll('.visit-item')).toHaveLength(2)
     expect(buttonIn(dialog(), '더 보기')).toBeUndefined()
+  })
+
+  it('필터(03-2) 항목 선택지: 13 전체를 정렬 순서로, 끈 항목은 「(사용 안 함)」 — 지난 이력에 남아 있으므로', async () => {
+    routes['/api/vehicles/4/visits'] = ok(page(HISTORY))
+    renderDialog()
+    await settle()
+    const options = Array.from(field('항목').querySelectorAll('option')).map((o) => o.textContent)
+    expect(options).toEqual(['전체 항목', '엔진오일', '에어컨필터', '배터리 (사용 안 함)'])
+  })
+
+  it('필터는 [조회]를 눌러야 요청하고, 서버가 거른 결과·건수를 그대로 보인다(방문 횟수는 필터와 무관)', async () => {
+    routes['/api/vehicles/4/visits'] = ok(page(HISTORY))
+    routes['/api/vehicles/4/visits?itemId=3&from=2026-01-01&to=2026-06-30'] = ok(page([HISTORY[1]], { visitCount: 1 }))
+    renderDialog()
+    await settle()
+
+    setValue(field('항목').querySelector('select'), '3')
+    setValue(field('시작일').querySelector('input'), '2026-01-01')
+    setValue(field('종료일').querySelector('input'), '2026-06-30')
+    expect(visitCalls()).toEqual(['/api/vehicles/4/visits']) // 입력하는 동안은 부르지 않는다
+    click(buttonIn(dialog(), '조회'))
+    await settle()
+
+    expect(visitCalls()).toEqual(['/api/vehicles/4/visits', '/api/vehicles/4/visits?itemId=3&from=2026-01-01&to=2026-06-30'])
+    expect(dialog().querySelectorAll('.visit-item')).toHaveLength(1)
+    expect(dialog().querySelector('.history-dialog__result').textContent).toBe('조건에 맞는 방문 1건 · 기록 1건')
+    expect(Array.from(dialog().querySelectorAll('.history-dialog__facts dd')).map((dd) => dd.textContent)[2]).toBe('1회')
+    expect(dialog().querySelector('.history-dialog__result').getAttribute('role')).toBe('status')
+  })
+
+  it('시작일 > 종료일이면 요청하지 않고 시작일 칸에 서버와 같은 문구', async () => {
+    routes['/api/vehicles/4/visits'] = ok(page(HISTORY))
+    renderDialog()
+    await settle()
+    setValue(field('시작일').querySelector('input'), '2026-12-31')
+    setValue(field('종료일').querySelector('input'), '2026-01-01')
+    click(buttonIn(dialog(), '조회'))
+    await settle()
+    expect(visitCalls()).toEqual(['/api/vehicles/4/visits'])
+    expect(field('시작일').textContent).toContain('시작일은 종료일보다 늦을 수 없습니다.')
+    expect(field('시작일').querySelector('input').getAttribute('aria-invalid')).toBe('true')
+    expect(field('종료일').querySelector('input').value).toBe('2026-01-01') // 입력값 유지(POL-121)
+  })
+
+  it('조건에 맞는 이력이 없으면 「조건에 맞는 이력이 없습니다.」 + [필터 초기화] → 필터 없이 다시 받고 칸도 비운다', async () => {
+    routes['/api/vehicles/4/visits'] = ok(page(HISTORY))
+    routes['/api/vehicles/4/visits?itemId=6'] = ok(page([]))
+    renderDialog()
+    await settle()
+    setValue(field('항목').querySelector('select'), '6')
+    click(buttonIn(dialog(), '조회'))
+    await settle()
+
+    expect(dialog().textContent).toContain('조건에 맞는 이력이 없습니다.')
+    expect(dialog().textContent).not.toContain('정비 이력이 없습니다.') // 전체 이력 없음과 섞지 않는다
+    expect(dialog().querySelector('.history-dialog__result').textContent).toBe('조건에 맞는 방문 0건 · 기록 0건')
+    const resets = Array.from(dialog().querySelectorAll('button')).filter((b) => b.textContent.trim() === '필터 초기화')
+    expect(resets).toHaveLength(2) // 필터 줄 · 빈 결과 안내
+    click(resets[1])
+    await settle()
+
+    expect(visitCalls().at(-1)).toBe('/api/vehicles/4/visits')
+    expect(field('항목').querySelector('select').value).toBe('')
+    expect(dialog().querySelectorAll('.visit-item')).toHaveLength(2)
+    expect(buttonIn(dialog(), '필터 초기화')).toBeUndefined() // 적용 중이 아니면 보이지 않는다
+  })
+
+  it('필터 중 더 보기는 같은 필터로 다음 쪽을 받는다(받은 쪽만 화면에서 거르지 않음)', async () => {
+    routes['/api/vehicles/4/visits'] = ok(page(HISTORY))
+    routes['/api/vehicles/4/visits?itemId=1'] = ok(page([HISTORY[0]], { size: 1, totalElements: 2, totalPages: 2 }))
+    routes['/api/vehicles/4/visits?page=1&size=1&itemId=1'] = ok(page([HISTORY[1]], { page: 1, size: 1, totalElements: 2, totalPages: 2 }))
+    renderDialog()
+    await settle()
+    setValue(field('항목').querySelector('select'), '1')
+    click(buttonIn(dialog(), '조회'))
+    await settle()
+    click(buttonIn(dialog(), '더 보기'))
+    await settle()
+    expect(visitCalls().at(-1)).toBe('/api/vehicles/4/visits?page=1&size=1&itemId=1')
+    expect(dialog().querySelectorAll('.visit-item')).toHaveLength(2)
   })
 
   it('닫기(×)는 onClose만 부른다', async () => {

@@ -5,7 +5,7 @@
 import { dateDotText } from '@/shared/lib/date'
 import { itemNoteTag } from '@/shared/lib/noteTag'
 import { CUSTOMER_STATEMENT_LABEL } from '@/shared/lib/recordDisplay'
-import type { BaseRecord, ItemStatusItem, RecordType, Visit, VisitListResponse } from './types'
+import type { BaseRecord, ItemStatusItem, RecordType, ServiceItem, Visit, VisitListResponse } from './types'
 
 /** 08 0.4 정비 구분 글자 */
 export const RECORD_TYPE_LABELS: Record<RecordType, string> = {
@@ -80,6 +80,55 @@ export function historyOpenName(plateNumber: string, label: string): string {
 /** 차종·연식 한 줄: "아반떼 · 2019년식", 연식이 비었으면 "아반떼 · 연식 미입력" */
 export function modelLineText(model: string, modelYear: number | null): string {
   return `${model} · ${modelYear == null ? HISTORY_DIALOG_TEXT.MODEL_YEAR_MISSING : `${modelYear}년식`}`
+}
+
+/** P1-보완 03-2(chagok-docs#317) 정비 이력 필터 문구. 시작일>종료일 문구는 서버(08 11 400 from)와 같다 */
+export const HISTORY_FILTER_TEXT = {
+  LABEL: '정비 이력 필터',
+  ITEM: '항목',
+  ALL_ITEMS: '전체 항목',
+  INACTIVE_SUFFIX: ' (사용 안 함)',
+  FROM: '시작일',
+  TO: '종료일',
+  APPLY: '조회',
+  RESET: '필터 초기화',
+  FROM_AFTER_TO: '시작일은 종료일보다 늦을 수 없습니다.',
+  NO_MATCH: '조건에 맞는 이력이 없습니다.',
+} as const
+
+export interface HistoryFilterDraft {
+  itemId: string
+  from: string
+  to: string
+}
+
+export interface HistoryFilterValue {
+  itemId?: number
+  from?: string
+  to?: string
+}
+
+/** 필터 항목 선택지: 08 13 전체를 sortOrder 순으로, 끈 항목은 「(사용 안 함)」 — 지난 이력에는 남아 있으므로 빼지 않는다 */
+export function historyFilterItems(items: readonly ServiceItem[] | null): { itemId: number; label: string }[] {
+  return (items ?? [])
+    .slice()
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .map((item) => ({ itemId: item.itemId, label: item.active ? item.name : `${item.name}${HISTORY_FILTER_TEXT.INACTIVE_SUFFIX}` }))
+}
+
+/** 시작일 > 종료일이면 시작일 칸 오류(요청하지 않음). 날짜 형식은 input type=date가 맞춘다 */
+export function validateHistoryFilter(draft: HistoryFilterDraft): Partial<Record<keyof HistoryFilterDraft, string>> {
+  if (draft.from && draft.to && draft.from > draft.to) return { from: HISTORY_FILTER_TEXT.FROM_AFTER_TO }
+  return {}
+}
+
+export function isHistoryFilterEmpty(filter: HistoryFilterValue): boolean {
+  return filter.itemId === undefined && !filter.from && !filter.to
+}
+
+/** 결과 건수 한 줄 — 방문과 기록 건수를 나눠 보인다(08 11 totalElements·recordCount, 서버 값 그대로) */
+export function historyResultText(filtered: boolean, totalElements: number, recordCount: number): string {
+  return filtered ? `조건에 맞는 방문 ${totalElements}건 · 기록 ${recordCount}건` : `전체 기록 ${recordCount}건`
 }
 
 /** 대화상자 요약의 방문 횟수 "3회" (08 11 visitCount, 외부 기록만 있는 방문 제외) */

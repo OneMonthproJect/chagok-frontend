@@ -107,15 +107,23 @@ export function mockGetVisits(vehicleId: number, params: VisitListParams = {}): 
   const size = Math.min(requested, MAX_SIZE)
   if (!isOwnedVehicle(vehicleId)) return notFound()
 
+  if (params.from && params.to && params.from > params.to) return invalid([{ field: 'from', reason: '시작일은 종료일보다 늦을 수 없습니다.' }])
+
   const all = VISITS[String(vehicleId)] ?? []
+  // 서버처럼 필터(03-2): 방문일 기준 기간, 항목은 그 항목 기록이 있는 방문만·기록도 그 항목만(방문 머리 값은 그대로)
+  const matched = all
+    .filter((visit) => (!params.from || visit.visitDate >= params.from) && (!params.to || visit.visitDate <= params.to))
+    .map((visit) => (params.itemId === undefined ? visit : { ...visit, records: visit.records.filter((r) => r.itemId === params.itemId) }))
+    .filter((visit) => visit.records.length > 0)
   return ok({
-    items: all.slice(page * size, page * size + size),
+    items: matched.slice(page * size, page * size + size),
     page,
     size,
-    totalElements: all.length,
-    totalPages: Math.ceil(all.length / size),
-    // 서버처럼 외부 기록만 있는 방문은 방문 횟수에서 뺀다(05 POL-45, chagok-docs#317 ⑳)
+    totalElements: matched.length,
+    totalPages: Math.ceil(matched.length / size),
+    // 서버처럼 외부 기록만 있는 방문은 방문 횟수에서 뺀다(05 POL-45, chagok-docs#317 ⑳). 필터와 무관
     visitCount: all.filter((visit) => visit.records.some((r) => r.type !== 'EXTERNAL')).length,
+    recordCount: matched.reduce((sum, visit) => sum + visit.records.length, 0),
   })
 }
 

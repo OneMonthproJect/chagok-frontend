@@ -24,11 +24,14 @@ export function itemStatusQuery(mileage?: number | null): string {
   return mileage == null ? '' : `?mileage=${encodeURIComponent(mileage)}`
 }
 
-/** 11 쿼리 문자열. 정하지 않은 쪽은 빼서 서버 기본값(page 0·size 20)을 쓴다 */
+/** 11 쿼리 문자열. 정하지 않은 쪽은 빼서 서버 기본값(page 0·size 20)을 쓴다. 필터(03-2)도 값이 있을 때만 넣는다 */
 export function visitListQuery(params: VisitListParams = {}): string {
   const query = new URLSearchParams()
   if (params.page !== undefined) query.set('page', String(params.page))
   if (params.size !== undefined) query.set('size', String(params.size))
+  if (params.itemId !== undefined) query.set('itemId', String(params.itemId))
+  if (params.from) query.set('from', params.from)
+  if (params.to) query.set('to', params.to)
   const text = query.toString()
   return text ? `?${text}` : ''
 }

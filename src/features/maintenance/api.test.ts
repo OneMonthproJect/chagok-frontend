@@ -246,8 +246,30 @@ describe('Mock (CONVENTIONS 7장, 07 7.2·7.4 시드)', () => {
     expect(parse<VisitListResponse>(mockGetVisits(7, { page: 1, size: 1 })).visitCount).toBe(1)
   })
 
+  it('11 필터 쿼리(03-2): 값이 있을 때만 itemId·from·to를 붙인다(필터 없으면 지금과 같은 주소)', () => {
+    expect(visitListQuery({})).toBe('')
+    expect(visitListQuery({ page: 1, size: 20 })).toBe('?page=1&size=20')
+    expect(visitListQuery({ itemId: 3, from: '2026-01-01', to: '2026-12-31' })).toBe('?itemId=3&from=2026-01-01&to=2026-12-31')
+    expect(visitListQuery({ from: '', to: '2026-06-30' })).toBe('?to=2026-06-30')
+  })
+
+  it('11 Mock 필터(03-2): 서버처럼 방문일 기간·항목으로 거르고 건수는 거른 결과, visitCount는 그대로, from>to는 400(from)', () => {
+    const all = parse<VisitListResponse>(mockGetVisits(10))
+    const firstItem = all.items[0].records[0].itemId
+    const byItem = parse<VisitListResponse>(mockGetVisits(10, { itemId: firstItem }))
+    expect(byItem.items.every((v) => v.records.every((r) => r.itemId === firstItem))).toBe(true)
+    expect(byItem.recordCount).toBe(byItem.items.reduce((n, v) => n + v.records.length, 0))
+    expect(byItem.visitCount).toBe(all.visitCount)
+    const lastDate = all.items[0].visitDate
+    const onlyLast = parse<VisitListResponse>(mockGetVisits(10, { from: lastDate, to: lastDate }))
+    expect(onlyLast.items.map((v) => v.visitDate)).toEqual(all.items.filter((v) => v.visitDate === lastDate).map((v) => v.visitDate))
+    const bad = mockGetVisits(10, { from: '2026-12-31', to: '2026-01-01' })
+    expect(bad.status).toBe(400)
+    expect((bad.body as { error: { fieldErrors: { field: string }[] } }).error.fieldErrors[0].field).toBe('from')
+  })
+
   it('11 기록이 없는 차량은 items [] (90마0005)', () => {
-    expect(parse<VisitListResponse>(mockGetVisits(5))).toEqual({ items: [], page: 0, size: 20, totalElements: 0, totalPages: 0, visitCount: 0 })
+    expect(parse<VisitListResponse>(mockGetVisits(5))).toEqual({ items: [], page: 0, size: 20, totalElements: 0, totalPages: 0, visitCount: 0, recordCount: 0 })
   })
 
   it('11 쪽 나누기: size만큼 자르고, 쪽 오류는 404보다 먼저 400', () => {
