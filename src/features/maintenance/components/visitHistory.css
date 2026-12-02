@@ -117,7 +117,8 @@
 .visit-history__more-error {
   padding: 0 var(--ck-space-5) var(--ck-space-4);
 }
-/* 쪽 나누기 (P1-보완 chagok-docs#317, shared/ui/Pagination) */
+/* 쪽 나누기 (P1-보완 chagok-docs#317, shared/ui/Pagination). 다음 쪽을 받는 동안 지금 쪽을 흐리게(aria-busy) */
+.visit-history[aria-busy='true'] .visit-history__list { opacity: 0.55; transition: opacity 0.15s; }
 .visit-history__pager {
   padding: var(--ck-space-4) var(--ck-space-5) var(--ck-space-5);
   border-top: 1px solid var(--ck-border-soft);

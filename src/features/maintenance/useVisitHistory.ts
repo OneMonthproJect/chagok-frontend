@@ -5,7 +5,7 @@
 // - 실패해도 자동으로 다시 부르지 않는다 — reload·goToPage는 사람이 누를 때만(POL-125).
 //   404 NOT_FOUND(없는 차량·다른 정비소 차량, X2)는 'notFound', 그 밖의 실패는 'error'.
 //   다른 쪽으로 옮기다 실패하면 보이던 쪽을 그대로 두고 pageError로 알린다(다시 누르면 다시 부름).
-// - reload는 지금 쪽을 처음 부를 때처럼 다시 받는다(status 'loading' → 'ready'·'error'). S-07 기록 수정 409 처리가 이 상태를 본다.
+// - reload는 지금 보이는 쪽을 처음 부를 때처럼 다시 받는다(status 'loading' → 'ready'·'error'). S-07 기록 수정 409 처리가 이 상태를 본다.
 // - 받은 쪽이 비었는데 전체가 있으면(그사이 줄어 쪽 수가 줄었음) 마지막 쪽으로 옮긴다.
 // - P1-보완 03-2: filter(itemId·from·to, 선택)를 주면 서버가 거른 결과를 받는다(받은 쪽만 화면에서 거르지 않음).
 
@@ -45,9 +45,10 @@ export function useVisitHistory(vehicleId: number | null, filter: VisitFilter = 
   // 쪽은 차량·필터 묶음(queryKey)마다 따로 — 묶음이 바뀌면 0쪽
   // try는 같은 쪽을 다시 누를 때(쪽 이동 실패 뒤) 다시 부르게 하는 값
   const [pageState, setPageState] = useState({ key: queryKey, page: 0, try: 0 })
+  // 묶음이 바뀌면 그 자리에서 0쪽으로 되돌린다(예전 묶음으로 돌아와도 예전 쪽이 되살아나지 않게 — 렌더 중 상태 맞추기)
+  if (pageState.key !== queryKey) setPageState({ key: queryKey, page: 0, try: 0 })
   const page = pageState.key === queryKey ? pageState.page : 0
   const pageTry = pageState.key === queryKey ? pageState.try : 0
-  const [reloadKey, setReloadKey] = useState(0)
   const [result, setResult] = useState<Result>(vehicleId == null ? { ...EMPTY, status: 'notFound' } : EMPTY)
   const generation = useRef(0)
   const shownKey = useRef<string | null>(null)
@@ -69,7 +70,8 @@ export function useVisitHistory(vehicleId: number | null, filter: VisitFilter = 
     getVisits(vehicleId, { ...filterParams(filterKey), page, size: PAGE_SIZE }).then(
       (data) => {
         if (generation.current !== mine) return
-        if (data.items.length === 0 && data.totalElements > 0 && page > 0) {
+        // 그사이 줄어 이 쪽이 비었으면 마지막 쪽으로(한 번에 끝남 — 마지막 쪽이 이 쪽이면 그대로 보인다)
+        if (data.items.length === 0 && data.totalElements > 0 && page > 0 && data.totalPages - 1 < page) {
           setPageState((prev) => ({ key: queryKey, page: Math.max(data.totalPages - 1, 0), try: prev.try }))
           return
         }
@@ -85,7 +87,7 @@ export function useVisitHistory(vehicleId: number | null, filter: VisitFilter = 
         )
       },
     )
-  }, [vehicleId, filterKey, queryKey, page, pageTry, reloadKey])
+  }, [vehicleId, filterKey, queryKey, page, pageTry])
 
   // 비교 기준은 지금 보이는 쪽(last.page). 실패한 쪽을 다시 누르면 try를 올려 다시 부른다
   const shownPage = result.last?.page ?? 0
@@ -99,9 +101,10 @@ export function useVisitHistory(vehicleId: number | null, filter: VisitFilter = 
 
   return {
     ...result,
+    // 지금 보이는 쪽을 다시 받는다(쪽 이동이 실패해 요청한 쪽과 보이는 쪽이 다를 때도 보이는 쪽 — 기록 수정 409가 그 쪽을 다시 찾음)
     reload: () => {
       reloading.current = true
-      setReloadKey((key) => key + 1)
+      setPageState((prev) => ({ key: queryKey, page: shownPage, try: prev.try + 1 }))
     },
     goToPage,
   }

@@ -30,7 +30,8 @@
   cursor: pointer;
 }
 .pagination__step:disabled,
-.pagination__page:disabled {
+.pagination__page:disabled,
+.pagination button[aria-disabled='true'] {
   color: var(--ck-text-disabled);
   cursor: not-allowed;
 }

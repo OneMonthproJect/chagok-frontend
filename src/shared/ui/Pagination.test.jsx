@@ -59,8 +59,10 @@ describe('Pagination', () => {
     const onChange = vi.fn()
     render(<Pagination {...base} page={0} totalPages={3} total={25} count={10} busy onChange={onChange} />)
     expect(document.querySelector('nav').getAttribute('aria-busy')).toBe('true')
-    expect(button('다음 쪽').disabled).toBe(true)
-    expect(button('2').disabled).toBe(true)
+    // disabled가 아니라 aria-disabled — 누른 버튼의 키보드 초점이 빠지지 않게
+    expect(button('다음 쪽').getAttribute('aria-disabled')).toBe('true')
+    expect(button('2').getAttribute('aria-disabled')).toBe('true')
+    expect(button('2').disabled).toBe(false)
     click(button('2'))
     click(button('다음 쪽'))
     expect(onChange).not.toHaveBeenCalled()

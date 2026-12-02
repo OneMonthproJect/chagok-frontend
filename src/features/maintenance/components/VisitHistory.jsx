@@ -110,7 +110,7 @@ export default function VisitHistory({
 }) {
   const titleId = useId()
   return (
-    <section className="visit-history" aria-labelledby={titleId}>
+    <section className="visit-history" aria-labelledby={titleId} aria-busy={page?.busy || undefined}>
       <header className="visit-history__header">
         <div className="visit-history__heading">
           <Title id={titleId} className="visit-history__title">
