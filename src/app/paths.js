@@ -35,5 +35,5 @@ export const NAV_STATE = {
   OPEN_CREATE: 'openCreate', // 사이드바·위쪽 줄 [+ 예약 등록] → S-02가 M-02를 연다(#144 후속)
 }
 
-export const customerPath =(customerId) => `/customers/${customerId}`
+export const customerPath = (customerId) => `/customers/${customerId}`
 export const vehiclePath = (vehicleId) => `/vehicles/${vehicleId}`

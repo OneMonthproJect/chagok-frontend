@@ -170,9 +170,19 @@ export default function HomePage() {
     }
     const params = new URLSearchParams(searchParams)
     params.delete(QUERY.DATE)
-    if (reservationId === undefined) params.set(QUERY.LIST, LIST_TODAY)
+    if (reservationId === undefined) params.set(QUERY.LIST, LIST_TODAY) // 목록 패널은 열릴 때 제목으로 초점을 옮긴다
+    // 상세가 열린 채 아래 목록 안(날짜 이동)에서 오늘로 오면 그 카드가 사라진다 → 초점을 상세 패널 제목으로(#133 R2-b와 같은 방식)
+    else if (dayListRef.current?.contains(document.activeElement)) focusPanelRef.current = true
     setSearchParams(params, { replace: true, state: null })
   }
+
+  const dayListRef = useRef(null) // 월 보기 아래 목록 카드
+  const focusPanelRef = useRef(false)
+  useEffect(() => {
+    if (showDayList || !focusPanelRef.current) return
+    focusPanelRef.current = false
+    document.getElementById('rsv-panel-title')?.focus()
+  }, [showDayList])
 
   /** 같은 패널을 연다(이미 열려 있으면 내용만 바꿔 뒤로 가기 한 번에 닫히게) */
   function showPanel(params) {
@@ -309,7 +319,7 @@ export default function HomePage() {
           </section>
 
           {showDayList && (
-            <section className="home-card" aria-labelledby="home-list-title">
+            <section className="home-card" aria-labelledby="home-list-title" ref={dayListRef}>
               <div className="home-card__head">
                 <div>
                   <h2 id="home-list-title" className="home-card__title">{listTitle(date, today)}</h2>

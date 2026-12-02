@@ -19,7 +19,9 @@ import './AppLayout.css'
 //     다시 부르는 때: 홈(S-02)·재점검 대상(S-04)으로 들어올 때(예전처럼 홈에 올 때마다 최신), 예약을 바꾼 화면이 reload()할 때,
 //     화면을 옮길 때 마지막 응답 날짜가 오늘(서울)과 다를 때(자정 넘김). 주기적으로 부르거나 실패를 자동 재시도하지 않는다(POL-125).
 //   - [+ 예약 등록]: 홈이면 그 자리에서, 다른 화면이면 홈으로 옮기며 M-02를 연다(NAV_STATE.OPEN_CREATE, M-02 조립은 S-02 그대로).
-//     계정(03)을 받은 사장·정비사에게만 보인다(06: 둘 다 예약 등록 가능. 서비스 관리자는 이 틀 밖 AdminLayout).
+//     사장·정비사 모두 보인다(06: 둘 다 예약 등록 가능. 서비스 관리자는 이 틀 밖 AdminLayout). 03 응답을 기다리지 않는다(예전 머리 버튼과 같음).
+//   - LIMIT: S-06(동의·비활성화)·S-08(정비 기록)에서 바뀐 「오늘 연락할 고객」은 홈·재점검 대상에 들어갈 때 메뉴 건수에 반영된다
+//     (주기 호출을 하지 않음, POL-125). 실시간이 필요하면 별도 결정.
 export default function AppLayout() {
   return (
     <HomeSummaryProvider>
@@ -64,7 +66,7 @@ function AppShell() {
         mode={mode}
         onToggle={() => setUserExpanded(mode !== 'expanded')}
         counts={counts}
-        onCreate={me ? openCreate : undefined}
+        onCreate={openCreate}
       />
       <main className={`app-main app-main--${mode}`}>
         <Outlet />
@@ -73,16 +75,17 @@ function AppShell() {
   )
 }
 
-/** 홈에 들어올 때·날짜가 바뀌었을 때 공유 요약을 다시 부른다. 첫 화면은 Provider가 이미 부르므로 건너뛴다 */
+/**
+ * 홈·재점검 대상에 들어올 때·날짜가 바뀌었을 때 공유 요약을 다시 부른다. 첫 화면은 Provider가 이미 부르므로 건너뛴다.
+ * 이전 경로와 비교한다 — 개발 모드 StrictMode가 effect를 두 번 돌려도 같은 경로면 다시 부르지 않는다
+ */
 function useSummaryRefresh(pathname, summary) {
-  const firstRef = useRef(true)
+  const prevPathRef = useRef(pathname)
   const summaryRef = useRef(summary)
   summaryRef.current = summary
   useEffect(() => {
-    if (firstRef.current) {
-      firstRef.current = false
-      return
-    }
+    if (prevPathRef.current === pathname) return
+    prevPathRef.current = pathname
     const current = summaryRef.current
     if (!current) return
     const stale = current.state.kind === 'ok' && current.state.data.date !== todaySeoul()

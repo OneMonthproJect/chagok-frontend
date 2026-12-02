@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react'
 import type { HomeSummaryState } from './useHomeSummary'
 
-// 공유 홈 요약(08 04)의 자리. 값은 HomeSummaryContext.jsx의 HomeSummaryProvider가 넣는다 (#144 후속).
+// 공유 홈 요약(08 04)의 자리. 값은 HomeSummaryProvider.jsx가 넣는다 (#144 후속).
 export interface SharedHomeSummary {
   state: HomeSummaryState
   reload: () => void
