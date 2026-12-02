@@ -10,6 +10,7 @@ import './MonthCalendar.css'
 //   숫자는 08 42 응답 값 그대로 — 총 건수(취소만 제외)를 화면에서 더하거나 다시 세지 않는다.
 //   예약이 없는 날(응답에 없음, 또는 모든 수가 0)은 칸만 비워 둔다(문구 없음, 09 S-02 빈 상태).
 // - 날짜를 누르면 onSelectDate(그 날짜). 그날 목록·예약 상세 패널은 화면(pages)이 연다.
+//   onPickDay를 넘기면 날짜 칸을 누를 때만 그쪽을 부른다(달 이동과 구분 — S-02는 오늘 칸을 누르면 우측 오늘 예약 목록을 연다, #144 후속).
 // - 달 이동(PeriodNavigator, #83): 이전·다음 달은 그 달 1일(그 달이 이번 달이면 오늘)을, "오늘로"는 오늘을,
 //   달 표시를 눌러 고른 날짜는 그 날짜를 onSelectDate로 알린다(그 달 + 그날 목록).
 // - 오늘은 서울 날짜(today, 화면이 todaySeoul()로 넘김). 칸은 날짜 문자열로만 정한다(08 0.1).
@@ -44,7 +45,7 @@ function dayLabel(date, today, summary, counts, holidays) {
   return parts.join(', ')
 }
 
-export default function MonthCalendar({ date, today, state, onSelectDate, onReload }) {
+export default function MonthCalendar({ date, today, state, onSelectDate, onPickDay = onSelectDate, onReload }) {
   const { month, days } = monthGrid(date)
   const todayMonth = today.slice(0, 7)
   const byDate = state.kind === 'ok' ? state.byDate : {}
@@ -98,7 +99,7 @@ export default function MonthCalendar({ date, today, state, onSelectDate, onRelo
                 aria-pressed={selected}
                 aria-label={dayLabel(day, today, summary, counts, holidays)}
                 data-date={day}
-                onClick={() => onSelectDate(day)}
+                onClick={() => onPickDay(day)}
               >
                 <span className="mcal-day__num">{Number(day.slice(8, 10))}</span>
                 {holidays.map((h) => (

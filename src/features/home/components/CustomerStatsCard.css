@@ -90,3 +90,23 @@
   font-size: var(--ck-fs-small, 14px);
   font-weight: 600;
 }
+
+/* compact: 홈 요약 줄에서 요약 카드(SummaryCards.css .summary-card) 옆 — 같은 모서리·테두리, 그림자 없음, 높이는 줄에 맞춘다(#144 후속) */
+.stats-card--compact {
+  box-sizing: border-box;
+  min-height: 92px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  border-radius: 14px;
+  box-shadow: none;
+}
+.stats-card--compact .stats-card__head { padding: 12px 14px 0; border-bottom: 0; gap: 8px; }
+.stats-card--compact .stats-card__title { font-size: var(--ck-fs-body, 15px); }
+.stats-card--compact .stats-card__sub { margin-top: 2px; }
+.stats-card--compact .stats-card__presets { height: 32px; border-radius: 8px; }
+.stats-card--compact .stats-card__presets button { min-width: 40px; padding: 0 10px; font-size: var(--ck-fs-meta, 13px); }
+.stats-card--compact .stats-card__body { padding: 8px 14px 12px; gap: 10px; }
+.stats-card--compact .stats-card__number { padding: 0; background: none; }
+.stats-card--compact .stats-card__number dt { font-size: var(--ck-fs-meta, 13px); }
+.stats-card--compact .stats-card__number dd { margin-top: 2px; font-size: 22px; }

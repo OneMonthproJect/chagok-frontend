@@ -8,7 +8,32 @@
    요약 카드와 패널이 같은 행에서 시작하고 둘 다 sticky라, 요약 카드 높이가 줄바꿈·폭·배율로 바뀌어도
    패널을 고정 높이만큼 내려 붙일 필요가 없다(예전 108px 가정 제거). 좁은 화면은 패널이 화면을 덮는다(ReservationPanel.css) */
 .home-layout { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: var(--ck-space-5, 20px); align-items: start; }
-.home-layout > .summary-cards { grid-column: 1; min-width: 0; }
+/* 요약 줄(#144 후속): [오늘 예약]·[오늘 연락할 고객] 카드(최대 250px씩) + 고객 집계(최소 300px, 남는 폭).
+   요약 카드 칸은 400px 아래로 줄이지 않는다 — 폭이 모자라면(패널이 열린 1024~1200px, 좁은 화면) 고객 집계가 다음 줄로 내려가
+   요약 카드는 #144의 「패널이 열려도 글자 줄바꿈 없음」을 그대로 지킨다.
+   sticky는 줄 전체에 둔다(요약 카드 자체의 sticky·배경은 줄 안에서 끈다) */
+.home-summary-row {
+  grid-column: 1;
+  min-width: 0;
+  margin-bottom: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 12px;
+}
+.home-summary-row > .summary-cards { flex: 1 1 400px; min-width: 0; max-width: 512px; margin: 0; }
+.home-summary-row > .stats-card { flex: 1 1 300px; min-width: 0; }
+@media (min-width: 1024px) {
+  .home-summary-row {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    margin: calc(-1 * var(--home-sticky-gap)) 0 var(--home-sticky-gap);
+    padding: var(--home-sticky-gap) 0;
+    background: var(--ck-bg);
+  }
+  .home-summary-row > .summary-cards { position: static; margin: 0; padding: 0; background: none; }
+}
 /* 왼쪽 열: 월 캘린더 카드 + 고른 날짜의 예약 목록 카드 (#30) */
 .home-main { grid-column: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--ck-space-5, 20px); }
 @media (min-width: 1024px) {

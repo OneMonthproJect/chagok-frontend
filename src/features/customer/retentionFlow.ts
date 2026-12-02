@@ -4,6 +4,7 @@
 //    09 보완 문서 PR에서 확정되면 이 파일만 고친다.
 
 import { NETWORK_ERROR } from '@/shared/api/client'
+import { dateDotText } from '@/shared/lib/date'
 
 /** 💡 S-09 탭 이름 (09 「탭 💡」) */
 export const RETENTION_TAB_LABEL = '보관 기간 경과 고객'
@@ -22,6 +23,7 @@ export const ANONYMIZE_CONFIRM = {
   changes: [
     '이름은 「(삭제된 고객)」, 연락처는 빈 값으로 바뀌고 안내 수신 동의가 해제됩니다.',
     '이 고객의 차량 번호도 알아볼 수 없게 가려집니다.',
+    '이 고객의 연락 기록 메모도 지워집니다(결과·연락일은 남음).', // chagok-docs#291 (08 8.4 49 메모 처리)
   ],
   keeps: '차량(차종·연식·주행거리)과 정비 이력·예약은 그대로 남습니다.',
   irreversible: '익명화는 되돌릴 수 없습니다.',
@@ -32,33 +34,45 @@ export const ANONYMIZE_CONFIRM = {
 
 /** 날짜 칸: 서버 값(08 0.1 "YYYY-MM-DD")의 글자만 바꾼다. 날짜 계산은 하지 않는다 */
 export function retentionDateText(date: string | null | undefined): string {
-  return date ? date.replaceAll('-', '.') : NO_VISIT
+  return date ? dateDotText(date) : NO_VISIT
 }
 
+/** 49 성공 안내 — 익명화 전 이름을 남기지 않는다(05 POL-43, #166 PM 리뷰) */
+export const ANONYMIZE_DONE = '고객 정보를 익명화했습니다.'
+/** 409·404 뒤 목록(48)을 다시 읽는다는 별도 줄 — 대화상자가 열린 채 재조회가 진행되므로 진행형(#165·#166 PM 리뷰) */
+export const RELOADED_NOTE = '목록을 다시 불러옵니다.'
+/** 409 공통 짧은 제목 — 본문은 서버 문구 그대로(09 S-09, FE#161·#162 규칙) */
+export const ANONYMIZE_BLOCKED_TITLE = '익명화할 수 없습니다.'
+
 export interface AnonymizeErrorNotice {
-  title: string
-  /** undefined면 ErrorNotice가 error.message(서버 문구 또는 client 기본 문구)를 아래 줄에 보인다 */
-  body?: string
+  /** undefined면 ErrorNotice가 error.message(서버 문구 또는 client 기본 문구)를 제목으로 보인다 */
+  title?: string
   tone: 'warn' | 'error'
   /** 목록(48)을 다시 불러와 최신 상태를 보일지. 요청(49)은 자동으로 다시 보내지 않는다(POL-125) */
   reloadList: boolean
+  /**
+   * 확인 대화상자에서 [익명화]를 빼고 [돌아가기]만 둔다(409·404, #166 PM 리뷰). 대부분은 같은 요청이 다시 성공할 수 없고,
+   * 동시 수정(409 CONCURRENT_MODIFICATION)은 다시 보내면 될 수 있지만 08 8.4 49대로 48 목록을 먼저 다시 읽고 목록에서 다시 누르게 한다
+   */
+  final: boolean
 }
 
 /**
- * 49 실패를 안내로 바꾼다. 409 두 가지는 서버가 판정한 상태를 그대로 알리고 목록을 다시 불러오게 한다.
- * 응답 없음(NETWORK_ERROR)은 저장 여부를 알 수 없으므로 다시 보내지 않고, 사람이 목록에서 확인하게 한다(POL-125).
+ * 49 실패를 안내로 바꾼다(#166 PM 리뷰). 409는 짧은 제목 + 서버 문구(본문), 404는 서버 문구만 — 둘 다 목록을 다시 읽고 [익명화]를 뺀다.
+ * 응답 없음(NETWORK_ERROR)은 저장 여부를 알 수 없으므로 다시 보내지 않고(POL-125) 대화상자를 닫지 않은 채 안내한다.
  */
 export function anonymizeErrorNotice(code: string): AnonymizeErrorNotice {
   switch (code) {
-    case 'RETENTION_NOT_REACHED': // 08 0.3 「보관 5년이 지나지 않음」
-      return { title: '아직 보관 기간(5년)이 지나지 않은 고객입니다.', body: '목록을 다시 불러옵니다.', tone: 'warn', reloadList: true }
-    case 'HAS_ACTIVE_RESERVATION': // 08 0.3 「유효 예약이 있어 … 익명화 … 불가」
-      return { title: '유효한 예약이 있어 익명화할 수 없습니다.', body: '예약을 정리한 뒤 다시 시도해 주세요.', tone: 'warn', reloadList: true }
-    case 'NOT_FOUND': // 찾을 수 없는 고객 (POL-128). 이미 익명화한 고객을 다시 부를 때의 응답은 08에 없다(❓, 48·49 착수 문서 PR)
-      return { title: '익명화하지 못했습니다.', tone: 'error', reloadList: true }
+    case 'RETENTION_NOT_REACHED': // 08 8.4 49 확인 순서의 409들
+    case 'HAS_ACTIVE_RESERVATION':
+    case 'INVALID_STATUS_TRANSITION':
+    case 'CONCURRENT_MODIFICATION':
+      return { title: ANONYMIZE_BLOCKED_TITLE, tone: 'warn', reloadList: true, final: true }
+    case 'NOT_FOUND': // 찾을 수 없는 고객 (POL-128) — 서버 문구만
+      return { tone: 'error', reloadList: true, final: true }
     case NETWORK_ERROR:
-      return { title: '익명화하지 못했을 수 있습니다.', tone: 'error', reloadList: false }
+      return { title: '익명화하지 못했을 수 있습니다.', tone: 'error', reloadList: false, final: false }
     default:
-      return { title: '익명화하지 못했습니다.', tone: 'error', reloadList: false }
+      return { title: '익명화하지 못했습니다.', tone: 'error', reloadList: false, final: false }
   }
 }

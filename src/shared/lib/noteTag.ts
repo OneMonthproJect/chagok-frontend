@@ -3,6 +3,8 @@
 // 같은 문구를 쓰므로 여기 한 곳에 둔다(feature끼리 import하지 않음, CONVENTIONS 7장). API 타입은 모르고 모양만 받는다.
 // 붙일지·사라질지는 서버가 정한다(값이 null이면 없음). 상태(StatusBadge)는 바꾸지 않는다.
 
+import { dateDotText } from './date'
+
 export interface NoteValue {
   date: string // YYYY-MM-DD
   memo: string | null
@@ -19,9 +21,9 @@ export interface ItemNotes {
  */
 export function itemNoteTag(item: ItemNotes): string | undefined {
   const tags: string[] = []
-  if (item.lastDecline) tags.push(`지난 방문 거절(${item.lastDecline.date.replaceAll('-', '.')})`)
+  if (item.lastDecline) tags.push(`지난 방문 거절(${dateDotText(item.lastDecline.date)})`)
   if (item.lastCaution) {
-    const detail = [item.lastCaution.date.replaceAll('-', '.'), item.lastCaution.memo].filter(Boolean).join(', ')
+    const detail = [dateDotText(item.lastCaution.date), item.lastCaution.memo].filter(Boolean).join(', ')
     tags.push(`지난 점검 주의(${detail})`)
   }
   return tags.length > 0 ? tags.join(' · ') : undefined
