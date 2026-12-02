@@ -1,55 +1,61 @@
-/* S-01 로그인 카드 — 디자인 v3.0 S-01 (login-card·login-field·login-submit·login-error·login-notice). 색·크기는 --ck-* 토큰 */
+/* S-01 로그인 카드 — 디자인 v3.0 S-01 (login-card·login-field·login-submit·login-error·login-notice). 색·크기는 --ck-* 토큰.
+   #144 후속: 넓은 화면에서 오른쪽이 비어 보이지 않게 카드와 안의 칸·버튼·글자를 키웠다(폭 420 → 440px, 칸 높이 45 → 52px, 버튼 48 → 54px).
+   비밀번호 변경·약관 동의 단계 카드(OnboardingSteps)도 같은 규칙을 쓴다 */
 .login-card {
   position: relative;
   box-sizing: border-box;
-  width: 420px;
+  width: 440px;
   max-width: 100%;
-  padding: 38px;
+  padding: 54px 40px 50px;
   background: var(--ck-surface, #fff);
   border: 1px solid #ecedf1e6;
-  border-radius: 24px;
+  border-radius: 26px;
   font-family: var(--ck-font, Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif);
   color: var(--ck-text-1, #111318);
 }
 
-/* 마스코트 전체를 카드 위에 세운다(#144). 이미지 360px 원본의 발끝이 349번째 줄 → 120px에서 약 116px이라
-   틀을 120px로 두고 116px 올려 발끝이 카드 윗선에 닿게 한다(아래 4px는 투명). 예전에는 틀 84px + overflow: hidden이 아래 30%를 잘랐다 */
+/* 카드 머리: 왼쪽 서비스명·소개 문구, 오른쪽 위 마스코트(#144 후속 — 예전에는 마스코트가 카드 밖 위에 서 있어 위 여백 116px을 따로 비웠고,
+   카드 안 파란 로고는 뺐다). 마스코트는 같은 줄의 흐름 안에 있어 글자·입력 칸과 겹치지 않는다. 원본 360px 정사각형을 비율 그대로 줄인다 */
+.login-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.login-card__brand { min-width: 0; }
 .login-card__mascot {
-  position: absolute;
-  top: calc(-1 * var(--login-mascot-rise, 116px)); /* LoginPage.css .login-page에서 정의, 위 여백도 같은 값 */
-  right: 22px;
-  z-index: 2;
+  flex: none;
   display: block;
-  width: 120px;
-  height: 120px;
+  width: 132px;
+  height: 132px;
+  margin: -14px -18px -14px 0; /* 원본의 투명 여백만큼 카드 안쪽 여백에 걸쳐 머리 높이·폭을 줄인다(소개 문구가 한 줄에 들게) */
   pointer-events: none;
 }
 .login-card__mascot img {
   display: block;
-  width: 120px;
-  height: 120px;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
-  object-position: top center;
 }
-
-.chagok-logo {
-  display: inline-flex;
-  flex: none;
-  border-radius: 28%;
-}
-.chagok-logo svg { display: block; }
-.chagok-logo__eyes { filter: drop-shadow(0 0 1.5px #ffffff80); }
 
 .login-card__title {
-  margin: 24px 0 0;
-  font-size: 30px;
+  margin: 0;
+  font-size: 34px;
   font-weight: 750;
   letter-spacing: -0.04em;
 }
-.login-card__caption {
-  margin: 7px 0 0;
+/* 서비스명 아래 작은 영문 이름 CHAGOK(#144 후속, 메뉴 위쪽 「차곡 / CHAGOK」과 같은 표기 — 09 0장) */
+.login-card__title-en {
+  margin: 2px 0 0;
   color: var(--ck-text-4, #626770);
-  font-size: var(--ck-fs-small, 14px);
+  font-size: var(--ck-fs-meta, 13px);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.login-card__caption {
+  margin: 8px 0 0;
+  color: var(--ck-text-4, #626770);
+  font-size: var(--ck-fs-body, 15px);
 }
 
 .login-notice {
@@ -68,31 +74,31 @@
 }
 
 .login-card__fields {
-  margin-top: 24px;
+  margin-top: 34px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 22px;
 }
 
 .login-field label {
   display: block;
-  margin-bottom: 7px;
+  margin-bottom: 8px;
   color: #555a63;
-  font-size: var(--ck-fs-meta, 13px);
+  font-size: var(--ck-fs-small, 14px);
   font-weight: 700;
 }
 .login-field input {
   box-sizing: border-box;
   width: 100%;
-  height: 45px;
-  padding: 0 13px;
+  height: 52px;
+  padding: 0 15px;
   border: 1px solid #e1e3e7;
   border-radius: var(--ck-radius-md, 12px);
   outline: none;
   background: #fafafa;
   color: #25282e;
   font: inherit;
-  font-size: var(--ck-fs-small, 14px);
+  font-size: var(--ck-fs-body, 15px);
   transition: border-color 0.14s, box-shadow 0.14s, background 0.14s;
 }
 .login-field input::placeholder { color: #6b7078; }
@@ -116,12 +122,12 @@
 }
 
 .login-field__password { position: relative; }
-.login-field__password input { padding-right: 84px; }
+.login-field__password input { padding-right: 92px; }
 .login-field__toggle {
   position: absolute;
-  right: 6px;
-  bottom: 4px;
-  min-height: 37px;
+  right: 7px;
+  bottom: 5px;
+  min-height: 42px;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -144,9 +150,9 @@
 .login-submit {
   box-sizing: border-box;
   width: 100%;
-  min-height: var(--ck-control-h-lg, 48px);
-  margin-top: 22px;
-  padding: 13px;
+  min-height: 54px;
+  margin-top: 26px;
+  padding: 15px;
   display: inline-flex;
   justify-content: center;
   align-items: center;
@@ -188,8 +194,8 @@
 /* (P1) 「서비스 관리자 로그인」 ↔ 「정비소 계정으로 로그인」 전환 (09 S-01 💡, #128 31-b). 보조 동작이라 글자 버튼 */
 .login-switch {
   display: block;
-  min-height: 40px;
-  margin: 12px auto 0;
+  min-height: 42px;
+  margin: 14px auto 0;
   padding: 0 8px;
   border: 0;
   background: transparent;

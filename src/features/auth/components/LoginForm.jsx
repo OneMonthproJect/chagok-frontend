@@ -2,7 +2,6 @@ import { useRef, useState } from 'react'
 import { createSubmitGuard } from '@/shared/lib/submitGuard'
 import { adminLogin, login } from '../api'
 import { ADMIN_LOGIN_LABEL, STAFF_LOGIN_LABEL, emptyFieldErrors, loginErrorMessage } from '../loginFlow'
-import ChagokLogo from './ChagokLogo.jsx'
 import './LoginForm.css'
 
 // S-01 로그인 카드 (09 S-01, 디자인 v3.0 S-01 상태 01~07).
@@ -14,7 +13,8 @@ import './LoginForm.css'
 // - (P1) 「서비스 관리자 로그인」 전환 (09 S-01 💡, #128 31-b): admin이면 02, 아니면 01을 부른다. 칸·검사·실패 문구는 같다(08 02).
 //   전환하면 아이디는 그대로 두고(POL-122) 비밀번호와 실패 문구는 지운다(#164 리뷰 — 다른 계정 종류로 비밀번호가 넘어가지 않게). 요청 중에는 바꾸지 않는다.
 // 사용: <LoginForm mascotSrc={img} notice={{ kind: 'expired', message: '…' }} admin={false} onSwitchMode={() => ...} onSuccess={(res) => ...} />
-//   mascotSrc: 카드 위에 걸치는 마스코트 이미지(장식). 이미지 파일은 화면(pages)이 넘긴다.
+//   mascotSrc: 카드 안 오른쪽 위(서비스명 옆)에 두는 마스코트 이미지(장식). 이미지 파일은 화면(pages)이 넘긴다.
+//   카드 안의 파란 로봇 로고는 두지 않는다(#144 후속 — 같은 로고가 브라우저 탭 파비콘이다). ChagokLogo는 메뉴·관리자 머리에서 쓴다.
 //   onSwitchMode가 없으면 전환 버튼을 그리지 않는다.
 export default function LoginForm({ notice = null, mascotSrc = null, admin = false, onSwitchMode, onSuccess }) {
   const guardRef = useRef(null)
@@ -51,12 +51,16 @@ export default function LoginForm({ notice = null, mascotSrc = null, admin = fal
 
   return (
     <form className="login-card" onSubmit={handleSubmit} noValidate aria-busy={pending}>
-      {mascotSrc && (
-        <span className="login-card__mascot" aria-hidden="true"><img src={mascotSrc} alt="" /></span>
-      )}
-      <ChagokLogo size={72} />
-      <h1 className="login-card__title">차곡</h1>
-      <p className="login-card__caption">{admin ? ADMIN_LOGIN_LABEL : '정비 기록을 차곡차곡, 다음 방문까지'}</p>
+      <div className="login-card__head">
+        <div className="login-card__brand">
+          <h1 className="login-card__title">차곡</h1>
+          <p className="login-card__title-en" lang="en">CHAGOK</p>
+          <p className="login-card__caption">{admin ? ADMIN_LOGIN_LABEL : '정비 기록을 차곡차곡, 다음 방문까지'}</p>
+        </div>
+        {mascotSrc && (
+          <span className="login-card__mascot" aria-hidden="true"><img src={mascotSrc} alt="" /></span>
+        )}
+      </div>
 
       {notice && (
         <p className={`login-notice${notice.kind === 'logout' ? ' login-notice--logout' : ''}`} role="status">

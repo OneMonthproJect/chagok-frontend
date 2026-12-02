@@ -107,12 +107,15 @@ export default function LoginPage() {
   return (
     <main className="login-page">
       <section className="login-visual" aria-hidden="true">
-        <div className="login-visual__note"><i />정비 기록부터 다음 방문까지</div>
-        <img className="login-visual__image" src={repairShopImage} alt="" />
-        <div className="login-visual__copy">
-          <span>SMART GARAGE CRM</span>
-          <h2>차곡 쌓이는 기록,<br />놓치지 않는 고객 관리.</h2>
-          <p>정비 이력과 재점검 일정을 한눈에 관리하세요.</p>
+        {/* 안내 → 그림 상자 → 문구를 그림 폭 하나로 묶는다(#144 후속): 안내는 상자 바로 위, 문구는 상자 아래 가장자리에 걸친다 */}
+        <div className="login-visual__stage">
+          <div className="login-visual__note"><i />정비 기록부터 다음 방문까지</div>
+          <img className="login-visual__image" src={repairShopImage} alt="" />
+          <div className="login-visual__copy">
+            <span>SMART GARAGE CRM</span>
+            <h2>차곡 쌓이는 기록,<br />놓치지 않는 고객 관리.</h2>
+            <p>정비 이력과 재점검 일정을 한눈에 관리하세요.</p>
+          </div>
         </div>
       </section>
       <section className="login-page__form" aria-busy={onboarding.status === 'loading'}>
