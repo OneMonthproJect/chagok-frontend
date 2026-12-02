@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { parseResponse } from '@/shared/api/client'
 import { getTargets } from './api'
 import { mockGetTargets } from './mocks'
-import { activeReservationText, contactedText, dotDate, itemRows, reservationQuery, statusCounts, vehicleOf } from './targetFlow'
+import { activeReservationText, contactedText, itemRows, reservationQuery, statusCounts, vehicleOf } from './targetFlow'
 import type { Target, TargetListResponse } from './types'
 
 // S-04 재점검 대상 (08 14, 09 S-04, 07 7.5, chagok-frontend#27): 표시 규칙·API 호출·Mock (화면 없이)
@@ -53,7 +53,6 @@ describe('targetFlow', () => {
     expect(activeReservationText(target.activeReservation!)).toBe('예약 있음 · 11/26 10:00')
     expect(reservationQuery(target.activeReservation!)).toEqual({ date: '2026-11-26', reservation: '3' })
     expect(vehicleOf(target)).toEqual({ vehicleId: 2, plateNumber: '34나0002', customerName: '이영희' })
-    expect(dotDate('2026-01-05')).toBe('2026.01.05')
   })
 })
 

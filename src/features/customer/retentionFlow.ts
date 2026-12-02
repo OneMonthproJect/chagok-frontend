@@ -4,6 +4,7 @@
 //    09 보완 문서 PR에서 확정되면 이 파일만 고친다.
 
 import { NETWORK_ERROR } from '@/shared/api/client'
+import { dateDotText } from '@/shared/lib/date'
 
 /** 💡 S-09 탭 이름 (09 「탭 💡」) */
 export const RETENTION_TAB_LABEL = '보관 기간 경과 고객'
@@ -32,7 +33,7 @@ export const ANONYMIZE_CONFIRM = {
 
 /** 날짜 칸: 서버 값(08 0.1 "YYYY-MM-DD")의 글자만 바꾼다. 날짜 계산은 하지 않는다 */
 export function retentionDateText(date: string | null | undefined): string {
-  return date ? date.replaceAll('-', '.') : NO_VISIT
+  return date ? dateDotText(date) : NO_VISIT
 }
 
 export interface AnonymizeErrorNotice {
