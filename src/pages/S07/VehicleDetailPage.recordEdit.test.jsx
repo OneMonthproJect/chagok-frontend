@@ -46,6 +46,7 @@ const visitsPage = (records, mileage = 50000) => ({ // 방문 주행거리(50000
   size: 20,
   totalElements: 1,
   totalPages: 1,
+  visitCount: records.some((r) => r.type !== 'EXTERNAL') ? 1 : 0,
 })
 
 let fetchMock
@@ -403,7 +404,7 @@ describe('다른 차량으로 바뀔 때 (릴리스 리뷰, frontend#97)', () =>
     fetchMock.mockImplementation((path, init) => {
       if (path === '/api/vehicles/11') return ok({ ...VEHICLE, vehicleId: 11, plateNumber: '99가0011' })
       if (path === '/api/vehicles/11/item-status') return ok({ vehicleId: 11, asOf: TODAY, inputMileage: null, items: [] })
-      if (path === '/api/vehicles/11/visits') return ok({ items: [], page: 0, size: 20, totalElements: 0, totalPages: 0 })
+      if (path === '/api/vehicles/11/visits') return ok({ items: [], page: 0, size: 20, totalElements: 0, totalPages: 0, visitCount: 0 })
       return base(path, init)
     })
     render(

@@ -86,7 +86,9 @@ const visit = (n, visitDate, records, mileage = null) => ({
   records,
 })
 
-const VISITS_PAGE = (items, over = {}) => ({ items, page: 0, size: 20, totalElements: items.length, totalPages: items.length ? 1 : 0, ...over })
+// visitCount: 서버처럼 외부 기록만 있는 방문은 세지 않는다(08 11, POL-45, chagok-docs#317 ⑳)
+const countVisits = (items) => items.filter((v) => v.records.some((r) => r.type !== 'EXTERNAL')).length
+const VISITS_PAGE = (items, over = {}) => ({ items, page: 0, size: 20, totalElements: items.length, totalPages: items.length ? 1 : 0, visitCount: countVisits(items), ...over })
 
 const HISTORY = [
   visit(9, '2026-10-24', [
@@ -180,12 +182,22 @@ describe('S-07 차량 상세', () => {
     expect(tableRows()[0].querySelector('.status-badge').textContent).toBe('여유')
   })
 
+  it('방문 횟수는 서버 visitCount 그대로 — totalElements(묶음 수)로 세거나 화면에서 다시 세지 않는다 (chagok-docs#317 ⑳)', async () => {
+    serve({ visits: ok(VISITS_PAGE([HISTORY[1]], { size: 1, totalElements: 3, totalPages: 3, visitCount: 2 })) })
+    renderPage()
+    await settle()
+
+    expect(document.querySelector('.visit-history__meta').textContent).toBe('방문 단위 · 최신순 · 방문 2회')
+  })
+
   it('정비 이력: 서버 순서(최신순) 그대로, 외부 기록은 "고객 진술"과 고객이 말한 날짜', async () => {
     serve()
     renderPage()
     await settle()
 
-    expect(document.querySelector('.visit-history__meta').textContent).toBe('방문 단위 · 최신순 · 방문 2회')
+    // 목록은 묶음 2개(외부만 있는 방문 포함), 방문 횟수는 visitCount 1회(외부만 있는 방문 제외, chagok-docs#317 ⑳)
+    expect(visitItems()).toHaveLength(2)
+    expect(document.querySelector('.visit-history__meta').textContent).toBe('방문 단위 · 최신순 · 방문 1회')
     const [first, second] = visitItems()
     expect(first.querySelector('.visit-item__date').textContent).toBe('2026.10.24')
     expect(first.querySelector('.visit-item__meta').textContent).toBe('— · 김정비')
@@ -273,6 +285,47 @@ describe('S-07 차량 상세', () => {
     expect(lines.map(result)).toEqual(['주의', null, null])
     expect(visitItems()[0].querySelector('.visit-record__source')).toBeNull()
     expect(lines[0].textContent).toContain('앞 타이어 마모')
+  })
+
+  it('[전체 이력 상세보기] → 공통 정비 이력 대화상자(읽기 전용), 닫으면 버튼으로 초점이 돌아오고 화면 상태는 그대로 (P1-보완 03)', async () => {
+    serve()
+    renderPage()
+    await settle()
+    const open = button('전체 이력 상세보기')
+    expect(open.closest('.visit-history__header')).not.toBeNull()
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    open.focus()
+    click(open)
+    await settle()
+    await settle()
+    // 대화상자가 도면 영역(key=vehicleId)과 같은 부모에 그려져도 key가 겹치지 않는다
+    expect(consoleError.mock.calls.flat().join(' ')).not.toContain('same key')
+    consoleError.mockRestore()
+
+    const dialog = document.querySelector('[role="dialog"]')
+    expect(dialog.querySelector('h2').textContent).toBe('정비·점검 이력')
+    expect(Array.from(dialog.querySelectorAll('.history-dialog__facts dd')).map((dd) => dd.textContent)).toEqual(['K5 · 2020년식', '45,000 km', '1회'])
+    expect(dialog.querySelectorAll('.visit-item')).toHaveLength(2)
+    expect(dialog.querySelector('.visit-record__edit')).toBeNull() // 읽기 전용
+    // 화면과 대화상자에 정비 이력이 두 번 그려져도 제목 id가 겹치지 않는다
+    const labelled = Array.from(document.querySelectorAll('.visit-history')).map((s) => s.getAttribute('aria-labelledby'))
+    expect(labelled).toHaveLength(2)
+    expect(new Set(labelled).size).toBe(2)
+    labelled.forEach((id) => expect(document.getElementById(id).textContent).toBe('정비 이력'))
+
+    click(dialog.querySelector('.modal__close'))
+    await settle()
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+    expect(document.activeElement).toBe(open)
+    expect(location.pathname).toBe('/vehicles/4')
+    expect(visitItems()).toHaveLength(2)
+  })
+
+  it('이력이 없으면 [전체 이력 상세보기]를 보이지 않는다(빈 내용을 여는 버튼 없음)', async () => {
+    serve({ visits: ok(VISITS_PAGE([])) })
+    renderPage()
+    await settle()
+    expect(button('전체 이력 상세보기')).toBeUndefined()
   })
 
   it('이력이 없으면 "정비 이력이 없습니다." + "방문 기록" → S-08 (09 5장)', async () => {

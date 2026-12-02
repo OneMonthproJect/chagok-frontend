@@ -239,8 +239,50 @@ describe('Mock (CONVENTIONS 7장, 07 7.2·7.4 시드)', () => {
     expect(records.find((r) => r.recordId === 11)).toMatchObject({ type: 'INSPECT', inspectResult: 'CAUTION', memo: '타이어 트레드 마모 진행, 다음 방문 때 교체 권장' })
   })
 
+  it('11 visitCount(chagok-docs#317 ⑳): 서버처럼 외부 기록만 있는 방문은 세지 않고 쪽과 무관하다 (차량 7)', () => {
+    const first = parse<VisitListResponse>(mockGetVisits(7, { size: 1 }))
+    expect(first.totalElements).toBe(2)
+    expect(first.visitCount).toBe(1)
+    expect(parse<VisitListResponse>(mockGetVisits(7, { page: 1, size: 1 })).visitCount).toBe(1)
+  })
+
+  it('11 필터 쿼리(03-2): 값이 있을 때만 itemId·from·to를 붙인다(필터 없으면 지금과 같은 주소)', () => {
+    expect(visitListQuery({})).toBe('')
+    expect(visitListQuery({ page: 1, size: 20 })).toBe('?page=1&size=20')
+    expect(visitListQuery({ itemId: 3, from: '2026-01-01', to: '2026-12-31' })).toBe('?itemId=3&from=2026-01-01&to=2026-12-31')
+    expect(visitListQuery({ from: '', to: '2026-06-30' })).toBe('?to=2026-06-30')
+  })
+
+  it('11 Mock 필터(03-2): 서버처럼 방문일 기간·항목으로 거르고 건수는 거른 결과, visitCount는 그대로, from>to는 400(from)', () => {
+    const all = parse<VisitListResponse>(mockGetVisits(10))
+    const firstItem = all.items[0].records[0].itemId
+    const byItem = parse<VisitListResponse>(mockGetVisits(10, { itemId: firstItem }))
+    expect(byItem.items.every((v) => v.records.every((r) => r.itemId === firstItem))).toBe(true)
+    expect(byItem.recordCount).toBe(byItem.items.reduce((n, v) => n + v.records.length, 0))
+    expect(byItem.visitCount).toBe(all.visitCount)
+    const lastDate = all.items[0].visitDate
+    const onlyLast = parse<VisitListResponse>(mockGetVisits(10, { from: lastDate, to: lastDate }))
+    expect(onlyLast.items.map((v) => v.visitDate)).toEqual(all.items.filter((v) => v.visitDate === lastDate).map((v) => v.visitDate))
+    const bad = mockGetVisits(10, { from: '2026-12-31', to: '2026-01-01' })
+    expect(bad.status).toBe(400)
+    expect((bad.body as { error: { fieldErrors: { field: string }[] } }).error.fieldErrors[0].field).toBe('from')
+  })
+
+  it('11 Mock 검사 순서·형식(03-2, contract-checker 지적): 형식 400 → from>to 400 → 남의 차량 404, 형식 오류 field는 그 쿼리', () => {
+    const fieldOf = (r: { body: unknown }) => (r.body as { error: { fieldErrors: { field: string }[] } }).error.fieldErrors[0].field
+    // B 정비소 차량 12에도 from>to는 404보다 먼저 400(서버 순서)
+    const swapped = mockGetVisits(12, { from: '2026-12-31', to: '2026-01-01' })
+    expect(swapped.status).toBe(400)
+    expect(fieldOf(swapped)).toBe('from')
+    expect(mockGetVisits(12).status).toBe(404)
+    expect(fieldOf(mockGetVisits(10, { itemId: 1.5 }))).toBe('itemId')
+    expect(fieldOf(mockGetVisits(10, { from: '2026-13-01' }))).toBe('from')
+    expect(fieldOf(mockGetVisits(10, { to: '20261231' }))).toBe('to')
+    expect(mockGetVisits(10, { from: '2024-02-29', to: '2026-12-31' }).status).toBe(200) // 윤년 날짜는 통과
+  })
+
   it('11 기록이 없는 차량은 items [] (90마0005)', () => {
-    expect(parse<VisitListResponse>(mockGetVisits(5))).toEqual({ items: [], page: 0, size: 20, totalElements: 0, totalPages: 0 })
+    expect(parse<VisitListResponse>(mockGetVisits(5))).toEqual({ items: [], page: 0, size: 20, totalElements: 0, totalPages: 0, visitCount: 0, recordCount: 0 })
   })
 
   it('11 쪽 나누기: size만큼 자르고, 쪽 오류는 404보다 먼저 400', () => {

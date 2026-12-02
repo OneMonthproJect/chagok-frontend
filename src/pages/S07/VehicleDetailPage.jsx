@@ -24,12 +24,13 @@ import { useVehicleDetail } from '@/features/customer/useVehicleDetail'
 import RecordEditModal from '@/features/maintenance/components/RecordEditModal.jsx'
 import RecordRevisionPanel from '@/features/maintenance/components/RecordRevisionPanel.jsx'
 import VisitHistory from '@/features/maintenance/components/VisitHistory.jsx'
+import VisitHistoryDialog from '@/features/maintenance/components/VisitHistoryDialog.jsx'
 import DiagramViewToggle from '@/features/maintenance/components/DiagramViewToggle.jsx'
 import VehicleDiagram from '@/features/maintenance/components/VehicleDiagram.jsx'
 import VehicleDiagramViews from '@/features/maintenance/components/VehicleDiagramViews.jsx'
 import { DEFAULT_DIAGRAM_VIEW, DIAGRAM_NOTE, DIAGRAM_TITLE } from '@/features/maintenance/vehicleDiagramFlow'
 import {
-  ITEM_STATUS_NOTE, RECORD_VISIT_LABEL, VISIT_SAVED_MESSAGE, VISIT_SAVED_STATE, itemStatusTableRows,
+  HISTORY_OPEN_LABELS, ITEM_STATUS_NOTE, RECORD_VISIT_LABEL, VISIT_SAVED_MESSAGE, VISIT_SAVED_STATE, itemStatusTableRows,
 } from '@/features/maintenance/maintenanceFlow'
 import { editPermission, findRecord } from '@/features/maintenance/recordEditFlow'
 import { useItemStatus } from '@/features/maintenance/useItemStatus'
@@ -266,6 +267,8 @@ function RecordEditDialog({ target, missing, reloadFailed, vehicleLabel, today, 
 
 function VehicleDetailBody({ vehicle, itemStatus, history, listSearch, onRecordVisit, recordActions, editForm }) {
   const navigate = useNavigate()
+  // P1-보완 03(chagok-docs#317): 공통 「정비 이력」 대화상자(읽기 전용). 닫으면 그리지 않아 상태가 남지 않는다
+  const [historyOpen, setHistoryOpen] = useState(false)
 
   if ([vehicle.status, itemStatus.status, history.status].includes('notFound')) {
     return (
@@ -313,9 +316,29 @@ function VehicleDetailBody({ vehicle, itemStatus, history, listSearch, onRecordV
           <ItemStatusSection itemStatus={itemStatus} />
         </section>
         <section className="s07__card">
-          <VisitHistorySection history={history} onRecordVisit={onRecordVisit} recordActions={recordActions} />
+          <VisitHistorySection
+            history={history}
+            onRecordVisit={onRecordVisit}
+            recordActions={recordActions}
+            onOpenDetail={() => setHistoryOpen(true)}
+          />
         </section>
       </div>
+      {historyOpen && (
+        <VisitHistoryDialog
+          key={`history-${vehicle.data.vehicleId}`} // 같은 부모의 DiagramArea(key=vehicleId)와 겹치지 않게
+          vehicleId={vehicle.data.vehicleId}
+          vehicle={{
+            status: 'ready',
+            plateNumber: vehicle.data.plateNumber,
+            model: vehicle.data.model,
+            modelYear: vehicle.data.modelYear,
+            latestMileage: vehicle.data.latestMileage,
+            customerName: customer.name,
+          }}
+          onClose={() => setHistoryOpen(false)}
+        />
+      )}
     </div>
   )
 }
@@ -368,7 +391,7 @@ function DiagramBasic({ itemStatus }) {
   return <VehicleDiagram items={data.items} loading={status === 'loading'} />
 }
 
-function VisitHistorySection({ history, onRecordVisit, recordActions }) {
+function VisitHistorySection({ history, onRecordVisit, recordActions, onOpenDetail }) {
   const { status, visits, last, error, reload, hasMore, loadingMore, moreError, loadMore } = history
   if (status === 'error') {
     return (
@@ -383,13 +406,21 @@ function VisitHistorySection({ history, onRecordVisit, recordActions }) {
   return (
     <VisitHistory
       visits={visits}
-      totalElements={last.totalElements}
+      visitCount={last.visitCount}
       hasMore={hasMore}
       loadingMore={loadingMore}
       moreError={moreError}
       onLoadMore={loadMore}
       onRecordVisit={onRecordVisit}
       recordActions={recordActions}
+      // 이력이 있을 때만(비어 있으면 화면에 이미 「정비 이력이 없습니다.」가 보인다)
+      headerAction={
+        visits.length > 0 && (
+          <Button variant="secondary" size="sm" onClick={onOpenDetail}>
+            {HISTORY_OPEN_LABELS.VEHICLE}
+          </Button>
+        )
+      }
     />
   )
 }

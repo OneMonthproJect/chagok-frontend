@@ -11,7 +11,9 @@ import './target.css'
 // - 펼치면 대상 항목마다 상태·다음 정비일·기준 기록일(공통 ItemStatusList variant target). 상태는 서버 값 그대로.
 // - 연락처는 서버 값 그대로(P0-나머지부터 서버가 마스킹). P1 「연락함(날짜)」 꼬리표는 08 14 contactedAt 그대로(30일 판정은 서버).
 // - P1 문자 초안·결과 기록(F-CON-01·02, #114)은 다른 feature라 화면이 renderContact(target)로 넣는다(feature끼리 import 금지).
-export default function TargetRow({ target, onReserve, onOpenReservation, renderContact }) {
+// - P1-보완 03(chagok-docs#317): 「점검 이력」(공통 정비 이력 대화상자)도 다른 feature라 화면이 renderHistory(target)로 넣는다.
+//   순서: 점검 이력 → 문자 초안 → 결과 기록 → 예약 등록/예약 있음 → 펼치기. 대화상자는 목록 밖이라 펼침·위치가 그대로 남는다.
+export default function TargetRow({ target, onReserve, onOpenReservation, renderContact, renderHistory }) {
   const detailId = useId()
   const [open, setOpen] = useState(false)
   const t = target
@@ -34,6 +36,7 @@ export default function TargetRow({ target, onReserve, onOpenReservation, render
           <span className="target-row__names">{t.targetItems.map((i) => i.name).join(', ')}</span>
         </div>
         <div className="target-row__action">
+          {renderHistory?.(t)}
           {renderContact?.(t)}
           {t.activeReservation ? (
             <button type="button" className="target-row__reserved" onClick={() => onOpenReservation(t.activeReservation)}>

@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { dateDotText } from '@/shared/lib/date'
 import Button from '@/shared/ui/Button.jsx'
 import EmptyState from '@/shared/ui/EmptyState.jsx'
@@ -11,6 +12,7 @@ import {
   RECORD_VISIT_LABEL,
   RECORD_TYPE_LABELS,
   SHOW_MORE_LABEL,
+  TARGET_ITEM_LABEL,
   isCustomerStatement,
   kmText,
   visitCountText,
@@ -34,10 +36,14 @@ import './visitHistory.css'
 //   "수정됨"(08 11 edited) 꼬리표는 누르면 수정 이력 패널(08 38).
 // - 세로 타임라인(#110 19절): 방문마다 왼쪽에 얇은 연결선과 점(CSS). 맨 위(서버 순서상 가장 최근) 방문 점만 강조(is-latest).
 //   정보·순서·더 보기·수정 동작은 그대로, 이력이 없으면 선을 그리지 않는다(빈 상태).
-// props: visits(08 11 items[] 이어 붙인 것), totalElements, hasMore, loadingMore, moreError, onLoadMore, onRecordVisit(선택),
+// props: visits(08 11 items[] 이어 붙인 것), visitCount(08 11 방문 횟수, POL-45 — chagok-docs#317 ⑳), hasMore, loadingMore, moreError, onLoadMore, onRecordVisit(선택),
 //        recordActions(선택): { permissionOf(record) → { enabled, reason }, onEdit(record, visit), onShowRevisions(record) }
+// P1-보완(chagok-docs#317 03): 공통 「정비 이력」 대화상자도 이 목록을 쓴다 — recordActions를 넘기지 않으면 읽기 전용.
+//   titleAs(선택, 기본 'h2'): 대화상자 안에서는 'h3'(모달 제목 h2 아래). 제목 id는 useId라 한 화면에 두 번 그려도 겹치지 않는다.
+//   headerAction(선택): 머리 오른쪽에 화면이 넣는 버튼(S-07 「전체 이력 상세보기」). 없으면 지금 모양 그대로.
+//   highlightItemIds(선택): 재점검 대상 항목 id — 그 항목 기록에 「재점검 대상」 꼬리표(서버 14 값 그대로, 계산 없음).
 
-function RecordLine({ record, visit, actions }) {
+function RecordLine({ record, visit, actions, highlighted }) {
   const permission = actions ? actions.permissionOf(record) : null
   const reasonId = `visit-record-${record.recordId}-edit-reason`
   return (
@@ -50,6 +56,7 @@ function RecordLine({ record, visit, actions }) {
         </span>
       )}
       {isCustomerStatement(record) && <span className="visit-record__source">{CUSTOMER_STATEMENT_LABEL}</span>}
+      {highlighted && <span className="visit-record__target">{TARGET_ITEM_LABEL}</span>}
       {record.date !== visit.visitDate && <span className="visit-record__date">{dateDotText(record.date)}</span>}
       {record.mileage != null && record.mileage !== visit.mileage && <span className="visit-record__mileage">{kmText(record.mileage)}</span>}
       {record.edited && actions && (
@@ -91,21 +98,28 @@ function RecordLine({ record, visit, actions }) {
 
 export default function VisitHistory({
   visits,
-  totalElements,
+  visitCount,
   hasMore = false,
   loadingMore = false,
   moreError = null,
   onLoadMore,
   onRecordVisit,
   recordActions,
+  titleAs: Title = 'h2',
+  highlightItemIds,
+  headerAction,
 }) {
+  const titleId = useId()
   return (
-    <section className="visit-history" aria-labelledby="visit-history-title">
+    <section className="visit-history" aria-labelledby={titleId}>
       <header className="visit-history__header">
-        <h2 id="visit-history-title" className="visit-history__title">
-          정비 이력
-        </h2>
-        <p className="visit-history__meta">{visitCountText(totalElements)}</p>
+        <div className="visit-history__heading">
+          <Title id={titleId} className="visit-history__title">
+            정비 이력
+          </Title>
+          <p className="visit-history__meta">{visitCountText(visitCount)}</p>
+        </div>
+        {headerAction && <div className="visit-history__action">{headerAction}</div>}
       </header>
       {visits.length === 0 ? (
         <EmptyState
@@ -123,7 +137,13 @@ export default function VisitHistory({
               </div>
               <ul className="visit-item__records">
                 {visit.records.map((record) => (
-                  <RecordLine key={record.recordId} record={record} visit={visit} actions={recordActions} />
+                  <RecordLine
+                    key={record.recordId}
+                    record={record}
+                    visit={visit}
+                    actions={recordActions}
+                    highlighted={highlightItemIds?.includes(record.itemId) ?? false}
+                  />
                 ))}
               </ul>
             </li>

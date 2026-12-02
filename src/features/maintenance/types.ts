@@ -62,6 +62,12 @@ export interface ItemStatusResponse {
 export interface VisitListParams {
   page?: number
   size?: number
+  /** P1-보완(chagok-docs#317 03-2). 선택 필터 — 그 항목 기록이 있는 방문만(방문 안 기록도 그 항목만) */
+  itemId?: number
+  /** P1-보완 03-2. YYYY-MM-DD, 방문일(visitDate) 기준 이 날 이후(포함) */
+  from?: string
+  /** P1-보완 03-2. YYYY-MM-DD, 방문일 기준 이 날까지(포함) */
+  to?: string
 }
 
 /** 08 11 items[].records[] — memo는 null 가능 */
@@ -101,13 +107,17 @@ export interface Visit {
   records: VisitRecord[]
 }
 
-/** 08 11 응답 data (목록 쪽 나누기, 08 0.2). totalElements는 방문 묶음 수 */
+/** 08 11 응답 data (목록 쪽 나누기, 08 0.2). totalElements는 방문 묶음 수(외부 기록만 있는 묶음 포함, 쪽 나누기용) */
 export interface VisitListResponse {
   items: Visit[]
   page: number
   size: number
   totalElements: number
   totalPages: number
+  /** P1-보완(chagok-docs#317 ⑳). 차량 전체 방문 횟수 — 외부 기록만 있는 방문 제외(05 POL-45), 17 totalVisitCount와 같은 정의. 쪽·필터와 무관, 없으면 0 */
+  visitCount: number
+  /** P1-보완 03-2. 필터에 맞는 기록 행 수(필터 없으면 차량 전체 기록 행 수, 외부 포함). totalElements·totalPages도 필터 결과 기준 */
+  recordCount: number
 }
 
 /** 08 12 요청 records[] — P0-나머지부터 EXTERNAL·DECLINE도 입력한다 */

@@ -14,7 +14,10 @@ import mascotClipboard from '@/shared/ui/assets/mascot-clipboard.png'
 import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
 import { PATHS, QUERY } from '@/app/paths'
 import { useItemOptions } from '@/features/maintenance/useItemOptions'
+import Button from '@/shared/ui/Button.jsx'
+import { HISTORY_OPEN_LABELS, historyOpenName } from '@/features/maintenance/maintenanceFlow'
 import ConsentReleaseDialog from './ConsentReleaseDialog.jsx'
+import TargetHistoryDialog from './TargetHistoryDialog.jsx'
 import './TargetsPage.css'
 import Skeleton from '@/shared/ui/Skeleton.jsx'
 
@@ -37,6 +40,8 @@ export default function TargetsPage() {
   const [reserveTarget, setReserveTarget] = useState(null)
   const [consentTarget, setConsentTarget] = useState(null)
   const [contactNotice, setContactNotice] = useState(null)
+  // P1-보완 03(chagok-docs#317): 「점검 이력」 → 공통 정비 이력 대화상자(읽기 전용). 닫으면 그리지 않는다
+  const [historyTarget, setHistoryTarget] = useState(null)
 
   function openReservation(active) {
     const q = reservationQuery(active)
@@ -66,6 +71,19 @@ export default function TargetsPage() {
     )
   }
 
+  function renderHistory(target) {
+    return (
+      <Button
+        variant="secondary"
+        size="sm"
+        aria-label={historyOpenName(target.plateNumber, HISTORY_OPEN_LABELS.TARGET)}
+        onClick={() => setHistoryTarget(target)}
+      >
+        {HISTORY_OPEN_LABELS.TARGET}
+      </Button>
+    )
+  }
+
   const data = state.kind === 'ok' ? state.data : null
 
   return (
@@ -88,9 +106,13 @@ export default function TargetsPage() {
           <EmptyState title={NO_TARGETS_MESSAGE} illustration={<img src={mascotClipboard} alt="" width="96" height="96" />} />
         )}
         {data && data.items.length > 0 && (
-          <TargetList items={data.items} onReserve={setReserveTarget} onOpenReservation={openReservation} renderContact={renderContact} />
+          <TargetList items={data.items} onReserve={setReserveTarget} onOpenReservation={openReservation} renderContact={renderContact} renderHistory={renderHistory} />
         )}
       </div>
+
+      {historyTarget && (
+        <TargetHistoryDialog key={`history-${historyTarget.vehicleId}`} target={historyTarget} onClose={() => setHistoryTarget(null)} />
+      )}
 
       {consentTarget && (
         <ConsentReleaseDialog
