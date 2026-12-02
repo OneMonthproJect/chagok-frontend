@@ -46,7 +46,46 @@ export const ITEM_STATUS_COLUMNS = {
 export const DUE_REASON_SUFFIX = ' (도래 근거)'
 
 export const SHOW_MORE_LABEL = '더 보기'
+/** P1-보완(chagok-docs#317 03): S-04에서 연 정비 이력에서 지금 재점검 대상인 항목의 기록 꼬리표 */
+export const TARGET_ITEM_LABEL = '재점검 대상'
 export const MORE_FAILED_MESSAGE = '이력을 더 불러오지 못했습니다.'
+
+/** P1-보완(chagok-docs#317 03) 공통 「정비 이력」 대화상자 문구. 미입력 문구는 S-06 차량 카드(features/customer detailFlow)와 같게 둔다 */
+export const HISTORY_DIALOG_TEXT = {
+  TITLE: '정비·점검 이력',
+  SUMMARY_LABEL: '차량 요약',
+  PAST_NOTE: '방문마다 그때 저장한 기록입니다. 지금의 점검 주기·다음 정비일은 차량 상세의 점검 주기 표에서 확인하세요.',
+  MISSING: '미입력',
+  MODEL_YEAR_MISSING: '연식 미입력',
+  VEHICLE_LOADING: '차량 정보를 불러오는 중',
+  VEHICLE_FAILED: '차량 정보를 불러오지 못했습니다.',
+  HISTORY_LOADING: '정비 이력을 불러오는 중',
+  HISTORY_FAILED: '정비 이력을 불러오지 못했습니다.',
+  NOT_FOUND: '차량을 찾을 수 없습니다.',
+} as const
+
+/** 공통 「정비 이력」을 여는 버튼 문구 (03 지시: S-07 · S-06 · S-04). 목록 안 버튼은 차량번호를 붙인 이름을 쓴다(historyOpenName) */
+export const HISTORY_OPEN_LABELS = {
+  VEHICLE: '전체 이력 상세보기',
+  CUSTOMER: '점검 이력 상세보기',
+  TARGET: '점검 이력',
+} as const
+
+/** 같은 버튼이 여러 개인 목록(S-06 차량 카드·S-04 줄)에서 스크린리더가 어느 차량인지 알게: "12가0001 점검 이력 상세보기".
+ *  보이는 문구를 그대로 포함한다(접근 이름에 보이는 글자 포함, WCAG 2.5.3) */
+export function historyOpenName(plateNumber: string, label: string): string {
+  return `${plateNumber} ${label}`
+}
+
+/** 차종·연식 한 줄: "아반떼 · 2019년식", 연식이 비었으면 "아반떼 · 연식 미입력" */
+export function modelLineText(model: string, modelYear: number | null): string {
+  return `${model} · ${modelYear == null ? HISTORY_DIALOG_TEXT.MODEL_YEAR_MISSING : `${modelYear}년식`}`
+}
+
+/** 대화상자 요약의 방문 횟수 "3회" (08 11 visitCount, 외부 기록만 있는 방문 제외) */
+export function visitCountShortText(visitCount: number): string {
+  return `${visitCount}회`
+}
 
 /** 45000 → "45,000 km", 비었으면 null */
 export function kmText(mileage: number | null): string | null {

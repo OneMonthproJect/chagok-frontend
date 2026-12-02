@@ -1,0 +1,78 @@
+/* P1-보완 03 공통 「정비 이력」 대화상자 (chagok-docs#317). 기존 토큰만(쿨그레이·차콜·화이트), 그림자·장식 없음.
+   좁은 화면·확대(125~200%)에서는 요약 칸이 한 줄씩 내려가고 가로 스크롤이 생기지 않는다. */
+.history-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ck-space-4);
+  min-width: 0;
+}
+
+.history-dialog__summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ck-space-3);
+  padding: var(--ck-space-4);
+  border: 1px solid var(--ck-border-soft);
+  border-radius: var(--ck-radius-md);
+  background: var(--ck-surface-muted);
+}
+
+.history-dialog__plate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ck-space-2);
+}
+
+.history-dialog__customer {
+  font-size: var(--ck-fs-body);
+  font-weight: var(--ck-fw-semibold);
+  color: var(--ck-text-1);
+  overflow-wrap: anywhere;
+}
+
+.history-dialog__facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--ck-space-3);
+  margin: 0;
+}
+
+.history-dialog__facts div {
+  min-width: 0;
+}
+
+.history-dialog__facts dt {
+  font-size: var(--ck-fs-caption);
+  color: var(--ck-text-3);
+}
+
+.history-dialog__facts dd {
+  margin: 2px 0 0;
+  font-size: var(--ck-fs-body);
+  font-weight: var(--ck-fw-semibold);
+  color: var(--ck-text-1);
+  overflow-wrap: anywhere;
+}
+
+.history-dialog__missing {
+  font-weight: var(--ck-fw-regular);
+  color: var(--ck-text-4);
+}
+
+.history-dialog__note {
+  margin: 0;
+  font-size: var(--ck-fs-meta);
+  color: var(--ck-text-3);
+}
+
+/* 대화상자 안의 이력 목록은 모달 테두리 안에 있으므로 카드 테두리를 한 겹만 둔다 */
+.history-dialog .visit-history {
+  border-radius: var(--ck-radius-md);
+}
+
+@media (max-width: 599px) {
+  .history-dialog__facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

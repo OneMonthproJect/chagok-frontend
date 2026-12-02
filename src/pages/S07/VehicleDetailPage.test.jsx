@@ -287,6 +287,43 @@ describe('S-07 차량 상세', () => {
     expect(lines[0].textContent).toContain('앞 타이어 마모')
   })
 
+  it('[전체 이력 상세보기] → 공통 정비 이력 대화상자(읽기 전용), 닫으면 버튼으로 초점이 돌아오고 화면 상태는 그대로 (P1-보완 03)', async () => {
+    serve()
+    renderPage()
+    await settle()
+    const open = button('전체 이력 상세보기')
+    expect(open.closest('.visit-history__header')).not.toBeNull()
+    open.focus()
+    click(open)
+    await settle()
+    await settle()
+
+    const dialog = document.querySelector('[role="dialog"]')
+    expect(dialog.querySelector('h2').textContent).toBe('정비·점검 이력')
+    expect(Array.from(dialog.querySelectorAll('.history-dialog__facts dd')).map((dd) => dd.textContent)).toEqual(['K5 · 2020년식', '45,000 km', '1회'])
+    expect(dialog.querySelectorAll('.visit-item')).toHaveLength(2)
+    expect(dialog.querySelector('.visit-record__edit')).toBeNull() // 읽기 전용
+    // 화면과 대화상자에 정비 이력이 두 번 그려져도 제목 id가 겹치지 않는다
+    const labelled = Array.from(document.querySelectorAll('.visit-history')).map((s) => s.getAttribute('aria-labelledby'))
+    expect(labelled).toHaveLength(2)
+    expect(new Set(labelled).size).toBe(2)
+    labelled.forEach((id) => expect(document.getElementById(id).textContent).toBe('정비 이력'))
+
+    click(dialog.querySelector('.modal__close'))
+    await settle()
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+    expect(document.activeElement).toBe(open)
+    expect(location.pathname).toBe('/vehicles/4')
+    expect(visitItems()).toHaveLength(2)
+  })
+
+  it('이력이 없으면 [전체 이력 상세보기]를 보이지 않는다(빈 내용을 여는 버튼 없음)', async () => {
+    serve({ visits: ok(VISITS_PAGE([])) })
+    renderPage()
+    await settle()
+    expect(button('전체 이력 상세보기')).toBeUndefined()
+  })
+
   it('이력이 없으면 "정비 이력이 없습니다." + "방문 기록" → S-08 (09 5장)', async () => {
     serve({ visits: ok(VISITS_PAGE([])) })
     renderPage()

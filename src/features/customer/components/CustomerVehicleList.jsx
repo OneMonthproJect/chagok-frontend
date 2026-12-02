@@ -10,9 +10,10 @@ import './customerDetail.css'
 // 차량 추가(6-1 #21): onAddVehicle이 있으면 머리와 빈 상태에 [차량 추가] 버튼을 그린다(연결 안 된 버튼 없음, 09 0장).
 // addForm은 pages가 넘기는 인라인 입력(AddVehicleInline). 열려 있으면 pages가 onAddVehicle을 빼서 버튼이 사라진다.
 // vehicleLink(차량) → { to, state }: 카드를 눌러 갈 곳(S-07). pages가 정한다. 없으면 카드를 누를 수 없다.
+// vehicleAction(차량) → 버튼(선택, P1-보완 03): 카드 아래쪽에 pages가 넣는 「점검 이력 상세보기」. 없으면 그리지 않는다.
 
 // customerStatus(P1, 08 07 status): INACTIVE면 차량 자신의 active와 관계없이 차량 카드에 「비활성」 꼬리표.
-export default function CustomerVehicleList({ vehicles, vehicleLink, onAddVehicle, addForm, customerStatus }) {
+export default function CustomerVehicleList({ vehicles, vehicleLink, vehicleAction, onAddVehicle, addForm, customerStatus }) {
   return (
     <section className="customer-vehicles" aria-labelledby="customer-vehicles-title">
       <header className="customer-vehicles__header">
@@ -39,7 +40,12 @@ export default function CustomerVehicleList({ vehicles, vehicleLink, onAddVehicl
         <ul className="customer-vehicles__grid">
           {vehicles.map((vehicle) => (
             <li key={vehicle.vehicleId}>
-              <VehicleRow vehicle={vehicle} link={vehicleLink?.(vehicle)} inactive={vehicleShownInactive(vehicle.active, customerStatus)} />
+              <VehicleRow
+                vehicle={vehicle}
+                link={vehicleLink?.(vehicle)}
+                inactive={vehicleShownInactive(vehicle.active, customerStatus)}
+                action={vehicleAction?.(vehicle)}
+              />
             </li>
           ))}
         </ul>

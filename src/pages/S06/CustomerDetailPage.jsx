@@ -8,6 +8,8 @@ import AddVehicleInline from '@/features/customer/components/AddVehicleInline.js
 import CustomerEditForm from '@/features/customer/components/CustomerEditForm.jsx'
 import CustomerInfoCard from '@/features/customer/components/CustomerInfoCard.jsx'
 import CustomerVehicleList from '@/features/customer/components/CustomerVehicleList.jsx'
+import VisitHistoryDialog from '@/features/maintenance/components/VisitHistoryDialog.jsx'
+import { HISTORY_OPEN_LABELS, historyOpenName } from '@/features/maintenance/maintenanceFlow'
 import {
   GO_HOME_LABEL,
   NOT_FOUND_DESCRIPTION,
@@ -78,6 +80,8 @@ export default function CustomerDetailPage() {
 function CustomerDetailBody({ detail, vehicleLink, customerId, isOwner, backTo, openAddVehicle, openEdit }) {
   const navigate = useNavigate()
   const [adding, setAdding] = useState(openAddVehicle)
+  // P1-보완 03(chagok-docs#317): 차량 카드 「점검 이력 상세보기」 → 공통 「정비 이력」 대화상자. 닫으면 그리지 않는다(다른 차량을 열어도 이전 데이터 없음)
+  const [historyVehicle, setHistoryVehicle] = useState(null)
   const [editing, setEditing] = useState(openEdit)
   const { status, data, error, reload } = detail
   const lifecycle = useLifecycleAction({
@@ -162,6 +166,11 @@ function CustomerDetailBody({ detail, vehicleLink, customerId, isOwner, backTo, 
         <CustomerVehicleList
           vehicles={data.vehicles}
           vehicleLink={vehicleLink}
+          vehicleAction={(vehicle) => (
+            <Button variant="secondary" size="sm" aria-label={historyOpenName(vehicle.plateNumber, HISTORY_OPEN_LABELS.CUSTOMER)} onClick={() => setHistoryVehicle(vehicle)}>
+              {HISTORY_OPEN_LABELS.CUSTOMER}
+            </Button>
+          )}
           customerStatus={data.status}
           onAddVehicle={adding || addBlocked ? undefined : () => setAdding(true)}
           addForm={
@@ -179,6 +188,21 @@ function CustomerDetailBody({ detail, vehicleLink, customerId, isOwner, backTo, 
           }
         />
       </section>
+      {historyVehicle && (
+        <VisitHistoryDialog
+          key={historyVehicle.vehicleId}
+          vehicleId={historyVehicle.vehicleId}
+          vehicle={{
+            status: 'ready',
+            plateNumber: historyVehicle.plateNumber,
+            model: historyVehicle.model,
+            modelYear: historyVehicle.modelYear,
+            latestMileage: historyVehicle.latestMileage,
+            customerName: data.name,
+          }}
+          onClose={() => setHistoryVehicle(null)}
+        />
+      )}
     </div>
   )
 }

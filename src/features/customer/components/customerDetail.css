@@ -168,23 +168,41 @@
 }
 
 /* 차량 카드 → S-07 (pages가 link를 넘길 때만) */
-.vehicle-card-link {
-  display: block;
-  height: 100%;
-  border-radius: var(--ck-radius-lg);
-  color: inherit;
-  text-decoration: none;
-}
-.vehicle-card-link .vehicle-card {
+/* 카드 이동(S-07): 링크는 차량번호 제목 안에 두고 ::after로 카드 전체를 덮는다(늘린 링크, P1-보완 03).
+   카드 안 버튼(.vehicle-card__action)은 그 위 층이라 링크 안에 버튼이 들어가지 않는다(중첩 상호작용 없음). */
+.vehicle-card--linked {
+  position: relative;
   transition: border-color 0.14s, box-shadow 0.14s;
 }
-.vehicle-card-link:hover .vehicle-card {
+.vehicle-card--linked:hover {
   border-color: var(--ck-brand);
   box-shadow: var(--ck-shadow-card);
 }
+.vehicle-card-link {
+  color: inherit;
+  text-decoration: none;
+}
+.vehicle-card-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--ck-radius-lg);
+}
 .vehicle-card-link:focus-visible {
+  outline: none;
+}
+.vehicle-card-link:focus-visible::after {
   outline: 2px solid var(--ck-brand);
   outline-offset: 2px;
+}
+.vehicle-card__action {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--ck-space-4);
+  padding-top: var(--ck-space-3);
+  border-top: 1px solid var(--ck-border-soft);
 }
 
 /* ---- S-07 차량·고객 머리 ---- */
