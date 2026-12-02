@@ -166,7 +166,7 @@ describe('ItemCycleSettings', () => {
       expect(byId('item-new-cycleMonths').getAttribute('aria-invalid')).toBe('true')
       fill('가'.repeat(31), '0', '1000')
       expect(byId(byId('item-new-name').getAttribute('aria-describedby')).textContent).toBe('30자 이하로 입력해 주세요.')
-      expect(byId(byId('item-new-cycleMonths').getAttribute('aria-describedby')).textContent).toBe(CYCLE_VALUE_ERROR)
+      expect(byId(byId('item-new-cycleMonths').getAttribute('aria-describedby')).textContent).toBe('1 이상이어야 합니다.')
       click(addButton())
       await settle()
       expect(calls()).toEqual(['GET /api/items'])

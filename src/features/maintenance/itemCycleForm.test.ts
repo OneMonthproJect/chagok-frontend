@@ -57,12 +57,16 @@ describe('상한 (백엔드 27: 개월 SMALLINT 32767, km INT)', () => {
 })
 
 describe('56 새 항목 추가 (P1-보완 03-4)', () => {
-  it('이름은 앞뒤 공백을 지운 뒤 1~30자, 개월·km는 27과 같은 검사', () => {
+  it('이름은 앞뒤 공백을 지운 뒤 1~30자, 개월·km 문구는 56 서버 문구와 같다(계약 #317, contract-checker 지적)', () => {
     expect(newItemFieldError('name', { ...EMPTY_NEW_ITEM, name: '   ' })).toBe('필수 입력입니다.')
     expect(newItemFieldError('name', { ...EMPTY_NEW_ITEM, name: ` ${'가'.repeat(30)} ` })).toBeUndefined()
     expect(newItemFieldError('name', { ...EMPTY_NEW_ITEM, name: '가'.repeat(31) })).toBe('30자 이하로 입력해 주세요.')
-    expect(newItemFieldError('cycleMonths', { ...EMPTY_NEW_ITEM, cycleMonths: '32768' })).toBe(CYCLE_TOO_LARGE(32767))
-    expect(newItemFieldError('cycleKm', EMPTY_NEW_ITEM)).toBe(CYCLE_VALUE_ERROR)
+    expect(newItemFieldError('cycleMonths', { ...EMPTY_NEW_ITEM, cycleMonths: '32768' })).toBe('32767 이하여야 합니다.')
+    expect(newItemFieldError('cycleMonths', { ...EMPTY_NEW_ITEM, cycleMonths: '0' })).toBe('1 이상이어야 합니다.')
+    expect(newItemFieldError('cycleKm', EMPTY_NEW_ITEM)).toBe('필수 입력입니다.')
+    expect(newItemFieldError('cycleKm', { ...EMPTY_NEW_ITEM, cycleKm: '1.5' })).toBe(CYCLE_VALUE_ERROR)
+    expect(newItemFieldError('cycleKm', { ...EMPTY_NEW_ITEM, cycleKm: '2147483648' })).toBe(CYCLE_TOO_LARGE(2147483647))
+    expect(newItemFieldError('cycleKm', { ...EMPTY_NEW_ITEM, cycleKm: '40,000' })).toBeUndefined()
   })
 
   it('본문은 칸이 모두 맞을 때만, 이름은 다듬고 수는 정수로', () => {

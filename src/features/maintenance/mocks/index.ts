@@ -22,6 +22,7 @@ import itemsOk from './items.json'
 import visitsFixture from './visits.json'
 // 07 3.7 visit_key CHAR(36) 형식 — 화면(parseVisitKey)과 같은 한 벌, 서버 MaintenanceService.VISIT_KEY와 같은 UUID 8-4-4-4-12
 import { VISIT_KEY_PATTERN } from '../visitDetailFlow'
+import { ITEM_LIMIT } from '../itemCycleForm'
 
 const ITEM_STATUS = itemStatusFixture as Record<string, ItemStatusResponse>
 /** 차량 id → mileage → 바뀌는 항목만 (itemId로 item-status.json 위에 덮어쓴다) */
@@ -258,12 +259,6 @@ export function mockGetItems(): MockResponse {
 }
 
 /**
- * 08 27 (P1, #115) — 검사만 하고 바뀐 항목 하나를 돌려준다. 위 원칙대로 상태를 쌓지 않아, 13을 다시 부르면 처음 값이다
- * (화면은 27 응답으로 그 줄을 바꾼다). 검사·문구는 백엔드 27(chagok-backend#174 ItemUpdateRequest·ItemService)과 같다:
- * 개월 1~32767·km 1 이상, 보낸 값이 하나도 없으면 400(field body), 없는 항목 404.
- * LIMIT: Mock은 로그인 계정을 모른다 — 정비사 토큰의 403 FORBIDDEN은 백엔드 연결로 확인한다.
- */
-/**
  * 08 56 새 항목 추가 (P1-보완 03-4) — 서버와 같은 순서: 형식·범위(400, 필드마다) → 상한 12개(400 name) → 같은 이름(409 CONFLICT).
  * 상태를 쌓지 않는다: 늘 items.json 6개 기준으로 판단하고 CUSTOM_1·순서 7을 돌려준다(다시 불러도 목록에 남지 않음 — 개발용 LIMIT).
  */
@@ -284,9 +279,15 @@ export function mockCreateItem(body: ItemCreateRequest): MockResponse {
   return ok({ itemId: 7, code: 'CUSTOM_1', name, cycleMonths: body.cycleMonths, cycleKm: body.cycleKm, active: true, sortOrder: 7 })
 }
 
-/** 08 56 항목 수 상한(chagok-backend ItemService.MAX_ITEMS) */
-const MAX_ITEMS = 12
+/** 08 56 항목 수 상한 — 화면 상수(itemCycleForm ITEM_LIMIT, 서버 ItemService.MAX_ITEMS와 같음) 한 곳을 쓴다 */
+const MAX_ITEMS = ITEM_LIMIT
 
+/**
+ * 08 27 (P1, #115) — 검사만 하고 바뀐 항목 하나를 돌려준다. 위 원칙대로 상태를 쌓지 않아, 13을 다시 부르면 처음 값이다
+ * (화면은 27 응답으로 그 줄을 바꾼다). 검사·문구는 백엔드 27(chagok-backend#174 ItemUpdateRequest·ItemService)과 같다:
+ * 개월 1~32767·km 1 이상, 보낸 값이 하나도 없으면 400(field body), 없는 항목 404.
+ * LIMIT: Mock은 로그인 계정을 모른다 — 정비사 토큰의 403 FORBIDDEN은 백엔드 연결로 확인한다.
+ */
 export function mockUpdateItem(itemId: number, body: ItemUpdateRequest): MockResponse {
   if (body.cycleMonths === undefined && body.cycleKm === undefined && body.active === undefined) {
     return invalid([{ field: 'body', reason: '바꿀 값을 하나 이상 보내야 합니다.' }])

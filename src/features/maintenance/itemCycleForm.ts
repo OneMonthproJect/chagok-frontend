@@ -78,8 +78,24 @@ export interface NewItemDraft {
 export type NewItemField = keyof NewItemDraft
 export const EMPTY_NEW_ITEM: NewItemDraft = { name: '', cycleMonths: '', cycleKm: '' }
 
+/** 56 개월·km 칸 문구는 서버(ItemCreateRequest)와 같게: 빈 칸 「필수 입력입니다.」, 0 「1 이상이어야 합니다.」, 개월 32767 초과 「32767 이하여야 합니다.」 (계약 #317) */
+export const NEW_CYCLE_TEXT = {
+  REQUIRED: '필수 입력입니다.',
+  MIN: '1 이상이어야 합니다.',
+  MONTHS_MAX: '32767 이하여야 합니다.',
+} as const
+
+function newCycleError(field: ItemCycleField, value: string): string | undefined {
+  const n = parseWholeNumber(value)
+  if (n === null) return NEW_CYCLE_TEXT.REQUIRED
+  if (Number.isNaN(n) || !Number.isSafeInteger(n)) return CYCLE_VALUE_ERROR // 글자·소수 — 서버는 본문을 읽지 못하는 400이라 문구가 없다
+  if (n < 1) return NEW_CYCLE_TEXT.MIN
+  if (field === 'cycleMonths' && n > CYCLE_MAX.cycleMonths) return NEW_CYCLE_TEXT.MONTHS_MAX
+  return n > CYCLE_MAX[field] ? CYCLE_TOO_LARGE(CYCLE_MAX[field]) : undefined // km INT 초과도 서버 문구 없음
+}
+
 export function newItemFieldError(field: NewItemField, draft: NewItemDraft): string | undefined {
-  if (field !== 'name') return cycleFieldError(field, draft)
+  if (field !== 'name') return newCycleError(field, draft[field])
   const name = draft.name.trim()
   if (!name) return NEW_ITEM_TEXT.NAME_REQUIRED
   return name.length > ITEM_NAME_MAX ? NEW_ITEM_TEXT.NAME_TOO_LONG : undefined
