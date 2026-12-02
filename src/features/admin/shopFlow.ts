@@ -179,6 +179,8 @@ export const SHOP_EDIT_TEXT = {
   title: '정비소 정보 수정',
   subtitle: '정비소 이름·연락처·사업자등록번호·주소를 고칩니다. 정비소 상태와 계정은 바뀌지 않습니다.',
   loadError: '정비소 정보를 불러오지 못했습니다.',
+  /** V2 이전 정비소(brn·shopAddress가 "") — 네 칸 모두 필수라 함께 채워야 저장된다(chagok-frontend#175 PM 리뷰) */
+  legacyNotice: '사업자등록번호·정비소 주소가 비어 있는 정비소입니다. 두 칸을 함께 입력해야 저장할 수 있습니다.',
   save: '저장',
   cancel: '취소',
   done: '정비소 정보를 수정했습니다.',

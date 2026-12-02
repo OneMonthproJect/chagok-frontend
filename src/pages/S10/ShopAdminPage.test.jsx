@@ -291,6 +291,7 @@ describe('S-10 정비소 정보 수정', () => {
     await openEdit()
 
     expect(dialogs()[0].textContent).toContain('정비소 정보 수정')
+    expect(dialogs()[0].textContent).not.toContain('두 칸을 함께 입력해야') // 값이 다 있는 정비소는 안내 없음
     const f = fields()
     expect([f.name.value, f.phone.value, f.brn.value, f.shopAddress.value]).toEqual([
       '차곡카센터',
@@ -327,6 +328,7 @@ describe('S-10 정비소 정보 수정', () => {
     routes['GET /api/admin/shops/3'] = ok(INFO_3)
     routes['PATCH /api/admin/shops/3'] = ok({ ...INFO_3, brn: '1234567890', shopAddress: '서울시 새길구 새길로 1' })
     await openEdit('새길카센터')
+    expect(dialogs()[0].textContent).toContain('두 칸을 함께 입력해야 저장할 수 있습니다.')
 
     const f = fields()
     type(f.name, '새길카센터2')

@@ -134,6 +134,7 @@ function ShopInfoEditForm({ info, onSaved, onGone, onClose }) {
         >
           {notice?.error && <ErrorNotice error={notice.error} onRetry={notice.error.code === 'NOT_FOUND' ? undefined : save} />}
           {notice?.title && <ErrorNotice title={notice.title} />}
+          {(!info.brn || !info.shopAddress) && <p className="shop-form__notice">{T.legacyNotice}</p>}
           <ShopInfoFields
             idPrefix={idPrefix}
             values={form}
