@@ -10,6 +10,8 @@ export const PATHS = {
   VISIT_NEW: '/visits/new', // S-08 (?vehicleId ?reservationId)
   SETTINGS: '/settings', // S-09 (P1, 사장. 09에 주소가 없어 #115에서 정함 ❓)
   ADMIN: '/admin', // S-10 (P1, 서비스 관리자. 09에 주소가 없어 FRONTEND_STRUCTURE Q12 제안대로, #128)
+  // S-11 방문 상세 (P1-보완 03-3, chagok-docs#317·#314). 방문 식별자가 P2-B1에서 바뀌면 이 줄과 visitPath만 고친다
+  VISIT_DETAIL: '/vehicles/:vehicleId/visits/:visitKey',
 }
 
 /** 쿼리 키 (FRONTEND_STRUCTURE 2장). 기본값이면 URL에서 뺀다 */
@@ -37,3 +39,4 @@ export const NAV_STATE = {
 
 export const customerPath = (customerId) => `/customers/${customerId}`
 export const vehiclePath = (vehicleId) => `/vehicles/${vehicleId}`
+export const visitPath = (vehicleId, visitKey) => `/vehicles/${vehicleId}/visits/${encodeURIComponent(visitKey)}`

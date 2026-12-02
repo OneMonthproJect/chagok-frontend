@@ -94,6 +94,7 @@ describe('공통 정비 이력 대화상자 (P1-보완 03)', () => {
     // 읽기 전용
     expect(d.querySelector('.visit-record__edit')).toBeNull()
     expect(buttonIn(d, '방문 기록')).toBeUndefined()
+    expect(d.querySelector('.visit-item__link')).toBeNull() // 대화상자 안에는 S-11 「상세보기 →」를 두지 않는다(#314 ①)
     expect(visitCalls()).toEqual(['/api/vehicles/4/visits?page=0&size=10'])
     expect(d.querySelector('.history-dialog__result').textContent).toBe('전체 기록 3건') // 방문(묶음)과 기록 건수를 나눠 보인다
   })

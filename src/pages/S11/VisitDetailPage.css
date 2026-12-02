@@ -1,0 +1,100 @@
+/* S-11 방문 상세 (P1-보완 03-3) — S-07 카드·머리 모양을 따른다 */
+.s11 {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ck-space-5);
+  min-width: 0;
+}
+.s11__back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ck-space-1);
+  min-height: 32px;
+  color: var(--ck-text-2);
+  font-size: var(--ck-fs-small);
+  text-decoration: none;
+}
+.s11__back:hover {
+  color: var(--ck-text-1);
+}
+.s11__back:focus-visible {
+  outline: 2px solid var(--ck-brand);
+  outline-offset: 2px;
+}
+.s11__title {
+  margin: var(--ck-space-2) 0 0;
+  font-size: var(--ck-fs-page);
+  font-weight: var(--ck-fw-bold);
+  color: var(--ck-text-1);
+}
+.s11__subtitle {
+  margin: var(--ck-space-1) 0 0;
+  color: var(--ck-text-2);
+  font-size: var(--ck-fs-body);
+}
+.s11__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ck-space-5);
+}
+.s11__body--refreshing {
+  opacity: 0.6;
+  transition: opacity 0.15s;
+}
+.s11__card {
+  min-width: 0;
+  overflow: hidden;
+  border-radius: var(--ck-radius-xl);
+  border: 1px solid var(--ck-border-soft);
+  background: var(--ck-surface);
+}
+.s11__card--padded {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ck-space-4);
+  padding: var(--ck-space-6);
+}
+.s11__section-title {
+  margin: 0;
+  color: var(--ck-text-1);
+  font-size: var(--ck-fs-section);
+  font-weight: var(--ck-fw-bold);
+}
+.s11__note {
+  margin: 0;
+  color: var(--ck-text-2);
+  font-size: var(--ck-fs-meta);
+}
+.s11__summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: var(--ck-space-3) var(--ck-space-5);
+  margin: 0;
+}
+.s11__summary dt {
+  color: var(--ck-text-3);
+  font-size: var(--ck-fs-meta);
+}
+.s11__summary dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ck-space-2);
+  margin: 2px 0 0;
+  color: var(--ck-text-1);
+  font-size: var(--ck-fs-body-lg);
+  font-weight: var(--ck-fw-semibold);
+}
+.s11__tag {
+  padding: 2px 8px;
+  border-radius: var(--ck-radius-pill);
+  background: var(--ck-brand-tint);
+  color: var(--ck-brand);
+  font-size: var(--ck-fs-caption);
+  font-weight: var(--ck-fw-semibold);
+}
+.s11__records {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ck-space-3);
+}

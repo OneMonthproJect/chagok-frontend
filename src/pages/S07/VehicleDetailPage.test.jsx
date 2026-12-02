@@ -117,6 +117,7 @@ function renderPage(entry = '/vehicles/4') {
         <Route path="/customers" element={<p>S-05</p>} />
         <Route path="/" element={<p>S-02</p>} />
         <Route path="/visits/new" element={<p>S-08</p>} />
+        <Route path="/vehicles/:vehicleId/visits/:visitKey" element={<p>S-11</p>} />
       </Routes>
       <LocationProbe />
     </MemoryRouter>,
@@ -225,6 +226,23 @@ describe('S-07 차량 상세', () => {
     const item = second.querySelector('.visit-record__item')
     expect(item.querySelector('svg.item-icon').getAttribute('aria-hidden')).toBe('true')
     expect(item.textContent).toBe('엔진오일')
+  })
+
+  it('방문 줄 머리 오른쪽 「상세보기 →」: 방문마다 S-11 주소 링크, 접근 이름에 방문일, 누르면 이동 (P1-보완 03-3, #314 ①)', async () => {
+    serve()
+    renderPage()
+    await settle()
+    const links = visitItems().map((v) => v.querySelector('.visit-item__head .visit-item__link'))
+    expect(links.map((a) => a.getAttribute('href'))).toEqual([
+      '/vehicles/4/visits/5eed0000-0000-4000-8000-000000000009',
+      '/vehicles/4/visits/5eed0000-0000-4000-8000-000000000005',
+    ])
+    expect(links.map((a) => a.getAttribute('aria-label'))).toEqual(['2026.10.24 방문 상세보기', '2026.09.24 방문 상세보기'])
+    expect(links[0].textContent).toBe('상세보기 →')
+    // 줄 전체가 링크가 아니다 — 기록 줄은 링크 밖
+    expect(visitItems()[0].querySelector('.visit-record').closest('a')).toBeNull()
+    click(links[1])
+    expect(location.pathname).toBe('/vehicles/4/visits/5eed0000-0000-4000-8000-000000000005')
   })
 
   it('S-08 저장 성공으로 왔을 때만 "정비 기록을 저장했습니다." (#110 21절), 화면 상태에서 표시를 지운다', async () => {

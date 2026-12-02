@@ -130,6 +130,20 @@ export function mockGetVisits(vehicleId: number, params: VisitListParams = {}): 
   })
 }
 
+/** 07 3.7 visit_key CHAR(36) — 서버(MaintenanceService.VISIT_KEY)와 같은 UUID 8-4-4-4-12 */
+const VISIT_KEY = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/
+
+/**
+ * 08 55 방문 한 건 (P1-보완 03-3) — 서버와 같은 순서: visitKey 형식 400(field visitKey) → 차량 소속 404(X2) →
+ * 그 차량에 그 방문이 없으면 404(다른 차량의 방문 포함). 응답은 visits.json의 그 방문(11 items[] 한 건) 그대로.
+ */
+export function mockGetVisit(vehicleId: number, visitKey: string): MockResponse {
+  if (!VISIT_KEY.test(visitKey)) return invalid([{ field: 'visitKey', reason: '방문 식별자 형식이 올바르지 않습니다.' }])
+  if (!isOwnedVehicle(vehicleId)) return notFound()
+  const visit = (VISITS[String(vehicleId)] ?? []).find((v) => v.visitKey === visitKey)
+  return visit ? ok(visit) : notFound()
+}
+
 /** YYYY-MM-DD이고 실제 있는 날짜인지 (서버 ISO.DATE 바인딩과 같게 2026-13-01·20261231은 거부) */
 function isIsoDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
