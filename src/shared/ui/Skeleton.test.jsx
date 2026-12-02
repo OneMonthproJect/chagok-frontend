@@ -34,6 +34,12 @@ describe('Skeleton', () => {
     expect(blocks().map((b) => b.style.height)).toEqual(['104px', '260px'])
   })
 
+  it('rows·cards 밖의 shape는 rows로 그린다(스타일 없는 투명 자리가 생기지 않게)', () => {
+    render(<Skeleton shape="circle" />)
+    expect(root().className).toBe('skeleton skeleton--rows')
+    expect(blocks()).toHaveLength(3)
+  })
+
   it('className은 바깥 상자에 더한다(여백용)', () => {
     render(<Skeleton sizes={[240]} className="s07__section-gap" />)
     expect(root().className).toBe('skeleton skeleton--rows s07__section-gap')
