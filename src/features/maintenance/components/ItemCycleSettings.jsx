@@ -111,7 +111,7 @@ function NewItemForm({ full, onCreated }) {
           return (
             <div key={field} className={`item-cycle__field${error ? ' is-error' : ''}`}>
               <label htmlFor={id}>{label}</label>
-              <div className="item-cycle__input">
+              <div className={`item-cycle__input${unit ? '' : ' item-cycle__input--text'}`}>
                 <input
                   id={id}
                   inputMode={unit ? 'numeric' : undefined}

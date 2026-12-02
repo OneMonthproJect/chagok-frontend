@@ -168,6 +168,10 @@
   font-weight: var(--ck-fw-bold);
   color: var(--ck-text-1);
 }
+/* 이름 칸은 글자라 왼쪽 정렬(개월·km 숫자 칸만 오른쪽) */
+.item-cycle__add .item-cycle__input--text input {
+  text-align: left;
+}
 .item-cycle__add-full {
   margin: 0;
   font-size: var(--ck-fs-small);
