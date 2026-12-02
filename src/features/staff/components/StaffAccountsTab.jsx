@@ -4,6 +4,7 @@ import Button from '@/shared/ui/Button.jsx'
 import EmptyState from '@/shared/ui/EmptyState.jsx'
 import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
 import FormField from '@/shared/ui/FormField.jsx'
+import ConfirmDialog from '@/shared/ui/ConfirmDialog.jsx'
 import Modal from '@/shared/ui/Modal.jsx'
 import { createStaff, deactivateStaff, resetStaffPassword } from '../api'
 import { DEACTIVATE_CONFIRM_TEXT, deactivateFailure } from '../deactivateFlow'
@@ -267,39 +268,34 @@ function ResetPasswordDialog({ target, onClose, onDone }) {
 }
 
 function DeactivateDialog({ target, reservationHref, onClose, onStale, onDone }) {
-  const [pending, setPending] = useState(false)
   const [failure, setFailure] = useState(null) // { error, message, reservationId }
   // 409(담당 예약·이미 비활성)·404 뒤에는 같은 요청이 다시 성공할 수 없어 [비활성화]를 잠근다(#165 리뷰). 응답 없음 등은 사람이 다시 누를 수 있다
   const blocked = failure !== null && failure.message !== null
 
-  // Promise를 돌려줘 Button이 끝날 때까지 잠근다(두 번 눌러도 요청 한 번, POL-120 — #165 리뷰)
-  const confirm = () => {
-    if (pending || blocked) return Promise.resolve()
-    setPending(true)
+  // 틀·요청 중 잠금(두 번 눌러도 요청 한 번, POL-120)은 shared/ui/ConfirmDialog(#133 R13). false를 돌려줘 닫지 않고(성공은 onDone이 부모를 닫음) 결과를 안에 보인다
+  async function run() {
     setFailure(null)
-    return deactivateStaff(target.staffId)
-      .then(() => onDone(target))
-      .catch((e) => {
-        const f = deactivateFailure(e)
-        setFailure({ error: e, message: f.message, reservationId: f.reservationId })
-        if (f.reload) onStale()
-      })
-      .finally(() => setPending(false))
+    try {
+      await deactivateStaff(target.staffId)
+      onDone(target)
+    } catch (e) {
+      const f = deactivateFailure(e)
+      setFailure({ error: e, message: f.message, reservationId: f.reservationId })
+      if (f.reload) onStale()
+    }
+    return false
   }
 
   const href = failure?.reservationId != null && reservationHref ? reservationHref(failure.reservationId) : null
   return (
-    <Modal
-      open
+    <ConfirmDialog
       title="정비사 비활성화"
       subtitle={`${target.name} (${target.loginId})`}
-      onClose={pending ? undefined : onClose}
-      footer={
-        <>
-          <Button variant="secondary" onClick={onClose} disabled={pending} data-autofocus>돌아가기</Button>
-          <Button variant="danger" onClick={confirm} loading={pending} pendingText="비활성화 중…" disabled={blocked}>비활성화</Button>
-        </>
-      }
+      confirmLabel="비활성화"
+      pendingText="비활성화 중…"
+      confirmDisabled={blocked}
+      onConfirm={run}
+      onClose={onClose}
     >
       <div className="staff-reset">
         <p className="staff-reset__text">{DEACTIVATE_CONFIRM_TEXT}</p>
@@ -310,6 +306,6 @@ function DeactivateDialog({ target, reservationHref, onClose, onStale, onDone })
           </p>
         )}
       </div>
-    </Modal>
+    </ConfirmDialog>
   )
 }

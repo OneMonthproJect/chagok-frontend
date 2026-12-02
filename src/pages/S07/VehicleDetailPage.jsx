@@ -40,7 +40,7 @@ import { ROLE_LABEL } from '@/features/auth/api'
 import { useMe } from '@/features/auth/useMe'
 import { useHomeSummaryContext } from '@/features/home/homeSummaryContext'
 import { todaySeoul } from '@/shared/lib/date'
-import { useServiceItems } from '@/pages/S02/useServiceItems'
+import { useItemOptions } from '@/features/maintenance/useItemOptions'
 import './VehicleDetailPage.css'
 
 // S-07 차량 상세 (09 S-07·5장, F-CUS-05, 08 09·10·11, 디자인 v3.0 S-07-vehicle-detail).
@@ -219,7 +219,7 @@ export default function VehicleDetailPage() {
 
 /** M-02 (차량을 채워 염). 예약 목적 항목(08 13)은 M-02를 열 때만 부른다. 로그인 계정(08 03, 담당 기본값 #37)은 화면이 받아 둔 값 */
 function ReserveModal({ vehicle, me, onClose, onOpenExisting }) {
-  const items = useServiceItems()
+  const items = useItemOptions()
   const homeSummary = useHomeSummaryContext() // 사이드바 건수(08 04, #144 후속) — 등록 뒤 다시 부른다(앱 틀 밖이면 null)
   return (
     <ReservationFormModal
@@ -242,7 +242,7 @@ function ReserveModal({ vehicle, me, onClose, onOpenExisting }) {
  * (나머지 칸은 고칠 수 있음 — 담당 칸은 RecordEditModal이 지금 담당을 한 줄 더해 비지 않는다).
  */
 function RecordEditDialog({ target, missing, reloadFailed, vehicleLabel, today, refreshing, onSaved, onConflict, onClose }) {
-  const items = useServiceItems()
+  const items = useItemOptions()
   const assignees = useAssignees()
   const mechanicOptions = (assignees.data ?? []).map((c) => ({ staffId: c.staffId, label: `${c.name} (${ROLE_LABEL[c.role] ?? c.role})` }))
   return (

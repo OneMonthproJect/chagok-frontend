@@ -1,20 +1,31 @@
-import { useEffect, useState } from 'react'
+import { useContext, useEffect, useState } from 'react'
 import { getMe } from './api'
+import { MeContext } from './meContext'
 import type { Me } from './types'
 
-// 08 03 GET /api/me — 공통 머리(정비소명·이름·역할)가 쓴다 (chagok-frontend#17).
+// 08 03 GET /api/me — 공통 머리(정비소명·이름·역할)와 화면(담당 기본값·사장 전용 버튼)이 쓴다 (chagok-frontend#17).
 // 실패해도 화면은 계속 쓸 수 있다: 401이면 client가 로그인 화면으로 보내고, 그 밖의 오류는 머리에 이름만 비어 보인다.
+// #133 R8: 앱 틀(AppLayout)이 MeProvider로 한 번 불러 나눠 준다. 그 안에서는 이 훅이 다시 부르지 않고 공유 값을 돌려준다
+// (STARTER 07 2장 「03 한 번 읽어 공유」). Provider 밖(화면 단독 테스트 등)에서는 예전처럼 직접 부른다 — 반환 모양은 같다.
 export function useMe(): { me: Me | null; error: unknown } {
+  const shared = useContext(MeContext)
+  const own = useOwnMe(shared === null)
+  return shared ?? own
+}
+
+/** 직접 부르기 (MeProvider와 Provider 밖의 useMe가 쓴다). enabled가 false면 부르지 않는다 */
+export function useOwnMe(enabled = true): { me: Me | null; error: unknown } {
   const [me, setMe] = useState<Me | null>(null)
   const [error, setError] = useState<unknown>(null)
 
   useEffect(() => {
+    if (!enabled) return undefined
     let alive = true
     getMe()
       .then((data) => { if (alive) setMe(data) })
       .catch((e) => { if (alive) setError(e) })
     return () => { alive = false }
-  }, [])
+  }, [enabled])
 
   return { me, error }
 }

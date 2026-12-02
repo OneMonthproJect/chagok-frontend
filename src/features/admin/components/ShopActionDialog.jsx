@@ -1,7 +1,6 @@
 import { useState } from 'react'
-import Button from '@/shared/ui/Button.jsx'
+import ConfirmDialog from '@/shared/ui/ConfirmDialog.jsx'
 import FormField from '@/shared/ui/FormField.jsx'
-import Modal from '@/shared/ui/Modal.jsx'
 import { TEMP_PASSWORD_HINT, TEMP_PASSWORD_NOTICE, SHOP_ACTION_TEXT, shopFieldError } from '../shopFlow'
 import './admin.css'
 
@@ -15,58 +14,43 @@ import './admin.css'
 export default function ShopActionDialog({ action, shop, onRun, onDone, onFailed, onClose }) {
   const text = SHOP_ACTION_TEXT[action]
   const withPassword = action === 'resetOwnerPassword'
-  const [busy, setBusy] = useState(false)
   const [password, setPassword] = useState('')
   const [error, setError] = useState(undefined)
   const [shown, setShown] = useState(false) // blur 뒤에는 입력마다 다시 검사
 
-  async function confirm() {
+  // 틀·요청 중 잠금은 shared/ui/ConfirmDialog(#133 R13). false를 돌려주면 닫지 않는다(칸 오류, 입력 유지).
+  async function run() {
     if (withPassword) {
       const message = shopFieldError('owner.temporaryPassword', password)
       if (message) {
         setError(message)
         setShown(true)
-        return
+        return false
       }
     }
-    setBusy(true)
     try {
       await onRun(withPassword ? { temporaryPassword: password } : undefined)
       onDone()
-      onClose()
     } catch (e) {
       const fieldError = withPassword && e?.code === 'INVALID_INPUT' ? e.fieldErrors?.find((f) => f.field === 'temporaryPassword') : undefined
       if (fieldError) {
         setError(fieldError.reason)
         setShown(true)
-        setBusy(false)
-        return
+        return false
       }
       onFailed(e)
-      onClose()
     }
-  }
-
-  function close() {
-    if (!busy) onClose()
+    return undefined
   }
 
   return (
-    <Modal
-      open
+    <ConfirmDialog
       title={text.title}
       subtitle={text.description}
-      onClose={close}
-      footer={
-        <>
-          <Button variant="secondary" data-autofocus disabled={busy} onClick={close}>
-            돌아가기
-          </Button>
-          <Button variant={action === 'suspend' ? 'danger' : 'primary'} pendingText="처리 중…" onClick={confirm}>
-            {text.confirmLabel}
-          </Button>
-        </>
-      }
+      confirmLabel={text.confirmLabel}
+      tone={action === 'suspend' ? 'danger' : 'primary'}
+      onConfirm={run}
+      onClose={onClose}
     >
       <p className="shop-dialog__target">
         <strong>{shop.name}</strong>
@@ -91,6 +75,6 @@ export default function ShopActionDialog({ action, shop, onRun, onDone, onFailed
           <p className="shop-form__notice">{TEMP_PASSWORD_NOTICE}</p>
         </>
       )}
-    </Modal>
+    </ConfirmDialog>
   )
 }
