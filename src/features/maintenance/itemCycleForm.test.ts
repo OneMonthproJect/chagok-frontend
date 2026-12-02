@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CYCLE_VALUE_ERROR, cycleFieldError, draftOf, itemUpdateBody, parseCycle } from './itemCycleForm'
+import { CYCLE_TOO_LARGE, CYCLE_VALUE_ERROR, cycleFieldError, draftOf, itemUpdateBody, parseCycle } from './itemCycleForm'
 
 // S-09 항목 기준표 (04 F-ITEM-01, 08 27, 07 3.6 「0보다 큼」, chagok-frontend#115)
 const OIL = { itemId: 1, code: 'ENGINE_OIL' as const, name: '엔진오일', cycleMonths: 6, cycleKm: 10000, active: true, sortOrder: 1 }
@@ -38,5 +38,18 @@ describe('cycleFieldError', () => {
     expect(cycleFieldError('cycleMonths', { ...draftOf(OIL), cycleMonths: '0' })).toBe(CYCLE_VALUE_ERROR)
     expect(cycleFieldError('cycleKm', { ...draftOf(OIL), cycleKm: '' })).toBe(CYCLE_VALUE_ERROR)
     expect(cycleFieldError('cycleKm', draftOf(OIL))).toBeUndefined()
+  })
+})
+
+describe('상한 (백엔드 27: 개월 SMALLINT 32767, km INT)', () => {
+  it('개월 32767까지, 넘으면 문구와 저장 불가', () => {
+    expect(cycleFieldError('cycleMonths', { ...draftOf(OIL), cycleMonths: '32767' })).toBeUndefined()
+    expect(cycleFieldError('cycleMonths', { ...draftOf(OIL), cycleMonths: '32768' })).toBe(CYCLE_TOO_LARGE(32767))
+    expect(itemUpdateBody(OIL, { ...draftOf(OIL), cycleMonths: '32768' })).toBeNull()
+  })
+
+  it('km 2147483647까지', () => {
+    expect(itemUpdateBody(OIL, { ...draftOf(OIL), cycleKm: '2147483647' })).toEqual({ cycleKm: 2147483647 })
+    expect(cycleFieldError('cycleKm', { ...draftOf(OIL), cycleKm: '2147483648' })).toBe(CYCLE_TOO_LARGE(2147483647))
   })
 })

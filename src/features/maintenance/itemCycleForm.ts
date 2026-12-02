@@ -6,6 +6,9 @@ import { parseWholeNumber } from './visitRecordFlow'
 
 /** 개월·km 오류 💡 — 07 3.6 「0보다 큼」, 정수. 09에 문구가 없다 ❓ */
 export const CYCLE_VALUE_ERROR = '1 이상의 정수로 입력해 주세요.'
+/** 상한 — 백엔드 27(chagok-backend#174 ItemUpdateRequest)과 같다: 개월은 SMALLINT(32767), km는 INT(07 3.6). 08 27에는 아직 없다 ❓ */
+export const CYCLE_MAX = { cycleMonths: 32767, cycleKm: 2147483647 } as const
+export const CYCLE_TOO_LARGE = (max: number) => `${max.toLocaleString('ko-KR')} 이하로 입력해 주세요.`
 
 export interface ItemCycleDraft {
   active: boolean
@@ -18,23 +21,28 @@ export function draftOf(item: ServiceItem): ItemCycleDraft {
   return { active: item.active, cycleMonths: String(item.cycleMonths), cycleKm: String(item.cycleKm) }
 }
 
-/**
- * 입력 칸 문자열 → 양의 정수, 아니면 null. 쉼표·정수 판정은 같은 feature의 parseWholeNumber를 쓴다(10,000 허용).
- * LIMIT: 상한이 08 27에 아직 없다 ❓(07 3.6 cycle_months SMALLINT·cycle_km INT) — 서버 검증이 정해지면 여기·문구에 반영한다.
- */
+/** 입력 칸 문자열 → 양의 정수, 아니면 null. 쉼표·정수 판정은 같은 feature의 parseWholeNumber를 쓴다(10,000 허용) */
 export function parseCycle(value: string): number | null {
   const n = parseWholeNumber(value)
   return n !== null && Number.isSafeInteger(n) && n > 0 ? n : null
 }
 
+/** 칸 값이 저장할 수 있는 범위(1 ~ 상한)면 그 수, 아니면 null */
+function cycleValue(field: ItemCycleField, value: string): number | null {
+  const n = parseCycle(value)
+  return n !== null && n <= CYCLE_MAX[field] ? n : null
+}
+
 export function cycleFieldError(field: ItemCycleField, draft: ItemCycleDraft): string | undefined {
-  return parseCycle(draft[field]) === null ? CYCLE_VALUE_ERROR : undefined
+  const n = parseCycle(draft[field])
+  if (n === null) return CYCLE_VALUE_ERROR
+  return n > CYCLE_MAX[field] ? CYCLE_TOO_LARGE(CYCLE_MAX[field]) : undefined
 }
 
 /** 서버 값과 다른 필드만 담은 27 본문. 바뀐 게 없거나 칸이 틀리면 null(저장 버튼 비활성) */
 export function itemUpdateBody(item: ServiceItem, draft: ItemCycleDraft): ItemUpdateRequest | null {
-  const months = parseCycle(draft.cycleMonths)
-  const km = parseCycle(draft.cycleKm)
+  const months = cycleValue('cycleMonths', draft.cycleMonths)
+  const km = cycleValue('cycleKm', draft.cycleKm)
   if (months === null || km === null) return null
   const body: ItemUpdateRequest = {}
   if (draft.active !== item.active) body.active = draft.active

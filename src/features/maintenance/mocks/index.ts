@@ -225,23 +225,24 @@ export function mockGetItems(): MockResponse {
 
 /**
  * 08 27 (P1, #115) — 검사만 하고 바뀐 항목 하나를 돌려준다. 위 원칙대로 상태를 쌓지 않아, 13을 다시 부르면 처음 값이다
- * (화면은 27 응답으로 그 줄을 바꾼다). 값은 07 3.6 「0보다 큼」, 정수.
- * LIMIT: 08 27의 오류 목록·문구·빈 본문 처리·상한은 아직 없다 ❓(08 8장 머리말: P1 착수 PR에서 채움). 아래 400은 임시 — 08이 정해지면 맞춘다.
+ * (화면은 27 응답으로 그 줄을 바꾼다). 검사·문구는 백엔드 27(chagok-backend#174 ItemUpdateRequest·ItemService)과 같다:
+ * 개월 1~32767·km 1 이상, 보낸 값이 하나도 없으면 400(field body), 없는 항목 404.
  * LIMIT: Mock은 로그인 계정을 모른다 — 정비사 토큰의 403 FORBIDDEN은 백엔드 연결로 확인한다.
  */
 export function mockUpdateItem(itemId: number, body: ItemUpdateRequest): MockResponse {
-  const item = itemsOk.data.find((i) => i.itemId === itemId)
-  if (!item) return notFound()
+  if (body.cycleMonths === undefined && body.cycleKm === undefined && body.active === undefined) {
+    return invalid([{ field: 'body', reason: '바꿀 값을 하나 이상 보내야 합니다.' }])
+  }
   const fieldErrors: FieldError[] = []
   for (const field of ['cycleMonths', 'cycleKm'] as const) {
     const value = body[field]
-    if (value !== undefined && !(Number.isInteger(value) && value > 0)) fieldErrors.push({ field, reason: '0보다 큰 정수로 입력해 주세요.' })
-  }
-  if (body.active !== undefined && typeof body.active !== 'boolean') fieldErrors.push({ field: 'active', reason: 'true 또는 false만 입력할 수 있습니다.' })
-  if (body.cycleMonths === undefined && body.cycleKm === undefined && body.active === undefined) {
-    fieldErrors.push({ field: 'cycleMonths', reason: '바꿀 항목을 하나 이상 보내 주세요.' })
+    if (value === undefined) continue
+    if (value < 1) fieldErrors.push({ field, reason: '1 이상이어야 합니다.' })
+    else if (field === 'cycleMonths' && value > 32767) fieldErrors.push({ field, reason: '32767 이하여야 합니다.' })
   }
   if (fieldErrors.length > 0) return invalid(fieldErrors)
+  const item = itemsOk.data.find((i) => i.itemId === itemId)
+  if (!item) return notFound()
   return ok({ ...item, ...body })
 }
 
