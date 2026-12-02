@@ -10,6 +10,11 @@ export function todaySeoul(now: Date = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: SEOUL, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now)
 }
 
+/** 서울 기준 지금 시각 HH:MM (24시간). 아침 알림 시각 비교에 쓴다 (F-NTF-01, #115) */
+export function nowTimeSeoul(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-GB', { timeZone: SEOUL, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now)
+}
+
 /**
  * 08 date "2026-05-20" → 화면 "2026.05.20" (chagok-frontend#133 R14 — maintenance·reservation·customer의 같은 변환을 한 곳으로).
  * 글자만 바꾸고 날짜 계산·시간대 변환은 하지 않는다. null이면 null, 'YYYY-MM-DD' 모양이 아니면 받은 그대로 돌려준다.

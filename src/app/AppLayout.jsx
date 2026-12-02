@@ -6,6 +6,7 @@ import { menuForRole } from '@/app/routeCollect'
 import { useMe } from '@/features/auth/useMe'
 import HomeSummaryProvider from '@/features/home/HomeSummaryProvider.jsx'
 import { useHomeSummaryContext } from '@/features/home/homeSummaryContext'
+import { useMorningAlert } from '@/features/home/useMorningAlert'
 import { todaySeoul } from '@/shared/lib/date'
 import { menuMode } from '@/app/menuMode'
 import { NAV_STATE, PATHS } from '@/app/paths'
@@ -41,6 +42,9 @@ function AppShell() {
   const navigate = useNavigate()
   const summary = useHomeSummaryContext()
   useSummaryRefresh(location.pathname, summary)
+  // 사장 아침 알림 (F-NTF-01, #115): 탭이 열려 있는 동안 하루 1회. 누르면 S-04.
+  // 04는 알림 차례일 때 그 훅이 따로 한 번 부른다(하루 1회라 공유 요약을 기다리거나 다시 부르게 하지 않음)
+  useMorningAlert(me?.role === 'OWNER', () => navigate(PATHS.TARGETS))
 
   const data = summary?.state.kind === 'ok' ? summary.state.data : null
   const counts = data
