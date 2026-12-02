@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from 'react'
 import { submitEdit } from '@/shared/lib/submitEdit'
 import { useEditForm } from '@/shared/lib/useEditForm'
 import Button from '@/shared/ui/Button.jsx'
+import ConfirmDialog from '@/shared/ui/ConfirmDialog.jsx'
 import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
 import Modal from '@/shared/ui/Modal.jsx'
 import { getShopInfo, updateShopInfo } from '../api'
@@ -22,7 +23,8 @@ import Skeleton from '@/shared/ui/Skeleton.jsx'
 // - 칸·검사·문구는 개설과 같다(ShopInfoFields·shopFieldError). 바뀐 칸이 없으면 [저장]을 잠근다(사업자등록번호는 하이픈을 빼고 비교).
 // - 저장(54)은 shared useEditForm·submitEdit: 두 번 눌러도 요청 하나(POL-120), 실패해도 입력 유지(POL-121), 400은 칸에,
 //   그 밖은 모달 안 안내 + 사람이 누르는 다시 시도(자동 재전송 없음, POL-125). 저장 중에는 닫지 않는다.
-// - 바뀐 칸이 있는 채로 닫으면(취소·×·Esc·바깥 누름) 닫을지 한 번 더 묻는다.
+// - 바뀐 칸이 있는 채로 닫으면(취소·×·Esc·바깥 누름) 닫을지 한 번 더 묻는다(공용 ConfirmDialog stacked, #133 R13 —
+//   처음 초점 [계속 수정], Esc·×·[계속 수정]은 확인창만 닫고 입력 유지, [저장하지 않고 닫기]는 요청 없이 수정 모달째 닫음).
 // - 입력값은 컴포넌트 상태에만 둔다(브라우저 저장소·로그에 두지 않음, POL-148).
 // onSaved(): 저장 성공 뒤(화면이 닫고 31을 다시 부른다). onGone(error): 404(화면이 닫고 안내 + 31 다시 부르기). onClose(): 그냥 닫기.
 
@@ -146,27 +148,21 @@ function ShopInfoEditForm({ info, onSaved, onGone, onClose }) {
         </form>
       </Modal>
       {discarding && (
-        <Modal
-          open
+        <ConfirmDialog
           stacked
           title={T.discardTitle}
           subtitle={T.discardBody}
+          backLabel={T.discardBack}
+          confirmLabel={T.discardConfirm}
+          onConfirm={async () => {
+            onClose() // 요청 없이 수정 모달째 닫는다(부모가 이 대화상자를 내림)
+          }}
           onClose={() => setDiscarding(false)}
-          footer={
-            <>
-              <Button variant="secondary" data-autofocus onClick={() => setDiscarding(false)}>
-                {T.discardBack}
-              </Button>
-              <Button variant="danger" onClick={onClose}>
-                {T.discardConfirm}
-              </Button>
-            </>
-          }
         >
           <p className="shop-dialog__target">
             <strong>{info.name}</strong>
           </p>
-        </Modal>
+        </ConfirmDialog>
       )}
     </>
   )
