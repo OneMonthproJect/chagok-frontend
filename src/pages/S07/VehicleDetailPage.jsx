@@ -24,6 +24,8 @@ import { useVehicleDetail } from '@/features/customer/useVehicleDetail'
 import RecordEditModal from '@/features/maintenance/components/RecordEditModal.jsx'
 import RecordRevisionPanel from '@/features/maintenance/components/RecordRevisionPanel.jsx'
 import VisitHistory from '@/features/maintenance/components/VisitHistory.jsx'
+import VehicleDiagram from '@/features/maintenance/components/VehicleDiagram.jsx'
+import { DIAGRAM_NOTE, DIAGRAM_TITLE } from '@/features/maintenance/vehicleDiagramFlow'
 import {
   ITEM_STATUS_NOTE, RECORD_VISIT_LABEL, VISIT_SAVED_MESSAGE, VISIT_SAVED_STATE, itemStatusTableRows,
 } from '@/features/maintenance/maintenanceFlow'
@@ -60,7 +62,8 @@ import './VehicleDetailPage.css'
 //   비활성 차량은 [예약]·[방문 기록](이력 없음 버튼 포함)을 막고 안내한다(서버도 409).
 //   고객 상태는 08 09 응답에 없어 「고객이 비활성이면 미리 막기」를 하지 못한다 — 46·47의 409 INVALID_STATUS_TRANSITION을 받으면
 //   「고객을 먼저 활성화해 주세요」로 안내하고 09를 다시 부른다(#134 ❓, 08이 기준이라 프론트에서 우회하지 않음).
-// - 아직 연결하지 않는 것(연결 안 된 버튼 금지, 09 0장): 약식 도면은 P1.
+// - (P1 #113, F-CUS-08, D-33, 09 S-07 「약식 도면」) 머리 아래 약식 도면: 이미 부른 10 결과를 그대로 넘긴다(새 요청 없음).
+//   읽기 전용이고, 불러오는 중·실패는 점검 주기 표와 같은 방식(영역마다 안내 + 사람이 누르는 다시 불러오기).
 
 export default function VehicleDetailPage() {
   const { vehicleId: rawId } = useParams()
@@ -299,6 +302,15 @@ function VehicleDetailBody({ vehicle, itemStatus, history, listSearch, onRecordV
         />
         {editForm && <div className="s07__edit">{editForm}</div>}
       </section>
+      <section className="s07__card" aria-labelledby="s07-diagram-title">
+        <header className="s07__section-header">
+          <h2 id="s07-diagram-title" className="s07__section-title">
+            {DIAGRAM_TITLE}
+          </h2>
+          <p className="s07__section-meta">{DIAGRAM_NOTE}</p>
+        </header>
+        <DiagramSection itemStatus={itemStatus} />
+      </section>
       <div className="s07__columns">
         <section className="s07__card" aria-labelledby="s07-item-status-title">
           <header className="s07__section-header">
@@ -330,6 +342,26 @@ function ItemStatusSection({ itemStatus }) {
     return <span className="s07__section-loading" role="status" aria-label="불러오는 중" />
   }
   return <ItemStatusList variant="table" items={itemStatusTableRows(data.items)} loading={status === 'loading'} />
+}
+
+/** 약식 도면(#113): 점검 주기 표와 같은 10 결과·같은 불러오기 상태를 쓴다 */
+function DiagramSection({ itemStatus }) {
+  const { status, data, error, reload } = itemStatus
+  if (status === 'error') {
+    return (
+      <div className="s07__section-body">
+        <ErrorNotice title={LOAD_FAILED_MESSAGE} error={error} onRetry={reload} retryLabel={RELOAD_LABEL} />
+      </div>
+    )
+  }
+  if (!data) {
+    return <span className="s07__section-loading" role="status" aria-label="불러오는 중" />
+  }
+  return (
+    <div className="s07__section-body">
+      <VehicleDiagram items={data.items} loading={status === 'loading'} />
+    </div>
+  )
 }
 
 function VisitHistorySection({ history, onRecordVisit, recordActions }) {

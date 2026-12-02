@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act } from 'react'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, click, render } from '@/shared/lib/domTest'
 import VehicleDetailPage from './VehicleDetailPage.jsx'
@@ -419,6 +419,76 @@ describe('S-07 차량 상세', () => {
     click(button('다시 불러오기'))
     await settle()
     expect(tableRows()).toHaveLength(6)
+  })
+
+  it('약식 도면(P1 #113, F-CUS-08): 점검 주기 표와 같은 10 응답 — 항목·상태가 표와 같고 10은 한 번만 부른다', async () => {
+    serve()
+    renderPage()
+    await settle()
+
+    const section = document.querySelector('section[aria-labelledby="s07-diagram-title"]')
+    expect(section.querySelector('h2').textContent).toBe('약식 도면')
+    const diagram = Array.from(section.querySelectorAll('.vd__callout')).map((li) => [
+      li.querySelector('.vd__name').textContent,
+      li.querySelector('.status-badge').textContent,
+    ])
+    const table = tableRows().map((tr) => [tr.querySelector('th').textContent, tr.querySelector('.status-badge').textContent])
+    expect(diagram).toEqual(table)
+    expect(calledPaths().filter((p) => p.startsWith('/api/vehicles/4/item-status'))).toHaveLength(1)
+    expect(calledPaths()).not.toContain('/api/items') // 13을 따로 부르지 않는다
+    // 읽기 전용: 도면 영역에는 누를 것이 없다
+    expect(section.querySelectorAll('button, a, input, [tabindex]')).toHaveLength(0)
+  })
+
+  it('약식 도면: 10 조회 실패면 도면 영역도 "불러오지 못했습니다." + 다시 불러오기(자동 재시도 없음), 누르면 표와 함께 돌아온다', async () => {
+    let calls = 0
+    serve({
+      itemStatus: () => {
+        calls += 1
+        return calls === 1 ? fail(500, 'INTERNAL_ERROR', '일시적인 오류가 발생했습니다.')() : ok(ITEM_STATUS)()
+      },
+    })
+    renderPage()
+    await settle()
+    const section = document.querySelector('section[aria-labelledby="s07-diagram-title"]')
+    expect(section.textContent).toContain('불러오지 못했습니다.')
+    expect(section.querySelector('.vd')).toBeNull()
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    expect(calls).toBe(1)
+
+    click(Array.from(section.querySelectorAll('button')).find((b) => b.textContent.trim() === '다시 불러오기'))
+    await settle()
+    expect(calls).toBe(2)
+    expect(section.querySelectorAll('.vd__callout')).toHaveLength(6)
+    expect(tableRows()).toHaveLength(6)
+  })
+
+  it('약식 도면: 다른 차량으로 바뀌면 이전 차량의 상태를 남기지 않는다(새 응답 전에는 불러오는 중)', async () => {
+    let goTo
+    function Nav() {
+      goTo = useNavigate()
+      return null
+    }
+    serve()
+    routes['/api/vehicles/5'] = ok({ ...VEHICLE, vehicleId: 5, plateNumber: '99하0005' })
+    routes['/api/vehicles/5/item-status'] = () => new Promise(() => {}) // 응답이 오지 않음
+    routes['/api/vehicles/5/visits'] = ok(VISITS_PAGE([]))
+    render(
+      <MemoryRouter initialEntries={['/vehicles/4']}>
+        <Routes>
+          <Route path="/vehicles/:vehicleId" element={<VehicleDetailPage />} />
+        </Routes>
+        <Nav />
+      </MemoryRouter>,
+    )
+    await settle()
+    expect(document.querySelectorAll('.vd__callout')).toHaveLength(6)
+
+    act(() => goTo('/vehicles/5'))
+    await settle()
+    expect(document.querySelector('.vehicle-header h2').textContent).toBe('99하0005')
+    expect(document.querySelectorAll('.vd__callout, .vd__marker')).toHaveLength(0)
+    expect(document.querySelector('section[aria-labelledby="s07-diagram-title"] [role="status"]')).not.toBeNull()
   })
 
   it('고객명은 S-06으로, "고객·차량"은 S-05로 — 목록에서 왔으면 그때의 검색어·쪽을 넘긴다', async () => {
