@@ -4,14 +4,14 @@ import { fileURLToPath, URL } from 'node:url'
 
 // 화면 정적 파일의 보안 헤더 (08 0.1·11 5장, D-97). 공개 배포 서버가 없어(D-87) 빌드 결과를 띄우는 `vite preview`에만 붙인다.
 // 개발 서버(HMR)는 인라인 스크립트·웹소켓을 써서 이 CSP와 맞지 않으므로 그대로 둔다.
-// 배포 방식(리버스 프록시 / 백엔드가 dist 서빙)이 정해지면 같은 값을 그 서버에 옮긴다 — 실제 배포 환경 검증은 그때(미완).
+// LIMIT: 실제 배포 서버에는 아직 없다(설정만, 실환경 검증 미완 — D-97 PM 조건). 배포 방식(리버스 프록시 / 백엔드가 dist 서빙)이 정해지면 같은 값을 그 서버에 옮기고 확인한다(11 5장).
 // 외부 자원은 Pretendard 글꼴(cdn.jsdelivr.net, index.html)뿐이다. 외부 스크립트·자원을 더하면 여기 출처를 함께 더한다.
 export const STATIC_CSP = [
   "default-src 'self'",
   "script-src 'self'",
   "style-src 'self' https://cdn.jsdelivr.net",
   "font-src 'self' https://cdn.jsdelivr.net",
-  "img-src 'self' data:",
+  "img-src 'self'",
   "connect-src 'self'",
   "object-src 'none'",
   "base-uri 'self'",

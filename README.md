@@ -62,6 +62,7 @@ npm run dev                    # http://localhost:5173/login → 시연 계정(c
 | `npm run typecheck` | 타입 검사만 |
 | `npm test` | Vitest (공통 모듈·공통 UI와 각 feature의 api·흐름·화면 컴포넌트 테스트). CI에서도 실행 |
 | `npm run build` | 타입 검사 + 빌드. CI에서도 실행 |
+| `npm run preview` | 빌드 결과(`dist`)를 띄우는 서버. 화면 정적 파일 보안 헤더(CSP 등, 08 0.1·D-97)를 붙이고 `/api`·`/actuator`는 개발 서버와 같이 넘김. 운영 모드라 `.env.local`·`.env.production*` 값을 읽음(`.env.development.local`은 읽지 않음) |
 
 CI(`frontend-ci`)는 `npm ci` → `npm run lint` → `npm test` → `npm run build`를 모든 PR과 develop·main push에서 돌립니다. `package.json`·`package-lock.json`이 없으면 실패합니다. 실패(❌)한 PR은 머지하지 않습니다(CONTRIBUTING 5장).
 
@@ -72,7 +73,7 @@ CI(`frontend-ci`)는 `npm ci` → `npm run lint` → `npm test` → `npm run bui
 | 이름 | 설명 |
 |---|---|
 | `VITE_API_BASE_URL` | API 주소. 비우면 같은 주소(개발 중에는 프록시) |
-| `VITE_DEV_PROXY_TARGET` | 개발 서버가 넘길 백엔드 주소 |
+| `VITE_DEV_PROXY_TARGET` | 개발 서버와 preview 서버가 넘길 백엔드 주소 |
 | `VITE_USE_MOCK` | `true`면 개발 서버에서만 Mock 응답 사용(`.env.development.local`). 운영 빌드에서는 무시 |
 
 `.env.local`은 Git에 올리지 않습니다(`.gitignore`). `VITE_`로 시작하는 값은 브라우저에 그대로 노출되므로 비밀값을 넣지 않습니다.
