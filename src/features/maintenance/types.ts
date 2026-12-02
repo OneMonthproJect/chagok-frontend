@@ -156,6 +156,14 @@ export interface ServiceItem {
   sortOrder: number
 }
 
+// ---- 27 PATCH /api/items/{itemId} — 항목 기준표 수정 (P1, F-ITEM-01, 08 8장 27, #115) ----
+/** 보낸 필드만 바꾼다. 새 항목 추가는 없다(P2). 응답 data는 13의 항목 하나(ServiceItem) */
+export interface ItemUpdateRequest {
+  cycleMonths?: number
+  cycleKm?: number
+  active?: boolean
+}
+
 // ---- 37 PATCH /api/records/{recordId} — 정비 기록 수정 (P0-나머지 #34, F-MNT-04, 08 7.1 37) ----
 // 기록 1행. 보낸 필드만 바꾼다. 차량은 바꿀 수 없고 삭제는 없다. version 필수(다르면 409 CONCURRENT_MODIFICATION).
 

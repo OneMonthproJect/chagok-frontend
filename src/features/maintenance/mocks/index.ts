@@ -15,7 +15,7 @@
 // api.ts만 동적 import()로 부른다. 화면·pages는 import하지 않는다.
 
 import type { FieldError, MockResponse } from '@/shared/api/client'
-import type { ItemStatusItem, ItemStatusResponse, RecordUpdateRequest, Visit, VisitListParams, VisitSaveRequest } from '../types'
+import type { ItemStatusItem, ItemStatusResponse, ItemUpdateRequest, RecordUpdateRequest, Visit, VisitListParams, VisitSaveRequest } from '../types'
 import itemStatusPreviewFixture from './item-status-preview.json'
 import itemStatusFixture from './item-status.json'
 import itemsOk from './items.json'
@@ -221,6 +221,29 @@ export function mockSaveVisit(vehicleId: number, body: VisitSaveRequest): MockRe
 /** 08 13 — 로그인한 정비소(A)의 항목만 */
 export function mockGetItems(): MockResponse {
   return { status: 200, body: itemsOk }
+}
+
+/**
+ * 08 27 (P1, #115) — 검사만 하고 바뀐 항목 하나를 돌려준다. 위 원칙대로 상태를 쌓지 않아, 13을 다시 부르면 처음 값이다
+ * (화면은 27 응답으로 그 줄을 바꾼다). 검사·문구는 백엔드 27(chagok-backend#174 ItemUpdateRequest·ItemService)과 같다:
+ * 개월 1~32767·km 1 이상, 보낸 값이 하나도 없으면 400(field body), 없는 항목 404.
+ * LIMIT: Mock은 로그인 계정을 모른다 — 정비사 토큰의 403 FORBIDDEN은 백엔드 연결로 확인한다.
+ */
+export function mockUpdateItem(itemId: number, body: ItemUpdateRequest): MockResponse {
+  if (body.cycleMonths === undefined && body.cycleKm === undefined && body.active === undefined) {
+    return invalid([{ field: 'body', reason: '바꿀 값을 하나 이상 보내야 합니다.' }])
+  }
+  const fieldErrors: FieldError[] = []
+  for (const field of ['cycleMonths', 'cycleKm'] as const) {
+    const value = body[field]
+    if (value === undefined) continue
+    if (value < 1) fieldErrors.push({ field, reason: '1 이상이어야 합니다.' })
+    else if (field === 'cycleMonths' && value > 32767) fieldErrors.push({ field, reason: '32767 이하여야 합니다.' })
+  }
+  if (fieldErrors.length > 0) return invalid(fieldErrors)
+  const item = itemsOk.data.find((i) => i.itemId === itemId)
+  if (!item) return notFound()
+  return ok({ ...item, ...body })
 }
 
 // ---- 37·38 정비 기록 수정·수정 이력 (P0-나머지 #34, 08 7.1 37·38) ----
