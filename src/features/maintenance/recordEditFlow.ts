@@ -220,7 +220,7 @@ function revisionValueText(field: RecordRevisionField, value: RecordRevisionChan
   if (typeof value === 'object') return value.name
   switch (field) {
     case 'recordDate':
-      return String(value).replaceAll('-', '.')
+      return dateDotText(String(value))
     case 'mileage':
       return `${Number(value).toLocaleString('ko-KR')} km`
     case 'type':
