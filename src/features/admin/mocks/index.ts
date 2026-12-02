@@ -1,13 +1,13 @@
-// 개발용 Mock (CONVENTIONS 7장 「Mock」). 08 31~35의 사본이며 계약의 기준은 08(31·33·34는 chagok-docs#288)이다.
+// 개발용 Mock (CONVENTIONS 7장 「Mock」). 08 31~35·53·54의 사본이며 계약의 기준은 08(31·33·34는 chagok-docs#288, 53·54는 chagok-docs#301)이다.
 // 값은 07 7.1 시드 정비소(A 차곡카센터·B 바른카센터)와 08 예시의 가상 정비소 3(정지). 실제 사업자등록번호·주소·비밀번호 없음.
 // 응답 함수는 상태를 쌓지 않는다: 개설해도 목록에 더하지 않고, 정지·재개해도 다시 조회하면 시드 상태로 돌아온다.
 // 오류 문구는 서버 ErrorCode와 같다(chagok-backend global/error/ErrorCode). api.ts만 동적 import()로 부른다.
 
 import type { FieldError, MockResponse } from '@/shared/api/client'
 import { NEW_PASSWORD_ERROR } from '@/shared/lib/accountRules'
-import { EMPTY_SHOP_FORM, shopFieldError } from '../shopFlow'
-import type { ShopFormField } from '../shopFlow'
-import type { OwnerPasswordResetRequest, ShopCreateRequest, ShopSummary } from '../types'
+import { EMPTY_SHOP_FORM, SHOP_INFO_FIELDS, shopFieldError } from '../shopFlow'
+import type { ShopFormField, ShopInfoValues } from '../shopFlow'
+import type { OwnerPasswordResetRequest, ShopCreateRequest, ShopInfo, ShopInfoUpdateRequest, ShopSummary } from '../types'
 
 /** 08 31 예시 (chagok-docs#288) — shopId 오름차순 */
 const SHOPS: ShopSummary[] = [
@@ -58,6 +58,41 @@ export function mockCreateShop(body: ShopCreateRequest): MockResponse {
   if (fieldErrors.length > 0) return invalid(fieldErrors)
   if (TAKEN_LOGIN_IDS.includes(values['owner.loginId'].toLowerCase())) return error(409, 'CONFLICT', '이미 사용 중인 값입니다.')
   return ok(NEXT_SHOP)
+}
+
+/**
+ * 53 정비소 정보 (chagok-docs#301). 1·2는 07 7.1 시드의 시연용 가짜 값, 3은 계약 예시(정지 정비소).
+ * 수정(54)해도 쌓지 않으므로 다시 조회하면 이 값으로 돌아온다.
+ */
+const SHOP_INFOS: ShopInfo[] = [
+  { shopId: 1, name: '차곡카센터', phone: '02-0000-0001', brn: '0000000001', shopAddress: '서울특별시 시연구 차곡로 1 (시연용)' },
+  { shopId: 2, name: '바른카센터', phone: '02-0000-0002', brn: '0000000002', shopAddress: '서울특별시 시연구 바른로 2 (시연용)' },
+  { shopId: 3, name: '새길카센터', phone: '02-0000-0003', brn: '1234567890', shopAddress: '서울시 새길구 새길로 1' },
+]
+
+/** 53 — 없는 정비소 404 */
+export function mockGetShopInfo(shopId: number): MockResponse {
+  const info = SHOP_INFOS.find((shop) => shop.shopId === shopId)
+  return info ? ok(info) : notFound()
+}
+
+/** 54 — 형식(400, 네 칸 오류를 모아서) → 없는 정비소(404) → 바뀐 뒤 값(사업자등록번호는 하이픈을 뺀 숫자, 공백은 뺀 값) */
+export function mockUpdateShopInfo(shopId: number, body: ShopInfoUpdateRequest): MockResponse {
+  const values: ShopInfoValues = { name: body.name ?? '', phone: body.phone ?? '', brn: body.brn ?? '', shopAddress: body.shopAddress ?? '' }
+  const fieldErrors: FieldError[] = []
+  for (const field of SHOP_INFO_FIELDS) {
+    const reason = shopFieldError(field, values[field])
+    if (reason) fieldErrors.push({ field, reason })
+  }
+  if (fieldErrors.length > 0) return invalid(fieldErrors)
+  if (!SHOP_INFOS.some((shop) => shop.shopId === shopId)) return notFound()
+  return ok({
+    shopId,
+    name: values.name.trim(),
+    phone: values.phone.trim(),
+    brn: values.brn.trim().replaceAll('-', ''),
+    shopAddress: values.shopAddress.trim(),
+  })
 }
 
 /** 08 33 — 이미 정지면 409 */

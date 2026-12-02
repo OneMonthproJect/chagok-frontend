@@ -4,8 +4,10 @@ import AppMenu from '@/app/AppMenu.jsx'
 import { menu } from '@/app/routes'
 import { menuForRole } from '@/app/routeCollect'
 import { useMe } from '@/features/auth/useMe'
+import MeProvider from '@/features/auth/MeProvider.jsx'
 import HomeSummaryProvider from '@/features/home/HomeSummaryProvider.jsx'
 import { useHomeSummaryContext } from '@/features/home/homeSummaryContext'
+import { useMorningAlert } from '@/features/home/useMorningAlert'
 import { todaySeoul } from '@/shared/lib/date'
 import { menuMode } from '@/app/menuMode'
 import { NAV_STATE, PATHS } from '@/app/paths'
@@ -24,9 +26,11 @@ import './AppLayout.css'
 //     (주기 호출을 하지 않음, POL-125). 실시간이 필요하면 별도 결정.
 export default function AppLayout() {
   return (
-    <HomeSummaryProvider>
-      <AppShell />
-    </HomeSummaryProvider>
+    <MeProvider>
+      <HomeSummaryProvider>
+        <AppShell />
+      </HomeSummaryProvider>
+    </MeProvider>
   )
 }
 
@@ -34,13 +38,16 @@ function AppShell() {
   const width = useViewportWidth()
   const [userExpanded, setUserExpanded] = useState(null)
   const mode = menuMode(width, userExpanded)
-  // 역할별 메뉴(S-09는 사장만, #115). 03은 공통 머리(AppHeader)도 부른다 — 한 번 더 부르는 비용은 화면 묶음 진입 때 한 번
+  // 역할별 메뉴(S-09는 사장만, #115). 03은 MeProvider가 한 번 불러 머리·메뉴·화면이 같이 쓴다(#133 R8)
   const { me } = useMe()
   const items = menuForRole(menu, me?.role)
   const location = useLocation()
   const navigate = useNavigate()
   const summary = useHomeSummaryContext()
   useSummaryRefresh(location.pathname, summary)
+  // 사장 아침 알림 (F-NTF-01, #115): 탭이 열려 있는 동안 하루 1회. 누르면 S-04.
+  // 04는 알림 차례일 때 그 훅이 따로 한 번 부른다(하루 1회라 공유 요약을 기다리거나 다시 부르게 하지 않음)
+  useMorningAlert(me?.role === 'OWNER', () => navigate(PATHS.TARGETS))
 
   const data = summary?.state.kind === 'ok' ? summary.state.data : null
   const counts = data

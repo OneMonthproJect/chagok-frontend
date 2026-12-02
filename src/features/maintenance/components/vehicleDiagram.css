@@ -1,0 +1,557 @@
+/* S-07 약식 도면 (chagok-frontend#113). 정기 관리 부품은 차콜, 나머지 구조는 실버·회색. 상태 색은 StatusBadge 토큰(--ck-*-dot)만 쓴다. */
+.vd,
+.vds,
+.vd__frame {
+  --vd-charcoal: var(--ck-dark-card);
+  --vd-charcoal-fill: #e4e8ee;
+  --vd-steel: #6b7583;
+  --vd-silver: var(--ck-plate-border);
+  --vd-silver-fill: #f2f4f7;
+  --vd-glass: #e3e9f0;
+  --vd-row: 72px; /* 위·아래 설명 줄 높이 */
+}
+.vd {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ck-space-3);
+}
+.vd__frame {
+  container-type: inline-size;
+}
+.vd__stage {
+  position: relative;
+  width: 100%;
+  max-width: 880px;
+  margin: 0 auto;
+}
+/* 상세도면의 작은 패널은 한 열일 때 지나치게 커지지 않게 */
+.vd__frame--small .vd__stage {
+  max-width: 560px;
+}
+.vd__stage--top {
+  padding-top: var(--vd-row);
+}
+.vd__stage--bottom {
+  padding-bottom: var(--vd-row);
+}
+/* 그림 바로 아래 짧은 이름 줄(정면도 등) */
+.vd__captions {
+  position: relative;
+  height: 24px;
+}
+.vd__caption-item {
+  position: absolute;
+  top: 2px;
+  transform: translateX(-50%);
+  padding: 1px 8px;
+  border-radius: var(--ck-radius-pill);
+  background: var(--ck-surface-muted);
+  color: var(--ck-text-2);
+  font-size: var(--ck-fs-caption);
+  font-weight: var(--ck-fw-semibold);
+  white-space: nowrap;
+}
+.vd__stage--bottom .vd__captions {
+  margin-bottom: var(--ck-space-2);
+}
+.vd__figure {
+  position: relative;
+}
+.vd__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.vd__svg * {
+  vector-effect: non-scaling-stroke;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* 그림 — 차체 */
+.vd-body {
+  fill: var(--ck-surface);
+}
+.vd-outline {
+  fill: none;
+  stroke: var(--vd-charcoal);
+  stroke-width: 1.8;
+}
+.vd-line path,
+.vd-line rect {
+  fill: none;
+  stroke: var(--vd-steel);
+  stroke-width: 1.1;
+}
+.vd-line .vd-glass {
+  fill: var(--vd-glass);
+  fill-opacity: 0.28;
+}
+.vd-line .vd-roof {
+  stroke-dasharray: 3 4;
+}
+.vd-line .vd-fill-soft {
+  fill: var(--vd-silver-fill);
+}
+.vd-line .vd-fill-white {
+  fill: var(--ck-surface);
+}
+.vd-line .vd-detail {
+  stroke: var(--vd-silver);
+  stroke-width: 0.9;
+}
+
+/* 그림 — 일반 구조(실버) */
+.vd-general path,
+.vd-general rect,
+.vd-general circle,
+.vd-general ellipse {
+  fill: none;
+  stroke: var(--vd-silver);
+  stroke-width: 1.1;
+}
+.vd-general .vd-soft,
+.vd-general .vd-fill-soft {
+  fill: var(--vd-silver-fill);
+}
+.vd-general .vd-dashed {
+  stroke-dasharray: 5 4;
+}
+.vd-general .vd-pipe {
+  stroke-width: 2.4;
+}
+.vd-general .vd-detail {
+  stroke-width: 0.8;
+}
+.vd-general .vd-interior,
+.vd-general .vd-seat rect {
+  fill: #fafbfc;
+}
+.vd-general .vd-wheel {
+  stroke-width: 2.6;
+}
+
+/* 그림 — 정기 관리 6개 항목의 부품(차콜) */
+.vd-managed path,
+.vd-managed rect,
+.vd-managed circle {
+  fill: none;
+  stroke: var(--vd-charcoal);
+  stroke-width: 1.2;
+}
+.vd-managed .vd-part {
+  fill: var(--vd-charcoal-fill);
+  stroke-width: 1.6;
+}
+.vd-managed .vd-part-inner {
+  fill: var(--ck-surface);
+  stroke-width: 1;
+}
+.vd-managed .vd-detail {
+  stroke-width: 0.8;
+}
+.vd-managed .vd-dot,
+.vd-managed .vd-cap,
+.vd-managed .vd-terminal {
+  fill: var(--vd-charcoal);
+  stroke: none;
+}
+.vd-managed .vd-cap-mark {
+  stroke: var(--ck-surface);
+  stroke-width: 1.6;
+}
+.vd-managed .vd-duct {
+  stroke-width: 4;
+}
+.vd-managed .vd-tire__rubber {
+  fill: #2f3846;
+}
+.vd-managed .vd-tire__tread {
+  stroke: #6f7988;
+  stroke-width: 1;
+}
+.vd-managed .vd-tire__rib {
+  stroke: #4c5564;
+  stroke-width: 1;
+}
+.vd-managed .vd-brake__disc {
+  fill: var(--vd-charcoal-fill);
+}
+.vd-managed .vd-brake__vent {
+  stroke: #8a93a1;
+  stroke-width: 0.8;
+}
+.vd-managed .vd-brake__hub {
+  fill: var(--ck-surface);
+}
+.vd-managed .vd-brake__lug,
+.vd-managed .vd-brake__caliper {
+  fill: var(--vd-charcoal);
+  stroke: none;
+}
+
+/* 상태 표시 — 연결선·번호 점 */
+.vd__leader {
+  stroke: var(--vd-charcoal);
+  stroke-width: 1.2;
+}
+.vd__marker {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 4px solid var(--ck-unknown-dot);
+  background: var(--ck-surface);
+  color: var(--vd-charcoal);
+  font-size: var(--ck-fs-caption);
+  font-weight: var(--ck-fw-bold);
+  line-height: 1;
+}
+.vd__marker--UNKNOWN { border-color: var(--ck-unknown-dot); }
+.vd__marker--AHEAD { border-color: var(--ck-ahead-dot); }
+.vd__marker--SOON { border-color: var(--ck-soon-dot); }
+.vd__marker--DUE { border-color: var(--ck-due-dot); }
+
+/* 상태 표시 — 설명(번호 · 항목명 · StatusBadge) */
+.vd__callouts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.vd__callout {
+  position: absolute;
+  left: var(--vd-slot);
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  column-gap: var(--ck-space-2);
+  row-gap: var(--ck-space-1);
+  padding: var(--ck-space-2) var(--ck-space-3);
+  border: 1px solid var(--ck-border);
+  border-radius: var(--ck-radius-md);
+  background: var(--ck-surface);
+  white-space: nowrap;
+}
+/* 설명 상자의 아래(위 줄)·위(아래 줄) 가장자리가 그림 가장자리에 닿아 연결선과 이어진다 */
+.vd__callout--top {
+  bottom: calc(100% - var(--vd-row));
+}
+.vd__callout--bottom {
+  top: calc(100% - var(--vd-row));
+}
+.vd__number {
+  grid-row: 1 / span 2;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--vd-charcoal);
+  color: var(--ck-text-inverse);
+  font-size: var(--ck-fs-caption);
+  font-weight: var(--ck-fw-bold);
+}
+.vd__name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ck-text-1);
+  font-size: var(--ck-fs-body);
+  font-weight: var(--ck-fw-semibold);
+}
+.vd__status {
+  display: flex;
+}
+.vd__stage.is-loading .vd__callout,
+.vd__stage.is-loading .vd__marker {
+  opacity: 0.6;
+  transition: opacity 0.15s;
+}
+.vd__caption {
+  margin: 0;
+  color: var(--ck-text-2);
+  font-size: var(--ck-fs-meta);
+  text-align: center;
+}
+
+/* 좁은 칸: 선을 감추고 번호로 잇는 목록으로 내린다(글자를 줄이지 않음). 작은 패널(small)은 설명 간격이 좁아 440px부터 */
+@container (max-width: 639px) {
+  .vd__frame:not(.vd__frame--small) .vd__stage {
+    padding: 0;
+  }
+  .vd__frame:not(.vd__frame--small) .vd__leaders {
+    display: none;
+  }
+  .vd__frame:not(.vd__frame--small) .vd__callouts {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: var(--ck-space-2);
+    margin-top: var(--ck-space-4);
+  }
+  .vd__frame:not(.vd__frame--small) .vd__callout {
+    position: static;
+    transform: none;
+    grid-template-columns: auto 1fr;
+    justify-items: start;
+  }
+}
+@container (max-width: 439px) {
+  .vd__frame--small .vd__stage {
+    padding: 0;
+  }
+  .vd__frame--small .vd__leaders {
+    display: none;
+  }
+  .vd__frame--small .vd__callouts {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: var(--ck-space-2);
+    margin-top: var(--ck-space-3);
+  }
+  .vd__frame--small .vd__callout {
+    position: static;
+    transform: none;
+    grid-template-columns: auto 1fr;
+    justify-items: start;
+  }
+}
+
+/* 상세도면 — 정기 관리 부위(차콜 번호 + 「정기 관리」) / 일반 구조 참고 부위(실버 번호, 이름만) */
+.vd__marker--managed {
+  border: 0;
+  background: var(--vd-charcoal);
+  color: var(--ck-text-inverse);
+}
+.vd__marker--general {
+  border: 2px solid var(--vd-silver);
+  color: var(--ck-text-2);
+}
+.vd__callout--general {
+  grid-template-columns: auto auto;
+  padding-block: 6px;
+}
+.vd__callout--general .vd__number {
+  grid-row: auto;
+  border: 2px solid var(--vd-silver);
+  background: var(--ck-surface);
+  color: var(--ck-text-2);
+}
+.vd__callout--general .vd__name {
+  color: var(--ck-text-2);
+  font-size: var(--ck-fs-small);
+  font-weight: var(--ck-fw-medium);
+}
+.vd__tag {
+  justify-self: start;
+  padding: 1px 8px;
+  border-radius: var(--ck-radius-pill);
+  background: var(--vd-charcoal);
+  color: var(--ck-text-inverse);
+  font-size: var(--ck-fs-caption);
+  font-weight: var(--ck-fw-semibold);
+}
+
+.vds {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ck-space-4);
+  container-type: inline-size;
+}
+.vds__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ck-space-2) var(--ck-space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ck-text-2);
+  font-size: var(--ck-fs-meta);
+}
+.vds__legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.vds__swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  flex: none;
+}
+.vds__swatch--managed {
+  background: var(--vd-charcoal);
+}
+.vds__swatch--general {
+  border: 2px solid var(--vd-silver);
+  background: var(--ck-surface);
+}
+.vds__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ck-space-4);
+}
+@container (min-width: 860px) {
+  .vds__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .vds-panel--wide {
+    grid-column: 1 / -1;
+  }
+}
+.vds-panel {
+  min-width: 0;
+  padding: var(--ck-space-4);
+  border: 1px solid var(--ck-border-soft);
+  border-radius: var(--ck-radius-lg);
+}
+.vds-panel__title {
+  display: inline-block;
+  margin: 0 0 var(--ck-space-2);
+  padding: 2px 12px;
+  border-radius: var(--ck-radius-pill);
+  background: var(--vd-charcoal);
+  color: var(--ck-text-inverse);
+  font-size: var(--ck-fs-small);
+  font-weight: var(--ck-fw-bold);
+}
+
+/* 상세도면 그림 공통 */
+.vds-art .vds-general,
+.vds-art .vds-general path,
+.vds-art .vds-general rect,
+.vds-art .vds-general circle,
+.vds-art .vds-general ellipse {
+  fill: none;
+  stroke: var(--vd-silver);
+  stroke-width: 1.1;
+}
+.vds-art .vds-line,
+.vds-art .vds-line path,
+.vds-art .vds-line rect,
+.vds-art .vds-line circle,
+.vds-art .vds-line ellipse {
+  fill: none;
+  stroke: var(--vd-steel);
+  stroke-width: 1.3;
+}
+.vds-art .vds-managed,
+.vds-art .vds-managed path,
+.vds-art .vds-managed rect,
+.vds-art .vds-managed circle {
+  fill: var(--vd-charcoal-fill);
+  stroke: var(--vd-charcoal);
+  stroke-width: 1.6;
+}
+/* 꾸밈 클래스는 무리(group) 색보다 뒤·같은 구체성으로 둬서 이긴다 */
+.vds-art :is(rect, path, circle, ellipse, g).vds-soft {
+  fill: var(--vd-silver-fill);
+}
+.vds-art :is(rect, path, circle, ellipse, g).vds-white {
+  fill: var(--ck-surface);
+}
+.vds-art :is(rect, path, circle, ellipse, g).vds-glass {
+  fill: var(--vd-glass);
+}
+.vds-art :is(rect, path, circle, ellipse, g).vds-dark {
+  fill: #2f3846;
+  stroke: var(--vd-charcoal);
+}
+.vds-art :is(rect, path, circle, ellipse, g).vds-ink {
+  fill: var(--vd-charcoal);
+  stroke: none;
+}
+.vds-art :is(rect, path, circle, ellipse, g).vds-pad {
+  fill: var(--vd-charcoal);
+}
+.vds-art :is(rect, path, circle, ellipse, g).vds-thin {
+  stroke-width: 0.8;
+}
+.vds-art :is(rect, path, circle, ellipse, g).vds-dashed {
+  stroke-dasharray: 5 4;
+}
+.vds-art :is(rect, path, circle, ellipse, g).vds-pipe {
+  fill: none;
+  stroke-width: 2.6;
+}
+.vds-art :is(rect, path, circle, ellipse, g).vds-tread {
+  stroke: #6f7988;
+  stroke-width: 1;
+}
+.vds-art :is(path).vds-tread {
+  fill: none;
+}
+.vds__note {
+  margin: 0;
+  color: var(--ck-text-2);
+  font-size: var(--ck-fs-meta);
+  text-align: center;
+}
+
+/* 보기 전환(기본점검 · 상세도면 · 함께 보기) — 화면 안 전환만, 저장하지 않음 */
+.vd-views {
+  display: inline-flex;
+  height: 36px;
+  overflow: hidden;
+  border: 1px solid var(--ck-border);
+  border-radius: 9px;
+  background: var(--ck-surface);
+}
+.vd-views button {
+  min-width: 44px;
+  padding: 0 14px;
+  border: 0;
+  background: transparent;
+  color: var(--ck-text-2);
+  font: inherit;
+  font-size: var(--ck-fs-small);
+  font-weight: var(--ck-fw-semibold);
+  cursor: pointer;
+}
+.vd-views button + button {
+  border-left: 1px solid var(--ck-border);
+}
+.vd-views button[aria-pressed='true'] {
+  background: var(--vd-charcoal, var(--ck-dark-card));
+  color: var(--ck-text-inverse);
+}
+.vd-views button:focus-visible {
+  outline: 3px solid var(--ck-brand-ring);
+  outline-offset: -3px;
+}
+.vd-both {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ck-space-6);
+  container-type: inline-size;
+}
+.vd-both__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ck-space-8);
+}
+.vd-both__part {
+  min-width: 0;
+}
+.vd-both__title {
+  margin: 0 0 var(--ck-space-3);
+  color: var(--ck-text-1);
+  font-size: var(--ck-fs-body-lg);
+  font-weight: var(--ck-fw-bold);
+}
+@container (min-width: 1040px) {
+  .vd-both__row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--ck-space-6);
+    align-items: start;
+  }
+  /* 왼쪽 기본점검은 오른쪽 참고도를 내려 읽는 동안 화면에 남는다(비교용) */
+  .vd-both__part--basic {
+    position: sticky;
+    top: var(--ck-space-4);
+  }
+}

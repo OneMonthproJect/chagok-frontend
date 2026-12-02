@@ -24,6 +24,10 @@ import { useVehicleDetail } from '@/features/customer/useVehicleDetail'
 import RecordEditModal from '@/features/maintenance/components/RecordEditModal.jsx'
 import RecordRevisionPanel from '@/features/maintenance/components/RecordRevisionPanel.jsx'
 import VisitHistory from '@/features/maintenance/components/VisitHistory.jsx'
+import DiagramViewToggle from '@/features/maintenance/components/DiagramViewToggle.jsx'
+import VehicleDiagram from '@/features/maintenance/components/VehicleDiagram.jsx'
+import VehicleDiagramViews from '@/features/maintenance/components/VehicleDiagramViews.jsx'
+import { DEFAULT_DIAGRAM_VIEW, DIAGRAM_NOTE, DIAGRAM_TITLE } from '@/features/maintenance/vehicleDiagramFlow'
 import {
   ITEM_STATUS_NOTE, RECORD_VISIT_LABEL, VISIT_SAVED_MESSAGE, VISIT_SAVED_STATE, itemStatusTableRows,
 } from '@/features/maintenance/maintenanceFlow'
@@ -36,7 +40,7 @@ import { ROLE_LABEL } from '@/features/auth/api'
 import { useMe } from '@/features/auth/useMe'
 import { useHomeSummaryContext } from '@/features/home/homeSummaryContext'
 import { todaySeoul } from '@/shared/lib/date'
-import { useServiceItems } from '@/pages/S02/useServiceItems'
+import { useItemOptions } from '@/features/maintenance/useItemOptions'
 import './VehicleDetailPage.css'
 
 // S-07 차량 상세 (09 S-07·5장, F-CUS-05, 08 09·10·11, 디자인 v3.0 S-07-vehicle-detail).
@@ -60,7 +64,9 @@ import './VehicleDetailPage.css'
 //   비활성 차량은 [예약]·[방문 기록](이력 없음 버튼 포함)을 막고 안내한다(서버도 409).
 //   고객 상태는 08 09 응답에 없어 「고객이 비활성이면 미리 막기」를 하지 못한다 — 46·47의 409 INVALID_STATUS_TRANSITION을 받으면
 //   「고객을 먼저 활성화해 주세요」로 안내하고 09를 다시 부른다(#134 ❓, 08이 기준이라 프론트에서 우회하지 않음).
-// - 아직 연결하지 않는 것(연결 안 된 버튼 금지, 09 0장): 약식 도면은 P1.
+// - (P1 #113, F-CUS-08, D-33, 09 S-07 「약식 도면」) 머리 아래 약식 도면: 이미 부른 10 결과를 그대로 넘긴다(새 요청 없음).
+//   읽기 전용이고, 불러오는 중·실패는 점검 주기 표와 같은 방식(영역마다 안내 + 사람이 누르는 다시 불러오기).
+//   보기 전환(기본점검·상세도면·함께 보기, chagok-docs#306)은 화면 안에서만 — 저장하지 않고 열 때마다 기본점검. 상세도면은 정적 참고 그림.
 
 export default function VehicleDetailPage() {
   const { vehicleId: rawId } = useParams()
@@ -213,7 +219,7 @@ export default function VehicleDetailPage() {
 
 /** M-02 (차량을 채워 염). 예약 목적 항목(08 13)은 M-02를 열 때만 부른다. 로그인 계정(08 03, 담당 기본값 #37)은 화면이 받아 둔 값 */
 function ReserveModal({ vehicle, me, onClose, onOpenExisting }) {
-  const items = useServiceItems()
+  const items = useItemOptions()
   const homeSummary = useHomeSummaryContext() // 사이드바 건수(08 04, #144 후속) — 등록 뒤 다시 부른다(앱 틀 밖이면 null)
   return (
     <ReservationFormModal
@@ -236,7 +242,7 @@ function ReserveModal({ vehicle, me, onClose, onOpenExisting }) {
  * (나머지 칸은 고칠 수 있음 — 담당 칸은 RecordEditModal이 지금 담당을 한 줄 더해 비지 않는다).
  */
 function RecordEditDialog({ target, missing, reloadFailed, vehicleLabel, today, refreshing, onSaved, onConflict, onClose }) {
-  const items = useServiceItems()
+  const items = useItemOptions()
   const assignees = useAssignees()
   const mechanicOptions = (assignees.data ?? []).map((c) => ({ staffId: c.staffId, label: `${c.name} (${ROLE_LABEL[c.role] ?? c.role})` }))
   return (
@@ -299,6 +305,7 @@ function VehicleDetailBody({ vehicle, itemStatus, history, listSearch, onRecordV
         />
         {editForm && <div className="s07__edit">{editForm}</div>}
       </section>
+      <DiagramArea key={vehicle.data.vehicleId} itemStatus={itemStatus} />
       <div className="s07__columns">
         <section className="s07__card" aria-labelledby="s07-item-status-title">
           <header className="s07__section-header">
@@ -330,6 +337,41 @@ function ItemStatusSection({ itemStatus }) {
     return <span className="s07__section-loading" role="status" aria-label="불러오는 중" />
   }
   return <ItemStatusList variant="table" items={itemStatusTableRows(data.items)} loading={status === 'loading'} />
+}
+
+/**
+ * 약식 도면(#113): 보기 전환(기본점검·상세도면·함께 보기, chagok-docs#306). 보기는 저장하지 않는다 —
+ * 차량마다 key로 새로 그려 열 때마다 기본점검. 기본점검은 점검 주기 표와 같은 10 결과·같은 불러오기 상태를 쓴다.
+ */
+function DiagramArea({ itemStatus }) {
+  const [view, setView] = useState(DEFAULT_DIAGRAM_VIEW)
+  return (
+    <section className="s07__card s07__card--diagram" aria-labelledby="s07-diagram-title">
+      <header className="s07__section-header s07__section-header--split">
+        <div>
+          <h2 id="s07-diagram-title" className="s07__section-title">
+            {DIAGRAM_TITLE}
+          </h2>
+          <p className="s07__section-meta">{DIAGRAM_NOTE}</p>
+        </div>
+        <DiagramViewToggle value={view} onChange={setView} />
+      </header>
+      <div className="s07__section-body">
+        <VehicleDiagramViews view={view} basic={<DiagramBasic itemStatus={itemStatus} />} />
+      </div>
+    </section>
+  )
+}
+
+function DiagramBasic({ itemStatus }) {
+  const { status, data, error, reload } = itemStatus
+  if (status === 'error') {
+    return <ErrorNotice title={LOAD_FAILED_MESSAGE} error={error} onRetry={reload} retryLabel={RELOAD_LABEL} />
+  }
+  if (!data) {
+    return <span className="s07__section-loading s07__section-loading--flush" role="status" aria-label="불러오는 중" />
+  }
+  return <VehicleDiagram items={data.items} loading={status === 'loading'} />
 }
 
 function VisitHistorySection({ history, onRecordVisit, recordActions }) {

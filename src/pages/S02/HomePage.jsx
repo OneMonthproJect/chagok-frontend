@@ -1,32 +1,23 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import DateNavigator from '@/features/reservation/components/DateNavigator.jsx'
-import MonthCalendar from '@/features/reservation/components/MonthCalendar.jsx'
-import ReservationList from '@/features/reservation/components/ReservationList.jsx'
-import ReservationPanel from '@/features/reservation/components/ReservationPanel.jsx'
 import ReservationListPanel from '@/features/reservation/components/ReservationListPanel.jsx'
-import ReservationFormModal from '@/features/reservation/components/ReservationFormModal.jsx'
-import WeekCalendar from '@/features/reservation/components/WeekCalendar.jsx'
 import { formatFullDate, isValidDate, todaySeoul, weekRange } from '@/features/reservation/dates'
 import { parseReservationId } from '@/features/reservation/panelFlow'
 import { useDayReservations, usePeriodReservations } from '@/features/reservation/useDayReservations'
 import { useMonthSummary } from '@/features/reservation/useMonthSummary'
-import { useReservationPanel } from '@/features/reservation/useReservationPanel'
 import SummaryCards from '@/features/home/components/SummaryCards.jsx'
 import CustomerStatsCard from '@/features/home/components/CustomerStatsCard.jsx'
 import { useHomeSummary } from '@/features/home/useHomeSummary'
 import { useHomeSummaryContext } from '@/features/home/homeSummaryContext'
 import { useMe } from '@/features/auth/useMe'
-import VehiclePicker from '@/features/customer/components/VehiclePicker.jsx'
-import CustomerVehicleFormModal from '@/features/customer/components/CustomerVehicleFormModal.jsx'
-import EmptyState from '@/shared/ui/EmptyState.jsx'
-import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
 import { NAV_STATE, PATHS, QUERY, vehiclePath } from '@/app/paths'
 import MenuIcon from '@/app/menuIcons.jsx'
-import { appRoutes } from '@/app/routes'
-import { emptyDayMessage, listTitle } from './homeText'
-import { useServiceItems } from './useServiceItems'
-import mascotLaptop from './assets/home-mascot-laptop.png'
+import { emptyDayMessage } from './homeText'
+import { useItemOptions } from '@/features/maintenance/useItemOptions'
+import HomeCalendarCard from './HomeCalendarCard.jsx'
+import HomeDayListCard from './HomeDayListCard.jsx'
+import HomeReservationPanel from './HomeReservationPanel.jsx'
+import HomeCreateModals from './HomeCreateModals.jsx'
 import './HomePage.css'
 
 // S-02 홈 — 캘린더(주 #36 · 월 #30, P0-나머지) + 월 보기에서 고른 날짜의 예약 목록 + 예약 상세 패널 + 예약 등록·변경 M-02
@@ -47,7 +38,7 @@ import './HomePage.css'
 //   정정의 상태 선택은 사장만이라 03(useMe)의 역할을 패널에 넘긴다(features끼리 import하지 않고 여기서 조립).
 // - [예약 등록](머리·빈 날) → M-02 (#25). 차량은 customer의 VehiclePicker, 신규는 M-01(CustomerVehicleFormModal), 항목은 13 —
 //   여기서 조립한다(feature끼리 import 금지). 등록·변경되면 그 날짜 목록으로 옮겨 다시 불러온다.
-// - 요약 숫자(#28, 08 04): 오늘 예약·오늘 연락할 고객. [보기 →]는 S-04 라우트가 있을 때만(→ /targets).
+// - 요약 숫자(#28, 08 04): 오늘 예약·오늘 연락할 고객. [보기 →]는 S-04(/targets)로.
 //   예약이 바뀌면(등록·변경·취소·노쇼·409) 함께 다시 부른다. 넓은 화면에서는 위에 붙어 있다(sticky, #110 5절).
 // - 우측 패널 전환(UI·UX 통합 개선 6절, #110): [오늘 예약] 카드 → ?list=today, 같은 자리 패널이 오늘 예약 목록(08 04 todayReservations,
 //   요약 숫자와 같은 응답 — 따로 부르지 않음). 목록·캘린더에서 예약을 누르면 ?reservation=으로 같은 패널이 예약 상세로 바뀐다(list는 지움).
@@ -61,6 +52,8 @@ import './HomePage.css'
 //   다른 화면에서 누르면 홈으로 오면서 location.state(NAV_STATE.OPEN_CREATE)로 M-02를 연다(URL·쿼리는 늘리지 않음).
 //   요약 숫자(04)는 앱 틀의 공유 요약을 쓴다(사이드바 건수와 같은 값, 한 번만 부름). 틀 밖(단독 테스트)이면 스스로 부른다.
 //   고객 집계(P1)는 요약 카드 옆(같은 줄)에 작은 모양으로 둔다.
+// - 파일 나눔(#133 R12, 동작 그대로): 이 파일은 쿼리·조회·다시 부르기와 배치만. 캘린더 카드(HomeCalendarCard)·날짜 목록 카드(HomeDayListCard)·
+//   예약 상세 패널(HomeReservationPanel)·예약 등록 M-02+M-01(HomeCreateModals)은 같은 폴더의 파일이 그린다.
 
 /** ?view= 값 (09 S-02 월/주 전환). 기본(주)은 URL에 넣지 않는다 */
 const VIEW_MONTH = 'month'
@@ -73,14 +66,6 @@ const LIST_TODAY = 'today'
 
 /** 패널을 목록에서 열었는지(이때만 닫기 = 뒤로 가기). 주소로 바로 들어왔으면 쿼리만 지운다 */
 const PANEL_FROM_LIST = 'panelFromList'
-
-/**
- * S-04 화면이 있을 때만 [보기 →]를 그린다(연결 안 된 버튼 없음).
- * app/routes는 이 파일(S-02 route.jsx)을 불러오면서 만들어지므로(순환), 모듈을 읽는 시점이 아니라 그릴 때 확인한다.
- */
-function hasTargetsPage() {
-  return appRoutes.some((route) => route.path === PATHS.TARGETS)
-}
 
 export default function HomePage() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -107,10 +92,8 @@ export default function HomePage() {
   const todayListOpen = reservationId === undefined && searchParams.get(QUERY.LIST) === LIST_TODAY
   const panelOpen = reservationId !== undefined || todayListOpen
   const openedFromList = location.state?.[PANEL_FROM_LIST] === true
-  const items = useServiceItems()
+  const items = useItemOptions()
   const [createOpen, setCreateOpen] = useState(false)
-  const [registerQuery, setRegisterQuery] = useState(null) // M-01을 열 때의 검색어 (null = 닫힘)
-  const pickVehicleRef = useRef(null) // M-02 안의 차량 선택 함수 (M-01로 새로 등록한 차량을 채울 때)
 
   // 사이드바·위쪽 줄 [+ 예약 등록](app/AppMenu)이 보낸 요청: M-02를 열고, 새로 고침·뒤로 가기로 다시 열리지 않게 표시를 지운다
   const createRequested = location.state?.[NAV_STATE.OPEN_CREATE] === true
@@ -239,11 +222,6 @@ export default function HomePage() {
     openReservation(id)
   }
 
-  function renderVehiclePicker({ value, onChange }) {
-    pickVehicleRef.current = onChange
-    return <VehiclePicker value={value} onChange={onChange} onRegister={(query) => setRegisterQuery(query ?? '')} />
-  }
-
   return (
     <div className={`home-page${panelOpen ? ' has-panel' : ''}`}>
       <header className="page-header">
@@ -268,91 +246,44 @@ export default function HomePage() {
             onReload={summary.reload}
             onOpenToday={openTodayList}
             todayActive={todayListOpen}
-            onShowTargets={hasTargetsPage() ? () => navigate(PATHS.TARGETS) : undefined}
+            onShowTargets={() => navigate(PATHS.TARGETS)}
           />
           {/* P1 고객 집계 (09 S-02, F-STAT-01, #116) — 요약 카드 옆으로 옮김(#144 후속) */}
           <CustomerStatsCard today={today} compact />
         </div>
 
         <div className="home-main">
-          <section className="home-card" aria-labelledby="home-calendar-title">
-            <div className="home-card__head">
-              <h2 id="home-calendar-title" className="home-card__title">예약 캘린더</h2>
-              <div className="home-card__tools">
-                {!isMonth && (
-                  <label className="home-mine">
-                    <button
-                      type="button"
-                      role="switch"
-                      className="home-mine__switch"
-                      aria-checked={mine}
-                      disabled={me === null}
-                      title={meFailed ? '내 계정 정보를 불러오지 못해 쓸 수 없습니다.' : undefined}
-                      onClick={toggleMine}
-                    >
-                      <i aria-hidden="true" />
-                    </button>
-                    내 담당만
-                  </label>
-                )}
-                <div className="home-view-switch" role="group" aria-label="보기 전환">
-                  <button type="button" aria-pressed={!isMonth} onClick={() => changeView('week')}>주</button>
-                  <button type="button" aria-pressed={isMonth} onClick={() => changeView(VIEW_MONTH)}>월</button>
-                </div>
-              </div>
-            </div>
-            <div className="home-card__body">
-              {isMonth ? (
-                <MonthCalendar date={date} today={today} state={month.state} onSelectDate={changeDate} onPickDay={selectMonthDate} onReload={month.reload} />
-              ) : (
-                <WeekCalendar
-                  date={date}
-                  today={today}
-                  state={week.state}
-                  selectedId={reservationId ?? null}
-                  onSelectDate={changeDate}
-                  onSelectReservation={openReservation}
-                  onReload={week.reload}
-                />
-              )}
-            </div>
-          </section>
+          <HomeCalendarCard
+            isMonth={isMonth}
+            mine={mine}
+            meLoaded={me !== null}
+            meFailed={meFailed}
+            date={date}
+            today={today}
+            monthState={month.state}
+            weekState={week.state}
+            selectedId={reservationId ?? null}
+            onToggleMine={toggleMine}
+            onChangeView={changeView}
+            onSelectDate={changeDate}
+            onPickDay={selectMonthDate}
+            onSelectReservation={openReservation}
+            onReloadMonth={month.reload}
+            onReloadWeek={week.reload}
+          />
 
           {showDayList && (
-            <section className="home-card" aria-labelledby="home-list-title" ref={dayListRef}>
-              <div className="home-card__head">
-                <div>
-                  <h2 id="home-list-title" className="home-card__title">{listTitle(date, today)}</h2>
-                  <p className="home-card__sub">시각순</p>
-                </div>
-                <DateNavigator date={date} today={today} onChange={selectMonthDate} />
-              </div>
-
-              <div className="home-card__body" aria-busy={state.kind === 'loading'}>
-                {state.kind === 'loading' && <p className="home-state">예약을 불러오는 중…</p>}
-
-                {state.kind === 'error' && (
-                  <ErrorNotice title="예약을 불러오지 못했습니다." error={state.error} onRetry={reloadList} />
-                )}
-
-                {state.kind === 'ok' && state.items.length === 0 && (
-                  <EmptyState
-                    title={emptyDayMessage(date, today)}
-                    illustration={<img className="home-empty__mascot" src={mascotLaptop} alt="" />}
-                    action={date >= today ? { label: '예약 등록', onClick: () => setCreateOpen(true) } : undefined}
-                  />
-                )}
-
-                {state.kind === 'ok' && state.items.length > 0 && (
-                  <ReservationList
-                    items={state.items}
-                    label={listTitle(date, today)}
-                    selectedId={reservationId ?? null}
-                    onSelect={openReservation}
-                  />
-                )}
-              </div>
-            </section>
+            <HomeDayListCard
+              ref={dayListRef}
+              date={date}
+              today={today}
+              state={state}
+              selectedId={reservationId ?? null}
+              onChangeDate={selectMonthDate}
+              onRetry={reloadList}
+              onSelect={openReservation}
+              onCreate={() => setCreateOpen(true)}
+            />
           )}
         </div>
 
@@ -397,114 +328,15 @@ export default function HomePage() {
       </div>
 
       {createOpen && (
-        <ReservationFormModal
-          mode="create"
+        <HomeCreateModals
           initialDate={date}
           items={items}
           login={me}
-          vehiclePicker={renderVehiclePicker}
           onSaved={handleCreated}
           onClose={() => setCreateOpen(false)}
           onOpenExisting={openExisting}
         />
       )}
-
-      {registerQuery !== null && (
-        <CustomerVehicleFormModal
-          initialQuery={registerQuery}
-          context="reservation"
-          stacked
-          onCreated={(created) => {
-            pickVehicleRef.current?.({ vehicleId: created.vehicleId, plateNumber: created.plateNumber, customerId: created.customerId, customerName: created.name })
-            setRegisterQuery(null)
-          }}
-          onClose={() => setRegisterQuery(null)}
-        />
-      )}
     </div>
-  )
-}
-
-/**
- * 패널이 열렸을 때만 17을 부른다. 409 뒤에는 목록도 다시 불러 같은 상태를 보인다(목록·패널이 어긋나지 않게).
- * [변경] → M-02 변경 모드: 패널이 읽은 예약(version·담당 포함)으로 열고, 저장되면 패널·목록을 다시 불러온다.
- * M-02의 409(같은 차량 유효 예약·담당 중복)에서 [기존/겹친 예약 보기] → 그 예약의 패널로 바꾼다(#37).
- */
-function HomeReservationPanel({ reservationId, items, login, onClose, onConflict, onStatusChanged, onCompleted, onEdited, onOpenVehicle, onOpenReservation }) {
-  const role = login?.role ?? null // 정정 대화상자의 상태 선택(#33)
-  const panel = useReservationPanel(reservationId)
-  const [editTarget, setEditTarget] = useState(null)
-
-  async function complete() {
-    const result = await panel.complete()
-    if (result.kind === 'completed') onCompleted(result.data)
-    else if (result.kind === 'conflict') onConflict()
-  }
-
-  /** [취소]·[노쇼] 확인 뒤 (#31). 패널은 hook이 다시 읽고, 목록·요약은 바뀌었거나(성공) 어긋났을 수 있어(409) 다시 부른다 */
-  async function changeStatus(action) {
-    const result = await panel.changeStatus(action)
-    if (result.kind === 'changed') onStatusChanged()
-    else if (result.kind === 'conflict') onConflict()
-  }
-
-  /** [방문 접수]·[정정] (#33). 결과는 패널(대화상자)이 쓰고, 여기서는 목록·요약만 맞춘다 */
-  async function start(body, options) {
-    const result = await panel.start(body, options)
-    if (result.kind === 'changed') onStatusChanged()
-    else if (result.kind === 'conflict') onConflict()
-    return result
-  }
-
-  async function correct(body, options) {
-    const result = await panel.correct(body, options)
-    if (result.kind === 'changed') onStatusChanged()
-    else if (result.kind === 'conflict') onConflict()
-    return result
-  }
-
-  function openEdit(data) {
-    setEditTarget({
-      reservationId: data.reservation.reservationId,
-      version: data.reservation.version,
-      reservedAt: data.reservation.reservedAt,
-      purpose: data.reservation.purpose,
-      vehicle: { vehicleId: data.vehicle.vehicleId, plateNumber: data.vehicle.plateNumber, customerName: data.customer.name },
-      assignee: data.reservation.assignee ?? null,
-    })
-  }
-
-  return (
-    <>
-      <ReservationPanel
-        panel={panel}
-        role={role}
-        onClose={onClose}
-        onComplete={complete}
-        onEdit={openEdit}
-        onStatusChange={changeStatus}
-        onStart={start}
-        onCorrect={correct}
-        onOpenVehicle={onOpenVehicle}
-      />
-      {editTarget && (
-        <ReservationFormModal
-          mode="edit"
-          target={editTarget}
-          items={items}
-          login={login}
-          onSaved={(saved) => {
-            setEditTarget(null)
-            panel.reload()
-            onEdited(saved)
-          }}
-          onClose={() => setEditTarget(null)}
-          onOpenExisting={(id) => {
-            setEditTarget(null)
-            onOpenReservation(id)
-          }}
-        />
-      )}
-    </>
   )
 }

@@ -6,6 +6,7 @@
 import { MOCK_ENABLED, request } from '@/shared/api/client'
 import type {
   ItemStatusResponse,
+  ItemUpdateRequest,
   RecordRevisionListResponse,
   RecordUpdateRequest,
   RecordUpdateResponse,
@@ -58,6 +59,14 @@ export function saveVisit(vehicleId: number, body: VisitSaveRequest): Promise<Vi
 export function getItems(): Promise<ServiceItem[]> {
   return request<ServiceItem[]>('GET', '/api/items', {
     mock: MOCK_ENABLED ? () => import('./mocks').then((m) => m.mockGetItems()) : undefined,
+  })
+}
+
+/** 08 27 항목 기준표 수정 (P1, 사장, F-ITEM-01, #115). 보낸 필드만 바꾸고 13의 항목 하나를 돌려준다 */
+export function updateItem(itemId: number, body: ItemUpdateRequest): Promise<ServiceItem> {
+  return request<ServiceItem>('PATCH', `/api/items/${encodeURIComponent(itemId)}`, {
+    body,
+    mock: MOCK_ENABLED ? () => import('./mocks').then((m) => m.mockUpdateItem(itemId, body)) : undefined,
   })
 }
 

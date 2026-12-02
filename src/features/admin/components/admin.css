@@ -60,6 +60,9 @@
 .shop-form__notice { margin: 0; color: var(--ck-text-2); font-size: var(--ck-fs-meta); }
 .shop-form__actions { display: flex; justify-content: flex-end; gap: var(--ck-space-2); }
 .shop-dialog__target { margin: 0 0 var(--ck-space-3); }
+/* 정비소 정보 수정 모달 (chagok-docs#301) */
+.shop-edit { display: grid; gap: var(--ck-space-3); }
+.shop-edit__loading { display: block; min-height: 120px; }
 
 @media (max-width: 640px) {
   .shop-list thead { display: none; }
