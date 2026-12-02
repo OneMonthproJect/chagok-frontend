@@ -44,7 +44,7 @@
   font-weight: 750;
   letter-spacing: -0.04em;
 }
-/* 서비스명 아래 작은 영문 이름(#144 후속) */
+/* 서비스명 아래 작은 영문 이름 CHAGOK(#144 후속, 메뉴 위쪽 「차곡 / CHAGOK」과 같은 표기 — 09 0장) */
 .login-card__title-en {
   margin: 2px 0 0;
   color: var(--ck-text-4, #626770);

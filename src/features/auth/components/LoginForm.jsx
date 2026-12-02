@@ -54,7 +54,7 @@ export default function LoginForm({ notice = null, mascotSrc = null, admin = fal
       <div className="login-card__head">
         <div className="login-card__brand">
           <h1 className="login-card__title">차곡</h1>
-          <p className="login-card__title-en" lang="en">ChaGok</p>
+          <p className="login-card__title-en" lang="en">CHAGOK</p>
           <p className="login-card__caption">{admin ? ADMIN_LOGIN_LABEL : '정비 기록을 차곡차곡, 다음 방문까지'}</p>
         </div>
         {mascotSrc && (
