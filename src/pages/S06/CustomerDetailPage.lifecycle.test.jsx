@@ -94,7 +94,7 @@ describe('S-06 비활성화·삭제 (P1 #134)', () => {
     expect(button('삭제')).toBeUndefined()
   })
 
-  it('비활성 고객: [활성화]만, 이름 옆·차량 카드에 「비활성」, [차량 추가] 없음 / 익명화 고객: 버튼 없음', async () => {
+  it('비활성 고객: [활성화]만, 이름 옆·차량 카드에 「비활성」, [차량 추가] 없음([수정]은 있음) / 익명화 고객: 버튼 없음 — [수정]·[차량 추가]도 없음(09 S-06 💡, chagok-docs#310)', async () => {
     routes['GET /api/customers/10'] = ok({ ...OH, status: 'INACTIVE' })
     renderPage()
     await settle()
@@ -102,6 +102,7 @@ describe('S-06 비활성화·삭제 (P1 #134)', () => {
     expect(button('비활성화')).toBeUndefined()
     expect(button('삭제')).toBeUndefined()
     expect(button('차량 추가')).toBeUndefined()
+    expect(button('수정')).toBeDefined() // 비활성 고객은 수정할 수 있다(04 K21)
     expect(document.querySelector('.customer-info .customer-inactive').textContent).toBe('비활성')
     expect(document.querySelectorAll('.vehicle-card .customer-inactive')).toHaveLength(2)
     cleanup()
@@ -110,6 +111,9 @@ describe('S-06 비활성화·삭제 (P1 #134)', () => {
     renderPage()
     await settle()
     expect(['비활성화', '활성화', '삭제'].map(button)).toEqual([undefined, undefined, undefined])
+    // 서버가 22·08을 409로 막으므로 누르면 늘 실패하는 버튼을 두지 않는다(04 F-CUS-10·K21)
+    expect(['수정', '차량 추가'].map(button)).toEqual([undefined, undefined])
+    expect(document.querySelector('form[aria-label="차량 추가"]')).toBeNull()
   })
 
   it('[비활성화] → 확인 대화상자([돌아가기]에 초점) → 43 한 번 → 07 다시 불러와 「비활성」, 완료 안내', async () => {
