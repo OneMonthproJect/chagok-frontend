@@ -51,7 +51,7 @@ const VEHICLE = {
 function setRoutes(vehicle) {
   routes['GET /api/vehicles/4'] = typeof vehicle === 'function' ? vehicle : ok(vehicle)
   routes['GET /api/vehicles/4/item-status'] = ok({ vehicleId: 4, asOf: '2026-11-24', inputMileage: null, items: [] })
-  routes['GET /api/vehicles/4/visits'] = ok({ items: [], page: 0, size: 20, totalElements: 0, totalPages: 0, visitCount: 0 })
+  routes['GET /api/vehicles/4/visits?page=0&size=10'] = ok({ items: [], page: 0, size: 20, totalElements: 0, totalPages: 0, visitCount: 0 })
 }
 
 function renderPage() {

@@ -117,9 +117,8 @@
 .visit-history__more-error {
   padding: 0 var(--ck-space-5) var(--ck-space-4);
 }
-.visit-history__more {
-  display: flex;
-  justify-content: center;
+/* 쪽 나누기 (P1-보완 chagok-docs#317, shared/ui/Pagination) */
+.visit-history__pager {
   padding: var(--ck-space-4) var(--ck-space-5) var(--ck-space-5);
   border-top: 1px solid var(--ck-border-soft);
 }

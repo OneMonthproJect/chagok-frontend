@@ -12,8 +12,8 @@ const ok = (data) => json(200, { success: true, data, error: null })
 const fail = (status, code, message = '서버 문구') => json(status, { success: false, data: null, error: { code, message, fieldErrors: [], details: null } })
 const A = { customerId: 22, name: '최예시', lastVisitDate: null, baseDate: '2020-11-30', vehicles: [] }
 const B = { customerId: 21, name: '정예시', lastVisitDate: '2021-03-02', baseDate: '2021-03-02', vehicles: [{ vehicleId: 31, plateNumber: '77타0031' }] }
-const pageOf = (items, extra = {}) => ok({ items, page: 0, size: 20, totalElements: items.length, totalPages: items.length ? 1 : 0, ...extra })
-const LIST_URL = (page) => `GET /api/customers/retention-due?page=${page}&size=20`
+const pageOf = (items, extra = {}) => ok({ items, page: 0, size: 10, totalElements: items.length, totalPages: items.length ? 1 : 0, ...extra })
+const LIST_URL = (page) => `GET /api/customers/retention-due?page=${page}&size=10` // 한 쪽 10개 (P1-보완 chagok-docs#317)
 const POST_22 = 'POST /api/customers/22/anonymize'
 
 const settle = async () => {
@@ -74,24 +74,26 @@ describe('RetentionDueTab — 목록', () => {
     expect(document.querySelectorAll('tbody tr')).toHaveLength(1)
   })
 
-  it('쪽이 둘 이상이면 [다음]으로 page=1을 부른다', async () => {
-    await renderTab(pageOf([A], { totalElements: 21, totalPages: 2 }), pageOf([B], { page: 1, totalElements: 21, totalPages: 2 }))
-    expect(btn('이전').disabled).toBe(true)
-    click(btn('다음'))
+  it('쪽이 둘 이상이면 쪽 번호(공통 Pagination) — [다음 쪽]으로 page=1을 부르고 범위 글을 보인다', async () => {
+    await renderTab(pageOf([A], { totalElements: 11, totalPages: 2 }), pageOf([B], { page: 1, totalElements: 11, totalPages: 2 }))
+    expect(btn('이전 쪽').disabled).toBe(true)
+    expect(document.querySelector('.pager__range').textContent).toBe('11명 중 1–1')
+    click(btn('다음 쪽'))
     await settle()
     expect(calls()[1]).toBe(LIST_URL(1))
-    expect(document.body.textContent).toContain('2 / 2')
+    expect(btn('2').getAttribute('aria-current')).toBe('page')
+    expect(document.querySelector('.pager__range').textContent).toBe('11명 중 11–11')
   })
 
   it('마지막 쪽의 마지막 고객을 익명화해 쪽 수가 줄면 마지막 쪽으로 옮긴다 (#166 PM 리뷰)', async () => {
     await renderTab(
-      pageOf([B], { totalElements: 21, totalPages: 2 }),
-      pageOf([A], { page: 1, totalElements: 21, totalPages: 2 }),
+      pageOf([B], { totalElements: 11, totalPages: 2 }),
+      pageOf([A], { page: 1, totalElements: 11, totalPages: 2 }),
       ok({ customerId: 22, anonymizedAt: '2026-11-24T10:00:00' }),
-      pageOf([], { page: 1, totalElements: 20, totalPages: 1 }),
-      pageOf([B], { totalElements: 20, totalPages: 1 }),
+      pageOf([], { page: 1, totalElements: 10, totalPages: 1 }),
+      pageOf([B], { totalElements: 10, totalPages: 1 }),
     )
-    click(btn('다음'))
+    click(btn('다음 쪽'))
     await settle()
     await confirmAnonymize()
     await settle()

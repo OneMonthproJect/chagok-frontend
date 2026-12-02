@@ -392,7 +392,7 @@ function DiagramBasic({ itemStatus }) {
 }
 
 function VisitHistorySection({ history, onRecordVisit, recordActions, onOpenDetail }) {
-  const { status, visits, last, error, reload, hasMore, loadingMore, moreError, loadMore } = history
+  const { status, visits, last, error, reload, pageLoading, pageError, goToPage } = history
   if (status === 'error') {
     return (
       <div className="s07__section-body">
@@ -407,10 +407,7 @@ function VisitHistorySection({ history, onRecordVisit, recordActions, onOpenDeta
     <VisitHistory
       visits={visits}
       visitCount={last.visitCount}
-      hasMore={hasMore}
-      loadingMore={loadingMore}
-      moreError={moreError}
-      onLoadMore={loadMore}
+      page={{ last, busy: pageLoading, error: pageError, onChange: goToPage }}
       onRecordVisit={onRecordVisit}
       recordActions={recordActions}
       // 이력이 있을 때만(비어 있으면 화면에 이미 「정비 이력이 없습니다.」가 보인다)

@@ -43,7 +43,7 @@ describe('CustomerStatsCard', () => {
     render(<CustomerStatsCard today={TODAY} />)
     await settle()
     expect(statsCalls()).toEqual(['/api/stats/customers?from=2026-11-01&to=2026-11-30'])
-    expect(numbers()).toEqual(['신규 고객3명', '재방문 고객5명'])
+    expect(numbers()).toEqual(['신규 등록 고객3명', '재방문 고객5명'])
     expect(document.body.textContent).toContain('2026. 11. 1. ~ 2026. 11. 30.')
     expect(button('이번 달').getAttribute('aria-pressed')).toBe('true')
   })
@@ -52,14 +52,14 @@ describe('CustomerStatsCard', () => {
     fetchMock.mockImplementation(() => Promise.resolve(ok({ newCustomers: 0, returningCustomers: 0 })))
     render(<CustomerStatsCard today={TODAY} />)
     await settle()
-    expect(numbers()).toEqual(['신규 고객0명', '재방문 고객0명'])
+    expect(numbers()).toEqual(['신규 등록 고객0명', '재방문 고객0명'])
   })
 
   it('요청 중에는 숫자 대신 「–」와 aria-busy', async () => {
     fetchMock.mockImplementation(() => new Promise(() => {}))
     render(<CustomerStatsCard today={TODAY} />)
     await settle()
-    expect(numbers()).toEqual(['신규 고객–명', '재방문 고객–명'])
+    expect(numbers()).toEqual(['신규 등록 고객–명', '재방문 고객–명'])
     expect(document.querySelector('.stats-card__numbers').getAttribute('aria-busy')).toBe('true')
   })
 
@@ -128,7 +128,7 @@ describe('CustomerStatsCard', () => {
     click(button('다시 시도'))
     await settle()
     expect(statsCalls()).toHaveLength(2)
-    expect(numbers()).toEqual(['신규 고객1명', '재방문 고객2명'])
+    expect(numbers()).toEqual(['신규 등록 고객1명', '재방문 고객2명'])
   })
 
   it('기간을 빠르게 바꾸면 늦게 온 이전 기간 응답은 버린다', async () => {
@@ -141,7 +141,7 @@ describe('CustomerStatsCard', () => {
     await settle()
     resolveFirst(ok({ newCustomers: 99, returningCustomers: 99 }))
     await settle()
-    expect(numbers()).toEqual(['신규 고객7명', '재방문 고객8명'])
+    expect(numbers()).toEqual(['신규 등록 고객7명', '재방문 고객8명'])
   })
 })
 

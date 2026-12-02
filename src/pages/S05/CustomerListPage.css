@@ -44,46 +44,5 @@
 }
 .s05__toggle input { width: 18px; height: 18px; margin: 0; }
 .s05__footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--ck-space-3);
   padding: var(--ck-space-4) var(--ck-space-5);
-}
-.s05__range {
-  font-size: var(--ck-fs-meta);
-  color: var(--ck-text-3);
-}
-.s05-pagination {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--ck-space-1);
-}
-.s05-pagination__step,
-.s05-pagination__page {
-  min-width: 36px;
-  min-height: 36px;
-  padding: 0 10px;
-  border: 1px solid var(--ck-border);
-  border-radius: var(--ck-radius-sm);
-  background: var(--ck-surface);
-  color: var(--ck-text-2);
-  font: inherit;
-  font-size: var(--ck-fs-meta);
-  cursor: pointer;
-}
-.s05-pagination__step:disabled {
-  color: var(--ck-text-disabled);
-  cursor: not-allowed;
-}
-.s05-pagination__page--current {
-  border-color: var(--ck-brand);
-  background: var(--ck-brand);
-  color: var(--ck-text-inverse);
-  font-weight: var(--ck-fw-bold);
-}
-.s05-pagination button:focus-visible {
-  outline: 2px solid var(--ck-brand);
-  outline-offset: 1px;
 }

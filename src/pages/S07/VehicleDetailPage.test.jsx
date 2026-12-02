@@ -6,7 +6,7 @@ import { cleanup, click, render } from '@/shared/lib/domTest'
 import VehicleDetailPage from './VehicleDetailPage.jsx'
 
 // S-07 차량 상세 (09 S-07·5장, 04 F-CUS-05, 08 09·10·11, #22 테스트):
-// 차량·고객(전체 연락처, 고객명 → S-06), 점검 주기 표(상태 서버 값 그대로, "정상·불량" 표현 없음), 방문 이력(최신순·더 보기·"고객 진술"),
+// 차량·고객(전체 연락처, 고객명 → S-06), 점검 주기 표(상태 서버 값 그대로, "정상·불량" 표현 없음), 방문 이력(최신순·쪽 번호·"고객 진술"),
 // 이력 없음 문구 + "방문 기록", 404(남의 차량 X2·X6) → 찾을 수 없음, 조회 실패 → 사람이 누르는 다시 불러오기,
 // P0-나머지 #29: 점검 주기 표의 "지난 방문 거절"·"지난 점검 주의" 꼬리표(F-CYC-02), 이력의 출처(source)·점검 결과(F-MNT-03),
 // [방문 기록] → S-08, [예약] → M-02(차량 채움), 연결 안 된 버튼(수정·비활성화) 없음
@@ -100,7 +100,7 @@ const HISTORY = [
 function serve({ vehicle = ok(VEHICLE), itemStatus = ok(ITEM_STATUS), visits = ok(VISITS_PAGE(HISTORY)), id = 4 } = {}) {
   routes[`/api/vehicles/${id}`] = vehicle
   routes[`/api/vehicles/${id}/item-status`] = itemStatus
-  routes[`/api/vehicles/${id}/visits`] = visits
+  routes[`/api/vehicles/${id}/visits?page=0&size=10`] = visits
 }
 
 function LocationProbe() {
@@ -137,7 +137,7 @@ describe('S-07 차량 상세', () => {
     await settle()
 
     // 03은 정비 이력 [수정] 활성 판단용(#34, 로그인 계정)
-    expect(calledPaths().sort()).toEqual(['/api/me', '/api/vehicles/4', '/api/vehicles/4/item-status', '/api/vehicles/4/visits'])
+    expect(calledPaths().sort()).toEqual(['/api/me', '/api/vehicles/4', '/api/vehicles/4/item-status', '/api/vehicles/4/visits?page=0&size=10'])
     const header = document.querySelector('.vehicle-header')
     expect(header.querySelector('h2').textContent).toBe('78라0004')
     expect(header.textContent).toContain('K5 · 2020년식 · 최근 주행거리 45,000 km')
@@ -383,38 +383,44 @@ describe('S-07 차량 상세', () => {
     expect(location.pathname).toBe('/vehicles/4')
   })
 
-  it('더 보기: 사람이 누를 때 다음 쪽을 받아 뒤에 붙이고, 마지막 쪽이면 버튼이 사라진다', async () => {
-    serve({ visits: ok(VISITS_PAGE([HISTORY[0]], { size: 1, totalElements: 2, totalPages: 2 })) })
-    routes['/api/vehicles/4/visits?page=1&size=1'] = ok(VISITS_PAGE([HISTORY[1]], { page: 1, size: 1, totalElements: 2, totalPages: 2 }))
+  it('쪽 번호(P1-보완 chagok-docs#317): 한 쪽 10개, 누를 때만 그 쪽을 받아 바꿔 보이고 범위 글은 「이력 n건 중 a–b」', async () => {
+    serve({ visits: ok(VISITS_PAGE([HISTORY[0]], { size: 10, totalElements: 11, totalPages: 2 })) })
+    routes['/api/vehicles/4/visits?page=1&size=10'] = ok(VISITS_PAGE([HISTORY[1]], { page: 1, size: 10, totalElements: 11, totalPages: 2 }))
     renderPage()
     await settle()
     expect(visitItems()).toHaveLength(1)
+    expect(document.querySelector('.visit-history .pager__range').textContent).toBe('이력 11건 중 1–1')
+    expect(button('이전 쪽').disabled).toBe(true)
 
-    click(button('더 보기'))
+    click(button('2'))
     await settle()
-    expect(calledPaths()).toContain('/api/vehicles/4/visits?page=1&size=1')
-    expect(visitItems().map((li) => li.querySelector('.visit-item__date').textContent)).toEqual(['2026.10.24', '2026.09.24'])
-    expect(button('더 보기')).toBeUndefined()
+    expect(calledPaths()).toContain('/api/vehicles/4/visits?page=1&size=10')
+    // 뒤에 붙이지 않고 그 쪽으로 바꾼다
+    expect(visitItems().map((li) => li.querySelector('.visit-item__date').textContent)).toEqual(['2026.09.24'])
+    expect(document.querySelector('.visit-history .pager__range').textContent).toBe('이력 11건 중 11–11')
+    expect(button('2').getAttribute('aria-current')).toBe('page')
+    expect(button('다음 쪽').disabled).toBe(true)
   })
 
-  it('더 보기 실패: 받은 이력은 그대로, 다시 누를 때만 다시 부른다', async () => {
-    serve({ visits: ok(VISITS_PAGE([HISTORY[0]], { size: 1, totalElements: 2, totalPages: 2 })) })
-    routes['/api/vehicles/4/visits?page=1&size=1'] = fail(500, 'INTERNAL_ERROR', '일시적인 오류가 발생했습니다.')
+  it('쪽 이동 실패: 보이던 쪽은 그대로, 다시 누를 때만 다시 부른다', async () => {
+    serve({ visits: ok(VISITS_PAGE([HISTORY[0]], { size: 10, totalElements: 11, totalPages: 2 })) })
+    routes['/api/vehicles/4/visits?page=1&size=10'] = fail(500, 'INTERNAL_ERROR', '일시적인 오류가 발생했습니다.')
     renderPage()
     await settle()
-    click(button('더 보기'))
+    click(button('다음 쪽'))
     await settle()
-    expect(document.body.textContent).toContain('이력을 더 불러오지 못했습니다.')
-    expect(visitItems()).toHaveLength(1)
+    expect(document.body.textContent).toContain('이력의 다른 쪽을 불러오지 못했습니다.')
+    expect(visitItems().map((li) => li.querySelector('.visit-item__date').textContent)).toEqual(['2026.10.24'])
+    expect(button('1').getAttribute('aria-current')).toBe('page')
     const before = fetchMock.mock.calls.length
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
     expect(fetchMock.mock.calls.length).toBe(before) // 자동 재시도 없음 (POL-125)
 
-    routes['/api/vehicles/4/visits?page=1&size=1'] = ok(VISITS_PAGE([HISTORY[1]], { page: 1, size: 1, totalElements: 2, totalPages: 2 }))
-    click(button('더 보기'))
+    routes['/api/vehicles/4/visits?page=1&size=10'] = ok(VISITS_PAGE([HISTORY[1]], { page: 1, size: 10, totalElements: 11, totalPages: 2 }))
+    click(button('2'))
     await settle()
-    expect(visitItems()).toHaveLength(2)
-    expect(document.body.textContent).not.toContain('이력을 더 불러오지 못했습니다.')
+    expect(visitItems().map((li) => li.querySelector('.visit-item__date').textContent)).toEqual(['2026.09.24'])
+    expect(document.body.textContent).not.toContain('이력의 다른 쪽을 불러오지 못했습니다.')
   })
 
   it('404(다른 정비소 차량·없는 차량, X2·X6): "찾을 수 없습니다." + 홈으로 — 차량 정보를 보이지 않는다', async () => {
@@ -563,7 +569,7 @@ describe('S-07 차량 상세', () => {
     serve()
     routes['/api/vehicles/5'] = ok({ ...VEHICLE, vehicleId: 5, plateNumber: '99하0005' })
     routes['/api/vehicles/5/item-status'] = () => new Promise(() => {}) // 응답이 오지 않음
-    routes['/api/vehicles/5/visits'] = ok(VISITS_PAGE([]))
+    routes['/api/vehicles/5/visits?page=0&size=10'] = ok(VISITS_PAGE([]))
     render(
       <MemoryRouter initialEntries={['/vehicles/4']}>
         <Routes>

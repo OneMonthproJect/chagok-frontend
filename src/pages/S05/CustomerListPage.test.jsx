@@ -4,7 +4,6 @@ import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, click, render } from '@/shared/lib/domTest'
 import CustomerListPage from './CustomerListPage.jsx'
-import Pagination from './Pagination.jsx'
 
 // S-05 (09 S-05·5장, FRONTEND_STRUCTURE 2장): 목록·건수, 검색어·쪽은 URL ?q=&page=, 검색 결과 없음 → 검색어를 채워 M-01,
 // 조회 실패 → 사람이 누르는 다시 불러오기
@@ -271,25 +270,5 @@ describe('S-05 고객·차량 목록', () => {
     await waitSearch()
     expect(fetchMock).toHaveBeenCalledTimes(2)
     expect(document.querySelectorAll('tbody tr')).toHaveLength(1)
-  })
-})
-
-describe('Pagination', () => {
-  it('쪽이 하나면 그리지 않는다', () => {
-    render(<Pagination page={0} totalPages={1} onChange={() => {}} />)
-    expect(document.querySelector('nav')).toBeNull()
-  })
-
-  it('첫 쪽에서 이전, 끝 쪽에서 다음은 비활성. 현재 쪽 표시, 누르면 0부터 센 쪽', () => {
-    const onChange = vi.fn()
-    render(<Pagination page={0} totalPages={3} onChange={onChange} />)
-    expect(button('이전 쪽').disabled).toBe(true)
-    expect(button('다음 쪽').disabled).toBe(false)
-    expect(button('1').getAttribute('aria-current')).toBe('page')
-    click(button('3'))
-    expect(onChange).toHaveBeenCalledWith(2)
-    cleanup()
-    render(<Pagination page={2} totalPages={3} onChange={onChange} />)
-    expect(button('다음 쪽').disabled).toBe(true)
   })
 })

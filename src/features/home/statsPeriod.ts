@@ -39,3 +39,10 @@ export function formatStatsDate(date: string): string {
   const [y, m, d] = date.split('-').map(Number)
   return `${y}. ${m}. ${d}.`
 }
+
+/** 「집계 기준」 펼침 글 (04 F-STAT-01, 08 8.2 30 — 정의 그대로) */
+export const STATS_BASIS: readonly string[] = [
+  '신규 등록 고객: 기간 안에 차곡에 등록한 고객입니다(처음 방문한 날이 아닙니다).',
+  '재방문 고객: 기간 안에 방문했고 그 전에도 방문한 고객입니다. 방문은 정비 기록 기준이며, 고객이 말한 외부 정비만 있는 방문은 세지 않습니다.',
+  '조회할 때마다 지금 기록으로 다시 셉니다. 정비 기록을 고치거나 늦게 입력하면 지난 기간 숫자도 바뀔 수 있습니다.',
+]

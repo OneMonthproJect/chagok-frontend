@@ -145,8 +145,8 @@ describe('S-06 고객 상세', () => {
       records: [{ recordId: 101, itemId: 1, itemName: '엔진오일', type: 'REPLACE', date: '2026-10-01', memo: '쏘나타 교체', source: 'SHOP', inspectResult: null, version: 0, edited: false, staff: { staffId: 2, name: '김정비' }, mileage: null }],
     }
     const visitsOf = {
-      '/api/vehicles/10/visits': { items: [SONATA_VISIT], page: 0, size: 20, totalElements: 1, totalPages: 1, visitCount: 1 },
-      '/api/vehicles/11/visits': { items: [], page: 0, size: 20, totalElements: 0, totalPages: 0, visitCount: 0 },
+      '/api/vehicles/10/visits?page=0&size=10': { items: [SONATA_VISIT], page: 0, size: 20, totalElements: 1, totalPages: 1, visitCount: 1 },
+      '/api/vehicles/11/visits?page=0&size=10': { items: [], page: 0, size: 20, totalElements: 0, totalPages: 0, visitCount: 0 },
     }
     fetchMock.mockImplementation((url) => (url in visitsOf ? ok(visitsOf[url]) : url === '/api/items' ? ok([]) : ok(OH)))
     renderPage()
@@ -180,7 +180,7 @@ describe('S-06 고객 상세', () => {
     expect(dialog.textContent).toContain('정비 이력이 없습니다.')
     expect(dialog.textContent).not.toContain('쏘나타 교체')
     expect(Array.from(dialog.querySelectorAll('.history-dialog__facts dd')).map((dd) => dd.textContent)).toEqual(['K3 · 연식 미입력', '미입력', '0회'])
-    expect(fetchMock.mock.calls.map((c) => c[0])).toEqual(expect.arrayContaining(['/api/vehicles/10/visits', '/api/vehicles/11/visits']))
+    expect(fetchMock.mock.calls.map((c) => c[0])).toEqual(expect.arrayContaining(['/api/vehicles/10/visits?page=0&size=10', '/api/vehicles/11/visits?page=0&size=10']))
   })
 
   it('S-07로 갈 때 S-05에서 가져온 검색을 넘긴다 (S-07의 "고객·차량"이 같은 목록으로)', async () => {

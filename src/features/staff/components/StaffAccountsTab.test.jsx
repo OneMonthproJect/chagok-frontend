@@ -82,6 +82,32 @@ describe('StaffAccountsTab — 목록 (25)', () => {
     expect(document.body.textContent).toContain('권한이 없습니다.')
     expect(document.querySelector('tbody')).toBeNull()
   })
+
+  it('11명 이상이면 한 쪽 10명 + 쪽 번호(25는 전부 주므로 화면에서 나눔, P1-보완), 요청은 한 번', async () => {
+    const many = [LIST[0], ...Array.from({ length: 10 }, (_, i) => ({ staffId: 10 + i, loginId: `mech_${i}`, name: `정비${i}`, role: 'MECHANIC' }))]
+    await renderTab(ok(many))
+    expect(document.querySelectorAll('.staff-table tbody tr')).toHaveLength(10)
+    expect(document.querySelector('.pager__range').textContent).toBe('11명 중 1–10')
+    click(Array.from(document.querySelectorAll('.pagination button')).find((b) => b.textContent === '2'))
+    await settle()
+    expect(Array.from(document.querySelectorAll('.staff-table tbody td:first-child')).map((td) => td.textContent)).toEqual(['정비9'])
+    expect(calls()).toEqual(['GET /api/staff'])
+  })
+
+  it('마지막 쪽의 마지막 계정을 비활성화해 25를 다시 읽으면 앞 쪽을 보인다', async () => {
+    const many = [LIST[0], ...Array.from({ length: 10 }, (_, i) => ({ staffId: 10 + i, loginId: `mech_${i}`, name: `정비${i}`, role: 'MECHANIC' }))]
+    await renderTab(ok(many), ok({ staffId: 19, active: false }), ok(many.slice(0, 10)))
+    click(Array.from(document.querySelectorAll('.pagination button')).find((b) => b.textContent === '2'))
+    await settle()
+    click(buttonByText('비활성화'))
+    await settle()
+    click(Array.from(document.querySelectorAll('[role="dialog"] button')).find((b) => b.textContent.trim() === '비활성화'))
+    await settle()
+    expect(calls()).toEqual(['GET /api/staff', 'POST /api/staff/19/deactivate', 'GET /api/staff'])
+    expect(document.querySelectorAll('.staff-table tbody tr')).toHaveLength(10)
+    expect(document.querySelector('.pagination')).toBeNull()
+    expect(document.querySelector('.pager__range').textContent).toBe('10명 중 1–10')
+  })
 })
 
 describe('StaffAccountsTab — 추가 (26)', () => {
