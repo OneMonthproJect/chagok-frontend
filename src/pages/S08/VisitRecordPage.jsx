@@ -39,6 +39,7 @@ import { useVisitMechanic } from './useVisitMechanic'
 import VisitMechanicSection from './VisitMechanicSection.jsx'
 import VisitRecordsSection from './VisitRecordsSection.jsx'
 import './VisitRecordPage.css'
+import Skeleton from '@/shared/ui/Skeleton.jsx'
 
 // S-08 방문·정비 기록 (09 S-08·5장, 04 F-MNT-01~03, 08 09·12·13, 05 POL-30·120~125, D-58, 디자인 v3.0 S-08-visit-record).
 // - 주소 `/visits/new?vehicleId=&reservationId=`. vehicleId가 있으면 09로 차량을 불러 채우고, 없으면 VehiclePicker로 검색해 고른다
@@ -229,9 +230,7 @@ export default function VisitRecordPage() {
           <ErrorNotice title={LOAD_FAILED_MESSAGE} error={vehicle.error} onRetry={vehicle.reload} retryLabel={RELOAD_LABEL} />
         </section>
       ) : !vehicleData ? (
-        <div className="s08__skeleton" role="status" aria-label="불러오는 중">
-          <span className="s08__skeleton-block" />
-        </div>
+        <Skeleton shape="cards" sizes={[360]} />
       ) : (
         <>
           {(hasVisitErrors(errors) || mechanic.error || saveError) && (

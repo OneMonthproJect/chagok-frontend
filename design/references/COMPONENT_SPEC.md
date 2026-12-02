@@ -131,7 +131,7 @@
 | `EmptyState` | `illustration?`, `title`(09 5장 문구), `description?`, `action?{label,onClick}` | 없음 | `action.onClick` | compact | 7곳 |
 | `ErrorNotice` | `error`(ApiError) 또는 `title/body`, `onRetry?`, `tone` error·warn·info | 없음 | `onRetry`(사람이 누를 때만) | 조회 실패·저장 실패·409 | 전체 |
 | `Toast` | `kind` success·error, `title`, `body?`, `onClose` | 성공만 2.5초 타이머 | `onClose` | — | ToastHost |
-| `Skeleton` · `RefreshIndicator` | `shape`/`rows` · `label` | 없음 | — | — | 목록·카드·홈 |
+| `Skeleton` (있음, #133 R9) · `RefreshIndicator`(미구현) | `label`(숨긴 낭독 글자, 기본 「불러오는 중」), `shape` rows·cards, `sizes`(px 높이 배열), `className` · `label` | 없음 | — | rows(회색 줄)·cards(테두리 카드) | 처음 불러오기: S-02 날짜 목록·패널 2종, S-04, S-05, S-06, S-07, S-08, S-10 목록·정보 수정. 다시 불러오기는 각 화면이 이전 내용을 흐리게 둠 |
 | `StatusBadge` (있음) | `status` UNKNOWN·AHEAD·SOON·DUE | 없음 | — | 글자+색 항상 함께 | ItemStatusList 등 |
 | `ItemStatusList` | `variant` summary·target·table·preview, `items`(10/14/17 `items` 모양을 props로 펼친 값), `highlightIds?`, `loading?` | 없음 | — | 4모양 | 패널·S-04·S-07·S-08 |
 
@@ -178,7 +178,7 @@
 | FormField · SearchInput · Select · DatePicker | `FormField`(#18) + 기본 `input`/`select`/`input[type=date]` | 별도 DatePicker·라이브러리 없음 |
 | StatusBadge | `StatusBadge.jsx`(있음) | 정비 주기 4종 전용. 예약 상태 칩과 합치지 않음 |
 | Modal · ConfirmDialog · SidePanel | `Modal`(#18) · `ConfirmDialog`(Q6 제안) · 예약 패널은 `ReservationPanel` | SidePanel 공통화 안 함(패널 1종) |
-| EmptyState · LoadingState · ErrorNotice · Toast | `EmptyState`·`ErrorNotice`(#18) · `Skeleton`·`RefreshIndicator`·`Toast`(Q6 제안) | |
+| EmptyState · LoadingState · ErrorNotice · Toast | `EmptyState`·`ErrorNotice`(#18) · `Skeleton`(#133 R9) · `RefreshIndicator`·`Toast`(Q6 제안) | |
 | Pagination | `pages/S05` 전용 | 두 번째 사용 때 shared |
 | ItemStatusList | `ItemStatusList`(#18) | 재사용 |
 | VehicleSummary | S-07 머리 카드 · S-08 `VisitVehicleCard` | 페이지 전용 |
@@ -200,7 +200,7 @@
 | `ReservationModal`의 자체 backdrop + `FormModal` | `Modal`(#18) 하나. M-02도 같은 셸 | `size` md·lg, `stacked` | Modal-Create*, Modal-Register*, A11y-Modal-KeyboardFocus |
 | `LeaveDialog` + `PanelDialog`(같은 `panel-confirm-backdrop`, `correct`까지 4종) | `ConfirmDialog` 하나. 단 `correct`(상태·메모·사유 입력)는 폼이라 `Modal` + `FormField`로 분리 | `kind` start·cancel·noShow·leave, `danger`, `busy`. start만 연식·주행거리 칸 조건부 | Home-Dialog-Start(-MissingInfo), Home-Confirm-*, Visit-Record-LeaveConfirm |
 | `PanelEmpty`·`ReservationEmptyState`·`VehicleHistoryEmpty`·목록 빈 상태 | `EmptyState` 하나 | `illustration`, `title`, `action` | *-Empty, *-NoCustomers, *-NoTargets, *-NoVehicles, Home-Month-EmptyDay, Home-Week-NoReservations |
-| `HomeLoading`·`ListSkeleton` | `Skeleton` 하나 | `shape`, `rows` | Home-Loading, Customer-List-Loading, Customer-Detail-Loading |
+| `HomeLoading`·`ListSkeleton` | `Skeleton` 하나 | `shape` rows·cards, `sizes` | Home-Loading, Customer-List-Loading, Customer-Detail-Loading |
 | `HomeError`·`LoadError`·`NotFoundPage`·시간 초과 | `ErrorNotice` 하나(문구는 `ApiError.code`) | `tone` error·warn·info, `onRetry` | *-Error, *-NetworkError, Reinspection-Timeout, Vehicle-NotFound |
 | 409 안내 6곳 | `ErrorNotice` warn + 화면이 최신 값 다시 조회 | 코드별 문구 | Home-Panel-Conflict409, Modal-*-409* |
 | `SuccessToast`·`ErrorToast` | `Toast` 하나 + `ToastHost`(Q6) | `kind` success(2.5초)·error(자동 닫힘 없음) | Home-Toast-Reservation, Home-ErrorToast-*, Vehicle-Toast-Saved |

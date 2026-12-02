@@ -4,6 +4,7 @@ import EmptyState from '@/shared/ui/EmptyState.jsx'
 import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
 import { emptyDayMessage, listTitle } from './homeText'
 import mascotLaptop from './assets/home-mascot-laptop.png'
+import Skeleton from '@/shared/ui/Skeleton.jsx'
 
 // S-02 월 보기 아래 고른 날짜의 예약 목록 카드(08 15) (#133 R12에서 HomePage.jsx에서 나눔, 동작 그대로).
 // 오늘이면 HomePage가 그리지 않는다(우측 패널의 오늘 예약 목록과 겹침, #144 후속).
@@ -21,7 +22,7 @@ export default function HomeDayListCard({ ref, date, today, state, selectedId, o
       </div>
 
       <div className="home-card__body" aria-busy={state.kind === 'loading'}>
-        {state.kind === 'loading' && <p className="home-state">예약을 불러오는 중…</p>}
+        {state.kind === 'loading' && <Skeleton label="예약을 불러오는 중…" />}
 
         {state.kind === 'error' && (
           <ErrorNotice title="예약을 불러오지 못했습니다." error={state.error} onRetry={onRetry} />

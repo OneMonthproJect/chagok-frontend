@@ -44,22 +44,6 @@
 .s06__card--padded {
   padding: var(--ck-space-5);
 }
-.s06__skeleton {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ck-space-5);
-}
-.s06__skeleton-block {
-  border-radius: var(--ck-radius-xl);
-  border: 1px solid var(--ck-border-soft);
-  background: var(--ck-surface);
-}
-.s06__skeleton-block--info {
-  height: 104px;
-}
-.s06__skeleton-block--vehicles {
-  height: 260px;
-}
 
 /* 고객 정보 카드 + [수정] (#32) */
 .s06__info-row {

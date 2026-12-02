@@ -16,6 +16,7 @@ import { PATHS, QUERY } from '@/app/paths'
 import { useItemOptions } from '@/features/maintenance/useItemOptions'
 import ConsentReleaseDialog from './ConsentReleaseDialog.jsx'
 import './TargetsPage.css'
+import Skeleton from '@/shared/ui/Skeleton.jsx'
 
 // S-04 재점검 대상 (09 S-04, F-TGT-01, 08 14, 디자인 v3.0 Reinspection, chagok-frontend#27) — 시나리오 A: 대상 목록 → 연락 → 예약.
 // - 머리: 기준일(서버 asOf) · 대상 차량 수. 줄은 서버 순서 그대로(도래 먼저 → 다음 정비일 이른 순), 미동의 고객은 서버가 뺀다.
@@ -81,7 +82,7 @@ export default function TargetsPage() {
       {contactNotice && <ErrorNotice tone="success" title={contactNotice} />}
 
       <div aria-busy={state.kind === 'loading'}>
-        {state.kind === 'loading' && <p className="targets-page__state">재점검 대상을 불러오는 중…</p>}
+        {state.kind === 'loading' && <Skeleton label="재점검 대상을 불러오는 중…" sizes={[72, 72, 72]} />}
         {state.kind === 'error' && <ErrorNotice title={LOAD_FAILED_MESSAGE} error={state.error} onRetry={reload} />}
         {data && data.items.length === 0 && (
           <EmptyState title={NO_TARGETS_MESSAGE} illustration={<img src={mascotClipboard} alt="" width="96" height="96" />} />

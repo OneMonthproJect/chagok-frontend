@@ -15,4 +15,3 @@
   overflow-x: auto;
 }
 .s10__card--padded { padding: var(--ck-space-4); }
-.s10__loading { display: block; min-height: 120px; }

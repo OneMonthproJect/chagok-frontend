@@ -82,17 +82,6 @@
 .customer-results__state {
   padding: var(--ck-space-5) var(--ck-space-4);
 }
-.customer-results__skeleton {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ck-space-3);
-  padding: var(--ck-space-5) var(--ck-space-4);
-}
-.customer-results__skeleton-row {
-  height: 44px;
-  border-radius: var(--ck-radius-md);
-  background: var(--ck-surface-muted);
-}
 .customer-table {
   width: 100%;
   border-collapse: collapse;

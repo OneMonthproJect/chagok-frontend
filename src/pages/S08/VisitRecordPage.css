@@ -74,19 +74,6 @@
 .s08__picker {
   margin-top: var(--ck-space-4);
 }
-.s08__section-loading {
-  display: block;
-  height: 240px;
-  border-radius: var(--ck-radius-md);
-  background: var(--ck-surface-muted);
-}
-.s08__skeleton-block {
-  display: block;
-  height: 360px;
-  border-radius: var(--ck-radius-xl);
-  border: 1px solid var(--ck-border-soft);
-  background: var(--ck-surface);
-}
 .s08__footer {
   position: sticky;
   bottom: 0;

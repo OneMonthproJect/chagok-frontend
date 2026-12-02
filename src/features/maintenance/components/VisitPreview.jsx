@@ -61,7 +61,8 @@ export default function VisitPreview({ vehicleId, mileage }) {
         ) : preview.data ? (
           <ItemStatusList variant="preview" items={itemStatusTableRows(preview.data.items)} loading={loading} />
         ) : (
-          <span className="visit-preview__loading" role="status" aria-label={M.STATE_LOADING} />
+          // 공용 Skeleton(#133 R9)은 role=status라 머리의 aria-live 상태 글자와 두 번 읽힌다 — 같은 모양(회색 160px)의 빈 자리만 둔다
+          <span className="visit-preview__loading" aria-hidden="true" />
         )}
       </div>
     </div>

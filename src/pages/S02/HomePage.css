@@ -120,13 +120,6 @@
 /* 빈 상태 마스코트 크기 (EmptyState illustration, 디자인 reservation-empty-state 120px) */
 .home-empty__mascot { display: block; width: auto; height: 120px; }
 
-.home-state {
-  margin: 0;
-  padding: 40px 0;
-  color: var(--ck-text-3, #5f646d);
-  text-align: center;
-}
-
 /* 캘린더 카드 오른쪽 위: "내 담당만"(주 보기만) + [주][월] */
 .home-card__tools {
   display: flex;

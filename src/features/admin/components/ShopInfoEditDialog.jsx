@@ -16,6 +16,7 @@ import {
 } from '../shopFlow'
 import ShopInfoFields from './ShopInfoFields.jsx'
 import './admin.css'
+import Skeleton from '@/shared/ui/Skeleton.jsx'
 
 // S-10 정비소 정보 수정 모달 (chagok-docs#301 53·54, D-70 예외 chagok-docs#296). 이용 중·정지 정비소 모두 연다.
 // - 열 때 53으로 최신 값을 불러와 칸에 채운다. 실패하면 안내 + 사람이 누르는 [다시 불러오기](POL-125). 없는 정비소(404)는 onGone.
@@ -76,7 +77,7 @@ export default function ShopInfoEditDialog({ shop, onSaved, onGone, onClose }) {
           retryLabel="다시 불러오기"
         />
       ) : (
-        <span className="shop-edit__loading" role="status" aria-label="불러오는 중" />
+        <Skeleton sizes={[120]} />
       )}
     </Modal>
   )

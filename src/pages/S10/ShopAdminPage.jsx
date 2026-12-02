@@ -9,6 +9,7 @@ import { resetOwnerPassword, resumeShop, suspendShop } from '@/features/admin/ap
 import { SHOP_ACTION_TEXT, SHOP_EDIT_TEXT, shopActionErrorNotice } from '@/features/admin/shopFlow'
 import { useShops } from '@/features/admin/useShops'
 import './ShopAdminPage.css'
+import Skeleton from '@/shared/ui/Skeleton.jsx'
 
 // S-10 서비스 관리자: 정비소 관리 (09 S-10, 04 F-ADM-01·02, 08 31~35, chagok-frontend#128 31-b).
 // - 31 목록(정비소 · 상태 · 생성일 · 관리). 실패하면 「불러오지 못했습니다.」 + 사람이 누르는 [다시 불러오기](POL-125).
@@ -82,7 +83,7 @@ export default function ShopAdminPage() {
             }}
           />
         ) : (
-          shops.status === 'loading' && <span className="s10__loading" role="status" aria-label="불러오는 중" />
+          shops.status === 'loading' && <Skeleton sizes={[120]} />
         )}
       </section>
 
