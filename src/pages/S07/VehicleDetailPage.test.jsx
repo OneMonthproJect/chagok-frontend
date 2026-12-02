@@ -408,7 +408,7 @@ describe('S-07 차량 상세', () => {
     await settle()
     expect(visitItems()).toHaveLength(1)
     expect(document.querySelector('.visit-history .pager__range').textContent).toBe('이력 11건 중 1–1')
-    expect(button('이전 쪽').disabled).toBe(true)
+    expect(button('이전 쪽').getAttribute('aria-disabled')).toBe('true')
 
     click(button('2'))
     await settle()
@@ -417,7 +417,7 @@ describe('S-07 차량 상세', () => {
     expect(visitItems().map((li) => li.querySelector('.visit-item__date').textContent)).toEqual(['2026.09.24'])
     expect(document.querySelector('.visit-history .pager__range').textContent).toBe('이력 11건 중 11–11')
     expect(button('2').getAttribute('aria-current')).toBe('page')
-    expect(button('다음 쪽').disabled).toBe(true)
+    expect(button('다음 쪽').getAttribute('aria-disabled')).toBe('true')
   })
 
   it('쪽 이동 실패: 보이던 쪽은 그대로, 다시 누를 때만 다시 부른다', async () => {

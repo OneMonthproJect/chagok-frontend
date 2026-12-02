@@ -76,7 +76,7 @@ describe('RetentionDueTab — 목록', () => {
 
   it('쪽이 둘 이상이면 쪽 번호(공통 Pagination) — [다음 쪽]으로 page=1을 부르고 범위 글을 보인다', async () => {
     await renderTab(pageOf([A], { totalElements: 11, totalPages: 2 }), pageOf([B], { page: 1, totalElements: 11, totalPages: 2 }))
-    expect(btn('이전 쪽').disabled).toBe(true)
+    expect(btn('이전 쪽').getAttribute('aria-disabled')).toBe('true')
     expect(document.querySelector('.pager__range').textContent).toBe('11명 중 1–1')
     click(btn('다음 쪽'))
     await settle()

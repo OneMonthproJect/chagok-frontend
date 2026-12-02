@@ -175,7 +175,7 @@ describe('공통 정비 이력 대화상자 (P1-보완 03)', () => {
     await settle()
     expect(dialog().querySelectorAll('.visit-item')).toHaveLength(1)
     expect(dialog().querySelector('.pager__range').textContent).toBe('이력 11건 중 11–11')
-    expect(buttonIn(dialog(), '다음 쪽').disabled).toBe(true)
+    expect(buttonIn(dialog(), '다음 쪽').getAttribute('aria-disabled')).toBe('true')
   })
 
   it('필터(03-2) 항목 선택지: 13 전체를 정렬 순서로, 끈 항목은 「(사용 안 함)」 — 지난 이력에 남아 있으므로', async () => {

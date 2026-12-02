@@ -35,8 +35,8 @@ describe('Pagination', () => {
     const onChange = vi.fn()
     render(<Pagination {...base} page={0} totalPages={3} total={25} count={10} onChange={onChange} />)
     expect(document.querySelector('nav').getAttribute('aria-label')).toBe('쪽 나누기')
-    expect(button('이전 쪽').disabled).toBe(true)
-    expect(button('다음 쪽').disabled).toBe(false)
+    expect(button('이전 쪽').getAttribute('aria-disabled')).toBe('true')
+    expect(button('다음 쪽').getAttribute('aria-disabled')).toBeNull()
     expect(button('1').getAttribute('aria-current')).toBe('page')
     expect(button('3').getAttribute('aria-label')).toBe('3쪽')
     click(button('3'))
@@ -45,7 +45,18 @@ describe('Pagination', () => {
     expect(onChange).toHaveBeenLastCalledWith(1)
     cleanup()
     render(<Pagination {...base} page={2} totalPages={3} total={25} count={5} onChange={onChange} />)
-    expect(button('다음 쪽').disabled).toBe(true)
+    expect(button('다음 쪽').getAttribute('aria-disabled')).toBe('true')
+  })
+
+  it('처음·끝 쪽의 이전·다음은 aria-disabled로만 막아 누른 뒤에도 키보드 초점이 남는다(disabled 아님)', () => {
+    const onChange = vi.fn()
+    render(<Pagination {...base} page={0} totalPages={2} total={11} count={10} onChange={onChange} />)
+    const prev = button('이전 쪽')
+    expect(prev.hasAttribute('disabled')).toBe(false)
+    prev.focus()
+    click(prev)
+    expect(onChange).not.toHaveBeenCalled()
+    expect(document.activeElement).toBe(prev)
   })
 
   it('지금 쪽을 다시 눌러도 부르지 않는다', () => {
