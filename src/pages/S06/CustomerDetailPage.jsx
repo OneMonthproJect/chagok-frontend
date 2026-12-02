@@ -190,7 +190,7 @@ function CustomerDetailBody({ detail, vehicleLink, customerId, isOwner, backTo, 
       </section>
       {historyVehicle && (
         <VisitHistoryDialog
-          key={historyVehicle.vehicleId}
+          key={`history-${historyVehicle.vehicleId}`}
           vehicleId={historyVehicle.vehicleId}
           vehicle={{
             status: 'ready',

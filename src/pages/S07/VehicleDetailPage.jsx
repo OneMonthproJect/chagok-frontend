@@ -326,7 +326,7 @@ function VehicleDetailBody({ vehicle, itemStatus, history, listSearch, onRecordV
       </div>
       {historyOpen && (
         <VisitHistoryDialog
-          key={vehicle.data.vehicleId}
+          key={`history-${vehicle.data.vehicleId}`} // 같은 부모의 DiagramArea(key=vehicleId)와 겹치지 않게
           vehicleId={vehicle.data.vehicleId}
           vehicle={{
             status: 'ready',

@@ -111,7 +111,7 @@ export default function TargetsPage() {
       </div>
 
       {historyTarget && (
-        <TargetHistoryDialog key={historyTarget.vehicleId} target={historyTarget} onClose={() => setHistoryTarget(null)} />
+        <TargetHistoryDialog key={`history-${historyTarget.vehicleId}`} target={historyTarget} onClose={() => setHistoryTarget(null)} />
       )}
 
       {consentTarget && (

@@ -293,10 +293,14 @@ describe('S-07 차량 상세', () => {
     await settle()
     const open = button('전체 이력 상세보기')
     expect(open.closest('.visit-history__header')).not.toBeNull()
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     open.focus()
     click(open)
     await settle()
     await settle()
+    // 대화상자가 도면 영역(key=vehicleId)과 같은 부모에 그려져도 key가 겹치지 않는다
+    expect(consoleError.mock.calls.flat().join(' ')).not.toContain('same key')
+    consoleError.mockRestore()
 
     const dialog = document.querySelector('[role="dialog"]')
     expect(dialog.querySelector('h2').textContent).toBe('정비·점검 이력')
