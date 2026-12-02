@@ -5,6 +5,8 @@ import type { AuthRedirectReason } from '@/shared/api/client'
 export interface CurrentLocation {
   pathname: string
   search?: string
+  /** 지금 화면의 router state. 로그인 화면이면 앞선 이동이 남긴 안내·from이 들어 있다 */
+  state?: unknown
 }
 
 export type LoginRedirectState =
@@ -14,7 +16,9 @@ export type LoginRedirectState =
   | { reason: 'other-tab-logout'; from?: string }
 
 /**
- * - expired(401): from은 401이 난 화면(쿼리 포함). 로그인 화면에서 난 401이면 from을 넘기지 않는다 (D-68)
+ * - expired(401): from은 401이 난 화면(쿼리 포함). 로그인 화면에서 난 401이면 from을 넘기지 않는다 (D-68).
+ *   단, 앞선 401·다른 탭 로그아웃으로 이미 로그인 화면에 와 있으면 그 state(안내·from)를 그대로 둔다 —
+ *   동시에 보낸 요청의 401이 늦게 와도 돌아갈 화면이 지워지지 않게
  * - inactive(403 ACCOUNT_INACTIVE): 쓸 수 없는 계정이라 돌아갈 곳(from)을 넘기지 않는다. 로그인 화면이 안내를 보인다 (09 S-01)
  * - onboarding(403 PASSWORD_CHANGE_REQUIRED·TERMS_AGREEMENT_REQUIRED): S-01이 03을 다시 불러 남은 단계를 보인다.
  *   단계를 마치면 S-02로 가므로 from을 넘기지 않는다 (09 S-01)
@@ -22,8 +26,16 @@ export type LoginRedirectState =
 export function unauthorizedState(location: CurrentLocation, loginPath: string, reason: AuthRedirectReason = 'expired'): LoginRedirectState {
   if (reason === 'inactive') return { reason: 'inactive' }
   if (reason === 'onboarding') return { reason: 'onboarding' }
-  if (location.pathname === loginPath) return { reason: 'expired' }
+  if (location.pathname === loginPath) return earlierLogoutState(location.state) ?? { reason: 'expired' }
   return { reason: 'expired', from: location.pathname + (location.search ?? '') }
+}
+
+/** 로그인 화면에 앞선 401·다른 탭 로그아웃이 남긴 state가 있으면 그것, 없으면 null */
+function earlierLogoutState(state: unknown): LoginRedirectState | null {
+  if (typeof state !== 'object' || state === null) return null
+  const { reason, from } = state as { reason?: unknown; from?: unknown }
+  if (reason !== 'expired' && reason !== 'other-tab-logout') return null
+  return typeof from === 'string' ? { reason, from } : { reason }
 }
 
 /**
