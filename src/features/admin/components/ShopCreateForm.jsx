@@ -15,6 +15,7 @@ import {
   shopFormErrors,
   shopSubmitFailure,
 } from '../shopFlow'
+import ShopInfoFields from './ShopInfoFields.jsx'
 import './admin.css'
 
 // S-10 정비소 개설 (09 S-10, 04 F-ADM-01, 08 8.1 32): 정비소 정보(이름·연락처·사업자등록번호·정비소 주소) + 사장(아이디·이름·임시 비밀번호).
@@ -25,12 +26,7 @@ import './admin.css'
 // - 사업자등록번호는 숫자·하이픈 입력을 허용하고 입력한 그대로 보인다. 하이픈 제거는 서버가 한다(09 S-10, 08 8.1 32).
 // - 입력값은 컴포넌트 상태에만 둔다(브라우저 저장소·로그에 두지 않음, POL-148).
 
-const SHOP_FIELDS = [
-  { field: 'name', label: '정비소 이름', autoComplete: 'organization' },
-  { field: 'phone', label: '정비소 연락처', inputMode: 'tel', autoComplete: 'off' },
-  { field: 'brn', label: '사업자등록번호', inputMode: 'numeric', autoComplete: 'off', hint: '숫자 10자리, 하이픈은 넣어도 됩니다' },
-  { field: 'shopAddress', label: '정비소 주소', autoComplete: 'off' },
-]
+// 정비소 정보 칸 4개는 정보 수정 모달(54)과 같은 ShopInfoFields로 그린다(id는 그대로 shop-<칸 이름>)
 const OWNER_FIELDS = [
   { field: 'owner.loginId', label: '사장 아이디', autoComplete: 'off', hint: LOGIN_ID_HINT },
   { field: 'owner.name', label: '사장 이름', autoComplete: 'off' },
@@ -48,8 +44,9 @@ export default function ShopCreateForm({ onCreated, onCancel, onUnknownResult })
   const [pending, setPending] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
 
-  const change = (field) => (event) => {
-    const next = { ...values, [field]: event.target.value }
+  const change = (field) => (event) => setField(field, event.target.value)
+  const setField = (field, value) => {
+    const next = { ...values, [field]: value }
     setValues(next)
     if (serverErrors[field]) setServerErrors((prev) => ({ ...prev, [field]: undefined }))
     if (errors[field] !== undefined) setErrors((prev) => ({ ...prev, [field]: shopFieldError(field, next[field]) }))
@@ -97,7 +94,13 @@ export default function ShopCreateForm({ onCreated, onCancel, onUnknownResult })
       {notice && <ErrorNotice error={notice} onRetry={() => submit({ preventDefault() {} })} />}
       <fieldset className="shop-form__group">
         <legend>정비소 정보</legend>
-        {SHOP_FIELDS.map(field)}
+        <ShopInfoFields
+          idPrefix="shop"
+          values={values}
+          errorOf={(key) => serverErrors[key] ?? errors[key]}
+          onChange={setField}
+          onBlur={(key) => blur(key)()}
+        />
       </fieldset>
       <fieldset className="shop-form__group">
         <legend>사장 계정</legend>

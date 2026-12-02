@@ -248,3 +248,186 @@ describe('S-10 정비소 관리', () => {
     expect(calls('POST', '/api/admin/shops/1/suspend')).toHaveLength(1)
   })
 })
+
+// 정비소 정보 수정 (chagok-docs#301 53·54, D-70 예외 chagok-docs#296): 버튼 순서, 53으로 채우기, 변경 없으면 [저장] 잠금,
+// 요청 한 번·네 칸 모두 전송, 400 칸 오류·응답 없음은 입력 유지·자동 재전송 없음, 404는 닫고 안내·목록 다시, 바뀐 채 닫으면 확인, 정지 정비소도 수정
+describe('S-10 정비소 정보 수정', () => {
+  const INFO_1 = { shopId: 1, name: '차곡카센터', phone: '02-0000-0001', brn: '0000000001', shopAddress: '서울특별시 시연구 차곡로 1' }
+  const INFO_3 = { shopId: 3, name: '새길카센터', phone: '02-0000-0003', brn: '', shopAddress: '' } // V2 이전처럼 빈 값
+
+  const dialogs = () => Array.from(document.querySelectorAll('[role="dialog"]'))
+  const fields = () => {
+    const [name, phone, brn, shopAddress] = Array.from(dialogs()[0].querySelectorAll('input'))
+    return { name, phone, brn, shopAddress }
+  }
+  const saveButton = () => dialogButton('저장') ?? dialogButton('저장 중…')
+  const buttonIn = (root, text) => Array.from(root.querySelectorAll('button')).find((b) => b.textContent.trim() === text)
+  const rowButtons = (shopName) =>
+    Array.from(document.querySelectorAll(`button[aria-label^="${shopName} "]`)).map((b) => b.textContent.trim())
+
+  async function openEdit(shopName = '차곡카센터') {
+    renderPage()
+    await settle()
+    click(rowButton(shopName, '수정'))
+    await settle()
+  }
+
+  it('관리 열 버튼 순서: 이용 중 수정 → 정지 → 재발급, 정지 수정 → 재개 → 재발급', async () => {
+    routes['GET /api/admin/shops'] = ok(SHOPS)
+    renderPage()
+    await settle()
+    expect(rowButtons('차곡카센터')).toEqual(['수정', '정지', '사장 비밀번호 재발급'])
+    expect(rowButtons('새길카센터')).toEqual(['수정', '재개', '사장 비밀번호 재발급'])
+  })
+
+  it('[수정] → 53 값으로 채움, 바뀐 것이 없으면 [저장] 잠금 → 고치면 열림 → 두 번 눌러도 54 한 번(네 칸 모두) → 안내·목록 다시·닫힘', async () => {
+    routes['GET /api/admin/shops'] = ok(SHOPS)
+    routes['GET /api/admin/shops/1'] = ok(INFO_1)
+    let resolveSave
+    routes['PATCH /api/admin/shops/1'] = () =>
+      new Promise((resolve) => {
+        resolveSave = () => resolve(jsonResponse(200, { success: true, data: { ...INFO_1, phone: '02-0000-0011' }, error: null }))
+      })
+    await openEdit()
+
+    expect(dialogs()[0].textContent).toContain('정비소 정보 수정')
+    const f = fields()
+    expect([f.name.value, f.phone.value, f.brn.value, f.shopAddress.value]).toEqual([
+      '차곡카센터',
+      '02-0000-0001',
+      '0000000001',
+      '서울특별시 시연구 차곡로 1',
+    ])
+    expect(saveButton().disabled).toBe(true)
+    // 하이픈만 넣은 사업자등록번호·앞뒤 공백은 바뀐 것이 아니다
+    type(f.brn, '000-00-00001')
+    type(f.name, ' 차곡카센터 ')
+    expect(saveButton().disabled).toBe(true)
+
+    type(f.phone, '02-0000-0011')
+    expect(saveButton().disabled).toBe(false)
+    click(saveButton())
+    click(saveButton())
+    await settle()
+    expect(calls('PATCH', '/api/admin/shops/1')).toHaveLength(1)
+    const [, init] = calls('PATCH', '/api/admin/shops/1')[0]
+    expect(JSON.parse(init.body)).toEqual({ name: '차곡카센터', phone: '02-0000-0011', brn: '000-00-00001', shopAddress: '서울특별시 시연구 차곡로 1' })
+
+    resolveSave()
+    await settle()
+    await settle()
+    expect(dialogs()).toHaveLength(0)
+    expect(document.body.textContent).toContain('정비소 정보를 수정했습니다.')
+    expect(calls('GET', '/api/admin/shops')).toHaveLength(2)
+    expect(window.localStorage.length + window.sessionStorage.length).toBe(0)
+  })
+
+  it('정지 정비소도 수정: V2 이전 빈 사업자등록번호·주소는 필수 문구 → 채우면 54(경로 shopId 3)', async () => {
+    routes['GET /api/admin/shops'] = ok(SHOPS)
+    routes['GET /api/admin/shops/3'] = ok(INFO_3)
+    routes['PATCH /api/admin/shops/3'] = ok({ ...INFO_3, brn: '1234567890', shopAddress: '서울시 새길구 새길로 1' })
+    await openEdit('새길카센터')
+
+    const f = fields()
+    type(f.name, '새길카센터2')
+    click(saveButton())
+    await settle()
+    expect(calls('PATCH', '/api/admin/shops/3')).toHaveLength(0)
+    expect(dialogs()[0].textContent).toContain('필수 입력입니다.')
+
+    type(f.brn, '123-45-67890')
+    type(f.shopAddress, '서울시 새길구 새길로 1')
+    click(saveButton())
+    await settle()
+    await settle()
+    expect(calls('PATCH', '/api/admin/shops/3')).toHaveLength(1)
+    expect(document.body.textContent).toContain('정비소 정보를 수정했습니다.')
+  })
+
+  it('실패: 400은 그 칸에(입력·모달 유지), 응답 없음은 안내만·자동 재전송 없음, 404는 닫고 안내·목록 다시', async () => {
+    routes['GET /api/admin/shops'] = ok(SHOPS)
+    routes['GET /api/admin/shops/1'] = ok(INFO_1)
+    routes['PATCH /api/admin/shops/1'] = fail(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', [
+      { field: 'phone', reason: '숫자와 하이픈만 9~20자로 입력해 주세요.' },
+    ])
+    await openEdit()
+    type(fields().phone, '02-0000-0099')
+    click(saveButton())
+    await settle()
+    await settle()
+    expect(dialogs()).toHaveLength(1)
+    expect(dialogs()[0].textContent).toContain('숫자와 하이픈만 9~20자로 입력해 주세요.')
+    expect(fields().phone.value).toBe('02-0000-0099')
+
+    routes['PATCH /api/admin/shops/1'] = () => Promise.reject(new TypeError('Failed to fetch'))
+    click(saveButton())
+    await settle()
+    await settle()
+    await settle()
+    expect(dialogs()).toHaveLength(1)
+    expect(dialogs()[0].querySelector('.error-notice')).not.toBeNull()
+    expect(fields().phone.value).toBe('02-0000-0099')
+    expect(calls('PATCH', '/api/admin/shops/1')).toHaveLength(2)
+
+    routes['PATCH /api/admin/shops/1'] = fail(404, 'NOT_FOUND', '찾을 수 없습니다.')
+    click(saveButton())
+    await settle()
+    await settle()
+    expect(dialogs()).toHaveLength(0)
+    expect(document.body.textContent).toContain('찾을 수 없는 정비소입니다.')
+    expect(calls('GET', '/api/admin/shops')).toHaveLength(2)
+  })
+
+  it('53 실패: 안내 + [다시 불러오기]를 누를 때만 다시, 404면 닫고 안내·목록 다시', async () => {
+    routes['GET /api/admin/shops'] = ok(SHOPS)
+    routes['GET /api/admin/shops/1'] = fail(500, 'INTERNAL_ERROR', '일시적인 오류입니다.')
+    await openEdit()
+    await settle()
+    expect(dialogs()[0].textContent).toContain('정비소 정보를 불러오지 못했습니다.')
+    expect(calls('GET', '/api/admin/shops/1')).toHaveLength(1)
+    routes['GET /api/admin/shops/1'] = ok(INFO_1)
+    click(dialogButton('다시 불러오기'))
+    await settle()
+    expect(calls('GET', '/api/admin/shops/1')).toHaveLength(2)
+    expect(fields().name.value).toBe('차곡카센터')
+    click(dialogButton('취소'))
+    await settle()
+
+    routes['GET /api/admin/shops/1'] = fail(404, 'NOT_FOUND', '찾을 수 없습니다.')
+    click(rowButton('차곡카센터', '수정'))
+    await settle()
+    await settle()
+    expect(dialogs()).toHaveLength(0)
+    expect(document.body.textContent).toContain('찾을 수 없는 정비소입니다.')
+    expect(calls('GET', '/api/admin/shops')).toHaveLength(2)
+  })
+
+  it('닫기: 바뀐 것이 없으면 바로 닫고, 바뀐 채 닫으면 확인 — [계속 수정]은 입력 유지, [닫기]는 저장하지 않고 닫음', async () => {
+    routes['GET /api/admin/shops'] = ok(SHOPS)
+    routes['GET /api/admin/shops/1'] = ok(INFO_1)
+    await openEdit()
+    click(dialogButton('취소'))
+    await settle()
+    expect(dialogs()).toHaveLength(0)
+
+    click(rowButton('차곡카센터', '수정'))
+    await settle()
+    type(fields().shopAddress, '서울특별시 시연구 차곡로 2')
+    click(dialogButton('취소'))
+    await settle()
+    expect(dialogs()).toHaveLength(2)
+    expect(dialogs()[1].textContent).toContain('수정한 내용을 저장하지 않고 닫을까요?')
+    expect(document.activeElement.textContent.trim()).toBe('계속 수정')
+    click(buttonIn(dialogs()[1], '계속 수정'))
+    await settle()
+    expect(dialogs()).toHaveLength(1)
+    expect(fields().shopAddress.value).toBe('서울특별시 시연구 차곡로 2')
+
+    click(dialogButton('취소'))
+    await settle()
+    click(buttonIn(dialogs()[1], '닫기'))
+    await settle()
+    expect(dialogs()).toHaveLength(0)
+    expect(calls('PATCH', '/api/admin/shops/1')).toHaveLength(0)
+  })
+})

@@ -1,4 +1,4 @@
-// S-10 정비소 관리(09 S-10, 04 F-ADM-01·02, 08 31~35)의 문구·검사·오류 안내. 화면 없이 테스트하도록 순수 함수로 둔다.
+// S-10 정비소 관리(09 S-10, 04 F-ADM-01·02, 08 31~35, 53·54 chagok-docs#301)의 문구·검사·오류 안내. 화면 없이 테스트하도록 순수 함수로 둔다.
 // - 아이디·임시 비밀번호 규칙은 shared/lib/accountRules 한 곳(08 8.1 공통 입력 규칙, S-01·S-09와 같음).
 // - 사업자등록번호·정비소 주소 검사·문구는 08 8.1 32·09 S-10 원문 그대로. 정규화(하이픈 제거)는 서버가 한다 — 화면은 입력한 그대로 보낸다.
 // - 이름·연락처 규칙과 owner 칸 오류 경로(owner.loginId 등)는 chagok-docs#288(PM 채택)대로. 날짜 표시는 shared/lib/date dateDotText.
@@ -8,7 +8,7 @@
 import { NETWORK_ERROR } from '@/shared/api/client'
 import type { ApiError, FieldError } from '@/shared/api/client'
 import { NEW_PASSWORD_ERROR, NEW_PASSWORD_HINT, isValidNewLoginId, isValidNewPassword } from '@/shared/lib/accountRules'
-import type { ShopCreateRequest, ShopStatus } from './types'
+import type { ShopCreateRequest, ShopInfo, ShopInfoUpdateRequest, ShopStatus } from './types'
 
 export const REQUIRED = '필수 입력입니다.'
 /** 08 8.1 32 brn 문구 (09 S-10 원문) */
@@ -123,11 +123,70 @@ export function shopSubmitFailure(error: ApiError): ShopSubmitFailure {
 }
 
 export type ShopAction = 'suspend' | 'resume' | 'resetOwnerPassword'
+/** 관리 열 버튼: 수정(54 모달) + 확인 대화상자를 거치는 33·34·35 */
+export type ShopRowAction = 'edit' | ShopAction
 
-/** 31 status로 정하는 버튼: 이용 중 → 정지, 정지 → 재개. 사장 비밀번호 재발급은 상태와 관계없이(08 8.1 33·34) */
-export function shopActions(status: ShopStatus): ShopAction[] {
-  return [status === 'ACTIVE' ? 'suspend' : 'resume', 'resetOwnerPassword']
+/**
+ * 31 status로 정하는 버튼 (chagok-docs#301): 수정 → 정지(이용 중)/재개(정지) → 사장 비밀번호 재발급.
+ * 수정·재발급은 상태와 관계없이(08 8.1 33·34, 정지 정비소도 54 가능)
+ */
+export function shopActions(status: ShopStatus): ShopRowAction[] {
+  return ['edit', status === 'ACTIVE' ? 'suspend' : 'resume', 'resetOwnerPassword']
 }
+
+export const SHOP_EDIT_LABEL = '수정'
+
+/** 관리 열 버튼 글자 */
+export function shopActionLabel(action: ShopRowAction): string {
+  return action === 'edit' ? SHOP_EDIT_LABEL : SHOP_ACTION_TEXT[action].label
+}
+
+// ---- 54 정비소 정보 수정 (chagok-docs#301, D-70 예외 chagok-docs#296) ----
+// 칸·검사·문구는 개설(32)과 같은 shopFieldError를 쓴다. 요청은 네 칸 모두(필수), 정규화(하이픈 제거)는 서버가 한다.
+
+/** 수정하는 칸 — 54 요청 필드 이름 그대로(서버 fieldErrors[].field와 같은 키) */
+export const SHOP_INFO_FIELDS = ['name', 'phone', 'brn', 'shopAddress'] as const
+export type ShopInfoField = (typeof SHOP_INFO_FIELDS)[number]
+export type ShopInfoValues = Record<ShopInfoField, string>
+
+/** 53 응답 → 칸 값 */
+export function shopInfoForm(info: ShopInfo): ShopInfoValues {
+  return { name: info.name, phone: info.phone, brn: info.brn, shopAddress: info.shopAddress }
+}
+
+/** 네 칸 검사 (개설과 같은 규칙·문구). 통과한 칸은 undefined */
+export function validateShopInfo(values: ShopInfoValues): Partial<Record<ShopInfoField, string>> {
+  return Object.fromEntries(SHOP_INFO_FIELDS.map((field) => [field, shopFieldError(field, values[field])]))
+}
+
+// 비교용: 사업자등록번호는 하이픈을 빼고 본다(서버가 하이픈을 뺀 숫자로 저장하므로 "123-45-67890"과 "1234567890"은 같은 값)
+const comparable = (field: ShopInfoField, value: string) => (field === 'brn' ? value.trim().replaceAll('-', '') : value.trim())
+
+/** 53에서 읽은 값과 다른 칸이 있는가 — 없으면 [저장]을 잠근다 */
+export function isShopInfoChanged(values: ShopInfoValues, info: ShopInfo): boolean {
+  const original = shopInfoForm(info)
+  return SHOP_INFO_FIELDS.some((field) => comparable(field, values[field]) !== comparable(field, original[field]))
+}
+
+/** 54 요청 본문. 바뀐 칸이 없으면 null(보내지 않음). 네 칸 모두 보내고 앞뒤 공백만 뺀다 — 사업자등록번호는 입력한 그대로(정규화는 서버) */
+export function toShopInfoUpdate(values: ShopInfoValues, info: ShopInfo): ShopInfoUpdateRequest | null {
+  if (!isShopInfoChanged(values, info)) return null
+  return { name: values.name.trim(), phone: values.phone.trim(), brn: values.brn.trim(), shopAddress: values.shopAddress.trim() }
+}
+
+/** 💡 수정 모달 문구 (09 S-10에 원문 없음 — chagok-docs#301 「09 S-10 한 줄」로 P1 종료 뒤 반영) */
+export const SHOP_EDIT_TEXT = {
+  title: '정비소 정보 수정',
+  subtitle: '정비소 이름·연락처·사업자등록번호·주소를 고칩니다. 정비소 상태와 계정은 바뀌지 않습니다.',
+  loadError: '정비소 정보를 불러오지 못했습니다.',
+  save: '저장',
+  cancel: '취소',
+  done: '정비소 정보를 수정했습니다.',
+  discardTitle: '수정한 내용을 저장하지 않고 닫을까요?',
+  discardBody: '입력한 내용은 저장되지 않습니다.',
+  discardConfirm: '닫기',
+  discardBack: '계속 수정',
+} as const
 
 /** 💡 확인 대화상자·버튼 문구 (09 S-10에 확인 대화상자 여부가 없음 — S-09 재발급과 같게 확인을 둔다, #128 ❓) */
 export const SHOP_ACTION_TEXT: Record<ShopAction, { label: string; title: string; description: string; confirmLabel: string; done: string }> = {
