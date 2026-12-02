@@ -269,6 +269,20 @@ describe('S-01 P1 단계 (09 S-01)', () => {
     expect($('#login-id').value).toBe('mech_off') // 입력값 유지 (POL-122)
   })
 
+  it('D-97: 01이 429 LOGIN_TOO_MANY_ATTEMPTS면 서버 문구 그대로(LOGIN_FAILED 문구로 바꾸지 않음), 입력값 유지, 자동으로 다시 보내지 않는다 (09 S-01, 08 0.2)', async () => {
+    server.login = () => fail(429, 'LOGIN_TOO_MANY_ATTEMPTS', '로그인 시도가 너무 많습니다. 잠시 뒤 다시 시도해 주세요.')
+    renderAt(PATHS.LOGIN)
+    await login('owner_a', 'wrong')
+    await settle()
+
+    expect($('.login-error').textContent).toBe('로그인 시도가 너무 많습니다. 잠시 뒤 다시 시도해 주세요.')
+    expect($('.login-notice')).toBeNull()
+    expect(getToken()).toBeNull()
+    expect($('#login-id').value).toBe('owner_a')
+    expect(calls('/api/auth/login')).toHaveLength(1)
+    expect(calls('/api/me')).toHaveLength(0)
+  })
+
   it('403 단계 코드로 왔는데 03이 남은 단계 없음이면 자동으로 다시 보내지 않는다(반복 이동 방지) — 「홈으로」는 사람이 누른다', async () => {
     account = { ...OWNER, passwordChangeRequired: false, termsAgreementRequired: false, termsVersion: null }
     setToken('step-token')
