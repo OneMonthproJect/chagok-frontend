@@ -268,6 +268,19 @@ describe('Mock (CONVENTIONS 7장, 07 7.2·7.4 시드)', () => {
     expect((bad.body as { error: { fieldErrors: { field: string }[] } }).error.fieldErrors[0].field).toBe('from')
   })
 
+  it('11 Mock 검사 순서·형식(03-2, contract-checker 지적): 형식 400 → from>to 400 → 남의 차량 404, 형식 오류 field는 그 쿼리', () => {
+    const fieldOf = (r: { body: unknown }) => (r.body as { error: { fieldErrors: { field: string }[] } }).error.fieldErrors[0].field
+    // B 정비소 차량 12에도 from>to는 404보다 먼저 400(서버 순서)
+    const swapped = mockGetVisits(12, { from: '2026-12-31', to: '2026-01-01' })
+    expect(swapped.status).toBe(400)
+    expect(fieldOf(swapped)).toBe('from')
+    expect(mockGetVisits(12).status).toBe(404)
+    expect(fieldOf(mockGetVisits(10, { itemId: 1.5 }))).toBe('itemId')
+    expect(fieldOf(mockGetVisits(10, { from: '2026-13-01' }))).toBe('from')
+    expect(fieldOf(mockGetVisits(10, { to: '20261231' }))).toBe('to')
+    expect(mockGetVisits(10, { from: '2024-02-29', to: '2026-12-31' }).status).toBe(200) // 윤년 날짜는 통과
+  })
+
   it('11 기록이 없는 차량은 items [] (90마0005)', () => {
     expect(parse<VisitListResponse>(mockGetVisits(5))).toEqual({ items: [], page: 0, size: 20, totalElements: 0, totalPages: 0, visitCount: 0, recordCount: 0 })
   })

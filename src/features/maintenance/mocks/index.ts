@@ -96,7 +96,7 @@ export function mockGetItemStatus(vehicleId: number, mileage?: number | null): M
   return ok({ ...base, inputMileage: mileage ?? null, items })
 }
 
-/** 08 11 — 서버처럼 쪽 나누기 검사(컨트롤러의 PageLimit)를 먼저, 그다음 차량 소속(404, X2) */
+/** 08 11 — 서버와 같은 순서: 쿼리 형식(page·size·itemId·from·to) → from>to(400 from) → 차량 소속(404, X2) (chagok-docs#317 03-2) */
 export function mockGetVisits(vehicleId: number, params: VisitListParams = {}): MockResponse {
   const page = params.page ?? 0
   const requested = params.size ?? DEFAULT_SIZE
@@ -105,9 +105,12 @@ export function mockGetVisits(vehicleId: number, params: VisitListParams = {}): 
   if (page < 0) return invalid([{ field: 'page', reason: '0 이상이어야 합니다.' }])
   if (requested <= 0) return invalid([{ field: 'size', reason: '1 이상이어야 합니다.' }])
   const size = Math.min(requested, MAX_SIZE)
-  if (!isOwnedVehicle(vehicleId)) return notFound()
-
+  // 형식 오류는 서버처럼 그 쿼리 이름의 400(0.3 타입 불일치)
+  if (params.itemId !== undefined && !Number.isInteger(params.itemId)) return invalid([{ field: 'itemId', reason: '형식이 올바르지 않습니다.' }])
+  if (params.from && !isIsoDate(params.from)) return invalid([{ field: 'from', reason: '형식이 올바르지 않습니다.' }])
+  if (params.to && !isIsoDate(params.to)) return invalid([{ field: 'to', reason: '형식이 올바르지 않습니다.' }])
   if (params.from && params.to && params.from > params.to) return invalid([{ field: 'from', reason: '시작일은 종료일보다 늦을 수 없습니다.' }])
+  if (!isOwnedVehicle(vehicleId)) return notFound()
 
   const all = VISITS[String(vehicleId)] ?? []
   // 서버처럼 필터(03-2): 방문일 기준 기간, 항목은 그 항목 기록이 있는 방문만·기록도 그 항목만(방문 머리 값은 그대로)
@@ -125,6 +128,13 @@ export function mockGetVisits(vehicleId: number, params: VisitListParams = {}): 
     visitCount: all.filter((visit) => visit.records.some((r) => r.type !== 'EXTERNAL')).length,
     recordCount: matched.reduce((sum, visit) => sum + visit.records.length, 0),
   })
+}
+
+/** YYYY-MM-DD이고 실제 있는 날짜인지 (서버 ISO.DATE 바인딩과 같게 2026-13-01·20261231은 거부) */
+function isIsoDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const date = new Date(`${value}T00:00:00Z`)
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value
 }
 
 /** 08 12 요청을 형식 검사 전에 느슨하게 읽기 위한 모양 (빠진 필드·null이 올 수 있음) */
