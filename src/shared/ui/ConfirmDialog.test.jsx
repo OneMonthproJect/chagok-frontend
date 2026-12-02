@@ -54,6 +54,14 @@ describe('ConfirmDialog 틀', () => {
     expect(button('삭제').disabled).toBe(true)
     expect(button('돌아가기').disabled).toBe(false)
   })
+
+  it('stacked면 겹친 모달 배경으로 그린다(기본은 아님)', () => {
+    render(<Dialog />)
+    expect(document.querySelector('.modal-backdrop--stacked')).toBeNull()
+    cleanup()
+    render(<Dialog stacked />)
+    expect(document.querySelector('.modal-backdrop--stacked')).not.toBeNull()
+  })
 })
 
 describe('ConfirmDialog 닫기·확인', () => {

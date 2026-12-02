@@ -13,6 +13,7 @@ import Modal from '@/shared/ui/Modal.jsx'
 //   (실패 안내를 대화상자 안에 두거나, 성공 처리를 onConfirm 안에서 마치고 부모가 직접 닫을 때).
 // tone: 'danger'(기본, 되돌릴 수 없거나 막는 동작) | 'primary'.
 // hideConfirm: 확인 버튼을 그리지 않는다(같은 요청이 다시 성공할 수 없는 409·404 뒤 [돌아가기]만 남길 때, #134 FE#161·#162·#165 규칙).
+// stacked: 다른 모달 위에 겹쳐 띄울 때(Modal stacked 그대로 — 배경을 한 겹 더 어둡게, Esc는 맨 위 확인창만 닫음).
 // 사용: <ConfirmDialog title="…" subtitle="…" backLabel="돌아가기" confirmLabel="삭제" pendingText="처리 중…" onConfirm={run} onClose={close}>…</ConfirmDialog>
 export default function ConfirmDialog({
   title,
@@ -23,6 +24,7 @@ export default function ConfirmDialog({
   tone = 'danger',
   confirmDisabled = false,
   hideConfirm = false,
+  stacked = false,
   onConfirm,
   onClose,
   children,
@@ -49,6 +51,7 @@ export default function ConfirmDialog({
       open
       title={title}
       subtitle={subtitle}
+      stacked={stacked}
       onClose={busy ? undefined : close}
       footer={
         <>
