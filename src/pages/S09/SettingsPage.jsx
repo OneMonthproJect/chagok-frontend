@@ -13,7 +13,8 @@ import './SettingsPage.css'
 // (feature끼리 import 금지, CONVENTIONS 7장). 다른 이슈가 탭을 더할 때는 이 배열에 한 줄을 더한다
 // 순서는 09 S-09: 정비사 계정 · 항목 기준표 · 아침 알림 · 보관 기간 경과 고객(#134).
 // - 고른 탭은 주소 ?tab= 에 둔다(새로 고쳐도 그 탭). 모르는 값이면 첫 탭.
-// - 메뉴는 사장에게만 보인다(route.jsx roles). 정비사가 주소로 들어와도 막는 것은 서버다 — 각 탭의 API가 403 FORBIDDEN을 주면 탭이 안내를 보인다.
+// - 사장 전용(route.jsx roles): 메뉴는 사장에게만 보이고, 정비사가 주소로 열면 App.jsx RequireRole이 S-02로 보낸다(#134).
+//   막는 것은 서버다 — 03을 못 받아 이 화면이 그려진 경우에도 각 탭의 API가 403 FORBIDDEN을 주면 탭이 안내를 보인다.
 // - 탭 키보드: ←/→로 옮기고 Home/End로 처음·끝 (WAI-ARIA tabs, 자동 선택).
 // 정비사 비활성화가 담당 예약 때문에 막히면(409 HAS_ACTIVE_RESERVATION) 홈(S-02)의 예약 상세 패널을 연다(08 8.1 50, #134 34-5-c)
 const reservationHref = (reservationId) => `${PATHS.HOME}?${new URLSearchParams({ [QUERY.RESERVATION]: String(reservationId) })}`

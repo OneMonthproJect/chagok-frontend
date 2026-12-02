@@ -20,4 +20,10 @@ describe('app/routes 불러오기', () => {
       ['정비소 관리', '정비소 설정'],
     ])
   })
+
+  it('(P1) 사장 전용 화면은 S-09 하나 — 라우트·메뉴 모두 OWNER (#134, 09 S-09)', async () => {
+    const { appRoutes, menu } = await import('@/app/routes')
+    expect(appRoutes.filter((r) => r.roles).map((r) => [r.path, r.roles])).toEqual([['/settings', ['OWNER']]])
+    expect(menu.find((m) => m.path === '/settings').roles).toEqual(['OWNER'])
+  })
 })

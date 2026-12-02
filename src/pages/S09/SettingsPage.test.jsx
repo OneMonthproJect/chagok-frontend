@@ -33,9 +33,10 @@ const panel = () => document.querySelector('[data-testid="panel"]').textContent
 afterEach(() => cleanup())
 
 describe('SettingsPage (S-09)', () => {
-  it('route: /settings, 메뉴 「정비소 설정」은 사장에게만(roles OWNER, 정비소 관리 묶음 #144 후속)', () => {
+  it('route: /settings, 사장 전용(라우트 roles OWNER — 메뉴도 물려받음, #134), 메뉴 「정비소 설정」 정비소 관리 묶음(#144 후속)', () => {
     expect(route.path).toBe(PATHS.SETTINGS)
-    expect(route.menu).toMatchObject({ label: '정비소 설정', roles: ['OWNER'], group: '정비소 관리' })
+    expect(route.roles).toEqual(['OWNER'])
+    expect(route.menu).toMatchObject({ label: '정비소 설정', group: '정비소 관리' })
   })
 
   it('처음엔 첫 탭, 탭·패널이 aria로 이어진다', () => {

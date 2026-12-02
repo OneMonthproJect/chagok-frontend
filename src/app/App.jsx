@@ -1,6 +1,7 @@
 import { Outlet, RouterProvider, createBrowserRouter } from 'react-router-dom'
 import RequireAuth from '@/app/RequireAuth.jsx'
 import RequireAdmin from '@/app/RequireAdmin.jsx'
+import RequireRole from '@/app/RequireRole.jsx'
 import UnauthorizedRedirect from '@/app/UnauthorizedRedirect.jsx'
 import AppLayout from '@/app/AppLayout.jsx'
 import AdminLayout from '@/app/AdminLayout.jsx'
@@ -19,7 +20,7 @@ import { adminRoutes, appRoutes, publicRoutes } from '@/app/routes'
 //   │     └─ 서비스 관리자 라우트 (S-10)
 //   └─ RequireAuth (서비스 관리자 토큰이면 S-10) (토큰 없으면 /login, from. (P1) 03에 남은 단계가 있으면 /login)
 //      └─ AppLayout (사이드바·위쪽 탭 + Outlet)
-//         ├─ 화면 라우트 (S-02 …)
+//         ├─ 화면 라우트 (S-02 …) — roles가 있으면 RequireRole(다른 역할 → /, #134)
 //         └─ *  NotFoundPage (로그인한 상태의 없는 주소)
 
 function Root() {
@@ -31,7 +32,11 @@ function Root() {
   )
 }
 
-const toRoute = ({ path, element }) => ({ path, element })
+// roles가 있는 화면(S-09 사장 전용)은 RequireRole로 감싼다 — 다른 역할이 주소로 열면 S-02 (#134, 06 「메뉴·라우팅으로도」)
+const toRoute = ({ path, element, roles }) => ({
+  path,
+  element: roles ? <RequireRole roles={roles}>{element}</RequireRole> : element,
+})
 
 const router = createBrowserRouter([
   {
