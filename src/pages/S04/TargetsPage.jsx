@@ -13,7 +13,7 @@ import EmptyState from '@/shared/ui/EmptyState.jsx'
 import mascotClipboard from '@/shared/ui/assets/mascot-clipboard.png'
 import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
 import { PATHS, QUERY } from '@/app/paths'
-import { useServiceItems } from '@/pages/S02/useServiceItems'
+import { useItemOptions } from '@/features/maintenance/useItemOptions'
 import ConsentReleaseDialog from './ConsentReleaseDialog.jsx'
 import './TargetsPage.css'
 
@@ -25,11 +25,11 @@ import './TargetsPage.css'
 //   「연락함(날짜)」 꼬리표(14 contactedAt)를 서버 값으로 바꾼다. 이어서 예약함 → M-02, 이미 정비함 → S-08(외부 정비 기록은 S-08에서 고른다),
 //   연락 거부 → 동의 해제 확인 대화상자(자동 해제 아님, 해제하면 목록을 다시 불러와 빠짐).
 // - 범위 밖(이 이슈에서 만들지 않음): 필터·정렬·검색 탭(09 S-04에 없음).
-// - 항목 목록(13)은 S-02와 같은 useServiceItems를 쓴다(M-02 예약 목적).
+// - 항목 목록(13)은 S-02와 같은 useItemOptions를 쓴다(M-02 예약 목적, #133 R1).
 export default function TargetsPage() {
   const navigate = useNavigate()
   const { state, reload } = useTargets()
-  const items = useServiceItems()
+  const items = useItemOptions()
   const { me } = useMe() // M-02 담당 기본값 (08 03, #37)
   // 사이드바 건수(08 04, #144 후속): 예약 등록·동의 철회는 「오늘 연락할 고객」을 바꾸므로 공유 요약을 다시 부른다(앱 틀 밖이면 null)
   const homeSummary = useHomeSummaryContext()
