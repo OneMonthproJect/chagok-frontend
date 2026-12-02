@@ -153,3 +153,35 @@
     padding-top: 0;
   }
 }
+
+/* 항목 추가 (P1-보완 03-4, chagok-docs#316) — 표 아래 칸 줄 하나. 좁으면 위아래로 */
+.item-cycle__add {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ck-space-2);
+  padding-top: var(--ck-space-4);
+  border-top: 1px solid var(--ck-border-soft);
+}
+.item-cycle__add-title {
+  margin: 0;
+  font-size: var(--ck-fs-body);
+  font-weight: var(--ck-fw-bold);
+  color: var(--ck-text-1);
+}
+.item-cycle__add-full {
+  margin: 0;
+  font-size: var(--ck-fs-small);
+  font-weight: var(--ck-fw-semibold);
+  color: var(--ck-text-1);
+}
+.item-cycle__add-fields {
+  display: grid;
+  grid-template-columns: minmax(180px, 1.4fr) minmax(120px, 1fr) minmax(140px, 1fr) auto;
+  align-items: start;
+  gap: var(--ck-space-4);
+}
+@media (max-width: 720px) {
+  .item-cycle__add-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

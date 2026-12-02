@@ -15,7 +15,7 @@
 // api.ts만 동적 import()로 부른다. 화면·pages는 import하지 않는다.
 
 import type { FieldError, MockResponse } from '@/shared/api/client'
-import type { ItemStatusItem, ItemStatusResponse, ItemUpdateRequest, RecordUpdateRequest, Visit, VisitListParams, VisitSaveRequest } from '../types'
+import type { ItemCreateRequest, ItemStatusItem, ItemStatusResponse, ItemUpdateRequest, RecordUpdateRequest, Visit, VisitListParams, VisitSaveRequest } from '../types'
 import itemStatusPreviewFixture from './item-status-preview.json'
 import itemStatusFixture from './item-status.json'
 import itemsOk from './items.json'
@@ -263,6 +263,30 @@ export function mockGetItems(): MockResponse {
  * 개월 1~32767·km 1 이상, 보낸 값이 하나도 없으면 400(field body), 없는 항목 404.
  * LIMIT: Mock은 로그인 계정을 모른다 — 정비사 토큰의 403 FORBIDDEN은 백엔드 연결로 확인한다.
  */
+/**
+ * 08 56 새 항목 추가 (P1-보완 03-4) — 서버와 같은 순서: 형식·범위(400, 필드마다) → 상한 12개(400 name) → 같은 이름(409 CONFLICT).
+ * 상태를 쌓지 않는다: 늘 items.json 6개 기준으로 판단하고 CUSTOM_1·순서 7을 돌려준다(다시 불러도 목록에 남지 않음 — 개발용 LIMIT).
+ */
+export function mockCreateItem(body: ItemCreateRequest): MockResponse {
+  const name = typeof body.name === 'string' ? body.name.trim() : ''
+  const fieldErrors: FieldError[] = []
+  if (!name) fieldErrors.push({ field: 'name', reason: M.REQUIRED })
+  else if (name.length > 30) fieldErrors.push({ field: 'name', reason: '30자 이하로 입력해 주세요.' })
+  for (const field of ['cycleMonths', 'cycleKm'] as const) {
+    const value = body[field]
+    if (value == null) fieldErrors.push({ field, reason: M.REQUIRED })
+    else if (value < 1) fieldErrors.push({ field, reason: '1 이상이어야 합니다.' })
+    else if (field === 'cycleMonths' && value > 32767) fieldErrors.push({ field, reason: '32767 이하여야 합니다.' })
+  }
+  if (fieldErrors.length > 0) return invalid(fieldErrors)
+  if (itemsOk.data.length >= MAX_ITEMS) return invalid([{ field: 'name', reason: `항목은 ${MAX_ITEMS}개까지 만들 수 있습니다.` }])
+  if (itemsOk.data.some((item) => item.name === name)) return error(409, 'CONFLICT', '이미 사용 중인 값입니다.')
+  return ok({ itemId: 7, code: 'CUSTOM_1', name, cycleMonths: body.cycleMonths, cycleKm: body.cycleKm, active: true, sortOrder: 7 })
+}
+
+/** 08 56 항목 수 상한(chagok-backend ItemService.MAX_ITEMS) */
+const MAX_ITEMS = 12
+
 export function mockUpdateItem(itemId: number, body: ItemUpdateRequest): MockResponse {
   if (body.cycleMonths === undefined && body.cycleKm === undefined && body.active === undefined) {
     return invalid([{ field: 'body', reason: '바꿀 값을 하나 이상 보내야 합니다.' }])
