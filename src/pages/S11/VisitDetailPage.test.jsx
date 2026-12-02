@@ -39,7 +39,7 @@ const HISTORY = {
     OLD(1, '2026-02-01', [record({ recordId: 11, date: '2026-02-01' })]),
     OLD(0, '2025-11-01', [record({ recordId: 10, date: '2025-11-01' })]),
   ],
-  page: 0, size: 20, totalElements: 5, totalPages: 1, visitCount: 5, recordCount: 7,
+  page: 0, size: 10, totalElements: 5, totalPages: 1, visitCount: 5, recordCount: 7,
 }
 const ITEMS = [
   { itemId: 1, code: 'ENGINE_OIL', name: '엔진오일', cycleMonths: 6, cycleKm: 10000, active: true, sortOrder: 1 },
@@ -62,7 +62,7 @@ beforeEach(() => {
     '/api/me': ok(OWNER),
     '/api/vehicles/10': ok(VEHICLE),
     [`/api/vehicles/10/visits/${KEY}`]: ok(VISIT),
-    '/api/vehicles/10/visits': ok(HISTORY),
+    '/api/vehicles/10/visits?page=0&size=10': ok(HISTORY),
     '/api/items': ok(ITEMS),
     '/api/staff/assignees': ok({ items: [{ staffId: 1, name: '박사장', role: 'OWNER', colorIndex: 0 }, { staffId: 2, name: '김정비', role: 'MECHANIC', colorIndex: 1 }] }),
     '/api/records/17/revisions': ok({ items: [] }),
@@ -109,7 +109,7 @@ describe('S-11 방문 상세', () => {
     renderPage()
     await settle()
     expect(calledPaths().sort()).toEqual(
-      ['/api/items', '/api/me', '/api/vehicles/10', '/api/vehicles/10/visits', `/api/vehicles/10/visits/${KEY}`].sort(),
+      ['/api/items', '/api/me', '/api/vehicles/10', '/api/vehicles/10/visits?page=0&size=10', `/api/vehicles/10/visits/${KEY}`].sort(),
     )
     expect(document.querySelector('h1').textContent).toBe('방문 상세')
     expect(document.querySelector('.s11__subtitle').textContent).toBe('55차0010 · 쏘나타')
@@ -160,18 +160,18 @@ describe('S-11 방문 상세', () => {
   })
 
   it('지난 기록이 없으면 안내, 11 실패면 지난 기록만 실패 안내 + 다시 불러오기(본문은 그대로)', async () => {
-    routes['/api/vehicles/10/visits'] = ok({ ...HISTORY, items: [VISIT], totalElements: 1 })
+    routes['/api/vehicles/10/visits?page=0&size=10'] = ok({ ...HISTORY, items: [VISIT], totalElements: 1 })
     renderPage()
     await settle()
     expect(cards()[0].querySelector('.record-card__previous-note').textContent).toBe('이전 방문의 같은 항목 기록이 없습니다.')
 
     cleanup()
-    routes['/api/vehicles/10/visits'] = fail(500, 'INTERNAL_ERROR', '일시적인 오류가 발생했습니다.')
+    routes['/api/vehicles/10/visits?page=0&size=10'] = fail(500, 'INTERNAL_ERROR', '일시적인 오류가 발생했습니다.')
     renderPage()
     await settle()
     expect(cards()).toHaveLength(2)
     expect(cards()[0].querySelector('.record-card__previous-note').textContent).toBe('지난 기록을 불러오지 못했습니다.')
-    routes['/api/vehicles/10/visits'] = ok(HISTORY)
+    routes['/api/vehicles/10/visits?page=0&size=10'] = ok(HISTORY)
     click(buttonIn(document, '다시 불러오기'))
     await settle()
     expect(cards()[0].querySelectorAll('.record-card__previous-list li')).toHaveLength(3)
@@ -262,7 +262,7 @@ describe('S-11 기록 수정·수정 이력 (S-07과 같은 규칙, 08 37·38)',
     await settle()
     expect(dialog()).toBeNull()
     expect(calledPaths().filter((p) => p === `/api/vehicles/10/visits/${KEY}`)).toHaveLength(2)
-    expect(calledPaths().filter((p) => p === '/api/vehicles/10/visits')).toHaveLength(2)
+    expect(calledPaths().filter((p) => p === '/api/vehicles/10/visits?page=0&size=10')).toHaveLength(2)
   })
 
   it('409면 55만 다시 불러 최신 version으로 바꾸고 모달·입력은 그대로', async () => {
@@ -284,6 +284,6 @@ describe('S-11 기록 수정·수정 이력 (S-07과 같은 규칙, 08 37·38)',
     expect(dialog()).not.toBeNull()
     expect(Array.from(dialog().querySelectorAll('textarea'))[0].value).toBe('바꾼 메모')
     expect(calledPaths().filter((p) => p === `/api/vehicles/10/visits/${KEY}`)).toHaveLength(2)
-    expect(calledPaths().filter((p) => p === '/api/vehicles/10/visits')).toHaveLength(1)
+    expect(calledPaths().filter((p) => p === '/api/vehicles/10/visits?page=0&size=10')).toHaveLength(1)
   })
 })

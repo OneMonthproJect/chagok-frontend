@@ -92,6 +92,20 @@ describe('S-10 정비소 관리', () => {
     expect(rowButton('새길카센터', '사장 비밀번호 재발급')).not.toBeNull()
   })
 
+  it('31 목록이 10곳을 넘으면 한 쪽 10곳 + 쪽 번호(31은 전부 주므로 화면에서 나눔, P1-보완), 서버 순서 그대로', async () => {
+    const many = Array.from({ length: 12 }, (_, i) => ({ shopId: i + 1, name: `정비소${i + 1}`, status: 'ACTIVE', createdAt: '2026-11-01T09:00:00' }))
+    routes['GET /api/admin/shops'] = ok(many)
+    renderPage()
+    await settle()
+    const names = () => Array.from(document.querySelectorAll('tbody tr th')).map((th) => th.textContent)
+    expect(names()).toHaveLength(10)
+    expect(document.querySelector('.pager__range').textContent).toBe('12곳 중 1–10')
+    click(button('다음 쪽'))
+    await settle()
+    expect(names()).toEqual(['정비소11', '정비소12'])
+    expect(calls('GET', '/api/admin/shops')).toHaveLength(1)
+  })
+
   it('31 실패: 자동으로 다시 부르지 않고 [다시 불러오기]를 누를 때만', async () => {
     routes['GET /api/admin/shops'] = fail(500, 'INTERNAL_ERROR', '일시적인 오류가 발생했습니다.')
     renderPage()

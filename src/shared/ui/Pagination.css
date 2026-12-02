@@ -1,0 +1,53 @@
+/* 목록 쪽 나누기 (Pagination.jsx). S-05 모양(디자인 v3.0 Customer-List-Paged)을 그대로 옮겼다 */
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ck-space-3);
+}
+.pager__range {
+  font-size: var(--ck-fs-meta);
+  color: var(--ck-text-3);
+}
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ck-space-1);
+}
+.pagination__step,
+.pagination__page {
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--ck-border);
+  border-radius: var(--ck-radius-sm);
+  background: var(--ck-surface);
+  color: var(--ck-text-2);
+  font: inherit;
+  font-size: var(--ck-fs-meta);
+  cursor: pointer;
+}
+.pagination__step:disabled,
+.pagination__page:disabled,
+.pagination button[aria-disabled='true'] {
+  color: var(--ck-text-disabled);
+  cursor: not-allowed;
+}
+.pagination__page--current {
+  border-color: var(--ck-brand);
+  background: var(--ck-brand);
+  color: var(--ck-text-inverse);
+  font-weight: var(--ck-fw-bold);
+}
+.pagination__gap {
+  min-width: 20px;
+  text-align: center;
+  color: var(--ck-text-3);
+  font-size: var(--ck-fs-meta);
+}
+.pagination button:focus-visible {
+  outline: 2px solid var(--ck-brand);
+  outline-offset: 1px;
+}

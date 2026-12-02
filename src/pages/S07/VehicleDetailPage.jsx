@@ -394,7 +394,7 @@ function DiagramBasic({ itemStatus }) {
 }
 
 function VisitHistorySection({ vehicleId, history, onRecordVisit, recordActions, onOpenDetail }) {
-  const { status, visits, last, error, reload, hasMore, loadingMore, moreError, loadMore } = history
+  const { status, visits, last, error, reload, pageLoading, pageError, goToPage } = history
   if (status === 'error') {
     return (
       <div className="s07__section-body">
@@ -409,10 +409,7 @@ function VisitHistorySection({ vehicleId, history, onRecordVisit, recordActions,
     <VisitHistory
       visits={visits}
       visitCount={last.visitCount}
-      hasMore={hasMore}
-      loadingMore={loadingMore}
-      moreError={moreError}
-      onLoadMore={loadMore}
+      page={{ last, busy: pageLoading, error: pageError, onChange: goToPage }}
       onRecordVisit={onRecordVisit}
       recordActions={recordActions}
       // 방문 줄 「상세보기 →」 → S-11 (P1-보완 03-3, chagok-docs#314 ①). 주소는 app/paths 한 곳

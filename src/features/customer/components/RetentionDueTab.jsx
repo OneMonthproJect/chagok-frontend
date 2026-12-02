@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import Button from '@/shared/ui/Button.jsx'
 import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
+import Pagination from '@/shared/ui/Pagination.jsx'
 import { anonymizeCustomer } from '../api'
 import { ANONYMIZE_DONE, anonymizeErrorNotice } from '../retentionFlow'
 import { useRetentionDue } from '../useRetentionDue'
@@ -12,8 +12,8 @@ import './retention.css'
 // - 48 목록(RetentionDueList) → [익명화] → 확인 대화상자(AnonymizeConfirmDialog, 되돌릴 수 없음) → 49.
 // - 성공: 대화상자를 닫고 완료 안내(이름 없이, 05 POL-43) + 48 다시 읽기. 실패: 대화상자 안에 안내(retentionFlow.anonymizeErrorNotice),
 //   409·404는 48 다시 읽기 + [익명화] 뺌, 응답 없음은 닫지 않고 다시 보내지 않는다(POL-125). 목록 실패는 사람이 누르는 [다시 불러오기].
-// - 쪽 나누기(08 0.1 size 20): 쪽이 둘 이상이면 [이전]·[다음]. 익명화로 쪽 수가 줄면 마지막 쪽으로 옮긴다.
-//   S-05 Pagination은 pages 안에 있어 화면끼리 import하지 않으려고 쓰지 않는다(#133 R1).
+// - 쪽 나누기: 한 쪽 10개 + 쪽 번호(shared/ui/Pagination, P1-보완 chagok-docs#317 — S-05와 같은 부품). 익명화로 쪽 수가 줄면 마지막 쪽으로 옮긴다.
+//   쪽을 받는 동안 쪽 번호를 막는다(겹친 요청 없음).
 // - 이름은 48 값 그대로(마스킹 없음), 연락처는 보이지 않는다(#134 완료 정의).
 export default function RetentionDueTab() {
   const [page, setPage] = useState(0)
@@ -57,13 +57,18 @@ export default function RetentionDueTab() {
       {showList && (
         <>
           <RetentionDueList items={data.items} onAnonymize={(item) => { setNotice(null); setTarget(item) }} />
-          {data.totalPages > 1 && (
-            <nav className="retention-tab__pager" aria-label="보관 기간 경과 고객 쪽">
-              <Button variant="secondary" size="sm" pendingText="이동 중…" disabled={page <= 0} onClick={() => goTo(page - 1)}>이전</Button>
-              <span>{Math.min(page + 1, data.totalPages)} / {data.totalPages}</span>
-              <Button variant="secondary" size="sm" pendingText="이동 중…" disabled={page + 1 >= data.totalPages} onClick={() => goTo(page + 1)}>다음</Button>
-            </nav>
-          )}
+          <Pagination
+            className="retention-tab__pager"
+            page={data.page}
+            totalPages={data.totalPages}
+            total={data.totalElements}
+            size={data.size}
+            count={data.items.length}
+            unit="명"
+            label="보관 기간 경과 고객 쪽"
+            busy={due.status === 'loading'}
+            onChange={goTo}
+          />
         </>
       )}
       {target && <AnonymizeConfirmDialog target={target} onConfirm={() => anonymize(target)} onClose={() => setTarget(null)} />}

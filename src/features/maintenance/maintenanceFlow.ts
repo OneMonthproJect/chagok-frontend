@@ -5,7 +5,7 @@
 import { dateDotText } from '@/shared/lib/date'
 import { itemNoteTag } from '@/shared/lib/noteTag'
 import { CUSTOMER_STATEMENT_LABEL } from '@/shared/lib/recordDisplay'
-import type { BaseRecord, ItemStatusItem, RecordType, ServiceItem, Visit, VisitListResponse } from './types'
+import type { BaseRecord, ItemStatusItem, RecordType, ServiceItem, Visit } from './types'
 
 /** 08 0.4 정비 구분 글자 */
 export const RECORD_TYPE_LABELS: Record<RecordType, string> = {
@@ -45,10 +45,10 @@ export const ITEM_STATUS_COLUMNS = {
 /** 도래 근거 표시 (04 F-CUS-05 출력 「근거」, 08 10 dueReason). 근거가 된 칸 값 뒤에 붙인다 */
 export const DUE_REASON_SUFFIX = ' (도래 근거)'
 
-export const SHOW_MORE_LABEL = '더 보기'
 /** P1-보완(chagok-docs#317 03): S-04에서 연 정비 이력에서 지금 재점검 대상인 항목의 기록 꼬리표 */
 export const TARGET_ITEM_LABEL = '재점검 대상'
-export const MORE_FAILED_MESSAGE = '이력을 더 불러오지 못했습니다.'
+/** 쪽 이동 실패 — 보이던 쪽은 그대로 (P1-보완 쪽 나누기, chagok-docs#317) */
+export const PAGE_FAILED_MESSAGE = '이력의 다른 쪽을 불러오지 못했습니다.'
 
 /** P1-보완(chagok-docs#317 03) 공통 「정비 이력」 대화상자 문구. 미입력 문구는 S-06 차량 카드(features/customer detailFlow)와 같게 둔다 */
 export const HISTORY_DIALOG_TEXT = {
@@ -184,20 +184,6 @@ export function visitCountText(visitCount: number): string {
 /** 방문 줄 보조 글: "45,000 km · 김정비" (주행거리가 비었으면 "—") */
 export function visitMetaText(visit: Pick<Visit, 'mileage' | 'staffName'>): string {
   return `${kmText(visit.mileage) ?? '—'} · ${visit.staffName}`
-}
-
-/** 마지막으로 받은 쪽 뒤에 더 있는지 (서버 totalPages 기준) */
-export function hasMoreVisits(last: Pick<VisitListResponse, 'page' | 'totalPages'> | null): boolean {
-  return last != null && last.page + 1 < last.totalPages
-}
-
-/**
- * 더 보기로 받은 쪽을 앞 목록 뒤에 붙인다. 그사이 새 방문이 저장돼 쪽 경계가 밀리면 같은 visitKey가 다시 올 수 있어 한 번만 둔다.
- * LIMIT: 밀려서 빠지는 방문은 없다(최신순이라 새 방문은 맨 앞에 생기고 뒤로만 밀린다) / 다시 불러오기 하면 처음부터 다시 받는다.
- */
-export function appendVisits(current: Visit[], next: Visit[]): Visit[] {
-  const seen = new Set(current.map((visit) => visit.visitKey))
-  return [...current, ...next.filter((visit) => !seen.has(visit.visitKey))]
 }
 
 /**

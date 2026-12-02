@@ -1,18 +1,17 @@
 import { useId } from 'react'
 import { Link } from 'react-router-dom'
 import { dateDotText } from '@/shared/lib/date'
-import Button from '@/shared/ui/Button.jsx'
 import EmptyState from '@/shared/ui/EmptyState.jsx'
 import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
+import Pagination from '@/shared/ui/Pagination.jsx'
 import { ItemLabel } from '@/shared/ui/ItemIcon.jsx'
 import {
   CUSTOMER_STATEMENT_LABEL,
   INSPECT_RESULT_LABELS,
-  MORE_FAILED_MESSAGE,
   NO_HISTORY_MESSAGE,
   RECORD_VISIT_LABEL,
+  PAGE_FAILED_MESSAGE,
   RECORD_TYPE_LABELS,
-  SHOW_MORE_LABEL,
   TARGET_ITEM_LABEL,
   isCustomerStatement,
   kmText,
@@ -23,7 +22,7 @@ import { RECORD_EDIT_TEXT } from '../recordEditFlow'
 import { VISIT_DETAIL_TEXT, visitLinkLabel } from '../visitDetailFlow'
 import './visitHistory.css'
 
-// S-07 정비 이력: 방문 단위 최신순 + 더 보기 (09 S-07·5장, 08 11, 디자인 v3.0 S-07).
+// S-07 정비 이력: 방문 단위 최신순 + 쪽 번호 (09 S-07·5장, 08 11, 디자인 v3.0 S-07. P1-보완 chagok-docs#317: 「더 보기」 → 한 쪽 10개 + 쪽 번호).
 // - 순서는 서버가 준 순서 그대로(visitDate 내림차순, 같으면 나중에 저장한 방문 먼저). 화면이 다시 정렬하지 않는다.
 // - 방문 한 줄: 방문일 · 주행거리 · 담당 정비사, 그 아래 기록(항목 · 구분 · 점검 결과 · 메모).
 //   고객 진술(08 11 source CUSTOMER_STATEMENT — isCustomerStatement)이면 "고객 진술" 꼬리표.
@@ -31,14 +30,17 @@ import './visitHistory.css'
 //   기록마다 자기 날짜가 있다(외부는 고객이 말한 날짜) — 방문일과 다르면 기록 옆에 보인다.
 //   기록마다 자기 주행거리(11 records[].mileage)도 있다 — 값이 있고 방문 주행거리와 다르면 기록 옆에 보인다(chagok-docs#174, 09 S-07).
 // - 이력이 없으면 "정비 이력이 없습니다." + "방문 기록"(09 5장). 버튼은 화면이 onRecordVisit을 넘길 때만 그린다(연결 안 된 버튼 금지, 09 0장).
-// - 더 보기는 사람이 누를 때만 다음 쪽을 받는다. 실패하면 받은 이력은 그대로 두고 그 자리에서 다시 누르게 한다(POL-125).
+// - 쪽은 사람이 누를 때만 옮긴다. 옮기는 동안 지금 쪽을 그대로 두고 쪽 번호를 막는다. 실패하면 보이던 쪽을 둔 채 안내하고
+//   그 자리에서 다시 누르게 한다(POL-125). 범위 글은 「이력 n건 중 a–b」 — n은 08 11 totalElements(방문 묶음 수, 외부만 있는 묶음 포함)라
+//   머리의 「방문 n회」(visitCount, 외부만 있는 방문 제외)와 다를 수 있어 「방문」이 아니라 「이력」으로 쓴다(chagok-docs#317 ⑳).
 // - 출처 "우리 정비소"(SHOP)는 따로 보이지 않는다(09 S-07은 외부만 표시).
 // - P0-나머지 기록 수정(#34, F-MNT-04): 화면이 recordActions를 넘길 때만 그린다(연결 안 된 버튼 금지).
 //   줄 오른쪽 "수정" — 쓸 수 없으면 비활성 모양 + 이유(툴팁·스크린리더 설명). 비활성이어도 초점은 받아 이유를 읽을 수 있게 aria-disabled로 둔다.
 //   "수정됨"(08 11 edited) 꼬리표는 누르면 수정 이력 패널(08 38).
 // - 세로 타임라인(#110 19절): 방문마다 왼쪽에 얇은 연결선과 점(CSS). 맨 위(서버 순서상 가장 최근) 방문 점만 강조(is-latest).
-//   정보·순서·더 보기·수정 동작은 그대로, 이력이 없으면 선을 그리지 않는다(빈 상태).
-// props: visits(08 11 items[] 이어 붙인 것), visitCount(08 11 방문 횟수, POL-45 — chagok-docs#317 ⑳), hasMore, loadingMore, moreError, onLoadMore, onRecordVisit(선택),
+//   정보·순서·쪽 나누기·수정 동작은 그대로, 이력이 없으면 선을 그리지 않는다(빈 상태).
+// props: visits(지금 쪽의 08 11 items[]), visitCount(08 11 방문 횟수, POL-45 — chagok-docs#317 ⑳),
+//        page(선택): { last(08 11 응답), busy, error, onChange(nextPage) } — 없으면 쪽 나누기를 그리지 않는다, onRecordVisit(선택),
 //        recordActions(선택): { permissionOf(record) → { enabled, reason }, onEdit(record, visit), onShowRevisions(record) }
 // P1-보완(chagok-docs#317 03): 공통 「정비 이력」 대화상자도 이 목록을 쓴다 — recordActions를 넘기지 않으면 읽기 전용.
 //   titleAs(선택, 기본 'h2'): 대화상자 안에서는 'h3'(모달 제목 h2 아래). 제목 id는 useId라 한 화면에 두 번 그려도 겹치지 않는다.
@@ -104,10 +106,7 @@ function RecordLine({ record, visit, actions, highlighted }) {
 export default function VisitHistory({
   visits,
   visitCount,
-  hasMore = false,
-  loadingMore = false,
-  moreError = null,
-  onLoadMore,
+  page,
   onRecordVisit,
   recordActions,
   titleAs: Title = 'h2',
@@ -117,7 +116,7 @@ export default function VisitHistory({
 }) {
   const titleId = useId()
   return (
-    <section className="visit-history" aria-labelledby={titleId}>
+    <section className="visit-history" aria-labelledby={titleId} aria-busy={page?.busy || undefined}>
       <header className="visit-history__header">
         <div className="visit-history__heading">
           <Title id={titleId} className="visit-history__title">
@@ -161,17 +160,24 @@ export default function VisitHistory({
           ))}
         </ol>
       )}
-      {moreError && (
+      {page?.error && (
         <div className="visit-history__more-error">
-          <ErrorNotice title={MORE_FAILED_MESSAGE} error={moreError} />
+          <ErrorNotice title={PAGE_FAILED_MESSAGE} error={page.error} />
         </div>
       )}
-      {hasMore && onLoadMore && (
-        <div className="visit-history__more">
-          <Button variant="secondary" size="sm" loading={loadingMore} pendingText="불러오는 중…" onClick={onLoadMore}>
-            {SHOW_MORE_LABEL}
-          </Button>
-        </div>
+      {page?.last && (
+        <Pagination
+          className="visit-history__pager"
+          page={page.last.page}
+          totalPages={page.last.totalPages}
+          total={page.last.totalElements}
+          size={page.last.size}
+          count={visits.length}
+          noun="이력"
+          label="정비 이력 쪽"
+          busy={page.busy}
+          onChange={page.onChange}
+        />
       )}
     </section>
   )

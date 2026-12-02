@@ -1,6 +1,6 @@
 // S-05 고객·차량 목록의 판단 규칙 (09 S-05·5장, 08 05, 디자인 v3.0 Customer-List-*). 화면 없이 테스트할 수 있게 순수 함수로 둔다.
 
-import type { CustomerSearchItem, CustomerSearchResponse } from './types'
+import type { CustomerSearchItem } from './types'
 
 /** VehiclePicker 선택지 하나 (08 05 고객 줄을 차량 단위로 펼친 것) */
 export interface VehicleOption {
@@ -61,12 +61,4 @@ export function emptyState(query: string): { title: string; description: string;
 export function countText(query: string, totalElements: number): string {
   const q = query.trim()
   return q ? `‘${q}’ 검색 결과 고객 ${totalElements}명` : `등록 고객 ${totalElements}명`
-}
-
-/** 목록 위 건수 "n명 중 a–b" (디자인 v3.0 S-05). 결과가 없으면 null */
-export function rangeText(page: Pick<CustomerSearchResponse, 'page' | 'size' | 'totalElements' | 'items'>): string | null {
-  if (page.totalElements === 0 || page.items.length === 0) return null
-  const from = page.page * page.size + 1
-  const to = from + page.items.length - 1
-  return `${page.totalElements}명 중 ${from}–${to}`
 }
