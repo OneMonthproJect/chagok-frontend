@@ -148,6 +148,19 @@ describe('S-01 서비스 관리자 로그인 전환 (09 S-01 💡, 08 02)', () =
     expect($('.login-card__caption').textContent).not.toContain('서비스 관리자')
   })
 
+  it('D-97: 02가 429 LOGIN_TOO_MANY_ATTEMPTS면 서버 문구 그대로, 아이디 유지, 자동으로 다시 보내지 않는다 (09 S-01)', async () => {
+    server['/api/admin/auth/login'] = () => fail(429, 'LOGIN_TOO_MANY_ATTEMPTS', '로그인 시도가 너무 많습니다. 잠시 뒤 다시 시도해 주세요.')
+    renderAt(PATHS.LOGIN)
+    click(switchButton())
+    await submit('admin', 'wrong')
+    await settle()
+
+    expect($('.login-error').textContent).toBe('로그인 시도가 너무 많습니다. 잠시 뒤 다시 시도해 주세요.')
+    expect(getToken()).toBeNull()
+    expect($('#login-id').value).toBe('admin')
+    expect(calls('/api/admin/auth/login')).toHaveLength(1)
+  })
+
   it('다시 「정비소 계정으로 로그인」으로 바꾸면 01로 로그인한다', async () => {
     const router = renderAt(PATHS.LOGIN)
     click(switchButton())
