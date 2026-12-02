@@ -122,7 +122,7 @@ function CustomerDetailBody({ detail, vehicleLink, customerId, isOwner, backTo, 
 
   const inactive = data.status === 'INACTIVE'
   // 익명화한 고객은 [수정]·[차량 추가]도 없다 — 서버가 22·08을 409로 막아 누르면 늘 실패하는 버튼이 된다
-  // (04 F-CUS-10·K21, 09 S-06 💡, chagok-docs#305 후속·chagok-docs#310). 비활성 고객은 수정은 되고 차량 추가만 막는다
+  // (22는 04 K21, 08은 08 「08 차량 추가」 에러 — chagok-docs#310, 09 S-06 💡). 비활성 고객은 수정은 되고 차량 추가만 막는다
   const anonymized = data.status === 'ANONYMIZED'
   const addBlocked = inactive || anonymized
   const notice = lifecycle.notice

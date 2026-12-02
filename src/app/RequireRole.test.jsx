@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render } from '@/shared/lib/domTest'
 import RequireRole from '@/app/RequireRole.jsx'
 import { PATHS } from '@/app/paths'
+import MeProvider from '@/features/auth/MeProvider.jsx'
 import { clearToken, setToken } from '@/shared/lib/tokenStore'
 
 // chagok-frontend#134: 사장 전용 화면(S-09)을 정비사가 주소로 열면 S-02로 (06 「메뉴·라우팅으로도 막지만 막는 것은 서버다」).
@@ -34,11 +35,12 @@ function Probe({ label }) {
   return <p data-testid="page">{`${label} ${location.pathname}`}</p>
 }
 
-function renderAt(path) {
+// withProvider: 실제 앱처럼 AppLayout의 MeProvider(#133 R8) 안에서 그린다 — 가드는 공유 03 값을 읽는다
+function renderAt(path, { withProvider = false } = {}) {
   const router = createMemoryRouter(
     [
       {
-        element: <Outlet />,
+        element: withProvider ? <MeProvider><Outlet /></MeProvider> : <Outlet />,
         children: [
           { path: PATHS.HOME, element: <Probe label="S-02" /> },
           { path: PATHS.SETTINGS, element: <RequireRole roles={['OWNER']}><Probe label="S-09" /></RequireRole> },
@@ -81,5 +83,32 @@ describe('RequireRole (S-09 사장 전용)', () => {
     renderAt(PATHS.SETTINGS)
     await settle()
     expect(page()).toBe('S-09 /settings')
+  })
+})
+
+describe('RequireRole — MeProvider 안(실제 앱 조합, #133 R8 공유 03)', () => {
+  const meCalls = () => fetch.mock.calls.filter(([path]) => String(path).startsWith('/api/me')).length
+
+  it('정비사면 공유 03 값으로 S-02로 바꿔 보내고, 가드가 03을 따로 부르지 않는다', async () => {
+    meHandler = () => Promise.resolve(new Response(JSON.stringify({ success: true, data: ME('MECHANIC'), error: null }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+    const router = renderAt(PATHS.SETTINGS, { withProvider: true })
+    await settle()
+    expect(page()).toBe('S-02 /')
+    expect(router.state.historyAction).toBe('REPLACE')
+    expect(meCalls()).toBe(1)
+  })
+
+  it('사장이면 그대로 그린다', async () => {
+    renderAt(PATHS.SETTINGS, { withProvider: true })
+    await settle()
+    expect(page()).toBe('S-09 /settings')
+    expect(meCalls()).toBe(1)
+  })
+
+  it('공유 03 응답 전에는 아무것도 그리지 않는다', async () => {
+    meHandler = () => new Promise(() => {})
+    renderAt(PATHS.SETTINGS, { withProvider: true })
+    await settle()
+    expect(page()).toBeNull()
   })
 })
