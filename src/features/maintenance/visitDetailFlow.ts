@@ -18,6 +18,7 @@ export const VISIT_DETAIL_TEXT = {
   RECORDS_TITLE: '이 방문의 기록',
   PREVIOUS_TITLE: '이 항목의 지난 기록',
   NO_PREVIOUS: '이전 방문의 같은 항목 기록이 없습니다.',
+  NO_PREVIOUS_RECENT: '최근 방문 기록 안에는 같은 항목 기록이 없습니다.',
   PREVIOUS_FAILED: '지난 기록을 불러오지 못했습니다.',
   PREVIOUS_MORE: '더 오래된 기록은 차량 상세의 정비 이력에서 볼 수 있습니다.',
   DIAGRAM_TITLE: '이 방문에서 한 항목',
@@ -33,9 +34,9 @@ export function visitLinkLabel(visitDate: string): string {
 }
 
 /** 주소의 visitKey가 08 55 형식(UUID 36자, 07 3.7)인지 — 아니면 부르지 않고 찾을 수 없음으로 둔다 */
-const VISIT_KEY = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/
+export const VISIT_KEY_PATTERN = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/
 export function parseVisitKey(raw: string | undefined): string | null {
-  return raw != null && VISIT_KEY.test(raw) ? raw : null
+  return raw != null && VISIT_KEY_PATTERN.test(raw) ? raw : null
 }
 
 /** 방문 요약 줄의 기록 건수·고객 진술 포함 여부 (#314 ②ⓐ) */

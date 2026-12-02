@@ -165,6 +165,13 @@ describe('S-11 방문 상세', () => {
     await settle()
     expect(cards()[0].querySelector('.record-card__previous-note').textContent).toBe('이전 방문의 같은 항목 기록이 없습니다.')
 
+    // 11 쪽이 더 있으면(첫 쪽 10회만 봄) 「없다」고 단정하지 않는다
+    cleanup()
+    routes['/api/vehicles/10/visits?page=0&size=10'] = ok({ ...HISTORY, items: [VISIT], totalElements: 11, totalPages: 2 })
+    renderPage()
+    await settle()
+    expect(cards()[0].querySelector('.record-card__previous-note').textContent).toBe('최근 방문 기록 안에는 같은 항목 기록이 없습니다.')
+
     cleanup()
     routes['/api/vehicles/10/visits?page=0&size=10'] = fail(500, 'INTERNAL_ERROR', '일시적인 오류가 발생했습니다.')
     renderPage()
@@ -285,5 +292,26 @@ describe('S-11 기록 수정·수정 이력 (S-07과 같은 규칙, 08 37·38)',
     expect(Array.from(dialog().querySelectorAll('textarea'))[0].value).toBe('바꾼 메모')
     expect(calledPaths().filter((p) => p === `/api/vehicles/10/visits/${KEY}`)).toHaveLength(2)
     expect(calledPaths().filter((p) => p === '/api/vehicles/10/visits?page=0&size=10')).toHaveLength(1)
+  })
+
+  it('409 뒤 55 다시 부르기가 실패해도 모달·입력은 그대로, 「최신 내용을 불러오지 못했습니다」 안내 (POL-124, 리뷰 major)', async () => {
+    routes['PATCH /api/records/16'] = fail(409, 'CONCURRENT_MODIFICATION', '다른 사용자가 먼저 수정했습니다.')
+    renderPage()
+    await settle()
+    click(cards()[0].querySelector('.visit-record__edit'))
+    await settle()
+    const memo = Array.from(dialog().querySelectorAll('textarea'))[0]
+    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set
+    act(() => {
+      setter.call(memo, '바꾼 메모')
+      memo.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    routes[`/api/vehicles/10/visits/${KEY}`] = fail(500, 'INTERNAL_ERROR', '일시적인 오류가 발생했습니다.')
+    click(buttonIn(dialog(), '저장'))
+    await settle()
+    await settle()
+    expect(dialog()).not.toBeNull()
+    expect(Array.from(dialog().querySelectorAll('textarea'))[0].value).toBe('바꾼 메모')
+    expect(dialog().textContent).toContain('최신 내용을 불러오지 못했습니다.')
   })
 })

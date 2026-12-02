@@ -13,7 +13,7 @@ import './visitRecordCard.css'
 // - 「수정됨」(08 11 edited) → 수정 이력 패널(38), 「수정」 → M-03(37) — S-07 정비 이력과 같은 규칙·같은 문구(recordEditFlow).
 //   비활성이어도 초점은 받아 이유를 읽게 aria-disabled. actions가 없으면 두 버튼 모두 그리지 않는다(연결 안 된 버튼 금지).
 // - 「이 항목의 지난 기록」: 화면이 넘긴 previous(최대 3건, visitDetailFlow.previousRecords). 날짜·구분·결과만.
-// props: record(08 55 records[]), previous: { status: 'loading'|'ready'|'error', items: PreviousRecord[] },
+// props: record(08 55 records[]), previous: { status: 'loading'|'ready'|'error', items: PreviousRecord[], partial?(11 첫 쪽만 봄) },
 //        actions(선택): { permissionOf(record) → { enabled, reason }, onEdit(record), onShowRevisions(record) }
 
 function Fact({ label, children }) {
@@ -93,7 +93,9 @@ export default function VisitRecordCard({ record, previous, actions }) {
         {previous.status === 'error' && <p className="record-card__previous-note">{VISIT_DETAIL_TEXT.PREVIOUS_FAILED}</p>}
         {previous.status === 'ready' &&
           (previous.items.length === 0 ? (
-            <p className="record-card__previous-note">{VISIT_DETAIL_TEXT.NO_PREVIOUS}</p>
+            <p className="record-card__previous-note">
+              {previous.partial ? VISIT_DETAIL_TEXT.NO_PREVIOUS_RECENT : VISIT_DETAIL_TEXT.NO_PREVIOUS}
+            </p>
           ) : (
             <ol className="record-card__previous-list">
               {previous.items.map((item) => (

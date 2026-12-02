@@ -75,7 +75,8 @@ export default function VisitDetailPage() {
         items={items}
         recordActions={recordActions}
       />
-      {visit.data && editId != null && (
+      {/* 409 뒤 55 다시 부르기가 실패해 visit.data가 비어도 모달·입력을 유지한다(POL-124) — 연 기록은 RecordEditDialog가 붙잡는다 */}
+      {editId != null && (
         <RecordEditDialog
           record={editTarget}
           missing={editTarget == null && visit.status === 'ready'}
@@ -171,6 +172,8 @@ function VisitDetailBody({ visit, history, items, recordActions }) {
               previous={{
                 status: previousStatus,
                 items: previousStatus === 'ready' ? previousRecords(history.visits, data, record.itemId) : [],
+                // 11 첫 쪽(10회)만 본다(#314 ③). 쪽이 더 있으면 「없다」고 단정하지 않고 범위를 밝힌다
+                partial: previousStatus === 'ready' && (history.last?.totalPages ?? 0) > 1,
               }}
               actions={recordActions}
             />
