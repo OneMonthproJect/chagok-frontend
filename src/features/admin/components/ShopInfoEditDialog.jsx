@@ -160,7 +160,11 @@ function ShopInfoEditForm({ info, onSaved, onGone, onClose }) {
               </Button>
             </>
           }
-        />
+        >
+          <p className="shop-dialog__target">
+            <strong>{info.name}</strong>
+          </p>
+        </Modal>
       )}
     </>
   )
