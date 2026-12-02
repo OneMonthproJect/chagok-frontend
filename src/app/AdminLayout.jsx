@@ -29,7 +29,7 @@ export default function AdminLayout() {
             <span>차곡 운영</span>
           </div>
           <div className="top-bar__account">
-            <span>{ADMIN_ACCOUNT_LABEL}</span>
+            <span title={ADMIN_ACCOUNT_LABEL}>{ADMIN_ACCOUNT_LABEL}</span>
             <button type="button" className="app-logout" onClick={handleLogout}>
               <MenuIcon name="logout" size={16} />
               로그아웃
