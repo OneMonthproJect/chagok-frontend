@@ -1,4 +1,7 @@
+import './ChagokLogo.css'
+
 // 차곡 로봇 얼굴 로고 (디자인 v3.0 「디자인 가이드 · Logo」). 색은 로고 고유값이라 토큰 대신 그대로 둔다.
+// 브라우저 탭 파비콘(public/favicon.svg·favicon.ico·favicon-32x32.png)도 이 그림 그대로다(#144 후속). 모양을 바꾸면 파비콘도 다시 만든다.
 export default function ChagokLogo({ size = 72 }) {
   return (
     <span className="chagok-logo" style={{ width: size, height: size }}>

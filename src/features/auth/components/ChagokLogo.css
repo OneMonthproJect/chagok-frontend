@@ -1,0 +1,8 @@
+/* 차곡 로봇 얼굴 로고 (ChagokLogo.jsx). 로그인 카드에서 빠진 뒤(#144 후속) 메뉴·관리자 머리에서 쓰므로 LoginForm.css에서 옮겼다 */
+.chagok-logo {
+  display: inline-flex;
+  flex: none;
+  border-radius: 28%;
+}
+.chagok-logo svg { display: block; }
+.chagok-logo__eyes { filter: drop-shadow(0 0 1.5px #ffffff80); }

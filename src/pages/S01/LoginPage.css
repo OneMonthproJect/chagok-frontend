@@ -1,18 +1,38 @@
 /* S-01 화면 배치 — 디자인 v3.0 S-01 (login-page·login-visual·login-form-side). 1023px 이하는 카드만(#144) */
+/* 페이지 전체 바탕은 왼쪽 소개 영역의 쿨그레이 하나(#144 후속: 예전에는 왼쪽 #edf0f3, 오른쪽 --ck-bg #f2f3f5라 가운데에 색 경계가 보였다).
+   같은 값의 공통 토큰이 없어 이 화면 변수로 둔다. 정비소 그림 상자(multiply로 진하게 보이는 사각형)는 디자인 그대로 둔다 */
 .login-page {
-  --login-mascot-rise: 116px; /* 카드 위에 서 있는 마스코트가 올라오는 높이(LoginForm.css) — 위 여백도 이 값만큼 비운다 (#144) */
+  --login-bg: #edf0f3;
+  /* 정비소 그림 상자 폭(#144 후속, 사용자 구도): 왼쪽 칸(약 59vw)을 거의 채우되 넓은 화면에서는 880px까지.
+     보기 영역이 낮으면 안내·문구까지 한 화면에 들도록 줄이지만, 예전 크기(칸 폭의 86% ≈ 51.6vw, 최대 760px)보다 작아지지는 않는다.
+     높이는 원본 비율 1280×1024 → 폭의 0.8. 오른쪽 카드 높이도 이 값에 맞춘다 */
+  --login-shop-w: min(880px, calc(59vw - 72px), max(min(760px, 51.6vw), calc((100dvh - 140px) * 1.25)));
+  --login-shop-h: calc(var(--login-shop-w) * 0.8);
   display: grid;
   grid-template-columns: minmax(520px, 1.2fr) minmax(480px, 0.8fr);
   min-height: 100vh;
-  background: var(--ck-bg, #f2f3f6);
+  min-height: 100dvh;
+  background: var(--login-bg);
   font-family: var(--ck-font, Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif);
 }
 
+/* 왼쪽 소개: 위 안내 → 정비소 그림 상자 → 문구를 한 묶음으로 세로 가운데에 둔다(#144 후속).
+   안내·문구는 화면 왼쪽 같은 선(40px)에, 상자는 그보다 24px 안쪽에서 시작한다. 문구의 두 줄 제목은 상자 안 아래 빈 바탕에,
+   마지막 설명 한 줄은 상자 바로 아래에 온다. align-self: start라 오른쪽 카드가 안내 문구로 길어져도 이 칸은 그대로다.
+   묶음보다 보기 영역이 낮으면(확대) 위에서부터 놓고 페이지가 세로로 스크롤된다(내용을 자르지 않음) */
 .login-visual {
   position: relative;
+  align-self: start;
+  box-sizing: border-box;
   min-height: 100vh;
-  overflow: hidden;
-  background: radial-gradient(circle at 52% 43%, #fffffff2, #ffffff47 35%, #0000 57%), #edf0f3;
+  min-height: 100dvh;
+  padding: 16px 0 16px 40px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center; /* safe를 모르는 브라우저용 */
+  justify-content: safe center;
+  background: radial-gradient(circle at 52% 43%, #fffffff2, #ffffff47 35%, #0000 57%);
 }
 .login-visual::before {
   content: '';
@@ -24,22 +44,26 @@
   -webkit-mask-image: radial-gradient(circle at 50% 45%, #000, #0000 70%);
   mask-image: radial-gradient(circle at 50% 45%, #000, #0000 70%);
 }
+/* 묶음에 z-index를 주지 않아 그림의 multiply가 예전처럼 바탕과 섞인다(진한 사각형 상자) */
+.login-visual__stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
 .login-visual__image {
-  position: absolute;
-  top: 48%;
-  left: 50%;
-  z-index: 2;
-  width: min(760px, 86%);
-  transform: translate(-50%, -50%);
+  display: block;
+  width: var(--login-shop-w);
+  height: auto;
+  margin-left: 24px;
   mix-blend-mode: multiply;
 }
+/* 위 안내: 상자 바로 위, 왼쪽은 아래 문구와 같은 선 */
 .login-visual__note {
-  position: absolute;
-  top: 34px;
-  left: 38px;
   display: flex;
   align-items: center;
   gap: 8px;
+  margin-bottom: 14px;
   color: #686d76;
   font-size: var(--ck-fs-caption, 12px);
   font-weight: 600;
@@ -52,10 +76,14 @@
   background: var(--ck-brand, #1f2bff);
   box-shadow: 0 0 0 4px var(--ck-brand-ring);
 }
+/* 아래 문구: 상자 아래 선이 두 번째 제목 줄(「놓치지 않는 고객 관리.」)의 가운데를 지나게 올린다(#144 후속, 그 줄 높이의 반은 상자 밖).
+   올리는 높이 = 제목 위 29px(SMART GARAGE CRM 줄 19px + 간격 10px) + 제목 1.5줄(줄 높이 1.22 × 1.5 = 글자 크기 × 1.83).
+   가장 클 때도 상자 높이의 약 14%라 건물(원본 맨 아래 79.4%)을 가리지 않는다 */
 .login-visual__copy {
-  position: absolute;
-  left: 42px;
-  bottom: 38px;
+  --login-copy-fs: clamp(24px, 2.4vw, 36px);
+  position: relative;
+  z-index: 1;
+  margin-top: calc(-29px - var(--login-copy-fs) * 1.83);
 }
 .login-visual__copy span {
   color: var(--ck-brand, #1f2bff);
@@ -66,7 +94,7 @@
 .login-visual__copy h2 {
   margin: 10px 0 0;
   color: #1f2228;
-  font-size: clamp(24px, 2.4vw, 36px);
+  font-size: var(--login-copy-fs);
   font-weight: 700;
   line-height: 1.22;
   letter-spacing: -0.04em;
@@ -77,21 +105,29 @@
   font-size: var(--ck-fs-meta, 13px);
 }
 
-/* 카드 위에 서 있는 마스코트(116px, LoginForm.css) 자리를 위 여백에 늘 둔다(#144). 화면이 낮거나 확대해서
-   카드가 다 들어가지 않으면 가운데 정렬 대신 위에서부터 놓아(safe center) 마스코트·카드 윗부분이 화면 밖으로 잘리지 않게 한다 */
+/* 오른쪽: 카드 높이를 왼쪽 그림 상자 높이에 맞추고(내용은 카드 안 세로 가운데), 위아래 선도 상자와 맞춘다(#144 후속, 사용자 구도).
+   위 여백(48px)을 아래(32px)보다 더 두어, 카드 아래 저작권 줄과 왼쪽 상자 위·아래의 안내·문구 차이를 맞춰 카드가 상자와 같은 높이에 온다.
+   안내 문구·오류로 카드가 상자보다 길어지면 그만큼 늘어난다. 보기 영역보다 길면(확대) 위에서부터 놓는다(safe center) */
 .login-page__form {
   min-height: 100vh;
+  min-height: 100dvh;
   box-sizing: border-box;
-  padding: calc(38px + var(--login-mascot-rise)) 38px 38px;
+  padding: 48px 32px 32px;
   display: flex;
   flex-direction: column;
   justify-content: center; /* safe를 모르는 브라우저용 */
   justify-content: safe center;
   align-items: center;
 }
+.login-page__form > form.login-card {
+  min-height: var(--login-shop-h);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
 /* (P1) 단계 화면: 위 오류 안내, 카드 아래 로그아웃(단계 도중 항상 가능, 09 S-01), 남은 단계 없음 안내 */
 .login-page__error {
-  width: 420px;
+  width: 440px;
   max-width: 100%;
   margin-bottom: 16px;
 }
@@ -127,5 +163,6 @@
 @media (max-width: 1023px) {
   .login-page { grid-template-columns: minmax(0, 1fr); } /* 1fr은 카드 폭(420px)보다 좁아지지 않아 390px에서 가로 스크롤이 생겼다 */
   .login-visual { display: none; }
-  .login-page__form { padding: calc(24px + var(--login-mascot-rise)) 24px 24px; }
+  .login-page__form { padding: 24px; }
+  .login-page__form > form.login-card { min-height: 0; }
 }
