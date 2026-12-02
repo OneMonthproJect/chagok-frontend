@@ -14,7 +14,9 @@ export default function PanelConfirmDialog({ action, target, onConfirm, onClose 
       title={text.title}
       backLabel={CONFIRM_BACK_LABEL}
       confirmLabel={text.confirmLabel}
-      onConfirm={onConfirm}
+      onConfirm={async () => {
+        await onConfirm() // 돌려준 값과 관계없이 닫는다(false여도 열어 두지 않음)
+      }}
       onClose={onClose}
     >
       <p className="rsv-confirm__target">

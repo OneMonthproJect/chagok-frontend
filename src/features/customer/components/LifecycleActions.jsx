@@ -34,7 +34,9 @@ function LifecycleConfirmDialog({ action, targetLabel, onConfirm, onClose }) {
       subtitle={text.description}
       confirmLabel={text.confirmLabel}
       tone={text.danger ? 'danger' : 'primary'}
-      onConfirm={onConfirm}
+      onConfirm={async () => {
+        await onConfirm() // 돌려준 값과 관계없이 닫는다(false여도 열어 두지 않음)
+      }}
       onClose={onClose}
     >
       <p className="lifecycle-confirm__target">

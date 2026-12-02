@@ -76,12 +76,14 @@ describe('ConfirmDialog 닫기·확인', () => {
     expect(onConfirm).not.toHaveBeenCalled()
   })
 
-  it('확인: 두 번 눌러도 요청은 한 번, 요청 중에는 [돌아가기]·Esc·진행 문구, 끝나면 닫는다 (POL-120)', async () => {
+  it('확인: 두 번 눌러도 요청은 한 번, 요청 중에는 [돌아가기]·Esc·× 막음·진행 문구, 끝나면 닫는다 (POL-120)', async () => {
     let finish
     const onConfirm = vi.fn(() => new Promise((resolve) => { finish = resolve }))
     const onClose = vi.fn()
     render(<Dialog pendingText="삭제 중…" onConfirm={onConfirm} onClose={onClose} />)
     const confirm = button('삭제')
+    const closeX = () => document.querySelector('[role="dialog"] button[aria-label="닫기"]')
+    expect(closeX()).toBeTruthy() // 평소에는 ×로 닫을 수 있다
 
     act(() => {
       confirm.click()
@@ -91,6 +93,7 @@ describe('ConfirmDialog 닫기·확인', () => {
     expect(onConfirm).toHaveBeenCalledTimes(1)
     expect(button('돌아가기').disabled).toBe(true)
     expect(button('삭제 중…').disabled).toBe(true)
+    expect(closeX()).toBeNull() // 요청 중에는 ×를 그리지 않는다(눌러도 반응 없는 버튼을 두지 않음, #173 리뷰 1)
     act(() => keyDown('Escape'))
     expect(onClose).not.toHaveBeenCalled()
 

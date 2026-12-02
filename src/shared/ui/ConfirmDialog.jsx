@@ -4,7 +4,8 @@ import Modal from '@/shared/ui/Modal.jsx'
 
 // 공용 확인 대화상자 틀 (chagok-frontend#133 R13 — 예약 패널·동의 해제처럼 같은 틀을 쓰는 곳을 한 곳으로).
 // 공통으로 맡는 것: Modal 틀·제목·부제, 본문 칸, [돌아가기](처음 초점, 실수로 Enter를 눌러도 처리되지 않게)와 확인 버튼,
-//   요청 중 잠금(두 번 눌러도 요청 한 번 — Button 가드 POL-120, 그동안 [돌아가기]·Esc·× 모두 막음).
+//   요청 중 잠금(두 번 눌러도 요청 한 번 — Button 가드 POL-120, 그동안 [돌아가기]는 비활성·Esc는 무시·×는 그리지 않음 —
+//   Modal은 onClose가 없으면 ×를 그리지 않는다, 눌러도 반응 없는 버튼을 두지 않음).
 // 화면이 맡는 것: API 호출, 오류·결과 안내(본문 children 안에 직접 둠), 실패했을 때 닫을지(onConfirm이 false를 돌려주면 닫지 않음),
 //   성공 뒤 목록 다시 읽기. 자동 재전송은 하지 않는다(POL-125).
 //
@@ -48,7 +49,7 @@ export default function ConfirmDialog({
       open
       title={title}
       subtitle={subtitle}
-      onClose={close}
+      onClose={busy ? undefined : close}
       footer={
         <>
           <Button variant="secondary" data-autofocus disabled={busy} onClick={close}>
