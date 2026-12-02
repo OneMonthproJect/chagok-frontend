@@ -23,7 +23,7 @@ export default function AppHeader({ variant = 'sidebar' }) {
   if (variant === 'top') {
     return (
       <div className="top-bar__account">
-        {me && <span>{summary}</span>}
+        {me && <span title={summary}>{summary}</span>}
         <button type="button" className="app-logout" onClick={handleLogout}>
           <MenuIcon name="logout" size={16} />
           로그아웃
