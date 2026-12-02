@@ -42,6 +42,26 @@ export interface ShopStatusResponse {
   status: ShopStatus
 }
 
+/**
+ * 53 정비소 정보 조회 응답 data · 54 정보 수정 응답 data (chagok-docs#301, D-70 예외 chagok-docs#296).
+ * brn은 저장 형식(하이픈 없는 숫자 10자리). V2 이전 정비소는 brn·shopAddress가 "". 상태·생성일은 없다(31에 있음)
+ */
+export interface ShopInfo {
+  shopId: number
+  name: string
+  phone: string
+  brn: string
+  shopAddress: string
+}
+
+/** 54 요청 — 네 칸 모두 필수, 검증·문구는 32와 같다. 하이픈 제거 등 정규화는 서버가 한다 */
+export interface ShopInfoUpdateRequest {
+  name: string
+  phone: string
+  brn: string
+  shopAddress: string
+}
+
 /** 08 35 요청. 응답 data는 null */
 export interface OwnerPasswordResetRequest {
   temporaryPassword: string

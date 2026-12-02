@@ -9,13 +9,19 @@ import {
   PHONE_LENGTH_ERROR,
   PHONE_PATTERN_ERROR,
   REQUIRED,
+  isShopInfoChanged,
   shopActionErrorNotice,
+  shopActionLabel,
   shopActions,
   shopCreateBody,
   shopFieldError,
   shopFormErrors,
+  shopInfoForm,
   shopSubmitFailure,
+  toShopInfoUpdate,
+  validateShopInfo,
 } from './shopFlow'
+import type { ShopInfo } from './types'
 
 // S-10 검사·문구 (09 S-10, 08 8.1 32 공통 입력 규칙·brn·shopAddress, 08 33~35)
 const VALID = {
@@ -80,9 +86,55 @@ describe('shopFlow', () => {
     expect(shopSubmitFailure(server)).toEqual({ fieldErrors: {}, notice: server })
   })
 
-  it('버튼은 31 status만 보고: 이용 중 → 정지, 정지 → 재개, 재발급은 늘', () => {
-    expect(shopActions('ACTIVE')).toEqual(['suspend', 'resetOwnerPassword'])
-    expect(shopActions('SUSPENDED')).toEqual(['resume', 'resetOwnerPassword'])
+  it('버튼은 31 status만 보고 수정 → 정지(이용 중)/재개(정지) → 재발급 순서, 수정·재발급은 늘 (chagok-docs#301)', () => {
+    expect(shopActions('ACTIVE')).toEqual(['edit', 'suspend', 'resetOwnerPassword'])
+    expect(shopActions('SUSPENDED')).toEqual(['edit', 'resume', 'resetOwnerPassword'])
+    expect(shopActions('ACTIVE').map(shopActionLabel)).toEqual(['수정', '정지', '사장 비밀번호 재발급'])
+  })
+
+  describe('54 정보 수정 (chagok-docs#301)', () => {
+    const INFO: ShopInfo = { shopId: 3, name: '새길카센터', phone: '02-0000-0003', brn: '1234567890', shopAddress: '서울시 새길구 새길로 1' }
+
+    it('53 값으로 칸을 채우고, 검사·문구는 개설과 같다', () => {
+      const form = shopInfoForm(INFO)
+      expect(form).toEqual({ name: '새길카센터', phone: '02-0000-0003', brn: '1234567890', shopAddress: '서울시 새길구 새길로 1' })
+      expect(Object.values(validateShopInfo(form)).filter(Boolean)).toEqual([])
+      expect(validateShopInfo({ ...form, brn: '123', shopAddress: ' ', name: '' })).toEqual({
+        name: REQUIRED,
+        phone: undefined,
+        brn: BRN_ERROR,
+        shopAddress: REQUIRED,
+      })
+      expect(validateShopInfo({ ...form, phone: '02-abc' }).phone).toBe(shopFieldError('phone', '02-abc'))
+    })
+
+    it('바뀐 칸이 없으면 null(보내지 않음) — 앞뒤 공백·사업자등록번호 하이픈만 다른 것은 바뀐 것이 아니다', () => {
+      const form = shopInfoForm(INFO)
+      expect(isShopInfoChanged(form, INFO)).toBe(false)
+      expect(toShopInfoUpdate(form, INFO)).toBeNull()
+      expect(toShopInfoUpdate({ ...form, name: ' 새길카센터 ', brn: '123-45-67890' }, INFO)).toBeNull()
+    })
+
+    it('하나라도 바뀌면 네 칸 모두 보낸다(앞뒤 공백만 빼고 사업자등록번호는 입력 그대로)', () => {
+      const form = { ...shopInfoForm(INFO), phone: ' 02-0000-0033 ', brn: '123-45-67890' }
+      expect(isShopInfoChanged(form, INFO)).toBe(true)
+      expect(toShopInfoUpdate(form, INFO)).toEqual({
+        name: '새길카센터',
+        phone: '02-0000-0033',
+        brn: '123-45-67890',
+        shopAddress: '서울시 새길구 새길로 1',
+      })
+    })
+
+    it('V2 이전 정비소(빈 brn·주소): 불러온 그대로는 바뀐 것이 없고, 채우면 보낼 수 있다', () => {
+      const legacy: ShopInfo = { ...INFO, brn: '', shopAddress: '' }
+      const form = shopInfoForm(legacy)
+      expect(isShopInfoChanged(form, legacy)).toBe(false)
+      expect(validateShopInfo(form).brn).toBe(REQUIRED)
+      const filled = { ...form, brn: '1234567890', shopAddress: '서울시 새길구 새길로 1' }
+      expect(Object.values(validateShopInfo(filled)).filter(Boolean)).toEqual([])
+      expect(toShopInfoUpdate(filled, legacy)).not.toBeNull()
+    })
   })
 
   it('33~35 실패: 409·404는 목록 다시 불러오기, 응답 없음은 다시 부르지 않음 (POL-125)', () => {
