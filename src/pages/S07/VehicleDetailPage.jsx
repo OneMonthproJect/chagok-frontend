@@ -42,6 +42,7 @@ import { useHomeSummaryContext } from '@/features/home/homeSummaryContext'
 import { todaySeoul } from '@/shared/lib/date'
 import { useItemOptions } from '@/features/maintenance/useItemOptions'
 import './VehicleDetailPage.css'
+import Skeleton from '@/shared/ui/Skeleton.jsx'
 
 // S-07 차량 상세 (09 S-07·5장, F-CUS-05, 08 09·10·11, 디자인 v3.0 S-07-vehicle-detail).
 // - 주소 `/vehicles/:vehicleId` → 09(차량·고객, features/customer) · 10(항목 상태, 주행거리 없이 날짜 기준) · 11(방문 이력) 을 함께 부른다.
@@ -287,12 +288,7 @@ function VehicleDetailBody({ vehicle, itemStatus, history, listSearch, onRecordV
   }
 
   if (!vehicle.data) {
-    return (
-      <div className="s07__skeleton" role="status" aria-label="불러오는 중">
-        <span className="s07__skeleton-block s07__skeleton-block--header" />
-        <span className="s07__skeleton-block s07__skeleton-block--body" />
-      </div>
-    )
+    return <Skeleton shape="cards" sizes={[150, 360]} />
   }
 
   const customer = vehicle.data.customer
@@ -333,9 +329,7 @@ function ItemStatusSection({ itemStatus }) {
       </div>
     )
   }
-  if (!data) {
-    return <span className="s07__section-loading" role="status" aria-label="불러오는 중" />
-  }
+  if (!data) return <Skeleton sizes={[240]} className="s07__section-loading" />
   return <ItemStatusList variant="table" items={itemStatusTableRows(data.items)} loading={status === 'loading'} />
 }
 
@@ -369,7 +363,7 @@ function DiagramBasic({ itemStatus }) {
     return <ErrorNotice title={LOAD_FAILED_MESSAGE} error={error} onRetry={reload} retryLabel={RELOAD_LABEL} />
   }
   if (!data) {
-    return <span className="s07__section-loading s07__section-loading--flush" role="status" aria-label="불러오는 중" />
+    return <Skeleton sizes={[240]} />
   }
   return <VehicleDiagram items={data.items} loading={status === 'loading'} />
 }
@@ -384,7 +378,7 @@ function VisitHistorySection({ history, onRecordVisit, recordActions }) {
     )
   }
   if (status === 'loading' || !last) {
-    return <span className="s07__section-loading" role="status" aria-label="불러오는 중" />
+    return <Skeleton sizes={[240]} className="s07__section-loading" />
   }
   return (
     <VisitHistory

@@ -23,6 +23,7 @@ import { useCustomerDetail } from '@/features/customer/useCustomerDetail'
 import { useLifecycleAction } from '@/features/customer/useLifecycleAction'
 import { useMe } from '@/features/auth/useMe'
 import './CustomerDetailPage.css'
+import Skeleton from '@/shared/ui/Skeleton.jsx'
 
 // S-06 고객 상세 (09 S-06·5장, F-CUS-04, 08 07, 디자인 v3.0 Customer-Detail-*).
 // - 주소 `/customers/:customerId` → 07. 양의 정수가 아니면 부르지 않고 찾을 수 없음.
@@ -111,12 +112,7 @@ function CustomerDetailBody({ detail, vehicleLink, customerId, isOwner, backTo, 
   }
 
   if (!data) {
-    return (
-      <div className="s06__skeleton" role="status" aria-label="불러오는 중">
-        <span className="s06__skeleton-block s06__skeleton-block--info" />
-        <span className="s06__skeleton-block s06__skeleton-block--vehicles" />
-      </div>
-    )
+    return <Skeleton shape="cards" sizes={[104, 260]} />
   }
 
   const inactive = data.status === 'INACTIVE'

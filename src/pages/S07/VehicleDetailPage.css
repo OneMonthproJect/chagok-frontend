@@ -100,30 +100,8 @@
   padding: var(--ck-space-5);
 }
 .s07__section-loading {
-  display: block;
-  height: 240px;
+  /* 불러오는 중 자리(shared/ui/Skeleton)의 카드 안 여백 */
   margin: var(--ck-space-5);
-  border-radius: var(--ck-radius-md);
-  background: var(--ck-surface-muted);
-}
-.s07__section-loading--flush {
-  margin: 0;
-}
-.s07__skeleton {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ck-space-5);
-}
-.s07__skeleton-block {
-  border-radius: var(--ck-radius-xl);
-  border: 1px solid var(--ck-border-soft);
-  background: var(--ck-surface);
-}
-.s07__skeleton-block--header {
-  height: 150px;
-}
-.s07__skeleton-block--body {
-  height: 360px;
 }
 
 /* 차량 수정 인라인 입력 (#32) */

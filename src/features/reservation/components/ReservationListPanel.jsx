@@ -3,6 +3,7 @@ import EmptyState from '@/shared/ui/EmptyState.jsx'
 import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
 import ReservationList from './ReservationList.jsx'
 import './ReservationPanel.css'
+import Skeleton from '@/shared/ui/Skeleton.jsx'
 
 // 우측 패널의 예약 목록 보기 (UI·UX 통합 개선 6절, chagok-frontend#110).
 // - 예약 상세 패널(ReservationPanel)과 같은 자리·크기·닫기 방식이다. 안의 내용만 목록이다(새 탭·모달·뒤로 가기 버튼 없음).
@@ -33,11 +34,7 @@ export default function ReservationListPanel({ title, state, onClose, onRetry, o
         </button>
       </header>
       <div className="rsv-panel__scroll" aria-busy={state.kind === 'loading'}>
-        {state.kind === 'loading' && (
-          <p className="rsv-panel__state" role="status">
-            예약을 불러오는 중…
-          </p>
-        )}
+        {state.kind === 'loading' && <Skeleton label="예약을 불러오는 중…" sizes={[64, 64, 64]} />}
         {state.kind === 'error' && <ErrorNotice title={failTitle} error={state.error} onRetry={onRetry} />}
         {state.kind === 'ok' && state.items.length === 0 && <EmptyState compact title={emptyTitle} action={emptyAction} />}
         {state.kind === 'ok' && state.items.length > 0 && (
