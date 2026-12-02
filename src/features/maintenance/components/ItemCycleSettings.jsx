@@ -56,6 +56,7 @@ function ItemCycleRow({ item, onSaved }) {
     setDraft((prev) => ({ ...prev, [field]: value }))
     setServerErrors((prev) => ({ ...prev, [field]: undefined }))
     setDone(false)
+    setNotice(null) // 고치기 시작하면 지난 저장 실패 안내(403 등)를 지운다 (#159 PM 리뷰)
   }
 
   const save = () => {
@@ -120,7 +121,8 @@ function ItemCycleRow({ item, onSaved }) {
         <Button size="sm" onClick={save} loading={pending} pendingText="저장 중…" disabled={!body}>
           저장<span className="visually-hidden"> — {item.name}</span>
         </Button>
-        {done && !body && <span className="item-cycle__done" role="status">저장했습니다.</span>}
+        {/* 알림 영역은 늘 두고 글자만 바꾼다 — 화면 읽기 프로그램이 새로 생긴 영역보다 바뀐 글자를 더 잘 읽는다 (#159 PM 리뷰) */}
+        <span className="item-cycle__done" role="status">{done && !body ? '저장했습니다.' : ''}</span>
       </div>
       {notice && (
         <div className="item-cycle__notice">
