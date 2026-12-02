@@ -106,32 +106,45 @@ export default function LoginPage() {
 
   return (
     <main className="login-page">
-      <section className="login-visual" aria-hidden="true">
-        {/* 안내 → 그림 상자 → 문구를 그림 폭 하나로 묶는다(#144 후속): 안내는 상자 바로 위, 문구는 상자 아래 가장자리에 걸친다 */}
-        <div className="login-visual__stage">
+      <div className="login-page__frame">
+        {/* 왼쪽 브랜드 패널(플랫 스플릿, #144 후속): 배지 → 소제목·헤드라인·설명 → 정비소 그림. 그림 위 조명 층은 꾸밈이라 보조기기에서 숨긴다 */}
+        <section className="login-visual" aria-hidden="true">
           <div className="login-visual__note"><i />정비 기록부터 다음 방문까지</div>
-          <img className="login-visual__image" src={repairShopImage} alt="" />
           <div className="login-visual__copy">
             <span>SMART GARAGE CRM</span>
             <h2>차곡 쌓이는 기록,<br />놓치지 않는 고객 관리.</h2>
             <p>정비 이력과 재점검 일정을 한눈에 관리하세요.</p>
           </div>
-        </div>
-      </section>
-      <section className="login-page__form" aria-busy={onboarding.status === 'loading'}>
-        {onboarding.status === 'error' && (
-          <div className="login-page__error">
-            <ErrorNotice error={onboarding.error} onRetry={onboarding.reload} />
+          <div className="login-visual__shop">
+            <div className="login-visual__art">
+              <img className="login-visual__image" src={repairShopImage} alt="" />
+              <span className="login-visual__dim" />
+              <span className="login-visual__glow login-visual__glow--room" />
+              <span className="login-visual__glow login-visual__glow--strip login-visual__glow--strip-l" />
+              <span className="login-visual__glow login-visual__glow--strip login-visual__glow--strip-r" />
+              <span className="login-visual__glow login-visual__glow--eave login-visual__glow--eave-1" />
+              <span className="login-visual__glow login-visual__glow--eave login-visual__glow--eave-2" />
+              <span className="login-visual__glow login-visual__glow--eave login-visual__glow--eave-3" />
+              <span className="login-visual__glow login-visual__glow--side login-visual__glow--side-l" />
+              <span className="login-visual__glow login-visual__glow--side login-visual__glow--side-r" />
+            </div>
           </div>
-        )}
-        {content}
-        {loggedIn && (
-          <button type="button" className="login-page__logout" onClick={handleLogout}>
-            로그아웃
-          </button>
-        )}
-        <p className="login-page__footer">© 2026 ChaGok</p>
-      </section>
+        </section>
+        <section className="login-page__form" aria-busy={onboarding.status === 'loading'}>
+          {onboarding.status === 'error' && (
+            <div className="login-page__error">
+              <ErrorNotice error={onboarding.error} onRetry={onboarding.reload} />
+            </div>
+          )}
+          {content}
+          {loggedIn && (
+            <button type="button" className="login-page__logout" onClick={handleLogout}>
+              로그아웃
+            </button>
+          )}
+        </section>
+      </div>
+      <p className="login-page__footer">© 2026 ChaGok</p>
     </main>
   )
 }
