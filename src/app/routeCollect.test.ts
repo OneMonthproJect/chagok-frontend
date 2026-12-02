@@ -18,6 +18,28 @@ describe('collectRoutes', () => {
     expect(r.menu.map((m) => m.path)).toEqual(['/'])
   })
 
+  it('(P1) 라우트 roles(#134): 업무 라우트에 그대로 남고, 메뉴는 menu.roles가 없으면 라우트 roles를 물려받는다', () => {
+    const r = collectRoutes({
+      '../pages/S02/route.jsx': mod({ path: '/', element: 'S02', menu: { label: '홈', order: 10, icon: 'home' } }),
+      '../pages/S09/route.jsx': mod({ path: '/settings', element: 'S09', roles: ['OWNER'], menu: { label: '정비소 설정', order: 90 } }),
+    })
+    expect(r.appRoutes.find((x) => x.path === '/settings')?.roles).toEqual(['OWNER'])
+    expect(r.appRoutes.find((x) => x.path === '/')?.roles).toBeUndefined()
+    expect(r.menu.map((m) => [m.path, m.roles])).toEqual([
+      ['/', undefined],
+      ['/settings', ['OWNER']],
+    ])
+    expect(menuForRole(r.menu, 'MECHANIC').map((m) => m.path)).toEqual(['/'])
+  })
+
+  it.each([
+    ['공개 화면', { path: '/login', element: 'S01', public: true, roles: ['OWNER'] }],
+    ['관리자 화면', { path: '/admin', element: 'S10', admin: true, roles: ['OWNER'] }],
+    ['빈 roles', { path: '/settings', element: 'S09', roles: [] }],
+  ])('(P1) roles를 %s에 두면 오류', (_, route) => {
+    expect(() => collectRoutes({ '../pages/SX/route.jsx': mod(route) })).toThrow('roles')
+  })
+
   it('(P1) public과 admin을 함께 둔 라우트는 오류', () => {
     expect(() => collectRoutes({ '../pages/S10/route.jsx': mod({ path: '/admin', element: 'S10', admin: true, public: true }) }))
       .toThrow('public과 admin')
