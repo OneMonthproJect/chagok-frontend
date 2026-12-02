@@ -16,6 +16,19 @@ export const DIAGRAM_CAPTION = '일반 승용차 그림이라 실제 차종의 �
 export const DIAGRAM_LIST_LABEL = '항목별 점검 주기 상태'
 export const DIAGRAM_IMAGE_LABEL = '일반 승용차를 위에서 본 약식 도면'
 
+/**
+ * 보기 전환 (chagok-docs#306). 화면 안 전환만이고 저장하지 않는다 — 차량 상세를 열 때마다(다른 차량으로 바뀔 때도) 기본점검.
+ * 함께 보기는 넓으면 좌우, 좁으면 위아래(글자 축소 없음).
+ */
+export const DIAGRAM_VIEWS = [
+  { key: 'basic', label: '기본점검' },
+  { key: 'detail', label: '상세도면' },
+  { key: 'both', label: '함께 보기' },
+] as const
+export type DiagramView = (typeof DIAGRAM_VIEWS)[number]['key']
+export const DEFAULT_DIAGRAM_VIEW: DiagramView = 'basic'
+export const DIAGRAM_VIEWS_LABEL = '도면 보기'
+
 export type CalloutRow = 'top' | 'bottom'
 
 export interface DiagramSpot {
