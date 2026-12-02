@@ -2,10 +2,39 @@ import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import { fileURLToPath, URL } from 'node:url'
 
-// 개발 서버는 /api·/actuator 요청을 백엔드로 넘긴다 (CORS 설정 없이 같은 주소처럼 사용).
+// 화면 정적 파일의 보안 헤더 (08 0.1·11 5장, D-97). 공개 배포 서버가 없어(D-87) 빌드 결과를 띄우는 `vite preview`에만 붙인다.
+// 개발 서버(HMR)는 인라인 스크립트·웹소켓을 써서 이 CSP와 맞지 않으므로 그대로 둔다.
+// 배포 방식(리버스 프록시 / 백엔드가 dist 서빙)이 정해지면 같은 값을 그 서버에 옮긴다 — 실제 배포 환경 검증은 그때(미완).
+// 외부 자원은 Pretendard 글꼴(cdn.jsdelivr.net, index.html)뿐이다. 외부 스크립트·자원을 더하면 여기 출처를 함께 더한다.
+export const STATIC_CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' https://cdn.jsdelivr.net",
+  "font-src 'self' https://cdn.jsdelivr.net",
+  "img-src 'self' data:",
+  "connect-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join('; ')
+
+export const STATIC_SECURITY_HEADERS = {
+  'Content-Security-Policy': STATIC_CSP,
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'no-referrer',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+}
+
+// 개발 서버와 preview 서버는 /api·/actuator 요청을 백엔드로 넘긴다 (CORS 설정 없이 같은 주소처럼 사용).
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   const target = env.VITE_DEV_PROXY_TARGET || 'http://localhost:8080'
+  const proxy = {
+    '/api': { target, changeOrigin: true },
+    '/actuator': { target, changeOrigin: true },
+  }
   return {
     plugins: [react()],
     resolve: {
@@ -13,10 +42,11 @@ export default defineConfig(({ mode }) => {
     },
     server: {
       port: 5173,
-      proxy: {
-        '/api': { target, changeOrigin: true },
-        '/actuator': { target, changeOrigin: true },
-      },
+      proxy,
+    },
+    preview: {
+      proxy,
+      headers: STATIC_SECURITY_HEADERS,
     },
   }
 })
