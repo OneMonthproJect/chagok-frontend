@@ -177,6 +177,30 @@ describe('UnauthorizedRedirect', () => {
     expect(router.state.location.pathname).toBe(PATHS.LOGIN)
   })
 
+  it('동시에 보낸 요청이 모두 401이면: 같은 틱에 와도, 로그인 화면으로 옮긴 뒤 늦게 와도 from은 처음 화면이 남는다', async () => {
+    setToken('expired-token')
+    const router = renderAt('/customers?q=kim')
+    await settle()
+
+    // 같은 틱: 두 응답을 한꺼번에 처리
+    queued.push(jsonResponse(401, errorBody('AUTH_REQUIRED', '로그인이 필요합니다.')))
+    queued.push(jsonResponse(401, errorBody('AUTH_REQUIRED', '로그인이 필요합니다.')))
+    await act(async () => {
+      await Promise.all([request('GET', '/api/home').catch(() => {}), request('GET', '/api/targets').catch(() => {})])
+    })
+    expect(router.state.location.pathname).toBe(PATHS.LOGIN)
+    expect(loginState()).toEqual({ reason: 'expired', from: '/customers?q=kim' })
+
+    // 늦게 온 401: 이미 로그인 화면이 그려진 뒤
+    await settle()
+    const late = await callWith(401, errorBody('AUTH_REQUIRED', '로그인이 필요합니다.'), 'GET', '/api/reservations')
+
+    expect(late?.code).toBe('AUTH_REQUIRED')
+    expect(getToken()).toBeNull()
+    expect(router.state.location.pathname).toBe(PATHS.LOGIN)
+    expect(loginState()).toEqual({ reason: 'expired', from: '/customers?q=kim' })
+  })
+
   it('(P1) 403 ACCOUNT_INACTIVE: 토큰을 지우고 로그인 화면으로, reason inactive (from 없음, 08 0.2 표)', async () => {
     setToken('inactive-token')
     const router = renderAt('/customers?q=kim')

@@ -12,6 +12,27 @@ describe('unauthorizedState', () => {
     expect(unauthorizedState({ pathname: '/login', search: '' }, '/login')).toEqual({ reason: 'expired' })
   })
 
+  it('앞선 401·다른 탭 로그아웃으로 이미 로그인 화면이면 그 state(안내·from)를 그대로 둔다 (늦게 온 401)', () => {
+    expect(unauthorizedState({ pathname: '/login', state: { reason: 'expired', from: '/customers?q=kim' } }, '/login'))
+      .toEqual({ reason: 'expired', from: '/customers?q=kim' })
+    expect(unauthorizedState({ pathname: '/login', state: { reason: 'other-tab-logout', from: '/vehicles/3' } }, '/login'))
+      .toEqual({ reason: 'other-tab-logout', from: '/vehicles/3' })
+    expect(unauthorizedState({ pathname: '/login', state: { reason: 'other-tab-logout' } }, '/login'))
+      .toEqual({ reason: 'other-tab-logout' })
+  })
+
+  it('로그인 화면의 다른 state(단계 안내·이상한 값)는 이어받지 않고 from 없이 expired', () => {
+    expect(unauthorizedState({ pathname: '/login', state: { reason: 'onboarding' } }, '/login')).toEqual({ reason: 'expired' })
+    expect(unauthorizedState({ pathname: '/login', state: { reason: 'inactive' } }, '/login')).toEqual({ reason: 'expired' })
+    expect(unauthorizedState({ pathname: '/login', state: { reason: 'expired', from: 42 } }, '/login')).toEqual({ reason: 'expired' })
+    expect(unauthorizedState({ pathname: '/login', state: 'x' }, '/login')).toEqual({ reason: 'expired' })
+  })
+
+  it('로그인 화면이 아니면 지금 화면의 state와 관계없이 from = 지금 화면', () => {
+    expect(unauthorizedState({ pathname: '/customers', search: '', state: { reason: 'expired', from: '/old' } }, '/login'))
+      .toEqual({ reason: 'expired', from: '/customers' })
+  })
+
   it('(P1) 403 ACCOUNT_INACTIVE는 from 없이 reason inactive (쓸 수 없는 계정, 09 S-01)', () => {
     expect(unauthorizedState({ pathname: '/customers/3', search: '?tab=car' }, '/login', 'inactive')).toEqual({ reason: 'inactive' })
   })
