@@ -402,7 +402,26 @@ describe('S-10 정비소 정보 수정', () => {
     expect(calls('GET', '/api/admin/shops')).toHaveLength(2)
   })
 
-  it('닫기: 바뀐 것이 없으면 바로 닫고, 바뀐 채 닫으면 확인 — [계속 수정]은 입력 유지, [닫기]는 저장하지 않고 닫음', async () => {
+  it('Esc: 바뀐 채 누르면 확인이 뜨고(수정 모달은 그대로), 확인 위에서 Esc는 확인만 닫는다', async () => {
+    routes['GET /api/admin/shops'] = ok(SHOPS)
+    routes['GET /api/admin/shops/1'] = ok(INFO_1)
+    await openEdit()
+    type(fields().name, '차곡모터스')
+    const esc = () =>
+      act(() => {
+        document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      })
+    esc()
+    await settle()
+    expect(dialogs()).toHaveLength(2)
+    expect(dialogs()[1].textContent).toContain('수정한 내용을 저장하지 않고 닫을까요?')
+    esc()
+    await settle()
+    expect(dialogs()).toHaveLength(1)
+    expect(fields().name.value).toBe('차곡모터스')
+  })
+
+  it('닫기: 바뀐 것이 없으면 바로 닫고, 바뀐 채 닫으면 확인 — [계속 수정]은 입력 유지, [저장하지 않고 닫기]는 저장하지 않고 닫음', async () => {
     routes['GET /api/admin/shops'] = ok(SHOPS)
     routes['GET /api/admin/shops/1'] = ok(INFO_1)
     await openEdit()
@@ -425,7 +444,7 @@ describe('S-10 정비소 정보 수정', () => {
 
     click(dialogButton('취소'))
     await settle()
-    click(buttonIn(dialogs()[1], '닫기'))
+    click(buttonIn(dialogs()[1], '저장하지 않고 닫기'))
     await settle()
     expect(dialogs()).toHaveLength(0)
     expect(calls('PATCH', '/api/admin/shops/1')).toHaveLength(0)

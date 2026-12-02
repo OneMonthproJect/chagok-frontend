@@ -184,7 +184,7 @@ export const SHOP_EDIT_TEXT = {
   done: '정비소 정보를 수정했습니다.',
   discardTitle: '수정한 내용을 저장하지 않고 닫을까요?',
   discardBody: '입력한 내용은 저장되지 않습니다.',
-  discardConfirm: '닫기',
+  discardConfirm: '저장하지 않고 닫기',
   discardBack: '계속 수정',
 } as const
 
