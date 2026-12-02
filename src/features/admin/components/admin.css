@@ -69,3 +69,5 @@
   .shop-list th,
   .shop-list td { padding: 0 var(--ck-space-3); border: 0; }
 }
+/* 쪽 나누기 (P1-보완 chagok-docs#317, shared/ui/Pagination) */
+.shop-list__pager { margin-top: var(--ck-space-3); }

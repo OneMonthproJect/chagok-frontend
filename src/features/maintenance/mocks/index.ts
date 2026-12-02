@@ -20,6 +20,8 @@ import itemStatusPreviewFixture from './item-status-preview.json'
 import itemStatusFixture from './item-status.json'
 import itemsOk from './items.json'
 import visitsFixture from './visits.json'
+// 07 3.7 visit_key CHAR(36) 형식 — 화면(parseVisitKey)과 같은 한 벌, 서버 MaintenanceService.VISIT_KEY와 같은 UUID 8-4-4-4-12
+import { VISIT_KEY_PATTERN } from '../visitDetailFlow'
 
 const ITEM_STATUS = itemStatusFixture as Record<string, ItemStatusResponse>
 /** 차량 id → mileage → 바뀌는 항목만 (itemId로 item-status.json 위에 덮어쓴다) */
@@ -57,6 +59,7 @@ const M = {
   TYPE_MISMATCH: '형식이 올바르지 않습니다.',
   MILEAGE_RANGE: '0 이상 2,000,000 이하로 입력해 주세요.',
   MECHANIC_NOT_IN_SHOP: '담당 정비사를 확인해 주세요.', // chagok-backend MaintenanceService.resolveMechanic (#102)
+  VISIT_KEY_FORMAT: '방문 식별자 형식이 올바르지 않습니다.', // chagok-backend MaintenanceService.getVisit (55)
 } as const
 
 /** 07 7.1 A 정비소의 사장·정비사 id (08 36 예시와 같음). B 정비소 최사장(3)·없는 id는 X13 400 */
@@ -128,6 +131,17 @@ export function mockGetVisits(vehicleId: number, params: VisitListParams = {}): 
     visitCount: all.filter((visit) => visit.records.some((r) => r.type !== 'EXTERNAL')).length,
     recordCount: matched.reduce((sum, visit) => sum + visit.records.length, 0),
   })
+}
+
+/**
+ * 08 55 방문 한 건 (P1-보완 03-3) — 서버와 같은 순서: visitKey 형식 400(field visitKey) → 차량 소속 404(X2) →
+ * 그 차량에 그 방문이 없으면 404(다른 차량의 방문 포함). 응답은 visits.json의 그 방문(11 items[] 한 건) 그대로.
+ */
+export function mockGetVisit(vehicleId: number, visitKey: string): MockResponse {
+  if (!VISIT_KEY_PATTERN.test(visitKey)) return invalid([{ field: 'visitKey', reason: M.VISIT_KEY_FORMAT }])
+  if (!isOwnedVehicle(vehicleId)) return notFound()
+  const visit = (VISITS[String(vehicleId)] ?? []).find((v) => v.visitKey === visitKey)
+  return visit ? ok(visit) : notFound()
 }
 
 /** YYYY-MM-DD이고 실제 있는 날짜인지 (서버 ISO.DATE 바인딩과 같게 2026-13-01·20261231은 거부) */

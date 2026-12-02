@@ -25,7 +25,7 @@ beforeEach(() => {
       return ok(data)
     }
     if (path === '/api/vehicles/4/item-status') return ok({ vehicleId: 4, asOf: '2026-11-26', inputMileage: null, items: [] })
-    if (path === '/api/vehicles/4/visits') return ok({ items: [], page: 0, size: 20, totalElements: 0, totalPages: 0, visitCount: 0 })
+    if (path === '/api/vehicles/4/visits?page=0&size=10') return ok({ items: [], page: 0, size: 20, totalElements: 0, totalPages: 0, visitCount: 0 })
     return Promise.reject(new Error(`unexpected ${path}`))
   })
   vi.stubGlobal('fetch', fetchMock)

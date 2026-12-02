@@ -128,6 +128,7 @@
 | `Modal` | `open`, `title`, `subtitle?`, `size` md(560)·lg(640), `stacked?`, `onClose`, `footer`, `children`, `initialFocus?` | 없음(초점은 내부 훅) | `onClose`(Esc·닫기·바깥) | 좁은 화면 전체 폭 | M-01·M-02·M-03·차량 추가·수정·이력 |
 | `ConfirmDialog` (있음, #133 R13) | `title`, `subtitle?`, `children`(대상·설명·결과 안내), `backLabel?`(기본 「돌아가기」), `confirmLabel`, `pendingText?`, `tone` danger(기본)·primary, `confirmDisabled?`, `hideConfirm?`(409·404 뒤 [돌아가기]만), `stacked?`(다른 모달 위에 겹칠 때), `onConfirm`(Promise, `false`를 돌려주면 열어 둠), `onClose` | 요청 중 잠금 | `onConfirm` 한 번만, 끝나면 `onClose`. 요청 중에는 [돌아가기] 비활성·Esc 무시·× 숨김. 기본 초점 = [돌아가기] | danger/primary | 예약 취소·노쇼, 동의 해제, 익명화, 고객·차량 비활성화·삭제, 정비사 비활성화, S-10 정지·재개·재발급·정보 수정 닫기 확인(stacked) |
 | `FormField` | `id`, `label`, `required?`, `hint?`, `error?`, `warn?`, `suffix?`, `children`(input) | 없음 | — | 일반·오류·경고·비활성 | 모든 폼 |
+| `Pagination` (있음, P1-보완 chagok-docs#317 — S-05에서 옮김) | `page`(0부터), `totalPages`, `total`, `size`, `count`(이 쪽 줄 수), `onChange`, `busy?`, `unit?`(기본 「건」), `noun?`, `label?`, `className?`. 계산은 `shared/lib/paging`(`PAGE_SIZE` 10·`slicePage`·`pageRangeText`·`pageWindow`) | 없음 | `onChange(nextPage)` — 지금 쪽·`busy` 중에는 부르지 않음 | 쪽 하나면 범위 글만, 0건이면 없음, 7쪽 초과면 「…」 | S-05 고객, S-07·공통 정비 이력, S-09 보관 경과·계정 목록, S-10 정비소 목록 (S-04 재점검 대상 제외) |
 | `EmptyState` | `illustration?`, `title`(09 5장 문구), `description?`, `action?{label,onClick}` | 없음 | `action.onClick` | compact | 7곳 |
 | `ErrorNotice` | `error`(ApiError) 또는 `title/body`, `onRetry?`, `tone` error·warn·info | 없음 | `onRetry`(사람이 누를 때만) | 조회 실패·저장 실패·409 | 전체 |
 | `Toast` | `kind` success·error, `title`, `body?`, `onClose` | 성공만 2.5초 타이머 | `onClose` | — | ToastHost |
@@ -162,7 +163,6 @@
 | 컴포넌트 | 위치 | 이유 |
 |---|---|---|
 | `ContactPanel` | `pages/S04` | target(14)+customer(09) 조합 (Q5) |
-| `Pagination` | `pages/S05` | 한 화면만 씀 → 두 번째 사용 때 shared |
 | `RecordFooter` · 이탈 확인 | `pages/S08` | S-08 전용 |
 
 ## STEP 09 — 설계 가이드 컴포넌트 이름 ↔ 이 문서 (대응표)
@@ -179,7 +179,7 @@
 | StatusBadge | `StatusBadge.jsx`(있음) | 정비 주기 4종 전용. 예약 상태 칩과 합치지 않음 |
 | Modal · ConfirmDialog · SidePanel | `Modal`(#18) · `ConfirmDialog`(Q6 제안) · 예약 패널은 `ReservationPanel` | SidePanel 공통화 안 함(패널 1종) |
 | EmptyState · LoadingState · ErrorNotice · Toast | `EmptyState`·`ErrorNotice`(#18) · `Skeleton`(#133 R9) · `RefreshIndicator`·`Toast`(Q6 제안) | |
-| Pagination | `pages/S05` 전용 | 두 번째 사용 때 shared |
+| Pagination | `shared/ui/Pagination` (P1-보완 chagok-docs#317에서 S-05 → shared) | 10개 넘는 목록 공통(S-04 제외) |
 | ItemStatusList | `ItemStatusList`(#18) | 재사용 |
 | VehicleSummary | S-07 머리 카드 · S-08 `VisitVehicleCard` | 페이지 전용 |
 | VehicleForm · CustomerForm | `VehicleFields` · `CustomerFields` | M-01·차량 추가·수정 모달이 공유 |

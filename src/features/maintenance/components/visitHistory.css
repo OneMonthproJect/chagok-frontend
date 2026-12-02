@@ -53,6 +53,29 @@
   font-size: var(--ck-fs-meta);
   color: var(--ck-text-3);
 }
+/* 방문 줄 머리 오른쪽 끝 「상세보기 →」(S-11, chagok-docs#314 ①). 좁으면 줄을 넘겨 아래로 내려온다(글자 잘림 없음) */
+.visit-item__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  margin-left: auto;
+  padding: 0 var(--ck-space-1);
+  border-radius: var(--ck-radius-sm);
+  color: var(--ck-text-2);
+  font-size: var(--ck-fs-small);
+  font-weight: var(--ck-fw-semibold);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.visit-item__link:hover {
+  color: var(--ck-text-1);
+  text-decoration: underline;
+}
+.visit-item__link:focus-visible {
+  outline: 2px solid var(--ck-brand);
+  outline-offset: 2px;
+}
 .visit-item__records {
   display: flex;
   flex-direction: column;
@@ -117,9 +140,9 @@
 .visit-history__more-error {
   padding: 0 var(--ck-space-5) var(--ck-space-4);
 }
-.visit-history__more {
-  display: flex;
-  justify-content: center;
+/* 쪽 나누기 (P1-보완 chagok-docs#317, shared/ui/Pagination). 다음 쪽을 받는 동안 지금 쪽을 흐리게(aria-busy) */
+.visit-history[aria-busy='true'] .visit-history__list { opacity: 0.55; transition: opacity 0.15s; }
+.visit-history__pager {
   padding: var(--ck-space-4) var(--ck-space-5) var(--ck-space-5);
   border-top: 1px solid var(--ck-border-soft);
 }

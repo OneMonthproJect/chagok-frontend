@@ -14,7 +14,7 @@ import {
   validateRegisterForm,
   type RegisterForm,
 } from './registerFlow'
-import { NO_CUSTOMERS_MESSAGE, NO_RESULTS_MESSAGE, emptyMessage, rangeText } from './searchFlow'
+import { NO_CUSTOMERS_MESSAGE, NO_RESULTS_MESSAGE, emptyMessage } from './searchFlow'
 import type { CustomerSearchItem } from './types'
 
 // M-01 (09 M-01, 04 F-CUS-02, 08 06, 05 POL-120~125)·S-05 (09 S-05·5장) 판단 규칙
@@ -200,14 +200,4 @@ describe('S-05 목록 (09 S-05·5장)', () => {
     expect(emptyMessage('홍길동')).toBe(NO_RESULTS_MESSAGE)
     expect(emptyMessage('  ')).toBe(NO_CUSTOMERS_MESSAGE)
   })
-
-  it('건수 "n명 중 a–b"', () => {
-    expect(rangeText({ page: 0, size: 20, totalElements: 1, items: [phoneItem()] })).toBe('1명 중 1–1')
-    expect(rangeText({ page: 2, size: 20, totalElements: 48, items: Array.from({ length: 8 }, phoneItem) })).toBe('48명 중 41–48')
-    expect(rangeText({ page: 0, size: 20, totalElements: 0, items: [] })).toBeNull()
-  })
 })
-
-function phoneItem(): CustomerSearchItem {
-  return customer(1, '010-0000-0001', [])
-}

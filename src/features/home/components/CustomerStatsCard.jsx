@@ -2,12 +2,15 @@ import { useId, useState } from 'react'
 import Button from '@/shared/ui/Button.jsx'
 import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
 import FormField from '@/shared/ui/FormField.jsx'
-import { formatStatsDate, presetRange, validateCustomRange } from '../statsPeriod'
+import { STATS_BASIS, formatStatsDate, presetRange, validateCustomRange } from '../statsPeriod'
 import { useCustomerStats } from '../useCustomerStats'
 import './CustomerStatsCard.css'
 
-// 홈 하단 「고객 집계」 카드 (09 S-02 P1, F-STAT-01, 08 30, chagok-frontend#116). 사장·정비사 공통.
+// 홈 요약 줄 「고객 집계」 카드 (09 S-02 P1, F-STAT-01, 08 30, chagok-frontend#116). 사장·정비사 공통.
 // - 숫자는 30 응답 그대로. 재방문·신규를 화면에서 다시 세지 않는다(정의는 04 한 곳).
+// - P1-보완(chagok-docs#317 04 통계 신뢰): 30 newCustomers는 `customer.created_at`(차곡에 등록한 날) 기준이라 「신규 등록 고객」으로 쓴다
+//   (처음 방문한 고객과 같은 뜻으로 보이지 않게). 계산식은 바꾸지 않는다. 「집계 기준」을 펼치면 정의와
+//   「조회할 때 지금 기록으로 다시 센다(지난 기간도 바뀔 수 있음)」를 보인다.
 // - 기간: 이번 달(기본)·지난달은 그 달 1일~말일. 직접 선택은 시작일·종료일을 고르고 [조회]를 눌러야 요청한다(입력 중에는 부르지 않음).
 // - 실패하면 공통 안내 + [다시 시도](자동 재요청 없음, POL-125). 숫자 칸 누르기(드릴다운)는 09에 없어 두지 않는다.
 // - compact: 홈 위쪽 요약 줄에서 [오늘 예약]·[오늘 연락할 고객] 카드 옆에 같은 높이로 둘 때(#144 후속). 내용·동작은 같고 모양만 작다.
@@ -85,7 +88,7 @@ export default function CustomerStatsCard({ today, compact = false }) {
         ) : (
           <dl className="stats-card__numbers" aria-busy={stats.status === 'loading'}>
             <div className="stats-card__number">
-              <dt>신규 고객</dt>
+              <dt>신규 등록 고객</dt>
               <dd>{value(data?.newCustomers)}<span>명</span></dd>
             </div>
             <div className="stats-card__number">
@@ -94,6 +97,14 @@ export default function CustomerStatsCard({ today, compact = false }) {
             </div>
           </dl>
         )}
+        <details className="stats-card__basis">
+          <summary>집계 기준</summary>
+          <ul>
+            {STATS_BASIS.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </details>
       </div>
     </section>
   )

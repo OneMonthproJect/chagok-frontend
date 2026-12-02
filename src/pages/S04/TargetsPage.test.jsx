@@ -86,7 +86,7 @@ describe('S-04 재점검 대상', () => {
   it('[점검 이력] → 그 차량의 공통 정비 이력(09로 차종·연식 채움, 재점검 대상 항목 꼬리표), 닫아도 펼침·위치 그대로 (P1-보완 03)', async () => {
     const extra = {
       '/api/vehicles/1': { vehicleId: 1, plateNumber: '12가0001', model: '아반떼', modelYear: 2019, latestMileage: 60000, version: 0, active: true, customer: { customerId: 1, name: '김민수', phone: '010-0000-0001', consent: true } },
-      '/api/vehicles/1/visits': {
+      '/api/vehicles/1/visits?page=0&size=10': {
         items: [{
           visitKey: '5eed0000-0000-4000-8000-000000000001', visitDate: '2026-05-17', mileage: 52000, staffName: '김정비',
           records: [

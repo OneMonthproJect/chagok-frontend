@@ -153,3 +153,5 @@
     padding: 0;
   }
 }
+/* 쪽 나누기 (P1-보완 chagok-docs#317, shared/ui/Pagination) */
+.staff-tab__pager { margin-top: var(--ck-space-3); }

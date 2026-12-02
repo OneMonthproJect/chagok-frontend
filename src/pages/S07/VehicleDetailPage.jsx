@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { PATHS, QUERY, customerPath } from '@/app/paths'
+import { PATHS, QUERY, customerPath, visitPath } from '@/app/paths'
 import { dateDotText } from '@/shared/lib/date'
 import Button from '@/shared/ui/Button.jsx'
 import EmptyState from '@/shared/ui/EmptyState.jsx'
@@ -69,6 +69,7 @@ import Skeleton from '@/shared/ui/Skeleton.jsx'
 // - (P1 #113, F-CUS-08, D-33, 09 S-07 「약식 도면」) 머리 아래 약식 도면: 이미 부른 10 결과를 그대로 넘긴다(새 요청 없음).
 //   읽기 전용이고, 불러오는 중·실패는 점검 주기 표와 같은 방식(영역마다 안내 + 사람이 누르는 다시 불러오기).
 //   보기 전환(기본점검·상세도면·함께 보기, chagok-docs#306)은 화면 안에서만 — 저장하지 않고 열 때마다 기본점검. 상세도면은 정적 참고 그림.
+// - (P1-보완 03-3, chagok-docs#314 ①) 정비 이력 방문 줄 오른쪽 「상세보기 →」 → S-11 방문 상세(`/vehicles/:vehicleId/visits/:visitKey`).
 
 export default function VehicleDetailPage() {
   const { vehicleId: rawId } = useParams()
@@ -317,6 +318,7 @@ function VehicleDetailBody({ vehicle, itemStatus, history, listSearch, onRecordV
         </section>
         <section className="s07__card">
           <VisitHistorySection
+            vehicleId={vehicle.data.vehicleId}
             history={history}
             onRecordVisit={onRecordVisit}
             recordActions={recordActions}
@@ -391,8 +393,8 @@ function DiagramBasic({ itemStatus }) {
   return <VehicleDiagram items={data.items} loading={status === 'loading'} />
 }
 
-function VisitHistorySection({ history, onRecordVisit, recordActions, onOpenDetail }) {
-  const { status, visits, last, error, reload, hasMore, loadingMore, moreError, loadMore } = history
+function VisitHistorySection({ vehicleId, history, onRecordVisit, recordActions, onOpenDetail }) {
+  const { status, visits, last, error, reload, pageLoading, pageError, goToPage } = history
   if (status === 'error') {
     return (
       <div className="s07__section-body">
@@ -407,12 +409,11 @@ function VisitHistorySection({ history, onRecordVisit, recordActions, onOpenDeta
     <VisitHistory
       visits={visits}
       visitCount={last.visitCount}
-      hasMore={hasMore}
-      loadingMore={loadingMore}
-      moreError={moreError}
-      onLoadMore={loadMore}
+      page={{ last, busy: pageLoading, error: pageError, onChange: goToPage }}
       onRecordVisit={onRecordVisit}
       recordActions={recordActions}
+      // 방문 줄 「상세보기 →」 → S-11 (P1-보완 03-3, chagok-docs#314 ①). 주소는 app/paths 한 곳
+      visitLink={(visit) => visitPath(vehicleId, visit.visitKey)}
       // 이력이 있을 때만(비어 있으면 화면에 이미 「정비 이력이 없습니다.」가 보인다)
       headerAction={
         visits.length > 0 && (

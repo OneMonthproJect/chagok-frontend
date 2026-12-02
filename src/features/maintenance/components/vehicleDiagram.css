@@ -354,6 +354,20 @@
   font-size: var(--ck-fs-caption);
   font-weight: var(--ck-fw-semibold);
 }
+/* S-11 도면 재활용(P1-보완 03-3): 이 방문에서 기록 없는 항목 — 실버 번호, 흐린 이름, 테두리만 있는 「기록 없음」 */
+.vd__callout--none .vd__number {
+  border: 2px solid var(--vd-silver);
+  background: var(--ck-surface);
+  color: var(--ck-text-2);
+}
+.vd__callout--none .vd__name {
+  color: var(--ck-text-2);
+}
+.vd__tag--none {
+  border: 1px solid var(--vd-silver);
+  background: var(--ck-surface);
+  color: var(--ck-text-2);
+}
 
 .vds {
   display: flex;

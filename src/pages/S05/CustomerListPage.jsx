@@ -3,17 +3,15 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { QUERY, customerPath } from '@/app/paths'
 import Button from '@/shared/ui/Button.jsx'
 import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
+import Pagination from '@/shared/ui/Pagination.jsx'
+import { PAGE_SIZE } from '@/shared/lib/paging'
 import CustomerResultList from '@/features/customer/components/CustomerResultList.jsx'
 import CustomerSearchBox from '@/features/customer/components/CustomerSearchBox.jsx'
 import CustomerVehicleFormModal from '@/features/customer/components/CustomerVehicleFormModal.jsx'
 import { INCLUDE_INACTIVE_LABEL } from '@/features/customer/lifecycleFlow'
-import { SEARCH_DELAY_MS, countText, rangeText } from '@/features/customer/searchFlow'
+import { SEARCH_DELAY_MS, countText } from '@/features/customer/searchFlow'
 import { useCustomerSearch, useDebouncedValue } from '@/features/customer/useCustomerSearch'
-import Pagination from './Pagination.jsx'
 import './CustomerListPage.css'
-
-/** 한 쪽 10개 (#144). 08 05 `size` 계약 안(기본 20·최대 50). 화면이 정하는 값이라 여기 한 곳에 둔다 */
-const PAGE_SIZE = 10
 
 // S-05 고객·차량 목록 (09 S-05, F-CUS-01·02, 08 05·06, 디자인 v3.0 Customer-List-* · Modal-Register-*).
 // - 검색창 하나 → 05. 입력 중 글자는 화면 상태, 멈춘 뒤 0.3초에 URL `?q=&page=`로 옮긴다(replace, FRONTEND_STRUCTURE 2장).
@@ -72,7 +70,6 @@ export default function CustomerListPage() {
     params.delete(QUERY.PAGE)
     setSearchParams(params, { replace: true })
   }
-  const range = search.data ? rangeText(search.data) : null
 
   function updateUrl(q, nextPage) {
     const params = new URLSearchParams(searchParams)
@@ -139,11 +136,19 @@ export default function CustomerListPage() {
           onRegister={(q) => setRegisterQuery(q)}
           rowLink={(customer) => ({ to: customerPath(customer.customerId), state: { listSearch: location.search } })}
         />
-        {range && search.data && (
-          <footer className="s05__footer">
-            <span className="s05__range">{range}</span>
-            <Pagination page={search.data.page} totalPages={search.data.totalPages} onChange={(p) => updateUrl(urlQuery, p)} />
-          </footer>
+        {/* 한 쪽 10개(#144, shared/lib/paging PAGE_SIZE — 08 05 size 계약 안) */}
+        {search.data && (
+          <Pagination
+            className="s05__footer"
+            page={search.data.page}
+            totalPages={search.data.totalPages}
+            total={search.data.totalElements}
+            size={search.data.size}
+            count={search.data.items.length}
+            unit="명"
+            busy={search.status === 'loading'}
+            onChange={(p) => updateUrl(urlQuery, p)}
+          />
         )}
       </section>
 

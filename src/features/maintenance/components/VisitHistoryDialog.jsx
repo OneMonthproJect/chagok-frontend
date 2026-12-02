@@ -16,7 +16,7 @@ import './visitHistoryDialog.css'
 
 // P1-보완 03 공통 「정비 이력」 대화상자 (chagok-docs#317): S-04·S-06·S-07이 같은 컴포넌트를 쓴다(화면마다 따로 만들지 않음).
 // - 읽기 전용: VisitHistory에 recordActions·onRecordVisit을 넘기지 않아 수정·방문 기록 버튼이 없다.
-// - 이력은 08 11(useVisitHistory — 차량이 바뀌면 처음부터, 늦은 응답 버림, 자동 재시도 없음). 방문 횟수는 11 visitCount(POL-45).
+// - 이력은 08 11(useVisitHistory — 한 쪽 10개 + 쪽 번호, 차량·필터가 바뀌면 1쪽부터, 늦은 응답 버림, 자동 재시도 없음). 방문 횟수는 11 visitCount(POL-45).
 // - 차량·고객 요약(vehicle)은 화면이 이미 가진 08 09·07·14 값을 넘긴다(feature끼리 import 금지 — pages가 조립, CONVENTIONS 7장).
 //   vehicle.status: 'ready' | 'loading' | 'error'. 미입력(null)은 「미입력」, 불러오지 못한 것은 따로 안내해 둘을 섞지 않는다.
 // - 과거 기록과 현재 점검 주기를 섞지 않는다: 이 대화상자에는 방문 당시 기록만 있고, 지금의 주기·다음 정비일은 차량 상세(S-07) 표에 있다는 안내.
@@ -120,10 +120,7 @@ function HistoryBody({ history, filtered, onResetFilter, highlightItemIds }) {
       titleAs="h3"
       visits={history.visits}
       visitCount={history.last.visitCount}
-      hasMore={history.hasMore}
-      loadingMore={history.loadingMore}
-      moreError={history.moreError}
-      onLoadMore={history.loadMore}
+      page={{ last: history.last, busy: history.pageLoading, error: history.pageError, onChange: history.goToPage }}
       highlightItemIds={highlightItemIds}
     />
   )

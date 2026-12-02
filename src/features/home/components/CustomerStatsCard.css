@@ -110,3 +110,9 @@
 .stats-card--compact .stats-card__number { padding: 0; background: none; }
 .stats-card--compact .stats-card__number dt { font-size: var(--ck-fs-meta, 13px); }
 .stats-card--compact .stats-card__number dd { margin-top: 2px; font-size: 22px; }
+
+/* 집계 기준 펼침 (P1-보완 chagok-docs#317 04): 닫혀 있으면 한 줄, 펼치면 정의 3줄 */
+.stats-card__basis { color: var(--ck-text-3, #5f646d); font-size: var(--ck-fs-meta, 13px); }
+.stats-card__basis summary { cursor: pointer; width: fit-content; }
+.stats-card__basis summary:focus-visible { outline: 2px solid var(--ck-brand); outline-offset: 2px; border-radius: 4px; }
+.stats-card__basis ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; }
