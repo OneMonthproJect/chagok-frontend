@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import { Link } from 'react-router-dom'
 import { dateDotText } from '@/shared/lib/date'
 import Button from '@/shared/ui/Button.jsx'
 import EmptyState from '@/shared/ui/EmptyState.jsx'
@@ -19,6 +20,7 @@ import {
   visitMetaText,
 } from '../maintenanceFlow'
 import { RECORD_EDIT_TEXT } from '../recordEditFlow'
+import { VISIT_DETAIL_TEXT, visitLinkLabel } from '../visitDetailFlow'
 import './visitHistory.css'
 
 // S-07 정비 이력: 방문 단위 최신순 + 더 보기 (09 S-07·5장, 08 11, 디자인 v3.0 S-07).
@@ -42,6 +44,9 @@ import './visitHistory.css'
 //   titleAs(선택, 기본 'h2'): 대화상자 안에서는 'h3'(모달 제목 h2 아래). 제목 id는 useId라 한 화면에 두 번 그려도 겹치지 않는다.
 //   headerAction(선택): 머리 오른쪽에 화면이 넣는 버튼(S-07 「전체 이력 상세보기」). 없으면 지금 모양 그대로.
 //   highlightItemIds(선택): 재점검 대상 항목 id — 그 항목 기록에 「재점검 대상」 꼬리표(서버 14 값 그대로, 계산 없음).
+// P1-보완 03-3(chagok-docs#314 ①): visitLink(선택, visit → 주소)를 주면 방문 줄 머리 오른쪽 끝에 「상세보기 →」 링크(S-11).
+//   줄 전체를 누르게 하지 않는다(기록 줄의 「수정됨」·「수정」 버튼과 겹치지 않게). 접근 이름은 「YYYY.MM.DD 방문 상세보기」.
+//   주소는 화면이 app/paths로 만든다(features는 app을 모름). 대화상자 안에서는 넘기지 않는다(링크 없음).
 
 function RecordLine({ record, visit, actions, highlighted }) {
   const permission = actions ? actions.permissionOf(record) : null
@@ -108,6 +113,7 @@ export default function VisitHistory({
   titleAs: Title = 'h2',
   highlightItemIds,
   headerAction,
+  visitLink,
 }) {
   const titleId = useId()
   return (
@@ -134,6 +140,11 @@ export default function VisitHistory({
               <div className="visit-item__head">
                 <strong className="visit-item__date">{dateDotText(visit.visitDate)}</strong>
                 <span className="visit-item__meta">{visitMetaText(visit)}</span>
+                {visitLink && (
+                  <Link className="visit-item__link" to={visitLink(visit)} aria-label={visitLinkLabel(visit.visitDate)}>
+                    {VISIT_DETAIL_TEXT.LINK} <span aria-hidden="true">→</span>
+                  </Link>
+                )}
               </div>
               <ul className="visit-item__records">
                 {visit.records.map((record) => (

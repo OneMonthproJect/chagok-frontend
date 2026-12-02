@@ -11,6 +11,7 @@ import type {
   RecordUpdateRequest,
   RecordUpdateResponse,
   ServiceItem,
+  Visit,
   VisitListParams,
   VisitListResponse,
   VisitSaveRequest,
@@ -47,6 +48,16 @@ export function getItemStatus(vehicleId: number, mileage?: number | null): Promi
 export function getVisits(vehicleId: number, params: VisitListParams = {}): Promise<VisitListResponse> {
   return request<VisitListResponse>('GET', `${vehicleBase(vehicleId)}/visits${visitListQuery(params)}`, {
     mock: MOCK_ENABLED ? () => import('./mocks').then((m) => m.mockGetVisits(vehicleId, params)) : undefined,
+  })
+}
+
+/**
+ * 08 55 방문 한 건 (S-11, P1-보완 03-3 chagok-docs#317). 응답은 11 items[] 한 건과 같은 모양.
+ * 형식이 틀린 visitKey는 400(field visitKey), 없거나 남의 차량·그 차량에 없는 방문은 404 NOT_FOUND.
+ */
+export function getVisit(vehicleId: number, visitKey: string): Promise<Visit> {
+  return request<Visit>('GET', `${vehicleBase(vehicleId)}/visits/${encodeURIComponent(visitKey)}`, {
+    mock: MOCK_ENABLED ? () => import('./mocks').then((m) => m.mockGetVisit(vehicleId, visitKey)) : undefined,
   })
 }
 

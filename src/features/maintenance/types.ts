@@ -98,7 +98,7 @@ export interface StaffRef {
   name: string
 }
 
-/** 08 11 items[] — 방문 한 번(같은 visitKey의 기록 묶음) */
+/** 08 11 items[] — 방문 한 번(같은 visitKey의 기록 묶음). 08 55(방문 한 건, P1-보완 03-3)의 응답 data도 이 모양 그대로 */
 export interface Visit {
   visitKey: string
   visitDate: string

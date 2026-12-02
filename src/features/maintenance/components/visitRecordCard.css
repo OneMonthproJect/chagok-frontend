@@ -1,0 +1,75 @@
+/* S-11 「이 방문의 기록」 카드 (P1-보완 03-3). 구분·결과·고객 진술 꼬리표는 S-07 정비 이력(visitHistory.css)과 같은 클래스 */
+.record-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ck-space-3);
+  min-width: 0;
+  padding: var(--ck-space-4) var(--ck-space-5);
+  border: 1px solid var(--ck-border-soft);
+  border-radius: var(--ck-radius-lg);
+  background: var(--ck-surface);
+}
+.record-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ck-space-2);
+}
+.record-card__title {
+  margin: 0;
+  color: var(--ck-text-1);
+  font-size: var(--ck-fs-body-lg);
+  font-weight: var(--ck-fw-bold);
+}
+.record-card__actions {
+  display: inline-flex;
+  gap: var(--ck-space-2);
+  margin-left: auto;
+}
+.record-card__facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: var(--ck-space-2) var(--ck-space-4);
+  margin: 0;
+}
+.record-card__fact {
+  min-width: 0;
+}
+.record-card__fact dt {
+  color: var(--ck-text-3);
+  font-size: var(--ck-fs-meta);
+}
+.record-card__fact dd {
+  margin: 2px 0 0;
+  color: var(--ck-text-1);
+  font-size: var(--ck-fs-body);
+}
+/* 메모는 전체를 보인다(줄바꿈 유지, 긴 낱말도 줄 넘김) */
+.record-card__memo {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.record-card__previous {
+  padding-top: var(--ck-space-3);
+  border-top: 1px solid var(--ck-border-soft);
+}
+.record-card__previous-title {
+  margin: 0 0 var(--ck-space-1);
+  color: var(--ck-text-2);
+  font-size: var(--ck-fs-small);
+  font-weight: var(--ck-fw-semibold);
+}
+.record-card__previous-note {
+  margin: 0;
+  color: var(--ck-text-3);
+  font-size: var(--ck-fs-meta);
+}
+.record-card__previous-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding-left: var(--ck-space-5);
+  color: var(--ck-text-2);
+  font-size: var(--ck-fs-small);
+}

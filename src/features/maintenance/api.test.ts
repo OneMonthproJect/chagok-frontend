@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, NETWORK_ERROR, parseResponse } from '@/shared/api/client'
-import { getItemStatus, getItems, getRecordRevisions, getVisits, itemStatusQuery, saveVisit, updateRecord, visitListQuery } from './api'
-import { mockGetItemStatus, mockGetItems, mockGetRecordRevisions, mockGetVisits, mockSaveVisit, mockUpdateRecord, type ItemStatusPreviewFixture } from './mocks'
+import { getItemStatus, getItems, getRecordRevisions, getVisit, getVisits, itemStatusQuery, saveVisit, updateRecord, visitListQuery } from './api'
+import { mockGetItemStatus, mockGetItems, mockGetRecordRevisions, mockGetVisit, mockGetVisits, mockSaveVisit, mockUpdateRecord, type ItemStatusPreviewFixture } from './mocks'
 import itemStatusPreviewFixture from './mocks/item-status-preview.json'
 import itemStatusFixture from './mocks/item-status.json'
 import itemsOk from './mocks/items.json'
@@ -131,6 +131,31 @@ describe('API 호출 (08 10~13)', () => {
     const error = await caught(saveVisit(4, SAVE))
     expect(error.code).toBe(NETWORK_ERROR)
     expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('55 GET /api/vehicles/{id}/visits/{visitKey} 는 방문 한 건(11 items[] 한 줄 모양)을 그대로 돌려준다 (P1-보완 03-3)', async () => {
+    const visit = FIXTURES[1]['10'][0]
+    fetchMock.mockResolvedValue(jsonResponse(200, okBody(visit)))
+    await expect(getVisit(10, visit.visitKey)).resolves.toEqual(visit)
+    expect(fetchMock.mock.calls[0][0]).toBe(`/api/vehicles/10/visits/${visit.visitKey}`)
+    expect(fetchMock.mock.calls[0][1].method).toBe('GET')
+  })
+})
+
+describe('Mock 55 방문 한 건 (P1-보완 03-3, 서버와 같은 확인 순서)', () => {
+  const KEY = '5eed0000-0000-4000-8000-000000000015' // 차량 10의 최신 방문 (08 11 예시)
+
+  it('그 차량의 방문이면 visits.json의 그 방문 그대로 — 11 같은 방문과 같다', () => {
+    expect(parse<Visit>(mockGetVisit(10, KEY))).toEqual(parse<VisitListResponse>(mockGetVisits(10)).items[0])
+  })
+
+  it('형식 400(visitKey)이 차량 404보다 먼저, 남의 차량·없는 차량 404, 같은 정비소 다른 차량의 방문도 404', () => {
+    const bad = parseError(mockGetVisit(12, 'not-a-key'))
+    expect([bad.status, bad.code, bad.fieldErrors.map((f) => f.field)]).toEqual([400, 'INVALID_INPUT', ['visitKey']])
+    expect(parseError(mockGetVisit(12, KEY)).code).toBe('NOT_FOUND')
+    expect(parseError(mockGetVisit(999, KEY)).code).toBe('NOT_FOUND')
+    expect(parseError(mockGetVisit(4, KEY)).code).toBe('NOT_FOUND')
+    expect(parseError(mockGetVisit(10, '5eed0000-0000-4000-8000-0000000000ff')).code).toBe('NOT_FOUND')
   })
 })
 
