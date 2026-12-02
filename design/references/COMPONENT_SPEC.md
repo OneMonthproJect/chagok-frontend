@@ -126,7 +126,7 @@
 |---|---|---|---|---|---|
 | `Button` (있음) | `variant` primary·secondary·ghost·danger, `size` sm·md·lg, `loading`, `disabled`, `onClick` | submitGuard 잠금 | `onClick` 한 번만 | 아이콘 앞/뒤 | 전체 |
 | `Modal` | `open`, `title`, `subtitle?`, `size` md(560)·lg(640), `stacked?`, `onClose`, `footer`, `children`, `initialFocus?` | 없음(초점은 내부 훅) | `onClose`(Esc·닫기·바깥) | 좁은 화면 전체 폭 | M-01·M-02·M-03·차량 추가·수정·이력 |
-| `ConfirmDialog` (있음, #133 R13) | `title`, `subtitle?`, `children`(대상·설명·결과 안내), `backLabel?`(기본 「돌아가기」), `confirmLabel`, `pendingText?`, `tone` danger(기본)·primary, `confirmDisabled?`, `hideConfirm?`(409·404 뒤 [돌아가기]만), `onConfirm`(Promise, `false`를 돌려주면 열어 둠), `onClose` | 요청 중 잠금 | `onConfirm` 한 번만, 끝나면 `onClose`. 요청 중에는 [돌아가기] 비활성·Esc 무시·× 숨김. 기본 초점 = [돌아가기] | danger/primary | 예약 취소·노쇼, 동의 해제, 익명화, 고객·차량 비활성화·삭제, 정비사 비활성화, S-10 정지·재개·재발급 |
+| `ConfirmDialog` (있음, #133 R13) | `title`, `subtitle?`, `children`(대상·설명·결과 안내), `backLabel?`(기본 「돌아가기」), `confirmLabel`, `pendingText?`, `tone` danger(기본)·primary, `confirmDisabled?`, `hideConfirm?`(409·404 뒤 [돌아가기]만), `stacked?`(다른 모달 위에 겹칠 때), `onConfirm`(Promise, `false`를 돌려주면 열어 둠), `onClose` | 요청 중 잠금 | `onConfirm` 한 번만, 끝나면 `onClose`. 요청 중에는 [돌아가기] 비활성·Esc 무시·× 숨김. 기본 초점 = [돌아가기] | danger/primary | 예약 취소·노쇼, 동의 해제, 익명화, 고객·차량 비활성화·삭제, 정비사 비활성화, S-10 정지·재개·재발급·정보 수정 닫기 확인(stacked) |
 | `FormField` | `id`, `label`, `required?`, `hint?`, `error?`, `warn?`, `suffix?`, `children`(input) | 없음 | — | 일반·오류·경고·비활성 | 모든 폼 |
 | `EmptyState` | `illustration?`, `title`(09 5장 문구), `description?`, `action?{label,onClick}` | 없음 | `action.onClick` | compact | 7곳 |
 | `ErrorNotice` | `error`(ApiError) 또는 `title/body`, `onRetry?`, `tone` error·warn·info | 없음 | `onRetry`(사람이 누를 때만) | 조회 실패·저장 실패·409 | 전체 |
