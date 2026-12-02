@@ -91,3 +91,10 @@
   gap: var(--ck-space-1);
 }
 
+
+/* S-09 보관 기간 탭 조립 (#134 34-5-b) */
+.retention-tab { display: grid; gap: var(--ck-space-3); }
+.retention-tab__loading { min-height: 80px; color: var(--ck-text-2); }
+.retention-tab__pager { display: flex; align-items: center; justify-content: center; gap: var(--ck-space-3); color: var(--ck-text-2); font-size: var(--ck-fs-small); }
+.retention-confirm__result { display: grid; gap: var(--ck-space-2); margin-top: var(--ck-space-3); }
+.retention-confirm__reloaded { margin: 0; color: var(--ck-text-2); font-size: var(--ck-fs-small); }

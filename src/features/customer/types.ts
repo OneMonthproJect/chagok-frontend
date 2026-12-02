@@ -164,10 +164,33 @@ export interface VehicleUpdateResponse {
   version: number
 }
 
+/** 08 8.4 48 items[].vehicles[] — 05 목록의 vehicles[]와 같은 모양, 마스킹 없음 (P1, F-CUS-11) */
+export interface RetentionDueVehicle {
+  vehicleId: number
+  plateNumber: string
+}
+
+/** 08 8.4 48 items[] — baseDate는 lastVisitDate, 그것이 null이면 등록일(항상 값 있음). 정렬은 서버(baseDate 오름차순) */
+export interface RetentionDueItem {
+  customerId: number
+  name: string
+  lastVisitDate: string | null
+  baseDate: string
+  vehicles: RetentionDueVehicle[]
+}
+
+/** 08 8.4 48 응답 data (0.2 목록 응답) */
+export interface RetentionDuePage {
+  items: RetentionDueItem[]
+  page: number
+  size: number
+  totalElements: number
+  totalPages: number
+}
+
 /**
  * 08 49 익명화 응답 data (F-CUS-11, P1). 요청 본문은 없다.
  * anonymizedAt은 08 0.1 일시 문자열("2026-11-24T10:00:00") 그대로.
- * 48 보관 기간 경과 목록 응답은 items[].vehicles 원소 모양이 08에서 확정되면 더한다(chagok-backend#155, #134).
  */
 export interface CustomerAnonymizeResponse {
   customerId: number

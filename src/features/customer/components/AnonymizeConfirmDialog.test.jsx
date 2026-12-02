@@ -66,7 +66,7 @@ describe('AnonymizeConfirmDialog', () => {
     expect(onConfirm).not.toHaveBeenCalled()
   })
 
-  it('처리 중에는 두 버튼이 잠기고 Esc·두 번째 누름이 무시되며, 끝나면 한 번 닫힌다 (POL-120)', async () => {
+  it('처리 중에는 두 버튼이 잠기고 Esc·두 번째 누름이 무시되며, 성공({ ok: true })이면 한 번 닫힌다 (POL-120)', async () => {
     const pending = deferred()
     const onConfirm = vi.fn(() => pending.promise)
     render(<AnonymizeConfirmDialog target={TARGET} onConfirm={onConfirm} onClose={onClose} />)
@@ -82,17 +82,35 @@ describe('AnonymizeConfirmDialog', () => {
     expect(button('돌아가기').disabled).toBe(true)
     expect(onClose).not.toHaveBeenCalled()
 
-    await settle(() => pending.resolve({ customerId: 7, anonymizedAt: '2026-11-24T10:00:00' }))
+    await settle(() => pending.resolve({ ok: true }))
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
-  it('실패해도 닫는다 — 안내는 조립하는 화면이 ApiError로 한다', async () => {
-    const pending = deferred()
-    render(<AnonymizeConfirmDialog target={TARGET} onConfirm={() => pending.promise} onClose={onClose} />)
+  it('409·404(final)는 닫지 않고 안내 + 「목록을 다시 불러옵니다.」, [익명화]를 빼고 [돌아가기]만 (#166 PM 리뷰)', async () => {
+    const onConfirm = vi.fn(() => Promise.resolve({ ok: false, final: true, reloaded: true, notice: { tone: 'warn', title: '익명화할 수 없습니다.', error: { message: '보관 5년이 지나지 않았습니다.' } } }))
+    render(<AnonymizeConfirmDialog target={TARGET} onConfirm={onConfirm} onClose={onClose} />)
     click(confirmButton())
     await settle()
-    await settle(() => pending.reject(new Error('409')))
-    expect(onClose).toHaveBeenCalledTimes(1)
+    await settle()
+    expect(onClose).not.toHaveBeenCalled()
+    expect(document.body.textContent).toContain('익명화할 수 없습니다.')
+    expect(document.body.textContent).toContain('보관 5년이 지나지 않았습니다.')
+    expect(document.body.textContent).toContain('목록을 다시 불러옵니다.')
+    expect(confirmButton()).toBeNull()
+    expect(button('돌아가기').disabled).toBe(false)
+  })
+
+  it('응답 없음(final 아님)은 닫지 않고 안내, [익명화]는 남아 사람이 다시 누를 수 있다 (POL-125)', async () => {
+    const onConfirm = vi.fn(() => Promise.resolve({ ok: false, final: false, reloaded: false, notice: { tone: 'error', title: '익명화하지 못했을 수 있습니다.', error: { message: '서버에 연결하지 못했습니다.' } } }))
+    render(<AnonymizeConfirmDialog target={TARGET} onConfirm={onConfirm} onClose={onClose} />)
+    click(confirmButton())
+    await settle()
+    await settle()
+    expect(onClose).not.toHaveBeenCalled()
+    expect(document.body.textContent).toContain('익명화하지 못했을 수 있습니다.')
+    expect(document.body.textContent).not.toContain('목록을 다시 불러옵니다.')
+    expect(confirmButton().disabled).toBe(false)
+    expect(onConfirm).toHaveBeenCalledTimes(1)
   })
 
   it('실제 client: 두 번 눌러도 08 49 요청은 한 번, 409여도 다시 보내지 않는다 (POL-120·125)', async () => {
@@ -118,6 +136,6 @@ describe('AnonymizeConfirmDialog', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(fetchMock.mock.calls[0][0]).toBe('/api/customers/7/anonymize')
     expect(fetchMock.mock.calls[0][1].method).toBe('POST')
-    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(onClose).not.toHaveBeenCalled() // 결과를 돌려주지 않았으므로(ok 아님) 열어 둔다
   })
 })
