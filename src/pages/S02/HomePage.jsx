@@ -23,9 +23,8 @@ import EmptyState from '@/shared/ui/EmptyState.jsx'
 import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
 import { NAV_STATE, PATHS, QUERY, vehiclePath } from '@/app/paths'
 import MenuIcon from '@/app/menuIcons.jsx'
-import { appRoutes } from '@/app/routes'
 import { emptyDayMessage, listTitle } from './homeText'
-import { useServiceItems } from './useServiceItems'
+import { useItemOptions } from '@/features/maintenance/useItemOptions'
 import mascotLaptop from './assets/home-mascot-laptop.png'
 import './HomePage.css'
 
@@ -74,14 +73,6 @@ const LIST_TODAY = 'today'
 /** 패널을 목록에서 열었는지(이때만 닫기 = 뒤로 가기). 주소로 바로 들어왔으면 쿼리만 지운다 */
 const PANEL_FROM_LIST = 'panelFromList'
 
-/**
- * S-04 화면이 있을 때만 [보기 →]를 그린다(연결 안 된 버튼 없음).
- * app/routes는 이 파일(S-02 route.jsx)을 불러오면서 만들어지므로(순환), 모듈을 읽는 시점이 아니라 그릴 때 확인한다.
- */
-function hasTargetsPage() {
-  return appRoutes.some((route) => route.path === PATHS.TARGETS)
-}
-
 export default function HomePage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const location = useLocation()
@@ -107,7 +98,7 @@ export default function HomePage() {
   const todayListOpen = reservationId === undefined && searchParams.get(QUERY.LIST) === LIST_TODAY
   const panelOpen = reservationId !== undefined || todayListOpen
   const openedFromList = location.state?.[PANEL_FROM_LIST] === true
-  const items = useServiceItems()
+  const items = useItemOptions()
   const [createOpen, setCreateOpen] = useState(false)
   const [registerQuery, setRegisterQuery] = useState(null) // M-01을 열 때의 검색어 (null = 닫힘)
   const pickVehicleRef = useRef(null) // M-02 안의 차량 선택 함수 (M-01로 새로 등록한 차량을 채울 때)
@@ -268,7 +259,7 @@ export default function HomePage() {
             onReload={summary.reload}
             onOpenToday={openTodayList}
             todayActive={todayListOpen}
-            onShowTargets={hasTargetsPage() ? () => navigate(PATHS.TARGETS) : undefined}
+            onShowTargets={() => navigate(PATHS.TARGETS)}
           />
           {/* P1 고객 집계 (09 S-02, F-STAT-01, #116) — 요약 카드 옆으로 옮김(#144 후속) */}
           <CustomerStatsCard today={today} compact />
