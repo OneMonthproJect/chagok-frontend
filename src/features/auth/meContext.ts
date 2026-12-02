@@ -7,5 +7,5 @@ export interface SharedMe {
   error: unknown
 }
 
-/** AppLayout 밖(화면 단독 테스트·관리자 틀 등)이면 null — 그때 useMe()는 직접 부른다 */
+/** AppLayout 밖(화면 단독 테스트 등)이면 null — 그때 useMe()는 직접 부른다 */
 export const MeContext = createContext<SharedMe | null>(null)
