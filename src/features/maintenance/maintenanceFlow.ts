@@ -88,9 +88,9 @@ export function itemStatusTableRows(items: ItemStatusItem[]): ItemStatusRow[] {
   })
 }
 
-/** 정비 이력 머리 아래 (디자인 v3.0 S-07). 방문 수는 서버 totalElements(방문 묶음 수) 그대로 */
-export function visitCountText(totalElements: number): string {
-  return `방문 단위 · 최신순 · 방문 ${totalElements}회`
+/** 정비 이력 머리 아래 (디자인 v3.0 S-07). 방문 수는 서버 08 11 visitCount(외부 기록만 있는 방문 제외, POL-45) 그대로 — totalElements(묶음 수)를 쓰지 않는다(chagok-docs#317 ⑳) */
+export function visitCountText(visitCount: number): string {
+  return `방문 단위 · 최신순 · 방문 ${visitCount}회`
 }
 
 /** 방문 줄 보조 글: "45,000 km · 김정비" (주행거리가 비었으면 "—") */

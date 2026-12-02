@@ -114,6 +114,8 @@ export function mockGetVisits(vehicleId: number, params: VisitListParams = {}): 
     size,
     totalElements: all.length,
     totalPages: Math.ceil(all.length / size),
+    // 서버처럼 외부 기록만 있는 방문은 방문 횟수에서 뺀다(05 POL-45, chagok-docs#317 ⑳)
+    visitCount: all.filter((visit) => visit.records.some((r) => r.type !== 'EXTERNAL')).length,
   })
 }
 

@@ -239,8 +239,15 @@ describe('Mock (CONVENTIONS 7장, 07 7.2·7.4 시드)', () => {
     expect(records.find((r) => r.recordId === 11)).toMatchObject({ type: 'INSPECT', inspectResult: 'CAUTION', memo: '타이어 트레드 마모 진행, 다음 방문 때 교체 권장' })
   })
 
+  it('11 visitCount(chagok-docs#317 ⑳): 서버처럼 외부 기록만 있는 방문은 세지 않고 쪽과 무관하다 (차량 7)', () => {
+    const first = parse<VisitListResponse>(mockGetVisits(7, { size: 1 }))
+    expect(first.totalElements).toBe(2)
+    expect(first.visitCount).toBe(1)
+    expect(parse<VisitListResponse>(mockGetVisits(7, { page: 1, size: 1 })).visitCount).toBe(1)
+  })
+
   it('11 기록이 없는 차량은 items [] (90마0005)', () => {
-    expect(parse<VisitListResponse>(mockGetVisits(5))).toEqual({ items: [], page: 0, size: 20, totalElements: 0, totalPages: 0 })
+    expect(parse<VisitListResponse>(mockGetVisits(5))).toEqual({ items: [], page: 0, size: 20, totalElements: 0, totalPages: 0, visitCount: 0 })
   })
 
   it('11 쪽 나누기: size만큼 자르고, 쪽 오류는 404보다 먼저 400', () => {

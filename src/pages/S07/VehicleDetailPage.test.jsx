@@ -86,7 +86,9 @@ const visit = (n, visitDate, records, mileage = null) => ({
   records,
 })
 
-const VISITS_PAGE = (items, over = {}) => ({ items, page: 0, size: 20, totalElements: items.length, totalPages: items.length ? 1 : 0, ...over })
+// visitCount: 서버처럼 외부 기록만 있는 방문은 세지 않는다(08 11, POL-45, chagok-docs#317 ⑳)
+const countVisits = (items) => items.filter((v) => v.records.some((r) => r.type !== 'EXTERNAL')).length
+const VISITS_PAGE = (items, over = {}) => ({ items, page: 0, size: 20, totalElements: items.length, totalPages: items.length ? 1 : 0, visitCount: countVisits(items), ...over })
 
 const HISTORY = [
   visit(9, '2026-10-24', [
@@ -180,12 +182,22 @@ describe('S-07 차량 상세', () => {
     expect(tableRows()[0].querySelector('.status-badge').textContent).toBe('여유')
   })
 
+  it('방문 횟수는 서버 visitCount 그대로 — totalElements(묶음 수)로 세거나 화면에서 다시 세지 않는다 (chagok-docs#317 ⑳)', async () => {
+    serve({ visits: ok(VISITS_PAGE([HISTORY[1]], { size: 1, totalElements: 3, totalPages: 3, visitCount: 2 })) })
+    renderPage()
+    await settle()
+
+    expect(document.querySelector('.visit-history__meta').textContent).toBe('방문 단위 · 최신순 · 방문 2회')
+  })
+
   it('정비 이력: 서버 순서(최신순) 그대로, 외부 기록은 "고객 진술"과 고객이 말한 날짜', async () => {
     serve()
     renderPage()
     await settle()
 
-    expect(document.querySelector('.visit-history__meta').textContent).toBe('방문 단위 · 최신순 · 방문 2회')
+    // 목록은 묶음 2개(외부만 있는 방문 포함), 방문 횟수는 visitCount 1회(외부만 있는 방문 제외, chagok-docs#317 ⑳)
+    expect(visitItems()).toHaveLength(2)
+    expect(document.querySelector('.visit-history__meta').textContent).toBe('방문 단위 · 최신순 · 방문 1회')
     const [first, second] = visitItems()
     expect(first.querySelector('.visit-item__date').textContent).toBe('2026.10.24')
     expect(first.querySelector('.visit-item__meta').textContent).toBe('— · 김정비')

@@ -383,7 +383,7 @@ function VisitHistorySection({ history, onRecordVisit, recordActions }) {
   return (
     <VisitHistory
       visits={visits}
-      totalElements={last.totalElements}
+      visitCount={last.visitCount}
       hasMore={hasMore}
       loadingMore={loadingMore}
       moreError={moreError}

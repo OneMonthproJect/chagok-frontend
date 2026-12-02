@@ -101,13 +101,15 @@ export interface Visit {
   records: VisitRecord[]
 }
 
-/** 08 11 응답 data (목록 쪽 나누기, 08 0.2). totalElements는 방문 묶음 수 */
+/** 08 11 응답 data (목록 쪽 나누기, 08 0.2). totalElements는 방문 묶음 수(외부 기록만 있는 묶음 포함, 쪽 나누기용) */
 export interface VisitListResponse {
   items: Visit[]
   page: number
   size: number
   totalElements: number
   totalPages: number
+  /** P1-보완(chagok-docs#317 ⑳). 차량 전체 방문 횟수 — 외부 기록만 있는 방문 제외(05 POL-45), 17 totalVisitCount와 같은 정의. 쪽과 무관, 없으면 0 */
+  visitCount: number
 }
 
 /** 08 12 요청 records[] — P0-나머지부터 EXTERNAL·DECLINE도 입력한다 */

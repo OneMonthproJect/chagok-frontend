@@ -34,7 +34,7 @@ import './visitHistory.css'
 //   "수정됨"(08 11 edited) 꼬리표는 누르면 수정 이력 패널(08 38).
 // - 세로 타임라인(#110 19절): 방문마다 왼쪽에 얇은 연결선과 점(CSS). 맨 위(서버 순서상 가장 최근) 방문 점만 강조(is-latest).
 //   정보·순서·더 보기·수정 동작은 그대로, 이력이 없으면 선을 그리지 않는다(빈 상태).
-// props: visits(08 11 items[] 이어 붙인 것), totalElements, hasMore, loadingMore, moreError, onLoadMore, onRecordVisit(선택),
+// props: visits(08 11 items[] 이어 붙인 것), visitCount(08 11 방문 횟수, POL-45 — chagok-docs#317 ⑳), hasMore, loadingMore, moreError, onLoadMore, onRecordVisit(선택),
 //        recordActions(선택): { permissionOf(record) → { enabled, reason }, onEdit(record, visit), onShowRevisions(record) }
 
 function RecordLine({ record, visit, actions }) {
@@ -91,7 +91,7 @@ function RecordLine({ record, visit, actions }) {
 
 export default function VisitHistory({
   visits,
-  totalElements,
+  visitCount,
   hasMore = false,
   loadingMore = false,
   moreError = null,
@@ -105,7 +105,7 @@ export default function VisitHistory({
         <h2 id="visit-history-title" className="visit-history__title">
           정비 이력
         </h2>
-        <p className="visit-history__meta">{visitCountText(totalElements)}</p>
+        <p className="visit-history__meta">{visitCountText(visitCount)}</p>
       </header>
       {visits.length === 0 ? (
         <EmptyState
