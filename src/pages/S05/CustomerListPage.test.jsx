@@ -155,6 +155,33 @@ describe('S-05 고객·차량 목록', () => {
     expect(fetchMock.mock.calls.at(-1)[0]).toBe(`/api/customers?q=${encodeURIComponent('김')}&page=2&size=10`)
   })
 
+  it('주소의 쪽이 범위를 넘으면 마지막 쪽으로 옮기고 그 쪽을 다시 부른다 — 고객이 있는데 빈 목록·등록 안내가 남지 않는다 (F6)', async () => {
+    fetchMock.mockImplementation((url) => {
+      const p = Number(new URL(url, 'http://x').searchParams.get('page'))
+      return Promise.resolve(jsonResponse(200, p >= 3 ? listBody([], 25, p) : listBody([KIM], 25, p)))   // 25명 = 3쪽(0·1·2)
+    })
+    renderPage('/customers?page=999')
+    await waitSearch()
+    await waitSearch()
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/customers?page=998&size=10')
+    expect(new URLSearchParams(location.search).get('page')).toBe('3')
+    expect(fetchMock.mock.calls.at(-1)[0]).toBe('/api/customers?page=2&size=10')
+    expect(document.body.textContent).toContain('김민수')
+
+    // 고객이 1쪽뿐이면 ?page를 빼고 첫 쪽으로
+    cleanup()
+    fetchMock.mockReset()
+    fetchMock.mockImplementation((url) => {
+      const p = Number(new URL(url, 'http://x').searchParams.get('page'))
+      return Promise.resolve(jsonResponse(200, p >= 1 ? listBody([], 3, p) : listBody([KIM], 3, 0)))
+    })
+    renderPage('/customers?page=4')
+    await waitSearch()
+    await waitSearch()
+    expect(location.search).toBe('')
+    expect(fetchMock.mock.calls.at(-1)[0]).toBe('/api/customers?page=0&size=10')
+  })
+
   it('검색 중 메뉴로 /customers 를 다시 열면 검색창도 비고 전체 목록 (#122)', async () => {
     fetchMock.mockImplementation((url) => Promise.resolve(jsonResponse(200, url.includes('q=') ? listBody([]) : listBody([KIM, OH]))))
     renderPage('/customers?q=abc')

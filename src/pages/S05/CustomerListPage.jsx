@@ -80,6 +80,19 @@ export default function CustomerListPage() {
     setSearchParams(params, { replace: true })
   }
 
+  // 주소의 쪽이 범위를 넘으면(직접 입력한 ?page=999, 마지막 쪽의 마지막 고객을 S-06에서 삭제하고 돌아옴 등) 마지막 쪽으로 옮긴다(replace).
+  // 그대로 두면 고객이 있는데도 빈 목록·「등록」 안내가 보인다 — 보관 기간 탭(RetentionDueTab)과 같은 방식(2차 통합 안정화 F6).
+  const data = search.data
+  useEffect(() => {
+    if (!data || data.page !== page || page === 0) return
+    const last = Math.max(data.totalPages - 1, 0)
+    if (page <= last) return
+    const params = new URLSearchParams(searchParams)
+    if (last > 0) params.set(QUERY.PAGE, String(last + 1))
+    else params.delete(QUERY.PAGE)
+    setSearchParams(params, { replace: true })
+  }, [data, page, searchParams, setSearchParams])
+
   // 입력이 멈춰 값이 바뀌었을 때만 URL로 옮긴다(검색어가 바뀌면 1쪽부터). URL이 먼저 바뀐 경우(등록 뒤 초기화)는 되돌리지 않는다.
   const lastSettled = useRef(settledInput)
   useEffect(() => {
