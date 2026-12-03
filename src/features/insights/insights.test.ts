@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { parseResponse } from '@/shared/api/client'
 import { getBriefing, getReport, reportQuery } from './api'
-import { averageText, deltaText, presetQuery, rateText, sampleNote, taskCountText } from './insightsFlow'
+import { LEAD_TIME_LABELS, averageText, deltaText, noTimeNote, presetQuery, rateText, sampleNote, taskCountText } from './insightsFlow'
 import { mockGetBriefing, mockGetReport } from './mocks'
 import type { BriefingResponse, ReportResponse } from './types'
 
@@ -22,6 +22,12 @@ describe('표시 규칙', () => {
     expect(sampleNote(1)).toBe('표본 적음(1건)')
     expect(sampleNote(5)).toBeNull()
     expect(sampleNote(0)).toBeNull()
+  })
+
+  it('㉑ 취소 시각 기록 전 취소 안내는 1건 이상일 때만, 취소 시점 구간은 서버 키 4개를 이 순서로', () => {
+    expect(noTimeNote(0)).toBeNull()
+    expect(noTimeNote(3)).toBe('취소 시각이 기록되기 전 취소 3건은 이 두 지표에서 뺐습니다.')
+    expect(LEAD_TIME_LABELS.map((l) => l.key)).toEqual(['SAME_DAY', 'D1_2', 'D3_7', 'D8_PLUS'])
   })
 
   it('이전 기간 대비·막대 길이·업무 건수 글자', () => {

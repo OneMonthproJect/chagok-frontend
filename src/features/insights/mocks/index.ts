@@ -121,6 +121,10 @@ export function mockGetReport(query: ReportQuery = {}): MockResponse {
       count: 1,
       items: [{ vehicleId: 3, plateNumber: '56다0003', customerId: 3, customerName: '박지성', canceledReservationDate: plusDays(to, -6) }],
     },
+    cancellations: {
+      withTime: 4, withoutTime: 1, rebookedWithin14Days: 1, rebookedWithin14DaysRate: 0.25,
+      leadTime: { SAME_DAY: 1, D1_2: 2, D3_7: 0, D8_PLUS: 1 },
+    },
     byAssignee: [{ staffId: 2, name: '김정비', reservations: 15, completed: 10 }, { staffId: 1, name: '박사장', reservations: 6, completed: 5 }],
     byItem: [
       { itemId: 1, name: '엔진오일', total: 9, byType: { REPLACE: 7, INSPECT: 0, EXTERNAL: 1, DECLINE: 1 } },

@@ -2,8 +2,8 @@ import { useId, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { dateDotText } from '@/shared/lib/date'
 import {
-  CONTACT_RESULT_LABELS, PERIOD_PRESETS, RECORD_TYPE_WORDS, REPORT_TABS, REPORT_TEXT, SERIES, STATUS_LABELS, WEEKDAY_LABELS,
-  averageText, deltaText, periodText, rateText, sampleNote,
+  CONTACT_RESULT_LABELS, LEAD_TIME_LABELS, PERIOD_PRESETS, RECORD_TYPE_WORDS, REPORT_TABS, REPORT_TEXT, SERIES, STATUS_LABELS, WEEKDAY_LABELS,
+  averageText, deltaText, noTimeNote, periodText, rateText, sampleNote,
 } from '../insightsFlow'
 import { BarChart, DonutChart, Heatmap, LineChart } from './charts.jsx'
 import './insights.css'
@@ -185,7 +185,32 @@ function ReservationsTab({ report }) {
           )}
         </TableView>
       </Section>
+      <CancellationsSection cancellations={report.cancellations} />
     </div>
+  )
+}
+
+/** ㉑ 취소 시각 기준 지표 — 14일 안 재예약 비율·취소 시점 구간(계약 chagok-docs#317 issuecomment-7371208653) */
+function CancellationsSection({ cancellations: c }) {
+  const noTime = noTimeNote(c.withoutTime)
+  return (
+    <Section title="취소 시점과 재예약" note={noTime ? `${REPORT_TEXT.CANCELLATION_NOTE} ${noTime}` : REPORT_TEXT.CANCELLATION_NOTE}>
+      <dl className="report-metrics">
+        <Metric label="취소 뒤 14일 안 재예약" value={rateText(c.rebookedWithin14DaysRate)} sample={sampleNote(c.withTime)}
+          sub={`${c.rebookedWithin14Days}건 / 취소 ${c.withTime}건`} />
+      </dl>
+      {c.withTime === 0 ? <p className="report-empty">취소 시각이 기록된 취소가 없습니다.</p> : (
+        <BarChart
+          ariaLabel="예약 날짜 기준 취소 시점별 취소 수 막대"
+          series={[{ label: '취소', color: SERIES[1] }]}
+          rows={LEAD_TIME_LABELS.map((l) => ({ label: l.label, values: [c.leadTime[l.key]] }))}
+        />
+      )}
+      <TableView>
+        <SimpleTable caption="예약 날짜 기준 취소 시점별 취소 수" head={['취소 시점', '취소']}
+          rows={LEAD_TIME_LABELS.map((l) => [l.label, `${c.leadTime[l.key]}건`])} />
+      </TableView>
+    </Section>
   )
 }
 

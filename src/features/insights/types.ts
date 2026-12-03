@@ -162,6 +162,18 @@ export interface Suggestion {
 }
 
 /** 58 응답 data */
+/** 취소 시점 구간: 예약 날짜 − 취소 날짜 (0 이하 / 1~2 / 3~7 / 8 이상) */
+export type LeadTimeKey = 'SAME_DAY' | 'D1_2' | 'D3_7' | 'D8_PLUS'
+
+/** 58 cancellations — 취소 시각이 있는 취소(withTime)만 두 지표에 센다. 비율은 분모 0이면 null */
+export interface ReportCancellations {
+  withTime: number
+  withoutTime: number
+  rebookedWithin14Days: number
+  rebookedWithin14DaysRate: number | null
+  leadTime: Record<LeadTimeKey, number>
+}
+
 export interface ReportResponse {
   period: ReportPeriod
   previousPeriod: ReportPeriod
@@ -173,6 +185,8 @@ export interface ReportResponse {
   visits: ReportVisits
   contacts: ReportContacts
   canceledNotRebooked: { count: number; items: CanceledItem[] }
+  /** ㉑ 취소 시각 기준 지표 (chagok-backend#224, 계약 chagok-docs#317 issuecomment-7371208653) */
+  cancellations: ReportCancellations
   byAssignee: AssigneeCount[]
   byItem: ItemCount[]
   suggestions: Suggestion[]
