@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { dateDotText } from '@/shared/lib/date'
 import {
   CONTACT_RESULT_LABELS, PERIOD_PRESETS, RECORD_TYPE_WORDS, REPORT_TABS, REPORT_TEXT, SERIES, STATUS_LABELS, WEEKDAY_LABELS,
-  averageText, deltaText, periodText, rateText,
+  averageText, deltaText, periodText, rateText, sampleNote,
 } from '../insightsFlow'
 import { BarChart, DonutChart, Heatmap, LineChart } from './charts.jsx'
 import './insights.css'
@@ -21,16 +21,23 @@ const STATUS_ORDER = ['COMPLETED', 'RESERVED', 'IN_PROGRESS', 'CANCELED', 'NO_SH
 const CONTACT_ORDER = ['RESERVED', 'ABSENT', 'CONTACTED', 'ALREADY_DONE', 'WRONG_NUMBER', 'REFUSED']
 const WEEKDAYS = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY']
 
-function Metric({ label, value, sub }) {
+function Metric({ label, value, sub, sample }) {
   return (
     <div className="report-metric">
       <dt>{label}</dt>
       <dd>
         <strong>{value}</strong>
+        {sample && <span className="report-metric__sample">{sample}</span>}
         {sub && <span className="report-metric__sub">{sub}</span>}
       </dd>
     </div>
   )
+}
+
+/** 비율 칸 아래 분모가 5건 미만이면 「표본 적음(n건)」을 덧붙인 안내(PM 결정 5장 ①) */
+function withSample(note, base) {
+  const sample = sampleNote(base)
+  return sample ? `${note} · ${sample}` : note
 }
 
 function Section({ title, note, children }) {
@@ -84,7 +91,7 @@ function SummaryTab({ report, onChangeTab, suggestionTarget }) {
   const { reservations, visits, contacts } = report
   return (
     <>
-      <Section title="지금 확인할 것" note={report.sampleSufficient ? null : REPORT_TEXT.SAMPLE_LOW}>
+      <Section title="지금 확인할 것">
         {report.suggestions.length === 0 ? (
           <p className="report-empty">{REPORT_TEXT.NO_SUGGESTION}</p>
         ) : (
@@ -107,11 +114,15 @@ function SummaryTab({ report, onChangeTab, suggestionTarget }) {
       <Section title="주요 지표">
         <dl className="report-metrics">
           <Metric label="예약" value={`${reservations.total}건`} sub={`이전 기간 대비 ${deltaText(reservations.totalChange)}`} />
-          <Metric label="취소율" value={rateText(reservations.cancelRate)} sub={`예약 시각 기준 · 취소 ${reservations.byStatus.CANCELED}건 / 예약 ${reservations.total}건`} />
-          <Metric label="노쇼율" value={rateText(reservations.noShowRate)} sub="지난 예약 중(취소 제외)" />
+          <Metric label="취소율" value={rateText(reservations.cancelRate)} sample={sampleNote(reservations.total)}
+            sub={`예약 시각 기준 · 취소 ${reservations.byStatus.CANCELED}건 / 예약 ${reservations.total}건`} />
+          <Metric label="노쇼율" value={rateText(reservations.noShowRate)} sample={sampleNote(reservations.pastReservations)}
+            sub={`노쇼 ${reservations.byStatus.NO_SHOW}건 / 지난 예약 ${reservations.pastReservations}건(취소 제외)`} />
           <Metric label="방문" value={`${visits.visits}회`} sub={`차량 ${visits.visitedVehicles}대 · 고객 ${visits.visitedCustomers}명`} />
-          <Metric label="재방문 고객" value={rateText(visits.returningRate)} sub={`${visits.returningCustomers}명 / 방문 고객 ${visits.visitedCustomers}명`} />
-          <Metric label="연락 후 예약" value={rateText(contacts.conversionRate)} sub={`${contacts.convertedCustomers}명 / 연락한 고객 ${contacts.contactedCustomers}명`} />
+          <Metric label="재방문 고객" value={rateText(visits.returningRate)} sample={sampleNote(visits.visitedCustomers)}
+            sub={`${visits.returningCustomers}명 / 방문 고객 ${visits.visitedCustomers}명`} />
+          <Metric label="연락 결과 예약함" value={rateText(contacts.byResultRate.RESERVED)} sample={sampleNote(contacts.total)}
+            sub={`예약함 ${contacts.byResult.RESERVED}건 / 연락 기록 ${contacts.total}건`} />
         </dl>
       </Section>
 
@@ -141,7 +152,7 @@ function ReservationsTab({ report }) {
   const cell = new Map(report.byWeekdayHour.map((c) => [`${c.weekday}-${c.hour}`, c.count]))
   return (
     <div className="report-grid report-grid--two">
-      <Section title="예약 상태 구성" note="예약 시각이 기간 안인 예약을 상태별로 나눈 비율입니다.">
+      <Section title="예약 상태 구성" note={withSample('예약 시각이 기간 안인 예약을 상태별로 나눈 비율입니다.', reservations.total)}>
         <DonutChart
           ariaLabel="상태별 예약 구성 도넛"
           centerLabel="전체 예약"
@@ -181,12 +192,13 @@ function CustomersTab({ report, vehicleLink }) {
         <Section title="방문" note={REPORT_TEXT.RETURNING_NOTE}>
           <dl className="report-metrics">
             <Metric label="방문 고객" value={`${visits.visitedCustomers}명`} sub={`방문 ${visits.visits}회 · 차량 ${visits.visitedVehicles}대`} />
-            <Metric label="재방문 고객" value={rateText(visits.returningRate)} sub={`${visits.returningCustomers}명`} />
-            <Metric label="연락 후 예약" value={rateText(contacts.conversionRate)} sub={`${contacts.convertedCustomers}명 / ${contacts.contactedCustomers}명`} />
+            <Metric label="재방문 고객" value={rateText(visits.returningRate)} sample={sampleNote(visits.visitedCustomers)} sub={`${visits.returningCustomers}명`} />
+            <Metric label="연락 결과 예약함" value={rateText(contacts.byResultRate.RESERVED)} sample={sampleNote(contacts.total)}
+              sub={`${contacts.byResult.RESERVED}건 / 연락 기록 ${contacts.total}건`} />
           </dl>
-          <p className="report-section__note">{REPORT_TEXT.CONVERSION_NOTE}</p>
+          <p className="report-section__note">{REPORT_TEXT.RESERVED_RATE_NOTE}</p>
         </Section>
-        <Section title="연락 결과" note={`기간 안 연락 기록 ${contacts.total}건(고객 ${contacts.contactedCustomers}명)`}>
+        <Section title="연락 결과" note={withSample(`기간 안 연락 기록 ${contacts.total}건(고객 ${contacts.contactedCustomers}명)`, contacts.total)}>
           <DonutChart
             ariaLabel="결과별 연락 기록 도넛"
             centerLabel="연락 기록"

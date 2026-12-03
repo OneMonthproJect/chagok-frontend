@@ -255,6 +255,15 @@
   color: var(--ck-text-3);
   font-size: var(--ck-fs-meta);
 }
+/* 분모 5건 미만 「표본 적음(n건)」 — 비율을 숨기지 않고 옆에 알린다(PM 결정 5장 ①) */
+.report-metric__sample {
+  align-self: flex-start;
+  padding: 0 var(--ck-space-1);
+  border-radius: var(--ck-radius-sm, 4px);
+  background: var(--ck-tone-warn-bg);
+  color: var(--ck-tone-warn-fg);
+  font-size: var(--ck-fs-meta);
+}
 .report-suggestions,
 .report-list {
   display: flex;
