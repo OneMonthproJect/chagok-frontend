@@ -10,6 +10,7 @@
     "lastVisitDate": "2026-10-24",
     "visitCount": 3,
     "hasUpcomingCheck": true,
+    "noShowCount": 0,
     "vehicles": [
       { "vehicleId": 10, "plateNumber": "55차0010", "model": "쏘나타", "modelYear": 2018, "latestMileage": 97000, "active": true, "dueCount": 0, "soonCount": 1 },
       { "vehicleId": 11, "plateNumber": "66카0011", "model": "K3", "modelYear": null, "latestMileage": null, "active": true, "dueCount": 0, "soonCount": 0 }

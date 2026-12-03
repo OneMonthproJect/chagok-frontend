@@ -157,6 +157,8 @@ export function mockGetCustomer(customerId: number): MockResponse {
     lastVisitDate: customer.lastVisitDate,
     visitCount: customer.visitCount,
     hasUpcomingCheck: customer.hasUpcomingCheck,
+    // 노쇼 횟수(P2-B2a, 08 07): 화면 확인용 값. 장미래(9)만 2회, 나머지 0 (reservation Mock과 feature끼리 import하지 않아 따로 둔다)
+    noShowCount: customerId === 9 ? 2 : 0,
     status: customer.status,
     vehicles: customer.vehicles.map((v) => ({ vehicleId: v.vehicleId, plateNumber: v.plateNumber, active: true, ...VEHICLE_SPECS[v.vehicleId] })),
   }
