@@ -144,6 +144,7 @@ function ShopInfoEditForm({ info, onSaved, onGone, onClose }) {
             errorOf={(field) => (shown[field] ? errors[field] : undefined)}
             onChange={update}
             onBlur={blur}
+            inDialog
           />
         </form>
       </Modal>
