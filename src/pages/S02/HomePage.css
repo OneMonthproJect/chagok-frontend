@@ -4,7 +4,7 @@
 /* --home-sticky-gap: 요약 카드(SummaryCards.css)와 우측 패널이 화면 위에 붙을 때의 여백 — 두 곳이 이 값 하나를 쓴다 */
 .home-page { --home-sticky-gap: 8px; }
 
-/* 홈 그리드(#144): 1행 = 요약 카드, 2행 = 캘린더(+ 월 보기 날짜 목록). 우측 패널은 2열에서 1~2행을 함께 차지한다.
+/* 홈 그리드(#144): 1행 = 요약 카드, 2행 = 캘린더. 우측 패널은 2열에서 1~2행을 함께 차지한다.
    요약 카드와 패널이 같은 행에서 시작하고 둘 다 sticky라, 요약 카드 높이가 줄바꿈·폭·배율로 바뀌어도
    패널을 고정 높이만큼 내려 붙일 필요가 없다(예전 108px 가정 제거). 좁은 화면은 패널이 화면을 덮는다(ReservationPanel.css) */
 .home-layout { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: var(--ck-space-5, 20px); align-items: start; }
@@ -34,11 +34,11 @@
   }
   .home-summary-row > .summary-cards { position: static; margin: 0; padding: 0; background: none; }
 }
-/* 왼쪽 열: 월 캘린더 카드 + 고른 날짜의 예약 목록 카드 (#30) */
+/* 왼쪽 열: 캘린더 카드 (#30 · #36). 고른 날짜의 예약 목록은 우측 패널(#144 후속) */
 .home-main { grid-column: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--ck-space-5, 20px); }
 @media (min-width: 1024px) {
   .has-panel .home-layout { grid-template-columns: minmax(0, 1fr) var(--ck-panel-w, 380px); }
-  /* 오늘 예약 목록·예약 상세가 함께 쓰는 칸. 크기는 그리드가 정하고(size containment: 패널 내용 길이가 행 높이를 늘리지 않음),
+  /* 오늘 예약 목록·고른 날짜의 예약 목록(월 보기)·예약 상세가 함께 쓰는 칸. 크기는 그리드가 정하고(size containment: 패널 내용 길이가 행 높이를 늘리지 않음),
      패널은 그 칸 높이와 화면 높이 중 작은 쪽을 쓴다 → 목록↔상세 전환 때 너비·높이·위치가 같다. 긴 내용은 패널 안에서 스크롤 */
   .home-panel-slot {
     grid-column: 2;
@@ -110,15 +110,7 @@
   font-weight: 700;
   letter-spacing: -0.02em;
 }
-.home-card__sub {
-  margin: 4px 0 0;
-  color: var(--ck-text-4, #626770);
-  font-size: var(--ck-fs-caption, 12px);
-}
 .home-card__body { padding: 16px; }
-
-/* 빈 상태 마스코트 크기 (EmptyState illustration, 디자인 reservation-empty-state 120px) */
-.home-empty__mascot { display: block; width: auto; height: 120px; }
 
 /* 캘린더 카드 오른쪽 위: "내 담당만"(주 보기만) + [주][월] */
 .home-card__tools {

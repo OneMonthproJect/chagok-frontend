@@ -108,6 +108,12 @@ describe('도면 재활용 (#314 ②ⓒ)', () => {
     expect(callouts.map((c) => [c.code, c.type])).toContainEqual(['BATTERY', 'EXTERNAL'])
   })
 
+  it('정비소가 추가한 CUSTOM_n 항목은 기록이 있어도 도면에 그리지 않는다 (56, #316 ⑥)', () => {
+    const withCustom = [...items, { ...item(7, 'ENGINE_OIL', 7), code: 'CUSTOM_1' as const }]
+    const callouts = visitDiagramCallouts(withCustom, visit('k', '2026-10-24', [rec(1, 7)]))
+    expect(callouts.map((c) => c.code)).not.toContain('CUSTOM_1')
+  })
+
   it('구분은 글자로: 교체·점검·외부·거절, 없으면 「기록 없음」', () => {
     expect(['REPLACE', 'INSPECT', 'EXTERNAL', 'DECLINE', null].map((t) => diagramTypeText(t as never))).toEqual([
       '교체', '점검', '외부', '거절', '기록 없음',
