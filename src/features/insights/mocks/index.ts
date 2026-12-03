@@ -157,28 +157,33 @@ export function mockGetReport(query: ReportQuery = {}): MockResponse {
       { chart: 'TREND', sentences: ['이 기간 예약은 24건이고, 취소를 뺀 예약이 가장 많았던 날은 11월 6일(2건)입니다.', '직전 30일보다 예약이 4건 늘었습니다.'], suggestionIds: [] },
       { chart: 'STATUS', sentences: ['가장 많은 상태는 「방문 완료」 15건(62.5%)입니다.', '아직 결과가 나지 않은 예약 5건이 있어 상태 구성은 기간이 지나면 바뀔 수 있습니다.'], suggestionIds: [] },
       { chart: 'WEEKDAY_HOUR', sentences: ['예약이 가장 많은 시간대는 월요일 10시(3건)입니다.', '요일로는 월요일이 6건으로 가장 많습니다.'], suggestionIds: [] },
-      { chart: 'VISITS', sentences: ['방문 고객 10명 중 4명은 이전에도 방문한 고객입니다.', '비교할 이전 기록이 적어 재방문 고객 비율 변화는 판단하지 않습니다.'], suggestionIds: [] },
+      { chart: 'VISITS', sentences: ['방문 고객 10명 중 4명은 이전에도 방문한 고객입니다.', '비교할 기록이 적어 재방문 고객 비율 변화는 판단하지 않습니다.'], suggestionIds: [] },
       { chart: 'CONTACTS', sentences: ['연락 결과 중 가장 많은 것은 「예약함」 3건입니다.', '부재·연락함 뒤 예약이 확인되지 않은 고객이 있어 다시 연락할지 확인해 보세요.'], suggestionIds: ['R3'] },
       { chart: 'CANCELED_NOT_REBOOKED', sentences: ['취소 뒤 예약·방문이 확인되지 않은 차량이 1대 있습니다.', '같은 정비 목적의 재예약인지는 기록만으로 알 수 없어 차량별로 방문 일정을 확인해 보세요.'], suggestionIds: ['R2'] },
-      { chart: 'CANCELLATIONS', sentences: ['취소 시각이 기록된 2건 중 예약 당일(또는 지난 뒤) 취소가 1건으로 가장 많습니다.', '취소가 2건뿐이라 14일 안 재예약 비율은 참고만 해 주세요.'], suggestionIds: [] },
+      { chart: 'CANCELLATIONS', sentences: ['취소 시각이 기록된 2건 중 예약 당일(또는 지난 뒤) 취소가 1건으로 가장 많습니다.', '시각이 기록된 취소가 2건뿐이라 14일 안 재예약 비율은 참고만 해 주세요.'], suggestionIds: [] },
       { chart: 'ITEMS', sentences: ['기록이 가장 많은 항목은 엔진오일(9건)입니다.', '고객이 거절한 기록이 1건 있어 다음 방문 때 다시 안내할지 확인해 보세요.'], suggestionIds: [] },
       { chart: 'ASSIGNEES', sentences: ['배정이 가장 많은 담당은 김정비(15건, 71.4%)입니다.', '배정 건수는 소요 시간·난이도를 반영하지 않아 업무 평가에는 쓰지 않습니다.'], suggestionIds: [] },
-      { chart: 'NO_SHOWS', sentences: ['노쇼 1건 중 첫 방문 예정이던 예약은 0건입니다.', '노쇼 뒤 30일 안 다시 방문한 경우는 0건(관찰 1건)이라 참고만 해 주세요.'], suggestionIds: ['R6'] },
+      { chart: 'NO_SHOWS', sentences: ['노쇼 1건 중 첫 방문 예정이던 예약은 0건입니다.', '노쇼 뒤 30일이 지난 건이 아직 없어 방문 회복은 판단하지 않습니다.'], suggestionIds: ['R6'] },
       { chart: 'MAINTENANCE', sentences: ['정비 기록 15건 중 교체가 7건, 거절이 1건입니다.', '180일 안에 같은 항목을 다시 교체한 기록이 1건 있어 차량별 정비 이력을 확인해 보세요.'], suggestionIds: [] },
       { chart: 'VEHICLE_MODELS', sentences: ['방문이 가장 많은 차종은 아반떼(6회)입니다.', '제조사·연료 정보가 차량 기록에 없어 차종은 입력한 모델명 그대로 묶었습니다.'], suggestionIds: [] },
       { chart: 'VEHICLE_BANDS', sentences: ['교체 기록이 가장 많은 연식 구간은 2015~2019년식(5건)입니다.', '정비소에 쌓인 사례일 뿐 제조사 권장 주기나 고장률이 아닙니다.'], suggestionIds: [] },
     ],
     // P2-E2 2단계(계약 chagok-docs#335 issuecomment-7373056467) — 위 예약 수와 맞춘 예시
+    // 칸 total 합 = reservations.total 24, 취소 합 = 3, 노쇼 합 = 1 (계약 점검)
     byWeekdayHourOutcome: [
       { weekday: 'MONDAY', hour: 9, total: 2, canceled: 0, noShow: 0 }, { weekday: 'MONDAY', hour: 10, total: 4, canceled: 1, noShow: 0 },
-      { weekday: 'TUESDAY', hour: 14, total: 3, canceled: 1, noShow: 0 }, { weekday: 'THURSDAY', hour: 16, total: 2, canceled: 0, noShow: 1 },
-      { weekday: 'FRIDAY', hour: 10, total: 3, canceled: 1, noShow: 0 },
+      { weekday: 'MONDAY', hour: 14, total: 1, canceled: 0, noShow: 0 }, { weekday: 'TUESDAY', hour: 10, total: 1, canceled: 0, noShow: 0 },
+      { weekday: 'TUESDAY', hour: 14, total: 3, canceled: 1, noShow: 0 }, { weekday: 'WEDNESDAY', hour: 11, total: 2, canceled: 0, noShow: 0 },
+      { weekday: 'THURSDAY', hour: 9, total: 1, canceled: 0, noShow: 0 }, { weekday: 'THURSDAY', hour: 16, total: 2, canceled: 0, noShow: 1 },
+      { weekday: 'FRIDAY', hour: 10, total: 3, canceled: 1, noShow: 0 }, { weekday: 'FRIDAY', hour: 14, total: 2, canceled: 0, noShow: 0 },
+      { weekday: 'SATURDAY', hour: 9, total: 1, canceled: 0, noShow: 0 }, { weekday: 'SATURDAY', hour: 11, total: 1, canceled: 0, noShow: 0 },
+      { weekday: 'SATURDAY', hour: 16, total: 1, canceled: 0, noShow: 0 },
     ],
     noShows: {
       count: 1, firstVisitPlanned: 0, repeatVehicles: 0,
       contactedWithin7Days: { observed: 1, count: 0, rate: 0, pending: 0 },
       rebookedWithin14Days: { observed: 1, count: 0, rate: 0, pending: 0 },
-      visitedWithin30Days: { observed: 1, count: 0, rate: 0, pending: 0 },
+      visitedWithin30Days: { observed: 0, count: 0, rate: null, pending: 1 }, // 노쇼가 20일 전 → 30일 관찰 중
       slotReused: 0,
       notRecovered: { count: 1, items: [{ vehicleId: 5, plateNumber: '78라0005', customerId: 5, customerName: '최지은', noShowDate: plusDays(to, -20) }] },
     },
@@ -187,7 +192,7 @@ export function mockGetReport(query: ReportQuery = {}): MockResponse {
       byType: { REPLACE: 7, INSPECT: 6, EXTERNAL: 1, DECLINE: 1 },
       previousByType: { REPLACE: 5, INSPECT: 4, EXTERNAL: 0, DECLINE: 2 },
       repeatReplacements: { count: 1, vehicles: 1, items: [{ vehicleId: 1, plateNumber: '12가3456', itemName: '엔진오일', previousDate: plusDays(to, -150), date: plusDays(to, -3) }] },
-      declineFollowUp: { observed: 2, count: 1, rate: 0.5, pending: 1 },
+      declineFollowUp: { observed: 0, count: 0, rate: null, pending: 1 }, // 거절 1건(byType.DECLINE), 90일 관찰 중
     },
     assigneeLoads: [
       { staffId: 2, name: '김정비', reserved: 3, inProgress: 1, completed: 10, noShow: 1, peakDate: plusDays(to, -2), peakCount: 3,
@@ -197,7 +202,7 @@ export function mockGetReport(query: ReportQuery = {}): MockResponse {
     ],
     vehicles: {
       byModel: [{ model: '아반떼', vehicles: 4, visits: 6, records: 7 }, { model: '쏘나타', vehicles: 3, visits: 4, records: 5 }, { model: null, vehicles: 2, visits: 2, records: 3 }],
-      otherVisits: 4,
+      otherVisits: 0, // 차종 3개(상위 10개 안)
       yearBands: [{ from: 2015, to: 2019, sample: 5, items: [{ itemId: 1, name: '엔진오일', count: 4 }, { itemId: 3, name: '브레이크 패드', count: 1 }] }],
       hiddenYearBands: 1, unknownYear: 0,
       mileageBands: [],
