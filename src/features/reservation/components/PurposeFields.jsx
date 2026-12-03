@@ -1,7 +1,7 @@
 import ItemIcon from '@/shared/ui/ItemIcon.jsx'
 import { MEMO_MAX } from '../reservationForm'
 
-// 예약 목적 (09 M-02: 6개 항목 체크(여러 개)·기타·메모, 모두 선택 입력, 07 3.9).
+// 예약 목적 (09 M-02: 쓰는 항목 체크(여러 개 — 기본 6개 + 정비소가 추가한 항목 56)·기타·메모, 모두 선택 입력, 07 3.9).
 // 항목 목록(08 13)은 이 feature가 부르지 않고 화면(pages)이 items로 넘긴다(feature끼리 import 금지, STARTER 07 3.2).
 // highlightIds(#110 10절): S-04에서 연 예약의 점검 대상 항목 — 점선 테두리 + "점검 대상" 글자로만 강조한다. 체크는 하지 않는다(사람이 고름).
 // 사용: <PurposeFields idPrefix="rsv" items={[{ itemId, name }]} itemIds={[1]} other={false} memo="" onChange={(patch) => …} />
