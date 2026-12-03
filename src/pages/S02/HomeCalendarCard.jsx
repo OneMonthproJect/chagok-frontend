@@ -6,7 +6,7 @@ import WeekCalendar from '@/features/reservation/components/WeekCalendar.jsx'
 // 보기 값은 HomePage의 ?view= 값과 같다('month' = 월, 그 밖 = 주).
 // props: isMonth, mine, meLoaded(03을 받았는지 — 아니면 토글 잠금), meFailed(03 실패 — 잠금 이유 안내),
 //   date, today, monthState, weekState, selectedId, onToggleMine, onChangeView('week'|'month'), onSelectDate, onPickDay,
-//   onSelectReservation, onReloadMonth, onReloadWeek
+//   onSelectReservation, onReloadMonth, onReloadWeek, onMoveReservation(주 보기 드래그 이동, P2-B2b #198)
 export default function HomeCalendarCard({
   isMonth,
   mine,
@@ -24,6 +24,7 @@ export default function HomeCalendarCard({
   onSelectReservation,
   onReloadMonth,
   onReloadWeek,
+  onMoveReservation,
 }) {
   return (
     <section className="home-card" aria-labelledby="home-calendar-title">
@@ -64,6 +65,7 @@ export default function HomeCalendarCard({
             onSelectDate={onSelectDate}
             onSelectReservation={onSelectReservation}
             onReload={onReloadWeek}
+            onMoveReservation={onMoveReservation}
           />
         )}
       </div>
