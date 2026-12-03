@@ -38,7 +38,7 @@ export function pageRangeText(
   return `${noun ? `${noun} ` : ''}${total}${unit} 중 ${from}–${to}`
 }
 
-/** 그릴 쪽 번호. 7쪽 이하면 전부, 넘으면 처음·끝·지금 앞뒤 1쪽과 생략('gap') */
+/** 그릴 쪽 번호. 7쪽 이하면 전부, 넘으면 처음·끝·지금 앞뒤 1쪽과 생략('gap'). 생략이 한 쪽만 가리면 그 번호를 그린다 */
 export function pageWindow(page: number, totalPages: number): Array<number | 'gap'> {
   if (totalPages <= 7) return Array.from({ length: totalPages }, (_, i) => i)
   const keep = new Set([0, totalPages - 1, page - 1, page, page + 1].filter((p) => p >= 0 && p < totalPages))
@@ -48,7 +48,10 @@ export function pageWindow(page: number, totalPages: number): Array<number | 'ga
   const sorted = [...keep].sort((a, b) => a - b)
   const out: Array<number | 'gap'> = []
   sorted.forEach((p, i) => {
-    if (i > 0 && p - sorted[i - 1] > 1) out.push('gap')
+    const gap = i > 0 ? p - sorted[i - 1] - 1 : 0
+    // 가려지는 쪽이 하나뿐이면 「…」 대신 그 번호(칸 수는 같다)
+    if (gap === 1) out.push(p - 1)
+    else if (gap > 1) out.push('gap')
     out.push(p)
   })
   return out

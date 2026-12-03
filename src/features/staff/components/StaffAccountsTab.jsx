@@ -24,7 +24,7 @@ import './StaffAccountsTab.css'
 // S-09 「정비사 계정」 탭 (09 S-09, 04 F-STF-01, 08 25·26·51, chagok-frontend#115).
 // - 목록(25): 활성 계정만, 사장 포함(역할로 구분). 정비사 줄에만 [임시 비밀번호 재발급].
 //   한 쪽 10개 + 쪽 번호(P1-보완 chagok-docs#317). 25는 쪽 나누기 없이 전부 주므로(08 0.1) 받은 순서 그대로 화면에서 나눈다.
-//   비활성화로 마지막 쪽이 비면 앞 쪽으로(slicePage).
+//   비활성화로 마지막 쪽이 비면 앞 쪽으로(slicePage). 기억하는 쪽도 그 쪽으로 맞춰, 목록이 다시 늘어도 옛 쪽으로 돌아가지 않는다.
 // - 추가(26): 아이디·이름·임시 비밀번호. 칸 규칙은 blur 때 보이고, 보인 뒤에는 입력마다 다시 검사(09 S-01과 같음).
 //   409 아이디 중복은 아이디 칸 오류. 성공하면 칸을 모두 비우고(임시 비밀번호를 다시 보여 주지 않음) 목록을 다시 읽는다.
 // - 재발급(51): 확인 대화상자에서 새 임시 비밀번호를 받는다. 취소하면 아무 요청도 없다.
@@ -94,12 +94,14 @@ export default function StaffAccountsTab({ reservationHref }) {
 
 function StaffList({ list, onReset, onDeactivate }) {
   const [page, setPage] = useState(0)
+  const shown = list.data ? slicePage(list.data, page, PAGE_SIZE) : null
+  // 기억하는 쪽을 실제로 보인 쪽(범위 안으로 맞춘 쪽)에 맞춘다 — 목록이 줄었다 다시 늘어도 옛 쪽으로 튀지 않게(렌더 중 상태 맞추기)
+  if (shown && shown.page !== page) setPage(shown.page)
   if (list.status === 'error' && !list.data) {
     return <ErrorNotice title="계정 목록을 불러오지 못했습니다." error={list.error} onRetry={list.reload} retryLabel="다시 불러오기" />
   }
   if (!list.data) return <p className="staff-tab__loading" role="status">불러오는 중…</p>
   if (list.data.length === 0) return <EmptyState compact title="계정이 없습니다." />
-  const shown = slicePage(list.data, page, PAGE_SIZE)
   return (
     <>
       {list.status === 'error' && <ErrorNotice title="계정 목록을 다시 불러오지 못했습니다." error={list.error} onRetry={list.reload} retryLabel="다시 불러오기" />}
