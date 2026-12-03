@@ -157,7 +157,7 @@ export function mockGetReport(query: ReportQuery = {}): MockResponse {
       { chart: 'TREND', sentences: ['이 기간 예약은 24건이고, 취소를 뺀 예약이 가장 많았던 날은 11월 6일(2건)입니다.', '직전 30일보다 예약이 4건 늘었습니다.'], suggestionIds: [] },
       { chart: 'STATUS', sentences: ['가장 많은 상태는 「방문 완료」 15건(62.5%)입니다.', '아직 결과가 나지 않은 예약 5건이 있어 상태 구성은 기간이 지나면 바뀔 수 있습니다.'], suggestionIds: [] },
       { chart: 'WEEKDAY_HOUR', sentences: ['예약이 가장 많은 시간대는 월요일 10시(3건)입니다.', '요일로는 월요일이 6건으로 가장 많습니다.'], suggestionIds: [] },
-      { chart: 'VISITS', sentences: ['방문 고객 10명 중 4명은 이전에도 방문한 고객입니다.', '비교할 이전 기록이 적어 재방문 고객 비율 변화는 판단하지 않습니다.'], suggestionIds: [] },
+      { chart: 'VISITS', sentences: ['방문 고객 10명 중 4명은 이전에도 방문한 고객입니다.', '비교할 기록이 적어 재방문 고객 비율 변화는 판단하지 않습니다.'], suggestionIds: [] },
       { chart: 'CONTACTS', sentences: ['연락 결과 중 가장 많은 것은 「예약함」 3건입니다.', '부재·연락함 뒤 예약이 확인되지 않은 고객이 있어 다시 연락할지 확인해 보세요.'], suggestionIds: ['R3'] },
       { chart: 'CANCELED_NOT_REBOOKED', sentences: ['취소 뒤 예약·방문이 확인되지 않은 차량이 1대 있습니다.', '같은 정비 목적의 재예약인지는 기록만으로 알 수 없어 차량별로 방문 일정을 확인해 보세요.'], suggestionIds: ['R2'] },
       { chart: 'CANCELLATIONS', sentences: ['취소 시각이 기록된 2건 중 예약 당일(또는 지난 뒤) 취소가 1건으로 가장 많습니다.', '취소가 2건뿐이라 14일 안 재예약 비율은 참고만 해 주세요.'], suggestionIds: [] },
