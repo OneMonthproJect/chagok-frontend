@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import ReservationListPanel from '@/features/reservation/components/ReservationListPanel.jsx'
+import WeekMoveDialog from '@/features/reservation/components/WeekMoveDialog.jsx'
 import { formatFullDate, isValidDate, todaySeoul, weekRange } from '@/features/reservation/dates'
 import { parseReservationId } from '@/features/reservation/panelFlow'
 import { useDayReservations, usePeriodReservations } from '@/features/reservation/useDayReservations'
@@ -54,6 +55,8 @@ import './HomePage.css'
 //   고객 집계(P1)는 요약 카드 옆(같은 줄)에 작은 모양으로 둔다.
 // - 파일 나눔(#133 R12, 동작 그대로): 이 파일은 쿼리·조회·다시 부르기와 배치만. 캘린더 카드(HomeCalendarCard)·날짜 목록 카드(HomeDayListCard)·
 //   예약 상세 패널(HomeReservationPanel)·예약 등록 M-02+M-01(HomeCreateModals)은 같은 폴더의 파일이 그린다.
+// - 주 보기 드래그 이동(P2-B2b, #198): 「예약」 카드를 30분 칸에 놓으면 확인 대화상자(WeekMoveDialog) → 08 19(일시 + 목록의 version).
+//   성공하면 목록·캘린더·요약과 열린 패널을 다시 부른다(등록·변경과 같은 reload). 409 동시 수정·상태 바뀜이면 다시 부르기만 한다.
 
 /** ?view= 값 (09 S-02 월/주 전환). 기본(주)은 URL에 넣지 않는다 */
 const VIEW_MONTH = 'month'
@@ -94,6 +97,8 @@ export default function HomePage() {
   const openedFromList = location.state?.[PANEL_FROM_LIST] === true
   const items = useItemOptions()
   const [createOpen, setCreateOpen] = useState(false)
+  const [move, setMove] = useState(null) // 주 보기 드래그 이동 확인 { reservation, reservedAt }
+  const [panelKey, setPanelKey] = useState(0) // 옮긴 예약의 상세 패널이 열려 있으면 새로 읽게 한다
 
   // 사이드바·위쪽 줄 [+ 예약 등록](app/AppMenu)이 보낸 요청: M-02를 열고, 새로 고침·뒤로 가기로 다시 열리지 않게 표시를 지운다
   const createRequested = location.state?.[NAV_STATE.OPEN_CREATE] === true
@@ -216,6 +221,12 @@ export default function HomePage() {
     showSaved(saved)
   }
 
+  /** 드래그 이동 뒤(성공·409): 목록·캘린더·요약을 다시 부르고, 그 예약의 패널이 열려 있으면 새로 읽는다 */
+  function reloadAfterMove(movedId) {
+    reloadLatest()
+    if (movedId === reservationId) setPanelKey((k) => k + 1)
+  }
+
   /** 409 같은 차량 유효 예약 → 기존 예약 상세 패널 */
   function openExisting(id) {
     setCreateOpen(false)
@@ -270,6 +281,7 @@ export default function HomePage() {
             onSelectReservation={openReservation}
             onReloadMonth={month.reload}
             onReloadWeek={week.reload}
+            onMoveReservation={(reservation, reservedAt) => setMove({ reservation, reservedAt })}
           />
 
           {showDayList && (
@@ -305,6 +317,7 @@ export default function HomePage() {
 
             {reservationId !== undefined && (
               <HomeReservationPanel
+                key={panelKey}
                 reservationId={reservationId}
                 items={items}
                 login={me}
@@ -326,6 +339,15 @@ export default function HomePage() {
           </div>
         )}
       </div>
+
+      {move && (
+        <WeekMoveDialog
+          move={move}
+          onMoved={() => reloadAfterMove(move.reservation.reservationId)}
+          onConflict={() => reloadAfterMove(move.reservation.reservationId)}
+          onClose={() => setMove(null)}
+        />
+      )}
 
       {createOpen && (
         <HomeCreateModals
