@@ -33,7 +33,20 @@
     background: var(--ck-bg);
   }
   .home-summary-row > .summary-cards { position: static; margin: 0; padding: 0; background: none; }
+  /* 스크롤하면 요약 줄이 세로 여백을 줄여 낮아진다(글자·카드를 비율로 줄이지 않고 같은 크기 그대로).
+     요약 줄이 낮아진 만큼 아래 내용이 끌려 올라가면 스크롤이 떨리므로, 낮아진 높이만큼 .home-main 위에 여백을 둬 자리(문서 높이)는 그대로 둔다.
+     높이는 HomePage가 재서 --home-summary-delta(줄어든 만큼)·--home-summary-c(줄어든 줄 높이)로 넘긴다 */
+  .home-main { margin-top: var(--home-summary-delta, 0px); }
+  .home-summary-row.is-compact .summary-card { min-height: 0; padding: 8px 14px; }
+  .home-summary-row.is-compact .summary-card__row { margin-top: 2px; }
+  .home-summary-row.is-compact .stats-card--compact { min-height: 0; }
+  .home-summary-row.is-compact .stats-card--compact .stats-card__head { padding-top: 8px; }
+  .home-summary-row.is-compact .stats-card--compact .stats-card__body { padding: 4px 14px 8px; gap: 12px; grid-auto-flow: column; justify-content: start; align-items: center; }
+  .home-summary-row.is-compact .stats-card--compact .stats-card__number dd { margin-top: 0; font-size: 18px; }
+  /* 주 캘린더 날짜 머리줄이 붙는 높이: 줄어든 요약 줄 바로 아래 */
+  .home-layout { --wcal-sticky-top: var(--home-summary-c, 0px); }
 }
+
 /* 왼쪽 열: 캘린더 카드 (#30 · #36). 고른 날짜의 예약 목록은 우측 패널(#144 후속) */
 .home-main { grid-column: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--ck-space-5, 20px); }
 @media (min-width: 1024px) {
@@ -90,6 +103,7 @@
 
 .home-card {
   overflow: hidden;
+  overflow: clip; /* 둥근 모서리는 자르되 스크롤 상자는 만들지 않는다 — 안의 주 캘린더 날짜 머리줄이 페이지 위에 붙으려면(sticky) 필요 */
   border: 1px solid #ecedf1d9;
   border-radius: var(--ck-radius-lg, 16px);
   background: var(--ck-surface, #fff);

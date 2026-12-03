@@ -37,11 +37,11 @@ function fire(type, element) {
 const card = (id) => document.querySelector(`[data-reservation-id="${id}"]`)
 /** 끄는 요소는 카드를 감싼 li (button에 draggable을 두면 브라우저에 따라 끌리지 않음) */
 const item = (id) => card(id).closest('li')
-/** 날짜 줄(머리 th의 data-date) × 시간 머리줄 칸 */
+/** 시간 줄(왼쪽 th) × 날짜 열(머리 th의 data-date) */
 function cellAt(date, slot) {
-  const row = document.querySelector(`th[data-date="${date}"]`).closest('tr')
   const heads = Array.from(document.querySelectorAll('thead th'))
-  const index = heads.findIndex((th) => th.textContent === slot)
+  const index = heads.findIndex((th) => th.dataset.date === date)
+  const row = Array.from(document.querySelectorAll('tbody tr')).find((tr) => tr.querySelector('th').textContent === slot)
   return row.children[index]
 }
 

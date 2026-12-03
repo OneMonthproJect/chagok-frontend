@@ -66,9 +66,9 @@ function fire(type, element) {
   })
 }
 function cellAt(date, slot) {
-  const row = document.querySelector(`th[data-date="${date}"]`).closest('tr')
   const heads = Array.from(document.querySelectorAll('.wcal thead th'))
-  return row.children[heads.findIndex((th) => th.textContent === slot)]
+  const row = Array.from(document.querySelectorAll('.wcal tbody tr')).find((tr) => tr.querySelector('th').textContent === slot)
+  return row.children[heads.findIndex((th) => th.dataset.date === date)]
 }
 
 async function dragToSaturday() {
