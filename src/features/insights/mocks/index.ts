@@ -116,6 +116,7 @@ export function mockGetReport(query: ReportQuery = {}): MockResponse {
       total: 9, byResult: { RESERVED: 3, ABSENT: 3, ALREADY_DONE: 1, CONTACTED: 2, WRONG_NUMBER: 0, REFUSED: 0 },
       byResultRate: { RESERVED: 0.3333, ABSENT: 0.3333, ALREADY_DONE: 0.1111, CONTACTED: 0.2222, WRONG_NUMBER: 0, REFUSED: 0 },
       contactedCustomers: 7,
+      absentFollowUp: { observed: 3, count: 1, rate: 0.3333, pending: 0 },
     },
     canceledNotRebooked: {
       count: 1,
@@ -125,6 +126,8 @@ export function mockGetReport(query: ReportQuery = {}): MockResponse {
       // byStatus.CANCELED(3)와 같은 집합: 시각 있는 2 + 기록 전 1
       withTime: 2, withoutTime: 1, rebookedWithin14Days: 1, rebookedWithin14DaysRate: 0.5,
       leadTime: { SAME_DAY: 1, D1_2: 1, D3_7: 0, D8_PLUS: 0 },
+      visitedWithin30Days: { observed: 1, count: 0, rate: 0, pending: 1 },
+      repeatVehicles: 0,
     },
     byAssignee: [{ staffId: 2, name: '김정비', reservations: 15, completed: 10 }, { staffId: 1, name: '박사장', reservations: 6, completed: 5 }],
     byItem: [
@@ -134,6 +137,10 @@ export function mockGetReport(query: ReportQuery = {}): MockResponse {
     suggestions: [
       { id: 'R2', message: '취소 뒤 예약·방문이 확인되지 않은 차량 1대가 있습니다. 방문 일정을 확인해 보세요.', evidence: { vehicles: 1 }, link: 'CANCELED_LIST' },
       { id: 'R3', message: '최근 30일 안 마지막 연락이 부재·연락함인데 그 뒤 예약이 확인되지 않은 고객 2명이 있습니다.', evidence: { customers: 2 }, link: 'CONTACTED_LIST' },
+      {
+        id: 'R6', message: '노쇼 뒤 다시 예약·방문·연락이 없는 차량 1대가 있습니다.',
+        evidence: { vehicles: 1, alternatives: ['일정 확인 연락', '다음 점검 시기까지 메모만 남기기'] }, link: 'NO_SHOW_LIST',
+      },
     ],
     includesToday: to === todaySeoul(),
     // 위 값과 맞춘 예시 — 문장은 서버 ReportNarrator 틀 그대로(화면은 받은 문장만 보여 준다)
@@ -156,7 +163,22 @@ export function mockGetReport(query: ReportQuery = {}): MockResponse {
       { chart: 'CANCELLATIONS', sentences: ['취소 시각이 기록된 2건 중 예약 당일(또는 지난 뒤) 취소가 1건으로 가장 많습니다.', '취소가 2건뿐이라 14일 안 재예약 비율은 참고만 해 주세요.'], suggestionIds: [] },
       { chart: 'ITEMS', sentences: ['기록이 가장 많은 항목은 엔진오일(9건)입니다.', '고객이 거절한 기록이 1건 있어 다음 방문 때 다시 안내할지 확인해 보세요.'], suggestionIds: [] },
       { chart: 'ASSIGNEES', sentences: ['배정이 가장 많은 담당은 김정비(15건, 71.4%)입니다.', '배정 건수는 소요 시간·난이도를 반영하지 않아 업무 평가에는 쓰지 않습니다.'], suggestionIds: [] },
+      { chart: 'NO_SHOWS', sentences: ['노쇼 1건 중 첫 방문 예정이던 예약은 0건입니다.', '노쇼 뒤 30일 안 다시 방문한 경우는 0건(관찰 1건)이라 참고만 해 주세요.'], suggestionIds: ['R6'] },
     ],
+    // P2-E2 2단계(계약 chagok-docs#335 issuecomment-7373056467) — 위 예약 수와 맞춘 예시
+    byWeekdayHourOutcome: [
+      { weekday: 'MONDAY', hour: 9, total: 2, canceled: 0, noShow: 0 }, { weekday: 'MONDAY', hour: 10, total: 4, canceled: 1, noShow: 0 },
+      { weekday: 'TUESDAY', hour: 14, total: 3, canceled: 1, noShow: 0 }, { weekday: 'THURSDAY', hour: 16, total: 2, canceled: 0, noShow: 1 },
+      { weekday: 'FRIDAY', hour: 10, total: 3, canceled: 1, noShow: 0 },
+    ],
+    noShows: {
+      count: 1, firstVisitPlanned: 0, repeatVehicles: 0,
+      contactedWithin7Days: { observed: 1, count: 0, rate: 0, pending: 0 },
+      rebookedWithin14Days: { observed: 1, count: 0, rate: 0, pending: 0 },
+      visitedWithin30Days: { observed: 1, count: 0, rate: 0, pending: 0 },
+      slotReused: 0,
+      notRecovered: { count: 1, items: [{ vehicleId: 5, plateNumber: '78라0005', customerId: 5, customerName: '최지은', noShowDate: plusDays(to, -20) }] },
+    },
   }
   return ok(data)
 }

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { dateDotText } from '@/shared/lib/date'
 import {
   CONTACT_RESULT_LABELS, LEAD_TIME_LABELS, PERIOD_PRESETS, RECORD_TYPE_WORDS, REPORT_TABS, REPORT_TEXT, SERIES, STATUS_LABELS, WEEKDAY_LABELS,
-  averageText, compareText, deltaText, noTimeNote, periodText, presetLabel, rateText, sampleNote, summaryFor,
+  alternativesOf, averageText, compareText, deltaText, noTimeNote, periodText, presetLabel, rateText, recoverySub, sampleNote, summaryFor,
 } from '../insightsFlow'
 import { BarChart, DonutChart, Heatmap, LineChart } from './charts.jsx'
 import './insights.css'
@@ -18,6 +18,8 @@ import './insights.css'
 //   문장·비교 판단은 서버 값 그대로 — 화면에서 문구를 만들거나 증감을 계산하지 않는다.
 // props: report(58 data), tab, onChangeTab(key), presetDays, onChangePreset(n), suggestionTarget(s) → { tab } | { to, note? } | null,
 //        vehicleLink(id) → 주소, loading
+// - P2-E2 2단계: 예약 탭에 노쇼(취소와 따로)·취소·노쇼 히트맵·노쇼 미회복 목록, 취소 시점에 30일 방문 회복·반복 취소, 연락 결과에 부재 뒤 재연락.
+//   회복 지표는 관찰 기간이 끝난 것만 분모(서버 observed), 관찰 중(pending)은 따로 적는다. 제안 아래 대안 2개(서버 evidence).
 
 const STATUS_ORDER = ['COMPLETED', 'RESERVED', 'IN_PROGRESS', 'CANCELED', 'NO_SHOW']
 const CONTACT_ORDER = ['RESERVED', 'ABSENT', 'CONTACTED', 'ALREADY_DONE', 'WRONG_NUMBER', 'REFUSED']
@@ -131,7 +133,10 @@ function SummaryTab({ report, onChangeTab, suggestionTarget }) {
           <ul className="report-suggestions">
             {report.suggestions.map((s) => (
               <li key={s.id}>
-                <span className="report-suggestions__message">{s.message}</span>
+                <span className="report-suggestions__message">
+                  {s.message}
+                  {alternativesOf(s).length > 0 && <span className="report-suggestions__alt">대안: {alternativesOf(s).join(' · ')}</span>}
+                </span>
                 {/* 안내 → 확인하기 순서로 한 묶음: 안내가 있든 없든 「확인하기 →」가 줄 오른쪽 끝에 선다(#216) */}
                 <SuggestionAction suggestion={s} suggestionTarget={suggestionTarget} onChangeTab={onChangeTab} />
               </li>
@@ -176,7 +181,7 @@ function SummaryTab({ report, onChangeTab, suggestionTarget }) {
   )
 }
 
-function ReservationsTab({ report }) {
+function ReservationsTab({ report, vehicleLink }) {
   const { reservations } = report
   const hours = report.byWeekdayHour.map((c) => c.hour)
   const cols = hours.length === 0 ? [] : Array.from({ length: Math.max(...hours) - Math.min(...hours) + 1 }, (_, i) => Math.min(...hours) + i)
@@ -214,7 +219,61 @@ function ReservationsTab({ report }) {
         <ChartNote report={report} chart="WEEKDAY_HOUR" />
       </Section>
       <CancellationsSection report={report} />
+      {report.byWeekdayHourOutcome && <OutcomeHeatmapSection report={report} />}
+      {report.noShows && <NoShowsSection report={report} vehicleLink={vehicleLink} />}
     </div>
+  )
+}
+
+/** #25 요일·시간대별 취소·노쇼(취소 포함 전체 중) — 원인은 기록만으로 알 수 없다 */
+function OutcomeHeatmapSection({ report }) {
+  const cells = report.byWeekdayHourOutcome
+  const hours = cells.map((c) => c.hour)
+  const cols = hours.length === 0 ? [] : Array.from({ length: Math.max(...hours) - Math.min(...hours) + 1 }, (_, i) => Math.min(...hours) + i)
+  const cell = new Map(cells.map((c) => [`${c.weekday}-${c.hour}`, c]))
+  const bad = (w, h) => { const c = cell.get(`${w}-${h}`); return c ? c.canceled + c.noShow : 0 }
+  return (
+    <Section title="요일·시간대별 취소·노쇼" note="진할수록 취소·노쇼가 많습니다(취소 포함 전체 예약 중). 원인은 기록만으로 알 수 없습니다.">
+      {cols.length === 0 ? <p className="report-empty">기간 안 예약이 없습니다.</p> : (
+        <Heatmap ariaLabel="요일과 시간대별 취소·노쇼 수 히트맵" rows={WEEKDAYS.map((w) => ({ key: w, label: WEEKDAY_LABELS[w] }))} cols={cols} value={bad} />
+      )}
+      <TableView>
+        <SimpleTable caption="요일과 시간대별 예약·취소·노쇼" head={['요일·시간', '예약(전체)', '취소', '노쇼']}
+          rows={cells.map((c) => [`${WEEKDAY_LABELS[c.weekday]} ${c.hour}시`, `${c.total}건`, `${c.canceled}건`, `${c.noShow}건`])} />
+      </TableView>
+    </Section>
+  )
+}
+
+/** 노쇼(#11·#32~#36) — 취소에 합치지 않는다. 손실 시간·금액은 계산하지 않는다 */
+function NoShowsSection({ report, vehicleLink }) {
+  const n = report.noShows
+  return (
+    <Section title="노쇼와 회복" note="노쇼율은 시각이 지난 예약(취소 제외) 기준입니다. 회복은 관찰 기간이 끝난 노쇼만 셉니다(관찰 중은 따로 표시).">
+      <dl className="report-metrics">
+        <Metric label="노쇼" value={`${n.count}건`} sub={`노쇼율 ${rateText(report.reservations.noShowRate)} · 첫 방문 예정 ${n.firstVisitPlanned}건`} />
+        <Metric label="반복 노쇼 차량" value={`${n.repeatVehicles}대`} sub="최근 12개월 2회 이상" />
+        <Metric label="7일 안 연락" value={rateText(n.contactedWithin7Days.rate)} sample={sampleNote(n.contactedWithin7Days.observed)}
+          sub={recoverySub(n.contactedWithin7Days)} />
+        <Metric label="14일 안 재예약" value={rateText(n.rebookedWithin14Days.rate)} sample={sampleNote(n.rebookedWithin14Days.observed)}
+          sub={recoverySub(n.rebookedWithin14Days)} />
+        <Metric label="30일 안 방문" value={rateText(n.visitedWithin30Days.rate)} sample={sampleNote(n.visitedWithin30Days.observed)}
+          sub={recoverySub(n.visitedWithin30Days)} />
+        <Metric label="같은 시각 다른 방문" value={`${n.slotReused}건`} sub="같은 담당·시각에 방문 완료가 있던 노쇼" />
+      </dl>
+      <h3 className="report-subtitle">{`다시 예약·방문·연락이 없는 차량 ${n.notRecovered.count}대`}</h3>
+      {n.notRecovered.items.length === 0 ? <p className="report-empty">해당 차량이 없습니다.</p> : (
+        <ul className="report-list">
+          {n.notRecovered.items.map((item) => (
+            <li key={item.vehicleId}>
+              <Link to={vehicleLink(item.vehicleId)}>{`${item.customerName} · ${item.plateNumber}`}</Link>
+              <span className="report-muted">노쇼 {dateDotText(item.noShowDate)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <ChartNote report={report} chart="NO_SHOWS" />
+    </Section>
   )
 }
 
@@ -227,6 +286,11 @@ function CancellationsSection({ report }) {
       <dl className="report-metrics">
         <Metric label="취소 뒤 14일 안 재예약" value={rateText(c.rebookedWithin14DaysRate)} sample={sampleNote(c.withTime)}
           sub={`${c.rebookedWithin14Days}건 / 취소 ${c.withTime}건`} />
+        {c.visitedWithin30Days && (
+          <Metric label="취소 뒤 30일 안 방문" value={rateText(c.visitedWithin30Days.rate)} sample={sampleNote(c.visitedWithin30Days.observed)}
+            sub={recoverySub(c.visitedWithin30Days)} />
+        )}
+        {c.repeatVehicles != null && <Metric label="반복 취소 차량" value={`${c.repeatVehicles}대`} sub="최근 12개월 2회 이상" />}
       </dl>
       {c.withTime === 0 ? <p className="report-empty">취소 시각이 기록된 취소가 없습니다.</p> : (
         <BarChart
@@ -267,6 +331,12 @@ function CustomersTab({ report, vehicleLink, suggestionTarget, onChangeTab }) {
               label: CONTACT_RESULT_LABELS[key], value: contacts.byResult[key], rate: contacts.byResultRate[key], color: SERIES[i],
             }))}
           />
+          {contacts.absentFollowUp && (
+            <dl className="report-metrics">
+              <Metric label="부재 뒤 7일 안 재연락" value={rateText(contacts.absentFollowUp.rate)} sample={sampleNote(contacts.absentFollowUp.observed)}
+                sub={recoverySub(contacts.absentFollowUp)} />
+            </dl>
+          )}
           <ChartNote report={report} chart="CONTACTS" suggestionTarget={suggestionTarget} onChangeTab={onChangeTab} />
         </Section>
       </div>
@@ -367,7 +437,7 @@ export default function ReportView({ report, tab, onChangeTab, presetDays, onCha
       </div>
       <div className="report-panel" role="tabpanel" id={`${tabId}-panel`} aria-labelledby={`${tabId}-${tab}`}>
         {tab === 'summary' && <SummaryTab report={report} onChangeTab={onChangeTab} suggestionTarget={suggestionTarget} />}
-        {tab === 'reservations' && <ReservationsTab report={report} />}
+        {tab === 'reservations' && <ReservationsTab report={report} vehicleLink={vehicleLink} />}
         {tab === 'customers' && <CustomersTab report={report} vehicleLink={vehicleLink} suggestionTarget={suggestionTarget} onChangeTab={onChangeTab} />}
         {tab === 'work' && <WorkTab report={report} />}
       </div>

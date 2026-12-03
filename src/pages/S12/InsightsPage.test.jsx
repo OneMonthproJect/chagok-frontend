@@ -255,6 +255,43 @@ describe('운영 분석 (P1-보완 04)', () => {
     expect(visits.querySelector('.report-summary')).toBeNull()
   })
 
+  it('P2-E2 2단계: 예약 탭 노쇼·회복(관찰 중 표시)·미회복 차량 → S-07, 취소·노쇼 히트맵, 제안 대안·새 링크(R7 → 예약 현황, R13 → 정비·담당 탭)', async () => {
+    const recovery = (observed, count, rate, pending) => ({ observed, count, rate, pending })
+    respond = () => ok(REPORT({
+      contacts: { ...REPORT().contacts, absentFollowUp: recovery(2, 1, 0.5, 1) },
+      cancellations: { ...REPORT().cancellations, visitedWithin30Days: recovery(3, 2, 0.6667, 0), repeatVehicles: 1 },
+      byWeekdayHourOutcome: [{ weekday: 'MONDAY', hour: 10, total: 5, canceled: 2, noShow: 1 }],
+      noShows: {
+        count: 1, firstVisitPlanned: 1, repeatVehicles: 2,
+        contactedWithin7Days: recovery(1, 0, 0, 0), rebookedWithin14Days: recovery(1, 0, 0, 0), visitedWithin30Days: recovery(0, 0, null, 1),
+        slotReused: 0, notRecovered: { count: 1, items: [{ vehicleId: 5, plateNumber: '78라0005', customerId: 5, customerName: '최지은', noShowDate: '2026-11-10' }] },
+      },
+      suggestions: [
+        { id: 'R6', message: '노쇼 뒤 다시 예약·방문·연락이 없는 차량 1대가 있습니다.', evidence: { alternatives: ['일정 확인 연락', '메모만 남기기'] }, link: 'NO_SHOW_LIST' },
+        { id: 'R7', message: '앞으로 7일 예약 중 반복 노쇼 차량 1대가 있습니다.', evidence: {}, link: 'UPCOMING' },
+        { id: 'R13', message: '앞으로 7일 예약의 60%가 김정비에게 배정돼 있습니다.', evidence: {}, link: 'WORK_TAB' },
+      ],
+    }))
+    await renderPage()
+    const items = Array.from(document.querySelectorAll('.report-suggestions li'))
+    expect(items[0].querySelector('.report-suggestions__alt').textContent).toBe('대안: 일정 확인 연락 · 메모만 남기기')
+    expect(items[1].querySelector('a').getAttribute('href')).toBe('/')
+    click(items[2].querySelector('button'))
+    await settle()
+    expect(tabButton('정비·담당').getAttribute('aria-selected')).toBe('true')
+
+    click(tabButton('예약'))
+    await settle()
+    expect(sectionTitles()).toContain('요일·시간대별 취소·노쇼')
+    expect(metric('노쇼').textContent).toContain('첫 방문 예정 1건')
+    expect(metric('30일 안 방문').querySelector('strong').textContent).toBe('—')
+    expect(metric('30일 안 방문').textContent).toContain('관찰 중 1건')
+    expect(metric('취소 뒤 30일 안 방문').textContent).toContain('2건 / 관찰 3건')
+    expect(metric('반복 취소 차량').querySelector('strong').textContent).toBe('1대')
+    const link = Array.from(document.querySelectorAll('.report-list a')).find((a) => a.textContent === '최지은 · 78라0005')
+    expect(link).toBeTruthy()
+  })
+
   it('표본 적음(분모 5건 미만)·제안 없음, 실패 → 다시 불러오기(자동 재요청 없음)', async () => {
     respond = () => ok(REPORT({
       suggestions: [],

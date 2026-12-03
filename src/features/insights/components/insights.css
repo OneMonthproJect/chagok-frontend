@@ -627,3 +627,16 @@
   color: var(--ck-text-2);
   line-height: 1.6;
 }
+
+/* P2-E2 2단계 — 제안의 대안 2개(서버 evidence), 노쇼 미회복 목록 소제목 */
+.report-suggestions__alt {
+  display: block;
+  margin-top: var(--ck-space-1);
+  color: var(--ck-text-3);
+  font-size: var(--ck-fs-meta);
+}
+.report-subtitle {
+  margin: var(--ck-space-3) 0 var(--ck-space-2);
+  font-size: var(--ck-fs-body, 1rem);
+  font-weight: var(--ck-fw-bold);
+}

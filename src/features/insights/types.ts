@@ -127,6 +127,8 @@ export interface ReportContacts {
   byResultRate: Record<ContactResultKey, number | null>
   /** 기간 안 연락한 고객 수. 연락 → 예약 전환율은 서버가 산정하지 않는다(PM 결정 5장 ④ — 예약함 비율 byResultRate.RESERVED만) */
   contactedCustomers: number
+  /** P2-E2 2단계 #39: 기간 안 「부재」 연락 중 7일 안 같은 고객 다음 연락 */
+  absentFollowUp: Recovery
 }
 
 export interface CanceledItem {
@@ -152,10 +154,11 @@ export interface ItemCount {
 }
 
 /** 사실 기반 제안만(PM 결정 5장 ⑥): R2 취소 후 미재예약 → 목록, R3 연락 후 미예약(57 목록과 같은 수) → 브리핑 */
-export type SuggestionLink = 'CANCELED_LIST' | 'CONTACTED_LIST'
+export type SuggestionLink = 'CANCELED_LIST' | 'CONTACTED_LIST' | 'NO_SHOW_LIST' | 'UPCOMING' | 'RESERVATIONS_TAB' | 'WORK_TAB'
 
 export interface Suggestion {
-  id: 'R2' | 'R3'
+  /** P2-E2 2단계: R6 노쇼 미회복·R7 반복 노쇼 앞으로 예약·R8 칸 집중·R9 직전 취소 증가·R13 담당 집중(평가 아님). 우선순위 순으로 온다 */
+  id: 'R2' | 'R3' | 'R6' | 'R7' | 'R8' | 'R9' | 'R13'
   message: string
   evidence: Record<string, unknown>
   link: SuggestionLink
@@ -171,6 +174,47 @@ export interface ReportCancellations {
   rebookedWithin14Days: number
   rebookedWithin14DaysRate: number | null
   leadTime: Record<LeadTimeKey, number>
+  /** P2-E2 2단계 #30: 취소 날짜 뒤 30일 안 같은 차량 방문 */
+  visitedWithin30Days: Recovery
+  /** #29: 오늘 기준 최근 12개월 취소 2회 이상 차량 수 */
+  repeatVehicles: number
+}
+
+/** 회복 지표 — observed(관찰 끝난 분모)·count·rate(분모 0이면 null)·pending(관찰 중, 미회복 아님) */
+export interface Recovery {
+  observed: number
+  count: number
+  rate: number | null
+  pending: number
+}
+
+/** #25 요일×시 칸 결과(취소 포함, 0인 칸 없음) */
+export interface OutcomeCell {
+  weekday: Weekday
+  hour: number
+  total: number
+  canceled: number
+  noShow: number
+}
+
+export interface NoShowItem {
+  vehicleId: number
+  plateNumber: string
+  customerId: number
+  customerName: string
+  noShowDate: string
+}
+
+/** 노쇼 분석(#11·#32~#36) — 손실 시간·금액은 없음 */
+export interface NoShows {
+  count: number
+  firstVisitPlanned: number
+  repeatVehicles: number
+  contactedWithin7Days: Recovery
+  rebookedWithin14Days: Recovery
+  visitedWithin30Days: Recovery
+  slotReused: number
+  notRecovered: { count: number; items: NoShowItem[] }
 }
 
 /** 58 응답 data */
@@ -196,6 +240,9 @@ export interface ReportResponse {
   comparison: Comparison[]
   /** 차트별 요약 1~2문장 — 서버가 규칙·문장 틀로 만든 문장을 그대로 보여 준다(화면에서 문구를 만들지 않음) */
   summaries: ChartSummary[]
+  /** P2-E2 2단계(계약 chagok-docs#335 issuecomment-7373056467) */
+  byWeekdayHourOutcome: OutcomeCell[]
+  noShows: NoShows
 }
 
 export type ComparisonKey =
@@ -215,7 +262,7 @@ export interface Comparison {
 }
 
 export type SummaryChart =
-  | 'TREND' | 'STATUS' | 'WEEKDAY_HOUR' | 'VISITS' | 'CONTACTS' | 'CANCELED_NOT_REBOOKED' | 'CANCELLATIONS' | 'ITEMS' | 'ASSIGNEES'
+  | 'TREND' | 'STATUS' | 'WEEKDAY_HOUR' | 'VISITS' | 'CONTACTS' | 'CANCELED_NOT_REBOOKED' | 'CANCELLATIONS' | 'ITEMS' | 'ASSIGNEES' | 'NO_SHOWS'
 
 /** 58 summaries — sentences 1~2개, suggestionIds는 관련 제안(R2·R3)의 「확인하기」로 잇는다 */
 export interface ChartSummary {

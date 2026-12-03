@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { parseResponse } from '@/shared/api/client'
 import { getBriefing, getReport, reportQuery } from './api'
 import {
-  LEAD_TIME_LABELS, PERIOD_PRESETS, averageText, compareText, deltaText, noTimeNote, presetLabel, presetQuery, rateText, sampleNote, taskCountText,
+  LEAD_TIME_LABELS, PERIOD_PRESETS, alternativesOf, averageText, compareText, deltaText, noTimeNote, presetLabel, presetQuery, rateText, recoverySub,
+  sampleNote, taskCountText,
 } from './insightsFlow'
 import { mockGetBriefing, mockGetReport } from './mocks'
 import type { BriefingResponse, ReportResponse } from './types'
@@ -110,13 +111,30 @@ describe('P2-E2 1단계 — 기간 1년·직전 기간 비교(서버 값 그대�
     expect(compareText(undefined)).toBeNull()
   })
 
-  it('Mock 58은 비교 7개·요약 9개를 싣는다(서버 계약과 같은 키)', () => {
+  it('Mock 58은 비교 7개·요약 10개(2단계 노쇼 포함)를 싣는다(서버 계약과 같은 키)', () => {
     const res = mockGetReport({})
     const data = parseResponse<ReportResponse>(res.status, res.body)
     expect(data.comparison.map((c) => c.key)).toEqual(
       ['RESERVATIONS', 'CANCEL_RATE', 'NO_SHOW_RATE', 'VISITS', 'RETURNING_RATE', 'CONTACTS', 'RESERVED_RESULT_RATE'])
     expect(data.summaries.map((s) => s.chart)).toEqual(
-      ['TREND', 'STATUS', 'WEEKDAY_HOUR', 'VISITS', 'CONTACTS', 'CANCELED_NOT_REBOOKED', 'CANCELLATIONS', 'ITEMS', 'ASSIGNEES'])
+      ['TREND', 'STATUS', 'WEEKDAY_HOUR', 'VISITS', 'CONTACTS', 'CANCELED_NOT_REBOOKED', 'CANCELLATIONS', 'ITEMS', 'ASSIGNEES', 'NO_SHOWS'])
+    expect(data.noShows.notRecovered.count).toBe(data.noShows.notRecovered.items.length)
+    expect(data.reservations.byStatus.NO_SHOW).toBe(data.noShows.count) // 노쇼 블록 = 상태별 노쇼(같은 집합)
     expect(data.includesToday).toBe(true)
+  })
+})
+
+describe('P2-E2 2단계 — 회복·대안 표시(서버 값 그대로)', () => {
+  it('회복 아래 줄: 「n건 / 관찰 m건」, 관찰 중이 있으면 덧붙이고, 없으면(예전 응답) 빈 글자', () => {
+    expect(recoverySub({ observed: 4, count: 1, rate: 0.25, pending: 0 })).toBe('1건 / 관찰 4건')
+    expect(recoverySub({ observed: 0, count: 0, rate: null, pending: 2 })).toBe('0건 / 관찰 0건 · 관찰 중 2건')
+    expect(recoverySub(undefined)).toBe('')
+  })
+
+  it('대안은 서버 evidence.alternatives의 글자만, 없거나 모양이 다르면 빈 배열', () => {
+    expect(alternativesOf({ id: 'R6', message: '', link: 'NO_SHOW_LIST', evidence: { alternatives: ['일정 확인 연락', '메모만'] } }))
+      .toEqual(['일정 확인 연락', '메모만'])
+    expect(alternativesOf({ id: 'R2', message: '', link: 'CANCELED_LIST', evidence: { vehicles: 1 } })).toEqual([])
+    expect(alternativesOf({ id: 'R8', message: '', link: 'RESERVATIONS_TAB', evidence: { alternatives: 'x' } })).toEqual([])
   })
 })
