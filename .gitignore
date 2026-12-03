@@ -32,6 +32,11 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
+### 원천 데이터 (차종 추천 등) — 원본 CSV·xlsx는 커밋하지 않는다. 생성 방법은 tools/vehicle-models/README.md ###
+*.csv
+*.xlsx
+!design/**/*.csv
+
 ### Claude: 개인 설정 + chagok-docs에서 복사한 공용 설정 (원본은 chagok-docs) ###
 /.claude/settings.local.json
 /.claude/rules/

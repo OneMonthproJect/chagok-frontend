@@ -2,6 +2,7 @@ import { useId } from 'react'
 import Button from '@/shared/ui/Button.jsx'
 import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
 import FormField from '@/shared/ui/FormField.jsx'
+import VehicleModelInput from './VehicleModelInput.jsx'
 import { updateVehicle } from '../api'
 import {
   CONFLICT_BODY,
@@ -78,7 +79,7 @@ export default function VehicleEditForm({ vehicle, refreshing = false, onSaved, 
           {textInput('plateNumber')}
         </FormField>
         <FormField id={fieldId('model')} label="차종" required error={shown.model ? errors.model : undefined}>
-          {textInput('model')}
+          <VehicleModelInput value={form.model} onChange={(v) => update('model', v)} onBlur={() => blur('model')} />
         </FormField>
         <FormField id={fieldId('modelYear')} label="연식" suffix="년" error={shown.modelYear ? errors.modelYear : undefined}>
           {textInput('modelYear', { inputMode: 'numeric', placeholder: `${MIN_MODEL_YEAR}~${currentYear + 1}` })}
