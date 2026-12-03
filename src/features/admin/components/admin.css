@@ -71,3 +71,54 @@
 }
 /* 쪽 나누기 (P1-보완 chagok-docs#317, shared/ui/Pagination) */
 .shop-list__pager { margin-top: var(--ck-space-3); }
+
+/* 외부 공공데이터 조회 (P1-보완 02-2, chagok-docs#317): 정비소 정보 칸 아래 보조 동작 */
+.shop-info-field { display: grid; gap: var(--ck-space-2); }
+.shop-info-field__action { justify-self: start; }
+.brn-check { display: grid; gap: var(--ck-space-2); }
+.brn-check__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ck-space-2); }
+.brn-check__hint { color: var(--ck-text-2); font-size: var(--ck-fs-meta); }
+.brn-check__result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ck-space-2);
+  margin: 0;
+  padding: var(--ck-space-2) var(--ck-space-3);
+  border-radius: var(--ck-radius-sm);
+  font-size: var(--ck-fs-meta);
+}
+.brn-check__result--ok { background: var(--ck-tone-ok-bg); color: var(--ck-tone-ok-fg); }
+.brn-check__result--warn { background: var(--ck-tone-warn-bg); color: var(--ck-tone-warn-fg); }
+.brn-check__result--unknown { background: var(--ck-tone-muted-bg); color: var(--ck-tone-muted-fg); }
+.brn-check__result--demo { background: var(--ck-tone-muted-bg); color: var(--ck-text-1); }
+.brn-check__tag {
+  padding: 0 var(--ck-space-2);
+  border: 1px solid var(--ck-border);
+  border-radius: var(--ck-radius-sm);
+  background: var(--ck-surface);
+  font-weight: var(--ck-fw-semibold);
+}
+
+/* 주소 검색 대화상자 (API 59) */
+.address-search__bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: var(--ck-space-2); }
+.address-search__bar > .button { margin-top: 26px; }
+.address-search__notice { margin: var(--ck-space-3) 0 0; color: var(--ck-text-2); }
+.address-search__list { display: grid; margin: var(--ck-space-3) 0 0; padding: 0; list-style: none; }
+.address-search__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ck-space-3);
+  padding: var(--ck-space-2) 0;
+  border-bottom: 1px solid var(--ck-border-soft);
+}
+.address-search__text { display: grid; gap: var(--ck-space-1); min-width: 0; overflow-wrap: anywhere; }
+.address-search__road { font-weight: var(--ck-fw-semibold); color: var(--ck-text-1); }
+.address-search__meta { color: var(--ck-text-2); font-size: var(--ck-fs-meta); }
+.address-search__pager { margin-top: var(--ck-space-3); }
+
+@media (max-width: 640px) {
+  .address-search__bar { grid-template-columns: 1fr; }
+  .address-search__bar > .button { margin-top: 0; justify-self: start; }
+}

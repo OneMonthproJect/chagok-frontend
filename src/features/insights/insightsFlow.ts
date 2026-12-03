@@ -1,0 +1,113 @@
+// 04 운영 지원 화면 문구·표시 규칙 (P1-보완 04, 사장 전용). 계산은 서버 몫 — 여기서는 받은 값을 글자로 바꾸기만 한다
+// (건수·비율을 다시 세지 않는다, CONVENTIONS 7장). 비율 null은 「—」(계산할 수 없음)이고 0%와 다르다.
+
+import { dateDotText } from '@/shared/lib/date'
+import type { BriefingTaskKey, BriefingUnit, ContactResultKey, RecordTypeKey, ReservationStatusKey, Weekday } from './types'
+
+export const BRIEFING_TEXT = {
+  TITLE: '오늘 운영 브리핑',
+  DESC: '오늘 먼저 확인할 업무를 급한 순서대로 모았습니다. 숫자는 정비소에 쌓인 예약·연락·정비 기록으로 센 값입니다.',
+  TASKS_TITLE: '확인할 업무',
+  CUSTOMERS: (n: number) => `오늘 확인할 고객 ${n}명`,
+  CUSTOMERS_NOTE: '재점검 미연락·연락 후 미예약·취소 후 미재예약 고객을 한 번씩만 센 수입니다.',
+  LOAD_FAILED: '운영 브리핑을 불러오지 못했습니다.',
+  EMPTY_TASK: '해당 없음',
+  MORE: (n: number) => `외 ${n}건`,
+  SLOTS_TITLE: '내일부터 7일 등록 예약',
+  SLOTS_NOTE: '영업시간·작업 가능 대수 정보가 없어 「예약 가능」이 아니라 등록된 예약 수만 보입니다.',
+  OPEN_REPORT: '운영 분석 보기',
+} as const
+
+export const TASK_LABELS: Record<BriefingTaskKey, string> = {
+  PAST_DUE_RESERVATION: '처리 필요 예약',
+  DUE_NOT_CONTACTED: '재점검 도래 · 미연락',
+  SOON_NOT_CONTACTED: '재점검 임박 · 미연락',
+  CONTACTED_NO_RESERVATION: '연락 후 미예약',
+  CANCELED_NOT_REBOOKED: '취소 후 미재예약',
+  TODAY_RESERVATIONS: '오늘 예약',
+}
+
+const UNIT_WORDS: Record<BriefingUnit, string> = { RESERVATION: '건', VEHICLE: '대', CUSTOMER: '명' }
+
+/** 업무 건수 글자. 대상 수가 건수와 다르면(한 고객 여러 차량) 함께: 「차량 3대 · 고객 2명」 */
+export function taskCountText(key: BriefingTaskKey, count: number, targetCount: number, unit: BriefingUnit): string {
+  if (key === 'DUE_NOT_CONTACTED' || key === 'SOON_NOT_CONTACTED') return `차량 ${count}대 · 고객 ${targetCount}명`
+  return `${count}${UNIT_WORDS[unit]}`
+}
+
+/** 목록에 처음 보이는 줄 수(나머지는 「외 n건」 — 서버는 최대 20건) */
+export const TASK_PREVIEW = 3
+
+export const REPORT_TEXT = {
+  TITLE: '운영 분석',
+  DESC: '정비소에 쌓인 예약·방문·연락·정비 기록으로 센 숫자입니다. 추정값은 없고, 계산할 수 없는 비율은 「—」로 보입니다.',
+  LOAD_FAILED: '운영 분석을 불러오지 못했습니다.',
+  SAMPLE_LOW: '기간 안 예약(취소 제외)이 10건 미만이라 요일·담당 경향은 보여 주지 않습니다.',
+  NO_SUGGESTION: '지금 조건에 맞는 제안이 없습니다.',
+  WEEKDAY_NOTE: '하루 평균 = 그 요일 예약 수 ÷ 기간 안 그 요일 날짜 수(휴무일도 포함 — 영업일 정보 없음).',
+  ASSIGNEE_NOTE: '담당별 배정 건수입니다. 소요 시간·난이도 정보가 없어 업무 평가에 쓰지 않습니다.',
+  ITEM_NOTE: '기록일이 기간 안인 정비 기록 수입니다(방문 횟수가 아님).',
+  CANCEL_NOTE: '취소 처리 시각이 아직 기록되지 않아 취소된 예약의 예약 날짜를 기준으로 합니다. 같은 정비 목적의 재예약인지는 알 수 없습니다.',
+  CONVERSION_NOTE: '기간 안 연락한 고객 중, 연락 뒤 14일 안 그 고객 차량에 예약이 새로 등록된 고객의 비율입니다.',
+  RETURNING_NOTE: '기간 안 방문 고객 중 그 전에도 방문한 고객의 비율입니다(고객 집계와 같은 기준, 장기 유지율이 아님).',
+} as const
+
+/** 그래프 범주색 고정 순서(insights.css --viz-1~6, 검증된 팔레트). 계열은 이 순서대로만 쓰고 돌려 쓰지 않는다 */
+export const SERIES = ['var(--viz-1)', 'var(--viz-2)', 'var(--viz-3)', 'var(--viz-4)', 'var(--viz-5)', 'var(--viz-6)']
+
+export const PERIOD_PRESETS = [7, 30, 90] as const
+
+/** 운영 분석 탭 — 중요도 순(사용자 결정 2026-12-03: 한 화면에 몰지 않고 탭으로 나눔). 첫 탭(요약)은 주소에 넣지 않는다 */
+export const REPORT_TABS = [
+  { key: 'summary', label: '요약' },
+  { key: 'reservations', label: '예약' },
+  { key: 'customers', label: '고객·연락' },
+  { key: 'work', label: '정비·담당' },
+] as const
+export type ReportTab = (typeof REPORT_TABS)[number]['key']
+export const DEFAULT_REPORT_TAB: ReportTab = 'summary'
+
+/** 주소의 ?tab= 값 → 탭(모르는 값이면 요약) */
+export function parseReportTab(value: string | null): ReportTab {
+  return REPORT_TABS.some((t) => t.key === value) ? (value as ReportTab) : DEFAULT_REPORT_TAB
+}
+
+export const STATUS_LABELS: Record<ReservationStatusKey, string> = {
+  RESERVED: '예약', IN_PROGRESS: '진행중', COMPLETED: '방문 완료', CANCELED: '취소', NO_SHOW: '노쇼',
+}
+export const CONTACT_RESULT_LABELS: Record<ContactResultKey, string> = {
+  RESERVED: '예약함', ABSENT: '부재', ALREADY_DONE: '이미 정비함', CONTACTED: '연락함', WRONG_NUMBER: '번호 오류', REFUSED: '연락 거부',
+}
+export const RECORD_TYPE_WORDS: Record<RecordTypeKey, string> = { REPLACE: '교체', INSPECT: '점검', EXTERNAL: '외부', DECLINE: '거절' }
+export const WEEKDAY_LABELS: Record<Weekday, string> = {
+  MONDAY: '월', TUESDAY: '화', WEDNESDAY: '수', THURSDAY: '목', FRIDAY: '금', SATURDAY: '토', SUNDAY: '일',
+}
+
+/** 비율(0~1) → 「12.5%」, null(분모 0) → 「—」 */
+export function rateText(rate: number | null): string {
+  if (rate == null) return '—'
+  return `${Math.round(rate * 1000) / 10}%`
+}
+
+/** 하루 평균 → 「1.5건」, null(그 요일 날짜 없음) → 「—」 */
+export function averageText(average: number | null): string {
+  return average == null ? '—' : `${average}건`
+}
+
+/** 이전 기간 대비 차이(서버 totalChange) → 「+4」·「−2」·「변화 없음」 */
+export function deltaText(change: number): string {
+  if (change === 0) return '변화 없음'
+  return change > 0 ? `+${change}` : `−${Math.abs(change)}`
+}
+
+export function periodText(from: string, to: string): string {
+  return `${dateDotText(from)} ~ ${dateDotText(to)}`
+}
+
+/** 기간 버튼 → 쿼리(오늘까지 n일, 서울 날짜). 서버도 같은 기본값이라 30일은 쿼리를 비운다 */
+export function presetQuery(days: number, today: string): { from?: string; to?: string } {
+  if (days === 30) return {}
+  const [y, m, d] = today.split('-').map(Number)
+  const from = new Date(Date.UTC(y, m - 1, d - (days - 1))).toISOString().slice(0, 10)
+  return { from, to: today }
+}
