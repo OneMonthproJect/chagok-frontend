@@ -18,9 +18,9 @@ describe('표시 규칙', () => {
   })
 
   it('이전 기간 대비·막대 길이·업무 건수 글자', () => {
-    expect(deltaText(24, 20)).toBe('+4')
-    expect(deltaText(18, 20)).toBe('−2')
-    expect(deltaText(5, 5)).toBe('변화 없음')
+    expect(deltaText(4)).toBe('+4')
+    expect(deltaText(-2)).toBe('−2')
+    expect(deltaText(0)).toBe('변화 없음')
     expect(taskCountText('DUE_NOT_CONTACTED', 3, 2, 'CUSTOMER')).toBe('차량 3대 · 고객 2명')
     expect(taskCountText('CANCELED_NOT_REBOOKED', 2, 2, 'VEHICLE')).toBe('2대')
     expect(taskCountText('PAST_DUE_RESERVATION', 1, 1, 'RESERVATION')).toBe('1건')

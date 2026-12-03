@@ -4,6 +4,7 @@
 // 이중 축 없음. 마우스를 올리면 SVG title로 값이 보이고, 화면 읽기는 그림 대신 범례·표(표로 보기)를 읽는다.
 
 import { useEffect, useRef, useState } from 'react'
+import { rateText } from '../insightsFlow'
 
 /** 요소의 실제 가로 폭(px). 그래프를 그 폭으로 그려 글자 크기가 화면 폭에 따라 커지지 않게 한다. 재기 전·jsdom은 fallback */
 function useWidth(fallback) {
@@ -38,7 +39,11 @@ export function Legend({ items }) {
     <ul className="viz-legend">
       {items.map((item) => (
         <li key={item.label}>
-          <span className="viz-legend__swatch" style={{ background: item.color }} aria-hidden="true" />
+          <span
+            className={`viz-legend__swatch${item.dashed ? ' viz-legend__swatch--dashed' : ''}`}
+            style={item.dashed ? { color: item.color } : { background: item.color }}
+            aria-hidden="true"
+          />
           {item.label}
           {item.value != null && <strong>{item.value}</strong>}
         </li>
@@ -49,6 +54,7 @@ export function Legend({ items }) {
 
 /**
  * 선 그래프 (날짜별 추이). series: [{ label, color, values }], labels: x축 글자(날짜). 한 축(건수)만 쓴다.
+ * 두 번째 계열부터 점선 — 색만으로 계열을 가르지 않게(색각 이상·흑백 인쇄). 범례 견본도 같은 점선.
  */
 export function LineChart({ series, labels, ariaLabel }) {
   const [ref, W] = useWidth(640)
@@ -74,9 +80,9 @@ export function LineChart({ series, labels, ariaLabel }) {
         {xTicks.map((i) => (
           <text key={i} className="viz-tick" x={x(i)} y={H - 8} textAnchor={i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'}>{labels[i]}</text>
         ))}
-        {series.map((s) => (
+        {series.map((s, si) => (
           <g key={s.label}>
-            <polyline className="viz-line" stroke={s.color} points={s.values.map((v, i) => `${x(i)},${y(v)}`).join(' ')} />
+            <polyline className={`viz-line${si > 0 ? ' viz-line--dashed' : ''}`} stroke={s.color} points={s.values.map((v, i) => `${x(i)},${y(v)}`).join(' ')} />
             {s.values.map((v, i) => (
               <g key={i}>
                 {n <= 31 && <circle className="viz-dot" cx={x(i)} cy={y(v)} r="3" fill={s.color} />}
@@ -88,12 +94,15 @@ export function LineChart({ series, labels, ariaLabel }) {
           </g>
         ))}
       </svg>
-      <Legend items={series.map((s) => ({ label: s.label, color: s.color }))} />
+      <Legend items={series.map((s, si) => ({ label: s.label, color: s.color, dashed: si > 0 }))} />
     </figure>
   )
 }
 
-/** 도넛 (구성비). slices: [{ label, value, color }]. 합계 0이면 빈 원과 안내 */
+/**
+ * 도넛 (구성비). slices: [{ label, value, rate, color }] — rate는 서버가 준 비율(0~1, 분모 0이면 null → 「—」).
+ * 조각 각도만 value로 그리고, 글자로 보이는 %는 서버 rate를 그대로 쓴다(화면에서 비율을 다시 세지 않음).
+ */
 export function DonutChart({ slices, centerLabel, ariaLabel, unit = '건' }) {
   const total = slices.reduce((sum, s) => sum + s.value, 0)
   const R = 70
@@ -119,7 +128,7 @@ export function DonutChart({ slices, centerLabel, ariaLabel, unit = '건' }) {
         {total === 0 && <circle cx={C} cy={C} r={(R + r) / 2} className="viz-empty-ring" strokeWidth={R - r} />}
         {arcs.map((a) => (
           <path key={a.label} d={a.d} fill={a.color} className="viz-arc">
-            <title>{`${a.label} ${a.value}${unit} (${Math.round((a.value / total) * 1000) / 10}%)`}</title>
+            <title>{`${a.label} ${a.value}${unit} (${rateText(a.rate)})`}</title>
           </path>
         ))}
         <text x={C} y={C - 4} textAnchor="middle" className="viz-center-value">{total}{unit}</text>
@@ -128,7 +137,7 @@ export function DonutChart({ slices, centerLabel, ariaLabel, unit = '건' }) {
       <Legend
         items={slices.map((s) => ({
           label: s.label, color: s.color,
-          value: `${s.value}${unit}${total > 0 ? ` · ${Math.round((s.value / total) * 1000) / 10}%` : ''}`,
+          value: `${s.value}${unit}${s.rate != null ? ` · ${rateText(s.rate)}` : ''}`,
         }))}
       />
     </figure>

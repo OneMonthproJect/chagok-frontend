@@ -94,11 +94,10 @@ export function averageText(average: number | null): string {
   return average == null ? '—' : `${average}건`
 }
 
-/** 이전 기간 대비 → 「+4」·「−2」·「변화 없음」 */
-export function deltaText(current: number, previous: number): string {
-  const diff = current - previous
-  if (diff === 0) return '변화 없음'
-  return diff > 0 ? `+${diff}` : `−${Math.abs(diff)}`
+/** 이전 기간 대비 차이(서버 totalChange) → 「+4」·「−2」·「변화 없음」 */
+export function deltaText(change: number): string {
+  if (change === 0) return '변화 없음'
+  return change > 0 ? `+${change}` : `−${Math.abs(change)}`
 }
 
 export function periodText(from: string, to: string): string {

@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { dateDotText } from '@/shared/lib/date'
 import {
@@ -14,7 +14,7 @@ import './insights.css'
 //   정비·담당(항목별 누적 막대·담당별 묶음 막대). 각 탭 아래 「표로 보기」(그래프 대신 읽을 수 있는 표, 접근성).
 // - 그래프는 정보에 맞는 형태와 구분되는 색(charts.jsx). 숫자·비율·제안은 서버 값 그대로 — 비율 null은 「—」(0%가 아님).
 // - 이동: 제안·「다음 탭」 버튼은 같은 화면의 탭을 바꾸거나(onChangeTab) 다른 화면으로(Link). 주소는 화면이 넘긴다(features는 app/paths를 모름).
-// props: report(58 data), tab, onChangeTab(key), presetDays, onChangePreset(n), suggestionTarget(s) → { tab } | { to } | null,
+// props: report(58 data), tab, onChangeTab(key), presetDays, onChangePreset(n), suggestionTarget(s) → { tab } | { to, note? } | null,
 //        vehicleLink(id) → 주소, loading
 
 const STATUS_ORDER = ['COMPLETED', 'RESERVED', 'IN_PROGRESS', 'CANCELED', 'NO_SHOW']
@@ -96,6 +96,7 @@ function SummaryTab({ report, onChangeTab, suggestionTarget }) {
                   <span>{s.message}</span>
                   {target?.tab && <button type="button" className="report-link" onClick={() => onChangeTab(target.tab)}>확인하기 <span aria-hidden="true">→</span></button>}
                   {target?.to && <Link to={target.to}>확인하기 <span aria-hidden="true">→</span></Link>}
+                  {target?.note && <span className="report-muted">{target.note}</span>}
                 </li>
               )
             })}
@@ -105,8 +106,8 @@ function SummaryTab({ report, onChangeTab, suggestionTarget }) {
 
       <Section title="주요 지표">
         <dl className="report-metrics">
-          <Metric label="예약" value={`${reservations.total}건`} sub={`이전 기간 대비 ${deltaText(reservations.total, reservations.previousTotal)}`} />
-          <Metric label="취소율" value={rateText(reservations.cancelRate)} sub={`취소 ${reservations.byStatus.CANCELED}건 / 예약 ${reservations.total}건`} />
+          <Metric label="예약" value={`${reservations.total}건`} sub={`이전 기간 대비 ${deltaText(reservations.totalChange)}`} />
+          <Metric label="취소율" value={rateText(reservations.cancelRate)} sub={`예약 시각 기준 · 취소 ${reservations.byStatus.CANCELED}건 / 예약 ${reservations.total}건`} />
           <Metric label="노쇼율" value={rateText(reservations.noShowRate)} sub="지난 예약 중(취소 제외)" />
           <Metric label="방문" value={`${visits.visits}회`} sub={`차량 ${visits.visitedVehicles}대 · 고객 ${visits.visitedCustomers}명`} />
           <Metric label="재방문 고객" value={rateText(visits.returningRate)} sub={`${visits.returningCustomers}명 / 방문 고객 ${visits.visitedCustomers}명`} />
@@ -144,7 +145,9 @@ function ReservationsTab({ report }) {
         <DonutChart
           ariaLabel="상태별 예약 구성 도넛"
           centerLabel="전체 예약"
-          slices={STATUS_ORDER.map((key, i) => ({ label: STATUS_LABELS[key], value: reservations.byStatus[key], color: SERIES[i] }))}
+          slices={STATUS_ORDER.map((key, i) => ({
+            label: STATUS_LABELS[key], value: reservations.byStatus[key], rate: reservations.byStatusRate[key], color: SERIES[i],
+          }))}
         />
       </Section>
       <Section title="요일·시간대별 예약" note={`진할수록 예약이 많습니다(취소 제외). ${REPORT_TEXT.WEEKDAY_NOTE}`}>
@@ -182,7 +185,9 @@ function CustomersTab({ report, vehicleLink }) {
           <DonutChart
             ariaLabel="결과별 연락 기록 도넛"
             centerLabel="연락 기록"
-            slices={CONTACT_ORDER.map((key, i) => ({ label: CONTACT_RESULT_LABELS[key], value: contacts.byResult[key], color: SERIES[i] }))}
+            slices={CONTACT_ORDER.map((key, i) => ({
+              label: CONTACT_RESULT_LABELS[key], value: contacts.byResult[key], rate: contacts.byResultRate[key], color: SERIES[i],
+            }))}
           />
         </Section>
       </div>
@@ -228,6 +233,10 @@ function WorkTab({ report }) {
             rows={report.byAssignee.map((a) => ({ label: a.name, values: [a.reservations, a.completed] }))}
           />
         )}
+        <TableView>
+          <SimpleTable caption="담당별 배정과 방문 완료 수" head={['담당', '배정(취소 제외)', '방문 완료']}
+            rows={report.byAssignee.map((a) => [a.name, `${a.reservations}건`, `${a.completed}건`])} />
+        </TableView>
       </Section>
     </div>
   )
@@ -235,6 +244,22 @@ function WorkTab({ report }) {
 
 export default function ReportView({ report, tab, onChangeTab, presetDays, onChangePreset, suggestionTarget, vehicleLink, loading = false }) {
   const tabId = useId()
+  const tabRefs = useRef({})
+
+  // 탭 키보드(S-09 설정 탭과 같은 방식): 좌우 화살표·Home·End로 바로 바꾸고 초점을 옮긴다. Tab 키로는 선택된 탭 하나만 들어온다(roving tabindex).
+  const onTabKeyDown = (event) => {
+    const index = REPORT_TABS.findIndex((t) => t.key === tab)
+    const target =
+      event.key === 'ArrowRight' ? REPORT_TABS[(index + 1) % REPORT_TABS.length]
+        : event.key === 'ArrowLeft' ? REPORT_TABS[(index - 1 + REPORT_TABS.length) % REPORT_TABS.length]
+          : event.key === 'Home' ? REPORT_TABS[0]
+            : event.key === 'End' ? REPORT_TABS[REPORT_TABS.length - 1]
+              : null
+    if (!target) return
+    event.preventDefault()
+    onChangeTab(target.key)
+    tabRefs.current[target.key]?.focus()
+  }
   return (
     <div className={`report${loading ? ' is-loading' : ''}`} aria-busy={loading}>
       <div className="report-period">
@@ -250,10 +275,10 @@ export default function ReportView({ report, tab, onChangeTab, presetDays, onCha
         </p>
       </div>
 
-      <div className="report-tabs" role="tablist" aria-label="운영 분석 보기">
+      <div className="report-tabs" role="tablist" aria-label="운영 분석 보기" onKeyDown={onTabKeyDown}>
         {REPORT_TABS.map((t) => (
-          <button key={t.key} type="button" role="tab" id={`${tabId}-${t.key}`} aria-selected={tab === t.key}
-            aria-controls={`${tabId}-panel`} onClick={() => onChangeTab(t.key)}>
+          <button key={t.key} ref={(el) => { tabRefs.current[t.key] = el }} type="button" role="tab" id={`${tabId}-${t.key}`}
+            aria-selected={tab === t.key} tabIndex={tab === t.key ? 0 : -1} aria-controls={`${tabId}-panel`} onClick={() => onChangeTab(t.key)}>
             {t.label}
           </button>
         ))}

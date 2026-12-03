@@ -1,4 +1,4 @@
-// 04 운영 지원 — API 57 오늘 운영 브리핑·58 운영 분석 (P1-보완 04, 사장 전용, 계약 chagok-docs#317 issuecomment-7344348004·7344704034).
+// 04 운영 지원 — API 57 오늘 운영 브리핑·58 운영 분석 (P1-보완 04, 사장 전용, 계약 chagok-docs#317 issuecomment-7344348004·7344703034).
 // 필드 이름·null 가능 여부는 서버 응답(chagok-backend#205 BriefingResponse·ReportResponse)과 글자까지 같다. 08 본문 반영은 #315 ⑩ 일괄(❓).
 // 비율(…Rate)은 분모가 0이면 null — 0%가 아니다(화면 「—」).
 
@@ -72,10 +72,14 @@ export interface ReportPeriod {
 export interface ReportReservations {
   total: number
   byStatus: Record<ReservationStatusKey, number>
+  /** 상태 → 건수 / total(0~1). total 0이면 값이 null */
+  byStatusRate: Record<ReservationStatusKey, number | null>
   cancelRate: number | null
   noShowRate: number | null
   previousTotal: number
   previousCanceled: number
+  /** total − previousTotal (이전 기간 대비 차이) */
+  totalChange: number
 }
 
 /** 날짜별 추이 — 기간의 모든 날짜(0 포함) */
@@ -117,9 +121,13 @@ export interface ReportVisits {
 export interface ReportContacts {
   total: number
   byResult: Record<ContactResultKey, number>
+  /** 결과 → 건수 / total(0~1). total 0이면 값이 null */
+  byResultRate: Record<ContactResultKey, number | null>
   contactedCustomers: number
   convertedCustomers: number
   conversionRate: number | null
+  /** 연락했지만 아직 예약이 확인되지 않은 활성 고객 수(제안 R3, 익명화·비활성 제외) */
+  activeNotConvertedCustomers: number
 }
 
 export interface CanceledItem {

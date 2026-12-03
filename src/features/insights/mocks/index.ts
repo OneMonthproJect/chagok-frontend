@@ -89,7 +89,8 @@ export function mockGetReport(query: ReportQuery = {}): MockResponse {
     sampleSufficient: true,
     reservations: {
       total: 24, byStatus: { RESERVED: 4, IN_PROGRESS: 1, COMPLETED: 15, CANCELED: 3, NO_SHOW: 1 },
-      cancelRate: 0.125, noShowRate: 0.0625, previousTotal: 20, previousCanceled: 2,
+      byStatusRate: { RESERVED: 0.1667, IN_PROGRESS: 0.0417, COMPLETED: 0.625, CANCELED: 0.125, NO_SHOW: 0.0417 },
+      cancelRate: 0.125, noShowRate: 0.0625, previousTotal: 20, previousCanceled: 2, totalChange: 4,
     },
     byDay: Array.from({ length: days }, (_, i) => ({
       date: plusDays(from, i), reservations: [1, 0, 2, 1, 0, 0, 1, 2, 1, 0][i % 10], canceled: i % 9 === 4 ? 1 : 0,
@@ -114,7 +115,8 @@ export function mockGetReport(query: ReportQuery = {}): MockResponse {
     visits: { visits: 16, visitedVehicles: 12, visitedCustomers: 10, returningCustomers: 4, returningRate: 0.4 },
     contacts: {
       total: 9, byResult: { RESERVED: 3, ABSENT: 3, ALREADY_DONE: 1, CONTACTED: 2, WRONG_NUMBER: 0, REFUSED: 0 },
-      contactedCustomers: 7, convertedCustomers: 3, conversionRate: 0.4286,
+      byResultRate: { RESERVED: 0.3333, ABSENT: 0.3333, ALREADY_DONE: 0.1111, CONTACTED: 0.2222, WRONG_NUMBER: 0, REFUSED: 0 },
+      contactedCustomers: 7, convertedCustomers: 3, conversionRate: 0.4286, activeNotConvertedCustomers: 4,
     },
     canceledNotRebooked: {
       count: 1,
@@ -127,9 +129,15 @@ export function mockGetReport(query: ReportQuery = {}): MockResponse {
     ],
     suggestions: [
       { id: 'R2', message: '취소 뒤 예약·방문이 확인되지 않은 차량 1대가 있습니다. 방문 일정을 확인해 보세요.', evidence: { vehicles: 1 }, link: 'CANCELED_LIST' },
-      { id: 'R3', message: '연락했지만 14일 안에 예약이 생기지 않은 고객 4명이 있습니다.', evidence: { contactedCustomers: 7, notConvertedCustomers: 4 }, link: 'CONTACTED_LIST' },
-      { id: 'R4', message: '최근 예약이 월요일에 많고 수요일에 적습니다(하루 평균 1.5건 / 0.5건).', evidence: {}, link: 'CALENDAR' },
-      { id: 'R5', message: '예약의 71%가 김정비 담당입니다. 배정이 한 사람에게 몰려 있는지 확인해 보세요(업무 평가가 아닙니다).', evidence: {}, link: 'HOME' },
+      { id: 'R3', message: '연락했지만 아직 예약이 확인되지 않은 고객 4명이 있습니다.', evidence: { contactedCustomers: 7, notConvertedCustomers: 4 }, link: 'CONTACTED_LIST' },
+      {
+        id: 'R4', message: '최근 예약이 월요일에 많고 수요일에 적습니다(하루 평균 1.5건 / 0.5건).',
+        evidence: { maxWeekday: 'MONDAY', maxAverage: 1.5, minWeekday: 'WEDNESDAY', minAverage: 0.5 }, link: 'CALENDAR',
+      },
+      {
+        id: 'R5', message: '예약의 71%가 김정비 담당입니다. 배정이 한 사람에게 몰려 있는지 확인해 보세요(업무 평가가 아닙니다).',
+        evidence: { staffId: 2, reservations: 15, total: 21 }, link: 'HOME',
+      },
     ],
   }
   return ok(data)

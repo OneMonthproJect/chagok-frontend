@@ -9,14 +9,15 @@ import { DEFAULT_REPORT_TAB, REPORT_TEXT, parseReportTab, presetQuery } from '@/
 import { useReport } from '@/features/insights/useInsights'
 import './InsightsPage.css'
 
-// 「운영 분석」 (P1-보완 04, API 58, 사장 전용 — 계약 chagok-docs#317 issuecomment-7344348004·7344704034). 09 화면 ID는 문서 일괄 때(❓, 가안 S-12).
+// 「운영 분석」 (P1-보완 04, API 58, 사장 전용 — 계약 chagok-docs#317 issuecomment-7344348004·7344703034). 09 화면 ID는 문서 일괄 때(❓, 가안 S-12).
 // - 탭 4개(요약·예약·고객·연락·정비·담당, 중요도 순 — 사용자 결정 2026-12-03). 탭은 주소 ?tab=(요약이면 뺌)이라 새로 고침·뒤로 가기·주소 공유가 된다.
 // - 기간은 최근 7·30(기본)·90일. 화면 안 상태로만 두고 바꾸면 58을 다시 부른다. 받는 동안 이전 값을 흐리게 둔다.
 // - 제안 이동: R2 취소 후 미재예약 → 고객·연락 탭, R3 연락 후 미예약 → 오늘 운영 브리핑, R4 요일 편중 → 예약 탭, R5 배정 편중 → 정비·담당 탭.
 //   이동만 하고 예약·연락을 저절로 하지 않는다. 실패하면 안내 + 다시 불러오기(POL-125). 사장만 — 라우트 roles, 막는 것은 서버 403.
+//   R3의 브리핑 「연락 후 미예약」은 고른 기간과 관계없이 최근 30일 연락 기준(57)이라 수가 다를 수 있음을 옆에 적는다.
 const SUGGESTION_TARGETS = {
   CANCELED_LIST: { tab: 'customers' },
-  CONTACTED_LIST: { to: PATHS.BRIEFING },
+  CONTACTED_LIST: { to: PATHS.BRIEFING, note: '브리핑은 최근 30일 연락 기준' },
   CALENDAR: { tab: 'reservations' },
   HOME: { tab: 'work' },
 }
