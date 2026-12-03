@@ -162,6 +162,11 @@ function ReservationsTab({ report }) {
         <TableView>
           <SimpleTable caption="요일별 예약 수와 하루 평균" head={['요일', '예약', '하루 평균']}
             rows={report.byWeekday.map((w) => [WEEKDAY_LABELS[w.weekday], `${w.count}건`, `${averageText(w.average)} (${w.days}일)`])} />
+          {/* 히트맵 칸 값은 role="img" 안이라 화면 읽기에 안 읽힌다 — 같은 값을 요일×시간 표로 함께 둔다(PM 리뷰 FE#201) */}
+          {cols.length > 0 && (
+            <SimpleTable caption="요일과 시간대별 예약 수" head={['요일', ...cols.map((h) => `${h}시`)]}
+              rows={WEEKDAYS.map((w) => [WEEKDAY_LABELS[w], ...cols.map((h) => `${cell.get(`${w}-${h}`) ?? 0}건`)])} />
+          )}
         </TableView>
       </Section>
     </div>

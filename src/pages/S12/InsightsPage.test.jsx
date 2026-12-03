@@ -148,6 +148,11 @@ describe('운영 분석 (P1-보완 04)', () => {
     expect(cells).toHaveLength(21)
     expect(cells[0].textContent).toBe('2')
     expect(cells[0].title).toBe('월요일 9시 2건')
+    // 화면 읽기 대안: 「표로 보기」 안에 요일×시간 표(히트맵과 같은 값, 0건 칸도 「0건」)
+    const grid = Array.from(document.querySelectorAll('.report-table')).find((t) => t.querySelector('caption').textContent === '요일과 시간대별 예약 수')
+    expect(Array.from(grid.querySelectorAll('thead th')).map((th) => th.textContent)).toEqual(['요일', '9시', '10시', '11시'])
+    expect(Array.from(grid.querySelectorAll('tbody tr')[0].children).map((c) => c.textContent)).toEqual(['월', '2건', '0건', '4건'])
+    expect(grid.querySelectorAll('tbody tr')).toHaveLength(7)
   })
 
   it('고객·연락 탭: 연락 결과 도넛·취소 후 미재예약 → S-07 / 정비·담당 탭: 누적 막대(구분 4색)·묶음 막대', async () => {
