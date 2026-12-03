@@ -1,0 +1,575 @@
+/* 04 운영 지원(사장 전용) — 홈 「오늘 운영 브리핑」 카드와 「운영 분석」 본문. 색·크기는 theme 토큰만 */
+.briefing {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ck-space-3);
+  padding: var(--ck-space-5);
+  border: 1px solid var(--ck-border-soft);
+  border-radius: var(--ck-radius-xl);
+  background: var(--ck-surface);
+}
+.briefing__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--ck-space-2);
+}
+.briefing__title {
+  margin: 0;
+  color: var(--ck-text-1);
+  font-size: var(--ck-fs-section);
+  font-weight: var(--ck-fw-bold);
+}
+.briefing__summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ck-space-2);
+  align-items: baseline;
+  margin: var(--ck-space-1) 0 0;
+  color: var(--ck-text-1);
+}
+.briefing__note {
+  margin: 0;
+  color: var(--ck-text-3);
+  font-size: var(--ck-fs-meta);
+}
+.briefing__report,
+.report-suggestions a,
+.report-list a,
+.briefing-task__items a {
+  color: var(--ck-text-2);
+  font-weight: var(--ck-fw-semibold);
+  text-decoration: none;
+}
+.briefing__report:hover,
+.report-suggestions a:hover,
+.report-list a:hover,
+.briefing-task__items a:hover {
+  color: var(--ck-text-1);
+  text-decoration: underline;
+}
+.briefing a:focus-visible,
+.report a:focus-visible,
+.report button:focus-visible {
+  outline: 2px solid var(--ck-brand);
+  outline-offset: 2px;
+}
+.briefing__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ck-space-4);
+}
+@media (min-width: 1100px) {
+  .briefing__body {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+}
+.briefing__body.is-loading,
+.report.is-loading {
+  opacity: 0.6;
+  transition: opacity 0.15s;
+}
+.briefing__tasks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--ck-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.briefing-task {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--ck-space-3);
+  border: 1px solid var(--ck-border-soft);
+  border-radius: var(--ck-radius-lg);
+}
+.briefing-task.is-empty {
+  background: var(--ck-surface-muted);
+}
+.briefing-task__head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--ck-space-2);
+}
+.briefing-task__label {
+  color: var(--ck-text-2);
+  font-size: var(--ck-fs-small);
+  font-weight: var(--ck-fw-semibold);
+}
+.briefing-task__count {
+  color: var(--ck-text-1);
+  font-size: var(--ck-fs-body);
+  white-space: nowrap;
+}
+.briefing-task.is-empty .briefing-task__count {
+  color: var(--ck-text-3);
+  font-weight: var(--ck-fw-medium);
+}
+.briefing-task__reason {
+  margin: 0;
+  color: var(--ck-text-3);
+  font-size: var(--ck-fs-meta);
+}
+.briefing-task__items {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: var(--ck-space-1) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--ck-fs-small);
+}
+.briefing-slots {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ck-space-2);
+}
+.briefing-slots__title {
+  margin: 0;
+  color: var(--ck-text-1);
+  font-size: var(--ck-fs-body);
+  font-weight: var(--ck-fw-bold);
+}
+.briefing-slots__days {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: var(--ck-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.briefing-slots__days li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--ck-space-2);
+  border: 1px solid var(--ck-border-soft);
+  border-radius: var(--ck-radius-md);
+  font-size: var(--ck-fs-small);
+}
+.briefing-slots__days li.is-low {
+  border-color: var(--ck-text-2);
+}
+.briefing-slots__date {
+  color: var(--ck-text-3);
+}
+.briefing-slots__tag {
+  align-self: flex-start;
+  padding: 0 6px;
+  border: 1px solid var(--ck-text-2);
+  border-radius: var(--ck-radius-pill);
+  color: var(--ck-text-2);
+  font-size: var(--ck-fs-caption);
+}
+.briefing-slots__hint {
+  margin: 0;
+  color: var(--ck-text-1);
+  font-size: var(--ck-fs-small);
+}
+
+/* 운영 분석 */
+.report {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ck-space-5);
+}
+.report-period {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ck-space-3);
+}
+.report-period__presets {
+  display: inline-flex;
+  overflow: hidden;
+  border: 1px solid var(--ck-border);
+  border-radius: 9px;
+  background: var(--ck-surface);
+}
+.report-period__presets button {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  background: transparent;
+  color: var(--ck-text-2);
+  font: inherit;
+  font-size: var(--ck-fs-small);
+  font-weight: var(--ck-fw-semibold);
+  cursor: pointer;
+}
+.report-period__presets button + button {
+  border-left: 1px solid var(--ck-border);
+}
+.report-period__presets button[aria-pressed='true'] {
+  background: var(--ck-brand-tint);
+  color: var(--ck-brand);
+}
+.report-period__text,
+.report-section__note,
+.report-empty,
+.report-muted {
+  margin: 0;
+  color: var(--ck-text-3);
+  font-size: var(--ck-fs-meta);
+}
+.report-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ck-space-3);
+  padding: var(--ck-space-5);
+  border: 1px solid var(--ck-border-soft);
+  border-radius: var(--ck-radius-xl);
+  background: var(--ck-surface);
+}
+.report-section__title {
+  margin: 0;
+  color: var(--ck-text-1);
+  font-size: var(--ck-fs-section);
+  font-weight: var(--ck-fw-bold);
+}
+.report-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: var(--ck-space-3) var(--ck-space-5);
+  margin: 0;
+}
+.report-metric dt {
+  color: var(--ck-text-3);
+  font-size: var(--ck-fs-meta);
+}
+.report-metric dd {
+  display: flex;
+  flex-direction: column;
+  margin: 2px 0 0;
+}
+.report-metric strong {
+  color: var(--ck-text-1);
+  font-size: var(--ck-fs-number);
+  font-weight: var(--ck-fw-bold);
+}
+.report-metric__sub {
+  color: var(--ck-text-3);
+  font-size: var(--ck-fs-meta);
+}
+.report-suggestions,
+.report-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ck-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.report-suggestions li,
+.report-list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--ck-space-2);
+  padding: var(--ck-space-2) 0;
+  border-bottom: 1px solid var(--ck-border-soft);
+  color: var(--ck-text-1);
+  font-size: var(--ck-fs-body);
+}
+.report-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--ck-fs-small);
+}
+.report-table th,
+.report-table td {
+  padding: 6px var(--ck-space-2);
+  border-bottom: 1px solid var(--ck-border-soft);
+  color: var(--ck-text-1);
+  text-align: left;
+}
+.report-table thead th {
+  color: var(--ck-text-3);
+  font-weight: var(--ck-fw-semibold);
+}
+
+/* 그래프 (charts.jsx) — 범주색 고정 순서(검증: 색각 이상 인접 ΔE ≥ 11.8, 정상 시각 ≥ 20.5). 대비 3:1 미만 색이 있어 값 글자·범례·표를 늘 함께 둔다.
+   크기(히트맵)는 한 색(파랑)의 농도. 글자는 글자 색 토큰만 쓴다(계열 색으로 쓰지 않음). */
+.report,
+.briefing-page {
+  --viz-1: #257de0;
+  --viz-2: #f47230;
+  --viz-3: #00b894;
+  --viz-4: #f2a600;
+  --viz-5: #ee7fac;
+  --viz-6: #008a17;
+  --viz-seq-0: #f1f4f8;
+  --viz-seq-1: #cce3fd;
+  --viz-seq-2: #9dc8f7;
+  --viz-seq-3: #6aabf1;
+  --viz-seq-4: #338ced;
+  --viz-seq-5: #2370cd;
+  --viz-seq-6: #0f4a96;
+  --viz-grid: #e7e7e7;
+}
+.viz {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ck-space-2);
+  margin: 0;
+  min-width: 0;
+}
+.viz-svg {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.viz-svg--donut {
+  max-width: 200px;
+}
+.viz--donut {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ck-space-5);
+}
+.viz-grid {
+  stroke: var(--viz-grid);
+  stroke-width: 1;
+}
+.viz-tick {
+  fill: var(--ck-text-3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.viz-line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+/* 두 번째 계열 — 색만으로 가르지 않게 점선 */
+.viz-line--dashed {
+  stroke-dasharray: 6 4;
+}
+.viz-dot {
+  stroke: var(--ck-surface);
+  stroke-width: 2;
+}
+.viz-arc {
+  stroke: var(--ck-surface);
+  stroke-width: 2;
+}
+.viz-empty-ring {
+  fill: none;
+  stroke: var(--viz-seq-0);
+}
+.viz-center-value {
+  fill: var(--ck-text-1);
+  font-size: 20px;
+  font-weight: 700;
+}
+.viz-center-label {
+  fill: var(--ck-text-3);
+  font-size: 12px;
+}
+.viz-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ck-space-1) var(--ck-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ck-text-2);
+  font-size: var(--ck-fs-small);
+}
+.viz--donut .viz-legend {
+  flex-direction: column;
+}
+.viz-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.viz-legend strong {
+  color: var(--ck-text-1);
+  font-weight: var(--ck-fw-semibold);
+}
+.viz-legend__swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  flex: none;
+}
+/* 점선 계열 견본 — 선 그래프의 점선과 같은 모양 */
+.viz-legend__swatch--dashed {
+  width: 18px;
+  height: 0;
+  border-radius: 0;
+  border-top: 2px dashed currentColor;
+}
+.viz-heatmap {
+  display: grid;
+  gap: 2px;
+  overflow-x: auto;
+  font-size: var(--ck-fs-caption);
+}
+.viz-heatmap__row {
+  display: contents;
+}
+.viz-heatmap__col,
+.viz-heatmap__label {
+  color: var(--ck-text-3);
+  text-align: center;
+  white-space: nowrap;
+}
+.viz-heatmap__label {
+  align-self: center;
+}
+.viz-heatmap__cell {
+  display: grid;
+  place-items: center;
+  min-height: 28px;
+  border-radius: 4px;
+  color: var(--ck-text-1);
+  font-variant-numeric: tabular-nums;
+}
+.viz-heatmap__cell.is-dark {
+  color: var(--ck-text-inverse);
+}
+.viz-scale {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--ck-text-3);
+  font-size: var(--ck-fs-caption);
+}
+.viz-scale i {
+  width: 18px;
+  height: 10px;
+  border-radius: 2px;
+}
+.viz-scale span {
+  margin: 0 4px;
+}
+.viz-bars {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ck-space-2);
+}
+.viz-bars__row {
+  display: grid;
+  grid-template-columns: minmax(80px, 140px) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--ck-space-3);
+}
+.viz-bars__label {
+  color: var(--ck-text-1);
+  font-size: var(--ck-fs-small);
+}
+.viz-bars__tracks {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.viz-bars__track {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 14px;
+}
+.viz-bars__fill {
+  height: 14px;
+  min-width: 2px;
+}
+.viz-bars__fill:last-of-type {
+  border-radius: 0 4px 4px 0;
+}
+.viz-bars__value {
+  margin-left: 6px;
+  color: var(--ck-text-2);
+  font-size: var(--ck-fs-caption);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* 운영 분석 탭 */
+.report-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ck-space-1);
+  border-bottom: 1px solid var(--ck-border-soft);
+}
+.report-tabs button {
+  min-height: 40px;
+  padding: 0 var(--ck-space-4);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--ck-text-2);
+  font: inherit;
+  font-weight: var(--ck-fw-semibold);
+  cursor: pointer;
+}
+.report-tabs button[aria-selected='true'] {
+  border-bottom-color: var(--ck-brand);
+  color: var(--ck-brand);
+}
+.report-tabs button:focus-visible {
+  outline: 2px solid var(--ck-brand);
+  outline-offset: -2px;
+}
+.report-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ck-space-5);
+}
+@media (min-width: 1100px) {
+  .report-grid--two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.report-details summary {
+  color: var(--ck-text-2);
+  font-size: var(--ck-fs-small);
+  cursor: pointer;
+}
+.report-next {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ck-space-3);
+}
+.report-next button,
+.report-next a {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ck-text-2);
+  font: inherit;
+  font-size: var(--ck-fs-small);
+  font-weight: var(--ck-fw-semibold);
+  text-decoration: none;
+  cursor: pointer;
+}
+.report-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ck-space-5);
+}
+.report-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ck-text-2);
+  font: inherit;
+  font-weight: var(--ck-fw-semibold);
+  cursor: pointer;
+}
+.report-link:hover {
+  color: var(--ck-text-1);
+  text-decoration: underline;
+}
+.viz-svg--line {
+  width: 100%;
+  max-width: 100%;
+  height: 220px;
+}

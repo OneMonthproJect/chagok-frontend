@@ -12,6 +12,10 @@ export const PATHS = {
   ADMIN: '/admin', // S-10 (P1, 서비스 관리자. 09에 주소가 없어 FRONTEND_STRUCTURE Q12 제안대로, #128)
   // S-11 방문 상세 (P1-보완 03-3, chagok-docs#317·#314). 방문 식별자가 P2-B1에서 바뀌면 이 줄과 visitPath만 고친다
   VISIT_DETAIL: '/vehicles/:vehicleId/visits/:visitKey',
+  // 운영 분석 (P1-보완 04, 사장 전용, chagok-docs#317). 09 화면 ID는 문서 일괄 때 부여(❓, 가안 S-12)
+  INSIGHTS: '/insights',
+  // 오늘 운영 브리핑 (P1-보완 04, 사장 전용 — 사용자 결정 2026-12-03: 예약 현황에서 빼고 정비소 관리 메뉴로). 09 화면 ID 가안 S-13(❓)
+  BRIEFING: '/briefing',
 }
 
 /** 쿼리 키 (FRONTEND_STRUCTURE 2장). 기본값이면 URL에서 뺀다 */

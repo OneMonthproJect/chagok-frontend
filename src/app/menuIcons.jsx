@@ -25,6 +25,10 @@ const SHAPES_BY_ICON = {
     ['circle', { cx: 17, cy: 17, r: 3 }],
     ['circle', { cx: 7, cy: 7, r: 3 }],
   ],
+  // 오늘 운영 브리핑(P1-보완 04) = Lucide ListTodo 단순화
+  briefing: [['rect', { x: 3, y: 5, width: 6, height: 6, rx: 1 }], ['path', { d: 'm3 17 2 2 4-4M13 6h8M13 12h8M13 18h8' }]],
+  // 운영 분석(P1-보완 04) = Lucide ChartColumn 단순화
+  insights: [['path', { d: 'M3 3v18h18' }], ['path', { d: 'M8 17v-4M13 17V8M18 17v-7' }]],
   logout: [['path', { d: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4' }], ['path', { d: 'm16 17 5-5-5-5M21 12H9' }]],
   // 정비소(Lucide Store 단순화) — 홈 머리의 정비소명 앞 (#110 4절)
   shop: [

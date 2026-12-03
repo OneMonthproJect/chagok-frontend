@@ -1,0 +1,186 @@
+// 04 운영 지원 — API 57 오늘 운영 브리핑·58 운영 분석 (P1-보완 04, 사장 전용, 계약 chagok-docs#317 issuecomment-7344348004·7344703034).
+// 필드 이름·null 가능 여부는 서버 응답(chagok-backend#205 BriefingResponse·ReportResponse)과 글자까지 같다. 08 본문 반영은 #315 ⑩ 일괄(❓).
+// 비율(…Rate)은 분모가 0이면 null — 0%가 아니다(화면 「—」).
+
+export type BriefingTaskKey =
+  | 'PAST_DUE_RESERVATION'
+  | 'DUE_NOT_CONTACTED'
+  | 'SOON_NOT_CONTACTED'
+  | 'CONTACTED_NO_RESERVATION'
+  | 'CANCELED_NOT_REBOOKED'
+  | 'TODAY_RESERVATIONS'
+
+export type BriefingUnit = 'RESERVATION' | 'VEHICLE' | 'CUSTOMER'
+
+/** 57 tasks[].items[] */
+export interface BriefingTaskItem {
+  /** 처리 필요 예약일 때만 */
+  reservationId: number | null
+  customerId: number
+  customerName: string
+  vehicleId: number | null
+  plateNumber: string
+  /** 그 업무의 기준 날짜(예약 날짜·다음 정비일·연락일·취소된 예약의 날짜) */
+  date: string | null
+}
+
+/** 57 tasks[] — 우선순위 순, 0건도 있다 */
+export interface BriefingTask {
+  key: BriefingTaskKey
+  /** 업무 건수 */
+  count: number
+  /** 중복을 뺀 대상 수(단위 unit). RESERVATION 단위는 예약 건수와 같고, TODAY_RESERVATIONS만 0(건수만, 대상 목록 없음 — PM 확정 chagok-docs#315 issuecomment-7365068668) */
+  targetCount: number
+  unit: BriefingUnit
+  /** 판정 규칙 문구(서버 고정) */
+  reason: string
+  /** 최대 20 */
+  items: BriefingTaskItem[]
+}
+
+export interface BriefingDay {
+  date: string
+  count: number
+}
+
+/** 57 slots — 등록 예약이 적은 날(「예약 가능」이 아님, 영업시간·수용량 데이터 없음) */
+export interface BriefingSlots {
+  days: BriefingDay[]
+  lowest: string[]
+  hint: string | null
+}
+
+/** 57 응답 data */
+export interface BriefingResponse {
+  date: string
+  tasks: BriefingTask[]
+  distinctCustomerCount: number
+  slots: BriefingSlots
+}
+
+export type ReservationStatusKey = 'RESERVED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELED' | 'NO_SHOW'
+export type ContactResultKey = 'RESERVED' | 'ABSENT' | 'ALREADY_DONE' | 'CONTACTED' | 'WRONG_NUMBER' | 'REFUSED'
+export type RecordTypeKey = 'REPLACE' | 'INSPECT' | 'EXTERNAL' | 'DECLINE'
+export type Weekday = 'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY'
+
+export interface ReportPeriod {
+  from: string
+  to: string
+  days: number
+}
+
+export interface ReportReservations {
+  total: number
+  byStatus: Record<ReservationStatusKey, number>
+  /** 상태 → 건수 / total(0~1). total 0이면 값이 null */
+  byStatusRate: Record<ReservationStatusKey, number | null>
+  cancelRate: number | null
+  noShowRate: number | null
+  previousTotal: number
+  previousCanceled: number
+  /** total − previousTotal (이전 기간 대비 차이) */
+  totalChange: number
+}
+
+/** 날짜별 추이 — 기간의 모든 날짜(0 포함) */
+export interface DayCount {
+  date: string
+  /** 취소 제외 예약 */
+  reservations: number
+  canceled: number
+}
+
+/** 요일×시 예약 수(취소 제외, 0인 칸은 없음) — 히트맵 */
+export interface WeekdayHourCount {
+  weekday: Weekday
+  hour: number
+  count: number
+}
+
+export interface WeekdayCount {
+  weekday: Weekday
+  count: number
+  /** 기간 안 그 요일 날짜 수(휴무일 포함) */
+  days: number
+  average: number | null
+}
+
+export interface HourCount {
+  hour: number
+  count: number
+}
+
+export interface ReportVisits {
+  visits: number
+  visitedVehicles: number
+  visitedCustomers: number
+  returningCustomers: number
+  returningRate: number | null
+}
+
+export interface ReportContacts {
+  total: number
+  byResult: Record<ContactResultKey, number>
+  /** 결과 → 건수 / total(0~1). total 0이면 값이 null */
+  byResultRate: Record<ContactResultKey, number | null>
+  contactedCustomers: number
+  convertedCustomers: number
+  conversionRate: number | null
+  /** 연락했지만 아직 예약이 확인되지 않은 활성 고객 수(제안 R3, 익명화·비활성 제외) */
+  activeNotConvertedCustomers: number
+}
+
+export interface CanceledItem {
+  vehicleId: number
+  plateNumber: string
+  customerId: number
+  customerName: string
+  canceledReservationDate: string
+}
+
+export interface AssigneeCount {
+  staffId: number
+  name: string
+  reservations: number
+  completed: number
+}
+
+export interface ItemCount {
+  itemId: number
+  name: string
+  total: number
+  byType: Record<RecordTypeKey, number>
+}
+
+export type SuggestionLink = 'CANCELED_LIST' | 'CONTACTED_LIST' | 'CALENDAR' | 'HOME'
+
+export interface Suggestion {
+  id: 'R2' | 'R3' | 'R4' | 'R5'
+  message: string
+  evidence: Record<string, unknown>
+  link: SuggestionLink
+}
+
+/** 58 응답 data */
+export interface ReportResponse {
+  period: ReportPeriod
+  previousPeriod: ReportPeriod
+  sampleSufficient: boolean
+  reservations: ReportReservations
+  byDay: DayCount[]
+  byWeekday: WeekdayCount[]
+  byHour: HourCount[]
+  byWeekdayHour: WeekdayHourCount[]
+  visits: ReportVisits
+  contacts: ReportContacts
+  canceledNotRebooked: { count: number; items: CanceledItem[] }
+  byAssignee: AssigneeCount[]
+  byItem: ItemCount[]
+  suggestions: Suggestion[]
+}
+
+/** 58 쿼리 — 생략하면 서버가 오늘까지 30일 */
+export interface ReportQuery {
+  from?: string
+  to?: string
+}

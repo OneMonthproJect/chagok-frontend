@@ -1,0 +1,77 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { parseResponse } from '@/shared/api/client'
+import { getBriefing, getReport, reportQuery } from './api'
+import { averageText, deltaText, presetQuery, rateText, taskCountText } from './insightsFlow'
+import { mockGetBriefing, mockGetReport } from './mocks'
+import type { BriefingResponse, ReportResponse } from './types'
+
+// 04 운영 지원(P1-보완 04, 57·58): 표시 규칙(계산 없음 — 받은 값을 글자로만), API 주소, Mock의 서버와 같은 검사 순서.
+
+describe('표시 규칙', () => {
+  it('비율 null(분모 0)은 「—」, 0은 0% — 둘을 섞지 않는다', () => {
+    expect(rateText(null)).toBe('—')
+    expect(rateText(0)).toBe('0%')
+    expect(rateText(0.125)).toBe('12.5%')
+    expect(rateText(0.3333)).toBe('33.3%')
+    expect(averageText(null)).toBe('—')
+    expect(averageText(1.5)).toBe('1.5건')
+  })
+
+  it('이전 기간 대비·막대 길이·업무 건수 글자', () => {
+    expect(deltaText(4)).toBe('+4')
+    expect(deltaText(-2)).toBe('−2')
+    expect(deltaText(0)).toBe('변화 없음')
+    expect(taskCountText('DUE_NOT_CONTACTED', 3, 2, 'CUSTOMER')).toBe('차량 3대 · 고객 2명')
+    expect(taskCountText('CANCELED_NOT_REBOOKED', 2, 2, 'VEHICLE')).toBe('2대')
+    expect(taskCountText('PAST_DUE_RESERVATION', 1, 1, 'RESERVATION')).toBe('1건')
+  })
+
+  it('기간 버튼: 30일은 서버 기본값이라 쿼리 없음, 7·90일은 오늘까지', () => {
+    expect(presetQuery(30, '2026-12-03')).toEqual({})
+    expect(presetQuery(7, '2026-12-03')).toEqual({ from: '2026-11-27', to: '2026-12-03' })
+    expect(presetQuery(90, '2026-12-03')).toEqual({ from: '2026-09-05', to: '2026-12-03' })
+  })
+})
+
+describe('API (57·58)', () => {
+  let fetchMock: ReturnType<typeof vi.fn>
+  beforeEach(() => {
+    fetchMock = vi.fn(() => Promise.resolve(new Response(JSON.stringify({ success: true, data: {}, error: null }), {
+      status: 200, headers: { 'Content-Type': 'application/json' },
+    })))
+    vi.stubGlobal('fetch', fetchMock)
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('57은 GET /api/insights/briefing, 58은 값이 있을 때만 from·to를 붙인다', async () => {
+    await getBriefing()
+    await getReport()
+    await getReport({ from: '2026-11-27', to: '2026-12-03' })
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      '/api/insights/briefing', '/api/insights/report', '/api/insights/report?from=2026-11-27&to=2026-12-03',
+    ])
+    expect(reportQuery({ to: '2026-12-03' })).toBe('?to=2026-12-03')
+  })
+})
+
+describe('Mock (서버와 같은 검사 순서)', () => {
+  const parseError = (r: { status: number; body: unknown }) => {
+    try { parseResponse(r.status, r.body) } catch (e) { return e as { code: string; fieldErrors: { field: string }[] } }
+    throw new Error('should fail')
+  }
+
+  it('57: 업무 6종이 우선순위 순, 공백 7일', () => {
+    const data = parseResponse<BriefingResponse>(mockGetBriefing().status, mockGetBriefing().body)
+    expect(data.tasks.map((t) => t.key)).toEqual(['PAST_DUE_RESERVATION', 'DUE_NOT_CONTACTED', 'SOON_NOT_CONTACTED',
+      'CONTACTED_NO_RESERVATION', 'CANCELED_NOT_REBOOKED', 'TODAY_RESERVATIONS'])
+    expect(data.slots.days).toHaveLength(7)
+  })
+
+  it('58: 형식 400(그 쿼리) → from > to 400(from) → 92일 초과 400(from), 정상이면 기간 일수', () => {
+    expect(parseError(mockGetReport({ from: '20261101' })).fieldErrors[0].field).toBe('from')
+    expect(parseError(mockGetReport({ from: '2026-12-03', to: '2026-12-01' })).fieldErrors[0].field).toBe('from')
+    expect(parseError(mockGetReport({ from: '2026-09-01', to: '2026-12-03' })).code).toBe('INVALID_INPUT')
+    const ok = mockGetReport({ from: '2026-11-27', to: '2026-12-03' })
+    expect(parseResponse<ReportResponse>(ok.status, ok.body).period).toEqual({ from: '2026-11-27', to: '2026-12-03', days: 7 })
+  })
+})
