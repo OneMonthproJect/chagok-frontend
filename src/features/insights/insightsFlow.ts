@@ -6,6 +6,8 @@ import type { BriefingTaskKey, BriefingUnit, ContactResultKey, RecordTypeKey, Re
 
 export const BRIEFING_TEXT = {
   TITLE: '오늘 운영 브리핑',
+  DESC: '오늘 먼저 확인할 업무를 급한 순서대로 모았습니다. 숫자는 정비소에 쌓인 예약·연락·정비 기록으로 센 값입니다.',
+  TASKS_TITLE: '확인할 업무',
   CUSTOMERS: (n: number) => `오늘 확인할 고객 ${n}명`,
   CUSTOMERS_NOTE: '재점검 미연락·연락 후 미예약·취소 후 미재예약 고객을 한 번씩만 센 수입니다.',
   LOAD_FAILED: '운영 브리핑을 불러오지 못했습니다.',
@@ -50,7 +52,25 @@ export const REPORT_TEXT = {
   RETURNING_NOTE: '기간 안 방문 고객 중 그 전에도 방문한 고객의 비율입니다(고객 집계와 같은 기준, 장기 유지율이 아님).',
 } as const
 
+/** 그래프 범주색 고정 순서(insights.css --viz-1~6, 검증된 팔레트). 계열은 이 순서대로만 쓰고 돌려 쓰지 않는다 */
+export const SERIES = ['var(--viz-1)', 'var(--viz-2)', 'var(--viz-3)', 'var(--viz-4)', 'var(--viz-5)', 'var(--viz-6)']
+
 export const PERIOD_PRESETS = [7, 30, 90] as const
+
+/** 운영 분석 탭 — 중요도 순(사용자 결정 2026-12-03: 한 화면에 몰지 않고 탭으로 나눔). 첫 탭(요약)은 주소에 넣지 않는다 */
+export const REPORT_TABS = [
+  { key: 'summary', label: '요약' },
+  { key: 'reservations', label: '예약' },
+  { key: 'customers', label: '고객·연락' },
+  { key: 'work', label: '정비·담당' },
+] as const
+export type ReportTab = (typeof REPORT_TABS)[number]['key']
+export const DEFAULT_REPORT_TAB: ReportTab = 'summary'
+
+/** 주소의 ?tab= 값 → 탭(모르는 값이면 요약) */
+export function parseReportTab(value: string | null): ReportTab {
+  return REPORT_TABS.some((t) => t.key === value) ? (value as ReportTab) : DEFAULT_REPORT_TAB
+}
 
 export const STATUS_LABELS: Record<ReservationStatusKey, string> = {
   RESERVED: '예약', IN_PROGRESS: '진행중', COMPLETED: '방문 완료', CANCELED: '취소', NO_SHOW: '노쇼',
@@ -83,11 +103,6 @@ export function deltaText(current: number, previous: number): string {
 
 export function periodText(from: string, to: string): string {
   return `${dateDotText(from)} ~ ${dateDotText(to)}`
-}
-
-/** 막대 길이(%) — 가장 큰 값 기준. 값 글자를 늘 함께 보이므로 막대만으로 뜻을 전하지 않는다 */
-export function barPercent(value: number, max: number): number {
-  return max <= 0 ? 0 : Math.round((value / max) * 100)
 }
 
 /** 기간 버튼 → 쿼리(오늘까지 n일, 서울 날짜). 서버도 같은 기본값이라 30일은 쿼리를 비운다 */

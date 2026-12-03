@@ -6,7 +6,8 @@ import Skeleton from '@/shared/ui/Skeleton.jsx'
 import { BRIEFING_TEXT, TASK_LABELS, TASK_PREVIEW, taskCountText } from '../insightsFlow'
 import './insights.css'
 
-// S-02 홈 「오늘 운영 브리핑」 카드 (P1-보완 04, API 57, 사장 전용 — 계약 chagok-docs#317 issuecomment-7344348004).
+// 「오늘 운영 브리핑」 본문 (P1-보완 04, API 57, 사장 전용 — 계약 chagok-docs#317 issuecomment-7344348004). 화면(pages/S13)이 놓는다 —
+// 사용자 결정(2026-12-03)으로 예약 현황(S-02)에서 빼고 별도 메뉴. 화면 제목(h1) 아래라 이 카드 제목은 「확인할 업무」(h2).
 // - 업무 종류는 서버 순서(우선순위) 그대로, 건수·판정 문구도 서버 값 그대로(화면이 다시 세지 않음). 0건이면 「해당 없음」.
 // - 대상 줄은 처음 3건만, 나머지는 「외 n건」 → 그 업무 화면. 각 줄·「외 n건」 주소는 화면이 넘기는 함수로 만든다(features는 app/paths를 모름).
 //   이동만 하고 예약 등록·연락 발송을 저절로 하지 않는다.
@@ -55,7 +56,7 @@ export default function BriefingCard({ state, itemLink, taskLink, reportLink }) 
     <section className="briefing" aria-labelledby={titleId}>
       <header className="briefing__header">
         <div>
-          <h2 id={titleId} className="briefing__title">{BRIEFING_TEXT.TITLE}</h2>
+          <h2 id={titleId} className="briefing__title">{BRIEFING_TEXT.TASKS_TITLE}</h2>
           {data && (
             <p className="briefing__summary">
               <strong>{BRIEFING_TEXT.CUSTOMERS(data.distinctCustomerCount)}</strong>

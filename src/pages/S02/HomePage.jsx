@@ -10,9 +10,7 @@ import CustomerStatsCard from '@/features/home/components/CustomerStatsCard.jsx'
 import { useHomeSummary } from '@/features/home/useHomeSummary'
 import { useHomeSummaryContext } from '@/features/home/homeSummaryContext'
 import { useMe } from '@/features/auth/useMe'
-import { NAV_STATE, PATHS, QUERY, customerPath, vehiclePath } from '@/app/paths'
-import BriefingCard from '@/features/insights/components/BriefingCard.jsx'
-import { useBriefing } from '@/features/insights/useInsights'
+import { NAV_STATE, PATHS, QUERY, vehiclePath } from '@/app/paths'
 import MenuIcon from '@/app/menuIcons.jsx'
 import { emptyDayMessage } from './homeText'
 import { useItemOptions } from '@/features/maintenance/useItemOptions'
@@ -56,9 +54,6 @@ import './HomePage.css'
 //   고객 집계(P1)는 요약 카드 옆(같은 줄)에 작은 모양으로 둔다.
 // - 파일 나눔(#133 R12, 동작 그대로): 이 파일은 쿼리·조회·다시 부르기와 배치만. 캘린더 카드(HomeCalendarCard)·날짜 목록 카드(HomeDayListCard)·
 //   예약 상세 패널(HomeReservationPanel)·예약 등록 M-02+M-01(HomeCreateModals)은 같은 폴더의 파일이 그린다.
-// - (P1-보완 04, chagok-docs#317) 사장에게만 머리 아래 「오늘 운영 브리핑」(API 57). 03 role이 OWNER일 때만 부른다(정비사·03 실패면 카드 없음,
-//   막는 것은 서버 403). 대상 줄 이동: 처리 필요 → 그 날짜·그 예약 패널, 재점검 미연락·취소 후 미재예약 → S-07, 연락 후 미예약 → S-06,
-//   「외 n건」 → 재점검은 S-04. 예약이 바뀌면(다시 부르기 지점) 브리핑도 함께 다시 부른다.
 
 /** ?view= 값 (09 S-02 월/주 전환). 기본(주)은 URL에 넣지 않는다 */
 const VIEW_MONTH = 'month'
@@ -83,8 +78,6 @@ export default function HomePage() {
   // 정정 상태 선택(#33)·M-02 담당 기본값·재배정 가능 구간(#37)·"내 담당만"(#36) — 08 03 staffId·role. 한 번만 부른다
   const { me, error: meError } = useMe()
   const meFailed = me === null && meError !== null
-  // P1-보완 04: 사장에게만 오늘 운영 브리핑(57). 03을 받기 전·정비사면 부르지 않는다
-  const briefing = useBriefing(me?.role === 'OWNER')
   const mine = !isMonth && searchParams.get(QUERY.MINE) === MINE_ON && !meFailed // 월 보기에서는 쿼리가 남아 있어도 끈 것
   // 월 보기 아래 날짜 목록 카드. 오늘이면 우측 패널의 오늘 예약 목록(04)과 겹치므로 두지 않는다(#144 후속)
   const showDayList = isMonth && date !== today
@@ -118,7 +111,6 @@ export default function HomePage() {
     month.reload()
     week.reload()
     summary.reload()
-    if (me?.role === 'OWNER') briefing.reload()
   }
   // 비동기 완료 뒤에는 그 사이 바뀐 날짜·기간의 reload를 써야 한다(호출 시점 클로저는 이전 기간을 다시 부른다)
   const reloadRef = useRef(reload)
@@ -216,7 +208,6 @@ export default function HomePage() {
       month.reload() // 같은 달·주면 조회 기간이 같아 저절로 다시 부르지 않는다. 다른 달·주면 새 기간 응답이 이 요청을 덮는다
       week.reload()
       summary.reload()
-      if (me?.role === 'OWNER') briefing.reload()
     }
   }
 
@@ -245,15 +236,6 @@ export default function HomePage() {
           </div>
         )}
       </header>
-
-      {me?.role === 'OWNER' && (
-        <BriefingCard
-          state={briefing}
-          itemLink={briefingItemLink}
-          taskLink={(task) => (task.key === 'DUE_NOT_CONTACTED' || task.key === 'SOON_NOT_CONTACTED' ? PATHS.TARGETS : null)}
-          reportLink={PATHS.INSIGHTS}
-        />
-      )}
 
       {/* 요약 줄(요약 카드 + 고객 집계)과 우측 패널은 같은 그리드의 첫 행에서 시작한다(#144). 둘 다 sticky top이 같아서
           요약 줄 높이(줄바꿈·폭·배율)가 바뀌어도 패널을 고정 높이만큼 내려 붙일 필요가 없다 */}
@@ -357,13 +339,4 @@ export default function HomePage() {
       )}
     </div>
   )
-}
-
-/** 브리핑 대상 줄 → 이동할 주소 (P1-보완 04). 이동만 하고 예약·연락을 저절로 하지 않는다 */
-function briefingItemLink(task, item) {
-  if (task.key === 'PAST_DUE_RESERVATION' && item.reservationId != null) {
-    return `${PATHS.HOME}?${new URLSearchParams({ [QUERY.DATE]: item.date, [QUERY.RESERVATION]: String(item.reservationId) })}`
-  }
-  if (task.key === 'CONTACTED_NO_RESERVATION') return customerPath(item.customerId)
-  return item.vehicleId != null ? vehiclePath(item.vehicleId) : null
 }

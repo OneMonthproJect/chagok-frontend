@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { parseResponse } from '@/shared/api/client'
 import { getBriefing, getReport, reportQuery } from './api'
-import { averageText, barPercent, deltaText, presetQuery, rateText, taskCountText } from './insightsFlow'
+import { averageText, deltaText, presetQuery, rateText, taskCountText } from './insightsFlow'
 import { mockGetBriefing, mockGetReport } from './mocks'
 import type { BriefingResponse, ReportResponse } from './types'
 
@@ -21,8 +21,6 @@ describe('표시 규칙', () => {
     expect(deltaText(24, 20)).toBe('+4')
     expect(deltaText(18, 20)).toBe('−2')
     expect(deltaText(5, 5)).toBe('변화 없음')
-    expect(barPercent(3, 6)).toBe(50)
-    expect(barPercent(0, 0)).toBe(0)
     expect(taskCountText('DUE_NOT_CONTACTED', 3, 2, 'CUSTOMER')).toBe('차량 3대 · 고객 2명')
     expect(taskCountText('CANCELED_NOT_REBOOKED', 2, 2, 'VEHICLE')).toBe('2대')
     expect(taskCountText('PAST_DUE_RESERVATION', 1, 1, 'RESERVATION')).toBe('1건')

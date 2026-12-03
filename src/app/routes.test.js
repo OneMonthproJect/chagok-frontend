@@ -17,15 +17,17 @@ describe('app/routes 불러오기', () => {
       ['예약 관리', '예약 현황'],
       ['고객 관리', '고객·차량'],
       ['고객 관리', '재점검 대상'],
+      ['정비소 관리', '오늘 운영 브리핑'], // P1-보완 04 (사장 전용)
       ['정비소 관리', '운영 분석'], // P1-보완 04 (사장 전용)
       ['정비소 관리', '정비소 설정'],
     ])
   })
 
-  it('(P1) 사장 전용 화면은 S-09·운영 분석(P1-보완 04) — 라우트·메뉴 모두 OWNER (#134, 09 S-09, chagok-docs#315 ⑯)', async () => {
+  it('(P1) 사장 전용 화면은 S-09·오늘 운영 브리핑·운영 분석(P1-보완 04) — 라우트·메뉴 모두 OWNER (#134, 09 S-09, chagok-docs#315 ⑯)', async () => {
     const { appRoutes, menu } = await import('@/app/routes')
-    expect(appRoutes.filter((r) => r.roles).map((r) => [r.path, r.roles])).toEqual([['/settings', ['OWNER']], ['/insights', ['OWNER']]])
+    expect(appRoutes.filter((r) => r.roles).map((r) => [r.path, r.roles])).toEqual([['/settings', ['OWNER']], ['/insights', ['OWNER']], ['/briefing', ['OWNER']]])
     expect(menu.find((m) => m.path === '/settings').roles).toEqual(['OWNER'])
     expect(menu.find((m) => m.path === '/insights').roles).toEqual(['OWNER'])
+    expect(menu.find((m) => m.path === '/briefing').roles).toEqual(['OWNER'])
   })
 })

@@ -91,6 +91,16 @@ export function mockGetReport(query: ReportQuery = {}): MockResponse {
       total: 24, byStatus: { RESERVED: 4, IN_PROGRESS: 1, COMPLETED: 15, CANCELED: 3, NO_SHOW: 1 },
       cancelRate: 0.125, noShowRate: 0.0625, previousTotal: 20, previousCanceled: 2,
     },
+    byDay: Array.from({ length: days }, (_, i) => ({
+      date: plusDays(from, i), reservations: [1, 0, 2, 1, 0, 0, 1, 2, 1, 0][i % 10], canceled: i % 9 === 4 ? 1 : 0,
+    })),
+    byWeekdayHour: [
+      { weekday: 'MONDAY', hour: 9, count: 2 }, { weekday: 'MONDAY', hour: 10, count: 3 }, { weekday: 'MONDAY', hour: 14, count: 1 },
+      { weekday: 'TUESDAY', hour: 10, count: 1 }, { weekday: 'TUESDAY', hour: 14, count: 2 },
+      { weekday: 'WEDNESDAY', hour: 11, count: 2 }, { weekday: 'THURSDAY', hour: 9, count: 1 }, { weekday: 'THURSDAY', hour: 16, count: 2 },
+      { weekday: 'FRIDAY', hour: 10, count: 2 }, { weekday: 'FRIDAY', hour: 14, count: 2 }, { weekday: 'SATURDAY', hour: 9, count: 1 },
+      { weekday: 'SATURDAY', hour: 11, count: 1 }, { weekday: 'SATURDAY', hour: 16, count: 1 },
+    ],
     byWeekday: [
       { weekday: 'MONDAY', count: 6, days: 4, average: 1.5 },
       { weekday: 'TUESDAY', count: 3, days: 4, average: 0.75 },

@@ -78,6 +78,21 @@ export interface ReportReservations {
   previousCanceled: number
 }
 
+/** 날짜별 추이 — 기간의 모든 날짜(0 포함) */
+export interface DayCount {
+  date: string
+  /** 취소 제외 예약 */
+  reservations: number
+  canceled: number
+}
+
+/** 요일×시 예약 수(취소 제외, 0인 칸은 없음) — 히트맵 */
+export interface WeekdayHourCount {
+  weekday: Weekday
+  hour: number
+  count: number
+}
+
 export interface WeekdayCount {
   weekday: Weekday
   count: number
@@ -144,8 +159,10 @@ export interface ReportResponse {
   previousPeriod: ReportPeriod
   sampleSufficient: boolean
   reservations: ReportReservations
+  byDay: DayCount[]
   byWeekday: WeekdayCount[]
   byHour: HourCount[]
+  byWeekdayHour: WeekdayHourCount[]
   visits: ReportVisits
   contacts: ReportContacts
   canceledNotRebooked: { count: number; items: CanceledItem[] }

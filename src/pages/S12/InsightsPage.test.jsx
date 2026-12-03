@@ -1,16 +1,18 @@
 // @vitest-environment jsdom
 import { act } from 'react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, click, render } from '@/shared/lib/domTest'
 import { todaySeoul } from '@/shared/lib/date'
 import InsightsPage from './InsightsPage.jsx'
 
-// 「운영 분석」 (P1-보완 04, API 58, 사장 전용): 서버 값 그대로 표시 — 비율 null은 「—」(0%와 구분), 표본 부족 안내, 기간 버튼 → from·to로 다시 조회,
-// 제안 이동, 취소 후 미재예약 → S-07, 실패 → 다시 불러오기.
+// 「운영 분석」 (P1-보완 04, API 58, 사장 전용): 탭 4개(요약·예약·고객·연락·정비·담당, 중요도 순 — 사용자 결정 2026-12-03),
+// 탭은 주소 ?tab=, 요약은 제안 → 주요 지표 → 예약 추이 선 그래프 순. 서버 값 그대로 — 비율 null은 「—」(0%와 구분).
+// 기간 버튼 → from·to로 다시 조회, 제안 이동(탭·브리핑), 그래프마다 「표로 보기」, 실패 → 다시 불러오기.
 
 let fetchMock
 let respond
+let location
 
 const jsonResponse = (status, body) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -23,17 +25,19 @@ const REPORT = (over = {}) => ({
   previousPeriod: { from: '2026-10-05', to: '2026-11-03', days: 30 },
   sampleSufficient: true,
   reservations: { total: 24, byStatus: { RESERVED: 4, IN_PROGRESS: 1, COMPLETED: 15, CANCELED: 3, NO_SHOW: 1 }, cancelRate: 0.125, noShowRate: null, previousTotal: 20, previousCanceled: 2 },
-  byWeekday: [
-    { weekday: 'MONDAY', count: 6, days: 4, average: 1.5 },
-    { weekday: 'SUNDAY', count: 0, days: 0, average: null },
-  ],
+  byDay: [{ date: '2026-12-02', reservations: 2, canceled: 1 }, { date: '2026-12-03', reservations: 1, canceled: 0 }],
+  byWeekday: [{ weekday: 'MONDAY', count: 6, days: 4, average: 1.5 }, { weekday: 'SUNDAY', count: 0, days: 0, average: null }],
   byHour: [{ hour: 10, count: 6 }],
+  byWeekdayHour: [{ weekday: 'MONDAY', hour: 9, count: 2 }, { weekday: 'MONDAY', hour: 11, count: 4 }],
   visits: { visits: 16, visitedVehicles: 12, visitedCustomers: 10, returningCustomers: 4, returningRate: 0.4 },
-  contacts: { total: 0, byResult: { RESERVED: 0, ABSENT: 0, ALREADY_DONE: 0, CONTACTED: 0, WRONG_NUMBER: 0, REFUSED: 0 }, contactedCustomers: 0, convertedCustomers: 0, conversionRate: null },
+  contacts: { total: 3, byResult: { RESERVED: 1, ABSENT: 2, ALREADY_DONE: 0, CONTACTED: 0, WRONG_NUMBER: 0, REFUSED: 0 }, contactedCustomers: 0, convertedCustomers: 0, conversionRate: null },
   canceledNotRebooked: { count: 1, items: [{ vehicleId: 3, plateNumber: '56다0003', customerId: 3, customerName: '박지성', canceledReservationDate: '2026-11-27' }] },
   byAssignee: [{ staffId: 2, name: '김정비', reservations: 15, completed: 10 }],
   byItem: [{ itemId: 1, name: '엔진오일', total: 9, byType: { REPLACE: 7, INSPECT: 0, EXTERNAL: 1, DECLINE: 1 } }],
-  suggestions: [{ id: 'R2', message: '취소 뒤 예약·방문이 확인되지 않은 차량 1대가 있습니다.', evidence: { vehicles: 1 }, link: 'CANCELED_LIST' }],
+  suggestions: [
+    { id: 'R2', message: '취소 뒤 예약·방문이 확인되지 않은 차량 1대가 있습니다.', evidence: {}, link: 'CANCELED_LIST' },
+    { id: 'R3', message: '연락했지만 14일 안에 예약이 생기지 않은 고객 4명이 있습니다.', evidence: {}, link: 'CONTACTED_LIST' },
+  ],
   ...over,
 })
 
@@ -48,12 +52,19 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-async function renderPage() {
+function LocationProbe() {
+  location = useLocation()
+  return null
+}
+
+async function renderPage(entry = '/insights') {
   render(
-    <MemoryRouter initialEntries={['/insights']}>
+    <MemoryRouter initialEntries={[entry]}>
       <Routes>
         <Route path="/insights" element={<InsightsPage />} />
+        <Route path="*" element={<p>다른 화면</p>} />
       </Routes>
+      <LocationProbe />
     </MemoryRouter>,
   )
   await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
@@ -61,48 +72,83 @@ async function renderPage() {
 
 const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)))
 const metric = (label) => Array.from(document.querySelectorAll('.report-metric')).find((m) => m.querySelector('dt').textContent === label)
+const tabButton = (label) => Array.from(document.querySelectorAll('[role="tab"]')).find((b) => b.textContent === label)
+const sectionTitles = () => Array.from(document.querySelectorAll('.report-section__title')).map((h) => h.textContent)
 const urls = () => fetchMock.mock.calls.map(([url]) => url)
 
 describe('운영 분석 (P1-보완 04)', () => {
-  it('기본 30일은 쿼리 없이 부르고, 서버 숫자 그대로 — 비율 null은 「—」, 0이 아닌 비율은 %', async () => {
+  it('첫 화면은 요약 탭: 제안 → 주요 지표 → 예약 추이 순, 비율 null은 「—」', async () => {
     await renderPage()
     expect(urls()).toEqual(['/api/insights/report'])
-    expect(document.querySelector('h1').textContent).toBe('운영 분석')
-    expect(metric('예약').textContent).toContain('24건')
-    expect(metric('예약').textContent).toContain('+4')
+    expect(Array.from(document.querySelectorAll('[role="tab"]')).map((b) => b.textContent)).toEqual(['요약', '예약', '고객·연락', '정비·담당'])
+    expect(tabButton('요약').getAttribute('aria-selected')).toBe('true')
+    expect(sectionTitles()).toEqual(['지금 확인할 것', '주요 지표', '예약 추이'])
     expect(metric('취소율').querySelector('strong').textContent).toBe('12.5%')
     expect(metric('노쇼율').querySelector('strong').textContent).toBe('—')
-    expect(metric('연락 후 예약').querySelector('strong').textContent).toBe('—')
-    expect(metric('재방문 고객').querySelector('strong').textContent).toBe('40%')
-    const sunday = Array.from(document.querySelectorAll('#report-weekday ~ table tr, .report-section tr')).find((tr) => tr.querySelector('th')?.textContent === '일')
-    expect(sunday.textContent).toContain('—')
+    expect(metric('예약').textContent).toContain('+4')
+    // 선 그래프: 계열 2개(예약·취소) + 범례, 점마다 값 title, 표로 보기
+    expect(document.querySelectorAll('.viz-line')).toHaveLength(2)
+    expect(Array.from(document.querySelectorAll('.viz-legend li')).map((li) => li.textContent)).toEqual(['예약(취소 제외)', '취소'])
+    expect(document.querySelector('svg title').textContent).toBe('12.02 예약(취소 제외) 2건')
+    expect(document.querySelector('.report-details summary').textContent).toBe('표로 보기')
   })
 
-  it('기간 버튼 7일 → 오늘까지 from·to로 다시 조회, 고른 버튼 aria-pressed', async () => {
+  it('탭을 바꾸면 주소 ?tab=이 바뀌고(요약이면 뺌), 주소로 바로 열 수 있다', async () => {
     await renderPage()
+    click(tabButton('예약'))
+    expect(location.search).toBe('?tab=reservations')
+    expect(sectionTitles()).toEqual(['예약 상태 구성', '요일·시간대별 예약'])
+    click(tabButton('요약'))
+    expect(location.search).toBe('')
+    cleanup()
+    await renderPage('/insights?tab=work')
+    expect(sectionTitles()).toEqual(['항목별 정비 기록', '담당별 배정'])
+  })
+
+  it('예약 탭: 상태 도넛(조각 = 0 아닌 상태, 범례에 건수·비율), 요일×시간 히트맵(칸 글자, 9~11시)', async () => {
+    await renderPage('/insights?tab=reservations')
+    expect(document.querySelectorAll('.viz-arc')).toHaveLength(5)
+    expect(document.querySelector('.viz-center-value').textContent).toBe('24건')
+    expect(Array.from(document.querySelectorAll('.viz-legend li'))[0].textContent).toBe('방문 완료15건 · 62.5%')
+    expect(Array.from(document.querySelectorAll('.viz-heatmap__col')).map((c) => c.textContent)).toEqual(['9시', '10시', '11시'])
+    const cells = Array.from(document.querySelectorAll('.viz-heatmap__cell'))
+    expect(cells).toHaveLength(21)
+    expect(cells[0].textContent).toBe('2')
+    expect(cells[0].title).toBe('월요일 9시 2건')
+  })
+
+  it('고객·연락 탭: 연락 결과 도넛·취소 후 미재예약 → S-07 / 정비·담당 탭: 누적 막대(구분 4색)·묶음 막대', async () => {
+    await renderPage('/insights?tab=customers')
+    expect(metric('연락 후 예약').querySelector('strong').textContent).toBe('—')
+    expect(document.querySelector('.report-list a').getAttribute('href')).toBe('/vehicles/3')
+    click(tabButton('정비·담당'))
+    const legends = Array.from(document.querySelectorAll('.viz-legend')).map((l) => l.textContent)
+    expect(legends[0]).toBe('교체점검외부거절')
+    expect(legends[1]).toBe('배정(취소 제외)방문 완료')
+    expect(document.body.textContent).toContain('업무 평가에 쓰지 않습니다')
+  })
+
+  it('제안: R2 → 고객·연락 탭, R3 → 오늘 운영 브리핑 / 기간 버튼 7일 → from·to로 다시 조회', async () => {
+    await renderPage()
+    const [r2, r3] = Array.from(document.querySelectorAll('.report-suggestions li'))
+    expect(r3.querySelector('a').getAttribute('href')).toBe('/briefing')
+    click(r2.querySelector('button'))
+    expect(location.search).toBe('?tab=customers')
+
     const seven = Array.from(document.querySelectorAll('.report-period__presets button')).find((b) => b.textContent === '최근 7일')
     click(seven)
     await settle()
-    const today = todaySeoul()
-    expect(urls()[1]).toMatch(new RegExp(`^/api/insights/report\\?from=\\d{4}-\\d{2}-\\d{2}&to=${today}$`))
+    expect(urls()[1]).toMatch(new RegExp(`^/api/insights/report\\?from=\\d{4}-\\d{2}-\\d{2}&to=${todaySeoul()}$`))
     expect(seven.getAttribute('aria-pressed')).toBe('true')
   })
 
-  it('표본 부족이면 경향을 보이지 않는다는 안내, 제안 없으면 「제안이 없습니다」', async () => {
+  it('표본 부족 안내·제안 없음, 실패 → 다시 불러오기(자동 재요청 없음)', async () => {
     respond = () => ok(REPORT({ sampleSufficient: false, suggestions: [] }))
     await renderPage()
     expect(document.body.textContent).toContain('10건 미만이라 요일·담당 경향은 보여 주지 않습니다')
     expect(document.body.textContent).toContain('지금 조건에 맞는 제안이 없습니다.')
-  })
-
-  it('제안 R2 → 이 화면 취소 목록, 취소 후 미재예약 차량 → S-07, 담당은 평가가 아니라는 안내', async () => {
-    await renderPage()
-    expect(document.querySelector('.report-suggestions a').getAttribute('href')).toBe('/insights#report-canceled')
-    expect(document.querySelector('.report-list a').getAttribute('href')).toBe('/vehicles/3')
-    expect(document.body.textContent).toContain('업무 평가에 쓰지 않습니다')
-  })
-
-  it('실패 → 안내 + 다시 불러오기(자동 재요청 없음)', async () => {
+    cleanup()
+    fetchMock.mockClear()
     respond = () => fail(500, 'INTERNAL_ERROR', '일시적인 오류가 발생했습니다.')
     await renderPage()
     expect(document.body.textContent).toContain('운영 분석을 불러오지 못했습니다.')
