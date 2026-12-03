@@ -3,7 +3,7 @@
 
 import { dateDotText } from '@/shared/lib/date'
 import type {
-  BriefingTaskKey, BriefingUnit, ChartSummary, Comparison, ContactResultKey, RecordTypeKey, Recovery, ReportResponse, ReservationStatusKey,
+  Band, BriefingTaskKey, BriefingUnit, ChartSummary, Comparison, ContactResultKey, RecordTypeKey, Recovery, ReportResponse, ReservationStatusKey,
   Suggestion, SummaryChart, Weekday,
 } from './types'
 
@@ -72,6 +72,7 @@ export const REPORT_TABS = [
   { key: 'reservations', label: '예약' },
   { key: 'customers', label: '고객·연락' },
   { key: 'work', label: '정비·담당' },
+  { key: 'vehicles', label: '차량' }, // P2-E3 — 같은 화면 안 탭(새 화면·메뉴 아님)
 ] as const
 export type ReportTab = (typeof REPORT_TABS)[number]['key']
 export const DEFAULT_REPORT_TAB: ReportTab = 'summary'
@@ -139,6 +140,21 @@ export function recoverySub(rec: Recovery | undefined): string {
 export function alternativesOf(s: Suggestion): string[] {
   const alt = s.evidence?.alternatives
   return Array.isArray(alt) ? alt.filter((a): a is string => typeof a === 'string') : []
+}
+
+/** 연식 구간 → 「2015~2019년식」 */
+export function yearBandText(b: Band): string {
+  return `${b.from}~${b.to}년식`
+}
+
+/** 주행거리 구간 → 「0~5만 km」(구간 끝 + 1을 만 km로) */
+export function mileageBandText(b: Band): string {
+  return `${b.from / 10000}~${(b.to + 1) / 10000}만 km`
+}
+
+/** 구간 안 교체 항목 상위 3개 → 「엔진오일 5건 · 브레이크 2건」 */
+export function bandItemsText(b: Band): string {
+  return b.items.slice(0, 3).map((i) => `${i.name || '(이름 없음)'} ${i.count}건`).join(' · ')
 }
 
 /** 차트 키로 서버 요약을 찾는다(없으면 undefined — 예전 응답) */

@@ -60,6 +60,7 @@ export default function InsightsPage() {
           onChangePreset={setPresetDays}
           suggestionTarget={(s) => SUGGESTION_TARGETS[s.link] ?? null}
           vehicleLink={vehiclePath}
+          targetLink={PATHS.TARGETS}
           loading={report.status === 'loading'}
         />
       )}

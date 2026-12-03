@@ -243,6 +243,77 @@ export interface ReportResponse {
   /** P2-E2 2단계(계약 chagok-docs#335 issuecomment-7373056467) */
   byWeekdayHourOutcome: OutcomeCell[]
   noShows: NoShows
+  /** P2-E3(계약 chagok-docs#335 issuecomment-7381693062) — 사례일 뿐 공식 주기·고장률·업무 평가가 아님 */
+  maintenance: Maintenance
+  assigneeLoads: AssigneeLoad[]
+  vehicles: VehicleStats
+}
+
+/** #40~#42 — 기록 수(방문 수 아님) */
+export interface Maintenance {
+  byType: Record<RecordTypeKey, number>
+  previousByType: Record<RecordTypeKey, number>
+  repeatReplacements: { count: number; vehicles: number; items: RepeatItem[] }
+  declineFollowUp: Recovery
+}
+
+export interface RepeatItem {
+  vehicleId: number
+  plateNumber: string
+  itemName: string
+  previousDate: string
+  date: string
+}
+
+/** #43 담당 부하(취소 제외) — 평가·순위 아님 */
+export interface AssigneeLoad {
+  staffId: number
+  name: string
+  reserved: number
+  inProgress: number
+  completed: number
+  noShow: number
+  peakDate: string | null
+  peakCount: number
+  byWeekday: Record<Weekday, number>
+}
+
+/** #44~#46 — 제조사·연료는 차량 기록에 없어 makerFuel = NOT_AVAILABLE, 모델명 null = 미입력 */
+export interface VehicleStats {
+  byModel: ModelCount[]
+  otherVisits: number
+  yearBands: Band[]
+  hiddenYearBands: number
+  unknownYear: number
+  mileageBands: Band[]
+  hiddenMileageBands: number
+  unknownMileage: number
+  top: TopVehicle[]
+  makerFuel: 'NOT_AVAILABLE'
+}
+
+export interface ModelCount {
+  model: string | null
+  vehicles: number
+  visits: number
+  records: number
+}
+
+/** 구간 [from, to](연도 또는 km), sample = 구간 교체 기록 수(5 미만 구간은 오지 않음) */
+export interface Band {
+  from: number
+  to: number
+  sample: number
+  items: Array<{ itemId: number; name: string; count: number }>
+}
+
+export interface TopVehicle {
+  vehicleId: number
+  plateNumber: string
+  model: string | null
+  visits: number
+  records: number
+  lastVisit: string | null
 }
 
 export type ComparisonKey =
@@ -263,6 +334,7 @@ export interface Comparison {
 
 export type SummaryChart =
   | 'TREND' | 'STATUS' | 'WEEKDAY_HOUR' | 'VISITS' | 'CONTACTS' | 'CANCELED_NOT_REBOOKED' | 'CANCELLATIONS' | 'ITEMS' | 'ASSIGNEES' | 'NO_SHOWS'
+  | 'MAINTENANCE' | 'VEHICLE_MODELS' | 'VEHICLE_BANDS'
 
 /** 58 summaries — sentences 1~2개, suggestionIds는 관련 제안(R2·R3)의 「확인하기」로 잇는다 */
 export interface ChartSummary {

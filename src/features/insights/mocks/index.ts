@@ -164,6 +164,9 @@ export function mockGetReport(query: ReportQuery = {}): MockResponse {
       { chart: 'ITEMS', sentences: ['기록이 가장 많은 항목은 엔진오일(9건)입니다.', '고객이 거절한 기록이 1건 있어 다음 방문 때 다시 안내할지 확인해 보세요.'], suggestionIds: [] },
       { chart: 'ASSIGNEES', sentences: ['배정이 가장 많은 담당은 김정비(15건, 71.4%)입니다.', '배정 건수는 소요 시간·난이도를 반영하지 않아 업무 평가에는 쓰지 않습니다.'], suggestionIds: [] },
       { chart: 'NO_SHOWS', sentences: ['노쇼 1건 중 첫 방문 예정이던 예약은 0건입니다.', '노쇼 뒤 30일 안 다시 방문한 경우는 0건(관찰 1건)이라 참고만 해 주세요.'], suggestionIds: ['R6'] },
+      { chart: 'MAINTENANCE', sentences: ['정비 기록 15건 중 교체가 7건, 거절이 1건입니다.', '180일 안에 같은 항목을 다시 교체한 기록이 1건 있어 차량별 정비 이력을 확인해 보세요.'], suggestionIds: [] },
+      { chart: 'VEHICLE_MODELS', sentences: ['방문이 가장 많은 차종은 아반떼(6회)입니다.', '제조사·연료 정보가 차량 기록에 없어 차종은 입력한 모델명 그대로 묶었습니다.'], suggestionIds: [] },
+      { chart: 'VEHICLE_BANDS', sentences: ['교체 기록이 가장 많은 연식 구간은 2015~2019년식(5건)입니다.', '정비소에 쌓인 사례일 뿐 제조사 권장 주기나 고장률이 아닙니다.'], suggestionIds: [] },
     ],
     // P2-E2 2단계(계약 chagok-docs#335 issuecomment-7373056467) — 위 예약 수와 맞춘 예시
     byWeekdayHourOutcome: [
@@ -178,6 +181,29 @@ export function mockGetReport(query: ReportQuery = {}): MockResponse {
       visitedWithin30Days: { observed: 1, count: 0, rate: 0, pending: 0 },
       slotReused: 0,
       notRecovered: { count: 1, items: [{ vehicleId: 5, plateNumber: '78라0005', customerId: 5, customerName: '최지은', noShowDate: plusDays(to, -20) }] },
+    },
+    // P2-E3(계약 chagok-docs#335 issuecomment-7381693062) — 위 항목별 기록(엔진오일 9·타이어 6)과 맞춘 예시
+    maintenance: {
+      byType: { REPLACE: 7, INSPECT: 6, EXTERNAL: 1, DECLINE: 1 },
+      previousByType: { REPLACE: 5, INSPECT: 4, EXTERNAL: 0, DECLINE: 2 },
+      repeatReplacements: { count: 1, vehicles: 1, items: [{ vehicleId: 1, plateNumber: '12가3456', itemName: '엔진오일', previousDate: plusDays(to, -150), date: plusDays(to, -3) }] },
+      declineFollowUp: { observed: 2, count: 1, rate: 0.5, pending: 1 },
+    },
+    assigneeLoads: [
+      { staffId: 2, name: '김정비', reserved: 3, inProgress: 1, completed: 10, noShow: 1, peakDate: plusDays(to, -2), peakCount: 3,
+        byWeekday: { MONDAY: 4, TUESDAY: 2, WEDNESDAY: 2, THURSDAY: 3, FRIDAY: 2, SATURDAY: 2, SUNDAY: 0 } },
+      { staffId: 1, name: '박사장', reserved: 1, inProgress: 0, completed: 5, noShow: 0, peakDate: plusDays(to, -9), peakCount: 2,
+        byWeekday: { MONDAY: 2, TUESDAY: 1, WEDNESDAY: 0, THURSDAY: 0, FRIDAY: 2, SATURDAY: 1, SUNDAY: 0 } },
+    ],
+    vehicles: {
+      byModel: [{ model: '아반떼', vehicles: 4, visits: 6, records: 7 }, { model: '쏘나타', vehicles: 3, visits: 4, records: 5 }, { model: null, vehicles: 2, visits: 2, records: 3 }],
+      otherVisits: 4,
+      yearBands: [{ from: 2015, to: 2019, sample: 5, items: [{ itemId: 1, name: '엔진오일', count: 4 }, { itemId: 3, name: '브레이크 패드', count: 1 }] }],
+      hiddenYearBands: 1, unknownYear: 0,
+      mileageBands: [],
+      hiddenMileageBands: 2, unknownMileage: 1,
+      top: [{ vehicleId: 1, plateNumber: '12가3456', model: '아반떼', visits: 5, records: 9, lastVisit: plusDays(to, -3) }],
+      makerFuel: 'NOT_AVAILABLE',
     },
   }
   return ok(data)
