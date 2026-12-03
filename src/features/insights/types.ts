@@ -29,7 +29,7 @@ export interface BriefingTask {
   key: BriefingTaskKey
   /** 업무 건수 */
   count: number
-  /** 중복을 뺀 대상 수(단위 unit) */
+  /** 중복을 뺀 대상 수(단위 unit). RESERVATION 단위는 예약 건수와 같고, TODAY_RESERVATIONS만 0(건수만, 대상 목록 없음 — PM 확정 chagok-docs#315 issuecomment-7365068668) */
   targetCount: number
   unit: BriefingUnit
   /** 판정 규칙 문구(서버 고정) */
