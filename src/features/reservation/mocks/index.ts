@@ -339,7 +339,14 @@ export function mockGetPanel(reservationId: number): MockResponse {
       purpose: { items: r.itemIds.map((id) => ({ itemId: id, name: itemOf(id)?.name ?? '' })), other: r.other, memo: r.memo },
       assignee: assigneeOf(r.assigneeStaffId), // P0-나머지 (패널 담당 표시 #33, M-02 변경 모드의 지금 담당 #37)
     },
-    customer: { customerId: customer.customerId, name: customer.name, phone: customer.phone, consent: customer.consent },
+    // 노쇼 횟수(P2-B2a): Mock은 같은 고객 차량의 노쇼 예약 수(12개월 계산은 서버의 일). 노쇼 처리(21)를 하면 늘어난다
+    customer: {
+      customerId: customer.customerId,
+      name: customer.name,
+      phone: customer.phone,
+      consent: customer.consent,
+      noShowCount: reservations().filter((x) => x.status === 'NO_SHOW' && vehicleOf(x.vehicleId)?.customerId === customer.customerId).length,
+    },
     vehicle: { vehicleId: vehicle.vehicleId, plateNumber: vehicle.plateNumber, model: vehicle.model, modelYear: vehicle.modelYear, latestMileage: vehicle.latestMileage },
     recentVisits: visits.slice(0, 2),
     // 외부 기록만 있는 방문은 세지 않는다 (08 17, 05 POL-45)

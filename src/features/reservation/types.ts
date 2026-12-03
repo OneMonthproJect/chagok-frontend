@@ -104,6 +104,8 @@ export interface PanelCustomer {
   name: string
   phone: string
   consent: boolean
+  /** (P2-B2a) 최근 12개월 노쇼 횟수(그 고객 모든 차량 합). 이전 서버 응답에는 없을 수 있어 화면은 없으면 0으로 본다 */
+  noShowCount: number
 }
 
 export interface PanelVehicle {
