@@ -184,7 +184,7 @@ function SummaryTab({ report, onChangeTab, suggestionTarget }) {
   )
 }
 
-function ReservationsTab({ report, vehicleLink }) {
+function ReservationsTab({ report, vehicleLink, suggestionTarget, onChangeTab }) {
   const { reservations } = report
   const hours = report.byWeekdayHour.map((c) => c.hour)
   const cols = hours.length === 0 ? [] : Array.from({ length: Math.max(...hours) - Math.min(...hours) + 1 }, (_, i) => Math.min(...hours) + i)
@@ -223,7 +223,7 @@ function ReservationsTab({ report, vehicleLink }) {
       </Section>
       <CancellationsSection report={report} />
       {report.byWeekdayHourOutcome && <OutcomeHeatmapSection report={report} />}
-      {report.noShows && <NoShowsSection report={report} vehicleLink={vehicleLink} />}
+      {report.noShows && <NoShowsSection report={report} vehicleLink={vehicleLink} suggestionTarget={suggestionTarget} onChangeTab={onChangeTab} />}
     </div>
   )
 }
@@ -249,7 +249,7 @@ function OutcomeHeatmapSection({ report }) {
 }
 
 /** 노쇼(#11·#32~#36) — 취소에 합치지 않는다. 손실 시간·금액은 계산하지 않는다 */
-function NoShowsSection({ report, vehicleLink }) {
+function NoShowsSection({ report, vehicleLink, suggestionTarget, onChangeTab }) {
   const n = report.noShows
   return (
     <Section title="노쇼와 회복" note="노쇼율은 시각이 지난 예약(취소 제외) 기준입니다. 회복은 관찰 기간이 끝난 노쇼만 셉니다(관찰 중은 따로 표시).">
@@ -275,7 +275,7 @@ function NoShowsSection({ report, vehicleLink }) {
           ))}
         </ul>
       )}
-      <ChartNote report={report} chart="NO_SHOWS" />
+      <ChartNote report={report} chart="NO_SHOWS" suggestionTarget={suggestionTarget} onChangeTab={onChangeTab} />
     </Section>
   )
 }
@@ -354,7 +354,7 @@ function CustomersTab({ report, vehicleLink, suggestionTarget, onChangeTab }) {
             ))}
           </ul>
         )}
-        <ChartNote report={report} chart="CANCELED_NOT_REBOOKED" />
+        <ChartNote report={report} chart="CANCELED_NOT_REBOOKED" suggestionTarget={suggestionTarget} onChangeTab={onChangeTab} />
       </Section>
     </>
   )
@@ -543,7 +543,7 @@ export default function ReportView({
       </div>
       <div className="report-panel" role="tabpanel" id={`${tabId}-panel`} aria-labelledby={`${tabId}-${tab}`}>
         {tab === 'summary' && <SummaryTab report={report} onChangeTab={onChangeTab} suggestionTarget={suggestionTarget} />}
-        {tab === 'reservations' && <ReservationsTab report={report} vehicleLink={vehicleLink} />}
+        {tab === 'reservations' && <ReservationsTab report={report} vehicleLink={vehicleLink} suggestionTarget={suggestionTarget} onChangeTab={onChangeTab} />}
         {tab === 'customers' && <CustomersTab report={report} vehicleLink={vehicleLink} suggestionTarget={suggestionTarget} onChangeTab={onChangeTab} />}
         {tab === 'work' && <WorkTab report={report} vehicleLink={vehicleLink} targetLink={targetLink} />}
         {tab === 'vehicles' && <VehiclesTab report={report} vehicleLink={vehicleLink} />}
