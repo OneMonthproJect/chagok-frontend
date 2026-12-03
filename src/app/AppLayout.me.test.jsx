@@ -4,6 +4,7 @@ import { Outlet, RouterProvider, createMemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, click, render } from '@/shared/lib/domTest'
 import AppLayout from '@/app/AppLayout.jsx'
+import RequireAuth from '@/app/RequireAuth.jsx'
 import UnauthorizedRedirect from '@/app/UnauthorizedRedirect.jsx'
 import { clearToken, getToken, setToken } from '@/shared/lib/tokenStore'
 import { useMe } from '@/features/auth/useMe'
@@ -11,6 +12,8 @@ import { useMe } from '@/features/auth/useMe'
 // #133 R8: 03(GET /api/me)은 앱 틀(AppLayout)의 MeProvider가 한 번 불러 머리·메뉴·화면이 나눠 쓴다(STARTER 07 2장).
 // 예전: 첫 진입 때 틀 1 + 머리 1 + 화면 1, 화면을 옮길 때마다 화면이 1번 더. 지금: 첫 진입 1번, 화면 이동 0번.
 // 로그아웃(앱 틀을 벗어남) → 다른 계정 로그인이면 새로 불러 이전 사용자 값이 남지 않는다.
+// 07-1 B안(chagok-docs#315 ⑤): 로그인 가드(RequireAuth)가 단계 확인에 받은 03 값을 넘겨 새로 고침당 03은 1번(예전 가드 1 + 틀 1 = 2번).
+//   03이 실패하면 가드가 보호 화면 대신 오류 + [다시 불러오기]를 그린다(RequireAuth.test.jsx).
 
 const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 const ME = (name, role) => ({ staffId: 1, name, role, shopId: 1, shopName: '차곡카센터', passwordChangeRequired: false, termsAgreementRequired: false, termsVersion: null })
@@ -49,7 +52,7 @@ const meCalls = () => fetchMock.mock.calls.filter(([url]) => url === '/api/me').
 const text = (id) => document.querySelector(`[data-testid="${id}"]`)?.textContent
 
 function renderApp(path = '/') {
-  // App.jsx와 같은 모양: Root(UnauthorizedRedirect + Outlet) 아래 공개 S-01과 앱 틀
+  // App.jsx와 같은 모양: Root(UnauthorizedRedirect + Outlet) 아래 공개 S-01과 로그인 가드 → 앱 틀
   const router = createMemoryRouter(
     [
       {
@@ -62,11 +65,16 @@ function renderApp(path = '/') {
         children: [
           { path: '/login', element: <p data-testid="login">login</p> },
           {
-            element: <AppLayout />,
+            element: <RequireAuth />,
             children: [
-              { path: '/', element: <Page id="home" /> },
-              { path: '/customers', element: <Page id="customers" /> },
-              { path: '/targets', element: <Page id="targets" /> },
+              {
+                element: <AppLayout />,
+                children: [
+                  { path: '/', element: <Page id="home" /> },
+                  { path: '/customers', element: <Page id="customers" /> },
+                  { path: '/targets', element: <Page id="targets" /> },
+                ],
+              },
             ],
           },
         ],
@@ -79,7 +87,7 @@ function renderApp(path = '/') {
 }
 
 describe('AppLayout 03 공유 (#133 R8)', () => {
-  it('첫 진입은 1번, 화면을 옮겨도 다시 부르지 않고 같은 값을 쓴다 (머리·메뉴·화면)', async () => {
+  it('첫 진입(새로 고침)은 가드·머리·메뉴·화면 합쳐 1번, 화면을 옮겨도 다시 부르지 않고 같은 값을 쓴다 (07-1 B안)', async () => {
     const router = renderApp('/')
     await settle()
     expect(meCalls()).toBe(1)
@@ -113,17 +121,20 @@ describe('AppLayout 03 공유 (#133 R8)', () => {
     expect(meCalls()).toBe(2)
   })
 
-  it('03 실패(500): 머리·화면은 값 없이 계속 쓸 수 있고, 화면을 옮겨도 다시 부르지 않는다(POL-125 — 앱 틀이 다시 그려질 때 새로 부름)', async () => {
+  it('(07-1 B안) 03 실패(500): 앱 틀·화면 대신 가드의 오류 안내, 자동으로 다시 부르지 않고 [다시 불러오기]로 복구한다(POL-125)', async () => {
     meStatus = 500
-    const router = renderApp('/')
+    renderApp('/customers')
     await settle()
-    expect(text('home')).toBe('-')
+    await settle()
+    expect(text('customers')).toBeUndefined()
+    expect(document.querySelector('h1')?.textContent).toBe('계정 정보를 불러오지 못했습니다.')
     expect(meCalls()).toBe(1)
+
     meStatus = 200
-    await act(() => router.navigate('/customers'))
+    await act(async () => Array.from(document.querySelectorAll('button')).find((b) => b.textContent.trim() === '다시 불러오기').click())
     await settle()
-    expect(text('customers')).toBe('-') // 예전에는 화면마다 다시 불러 복구됐다 — PR 「단순화 기록」
-    expect(meCalls()).toBe(1)
+    expect(text('customers')).toBe('박사장·OWNER')
+    expect(meCalls()).toBe(2) // 다시 불러오기 1번만 — 앱 틀은 가드 값을 써서 더 부르지 않음
   })
 
   it('03이 401이면 client가 토큰을 지우고 S-01로 보낸다(만료) — 공유 값은 앱 틀과 함께 버려진다', async () => {

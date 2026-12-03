@@ -115,12 +115,58 @@ describe('RequireAuth', () => {
     expect(byTestId('page').textContent).toBe('/')
   })
 
-  it('(P1) 03이 500이면 화면을 그대로 그린다 — 막는 것은 서버(08 0.6), 자동 재시도 없음', async () => {
+  // 07-1 B안 (chagok-docs#315 ⑤): 03이 실패하면 보호 화면 대신 오류 + [다시 불러오기] + [로그아웃]. 자동 로그아웃·자동 재호출 없음.
+  const internalError = () => Promise.resolve(json(500, { success: false, data: null, error: { code: 'INTERNAL_ERROR', message: '오류', fieldErrors: [], details: null } }))
+  const errorHeading = () => document.querySelector('h1')
+  const buttonByText = (label) => Array.from(document.querySelectorAll('button')).find((b) => b.textContent.trim() === label)
+
+  it.each([
+    ['500', internalError],
+    ['네트워크 실패', () => Promise.reject(new TypeError('Failed to fetch'))],
+  ])('(07-1 B안) 03이 %s이면 보호 화면 대신 오류 안내 — 토큰은 그대로, 자동으로 다시 부르지 않는다', async (_, fail) => {
     setToken('valid-token')
-    fetchMock.mockImplementation(() => Promise.resolve(json(500, { success: false, data: null, error: { code: 'INTERNAL_ERROR', message: '오류', fieldErrors: [], details: null } })))
-    renderAt('/customers')
+    fetchMock.mockImplementation(fail)
+    const router = renderAt('/customers')
     await settle()
-    expect(byTestId('page').textContent).toBe('/customers')
+    await settle()
+    expect(byTestId('page')).toBeNull()
+    expect(errorHeading().textContent).toBe('계정 정보를 불러오지 못했습니다.')
+    expect(document.activeElement).toBe(errorHeading()) // 화면이 바뀐 것을 읽도록 제목으로 초점 (RouteErrorPage와 같음)
+    expect(document.body.textContent).not.toContain('저장됐는지') // 조회 실패에 저장용 네트워크 문구를 쓰지 않음
+    expect(buttonByText('다시 불러오기')).toBeTruthy()
+    expect(buttonByText('로그아웃')).toBeTruthy()
+    expect(router.state.location.pathname).toBe('/customers') // 자동 로그아웃·이동 없음
+    expect(localStorage.getItem('chagok.accessToken')).toBe('valid-token')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('(07-1 B안) [다시 불러오기]는 누를 때만 03을 한 번 더 부르고, 성공하면 원래 화면을 그린다', async () => {
+    setToken('valid-token')
+    fetchMock.mockImplementation(internalError)
+    renderAt('/customers?q=kim')
+    await settle()
+    fetchMock.mockImplementation(() => Promise.resolve(meResponse()))
+
+    await act(async () => buttonByText('다시 불러오기').click())
+    await settle()
+
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(byTestId('page').textContent).toBe('/customers?q=kim')
+    expect(errorHeading()).toBeNull()
+  })
+
+  it('(07-1 B안) [로그아웃]은 머리의 로그아웃과 같다 — 토큰을 지우고 S-01로(replace, reason logout)', async () => {
+    setToken('valid-token')
+    fetchMock.mockImplementation(internalError)
+    const router = renderAt('/customers')
+    await settle()
+
+    await act(async () => buttonByText('로그아웃').click())
+
+    expect(localStorage.getItem('chagok.accessToken')).toBeNull()
+    expect(router.state.location.pathname).toBe(PATHS.LOGIN)
+    expect(router.state.historyAction).toBe('REPLACE')
+    expect(JSON.parse(byTestId('login').textContent)).toEqual({ reason: 'logout' })
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
