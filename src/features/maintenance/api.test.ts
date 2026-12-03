@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, NETWORK_ERROR, parseResponse } from '@/shared/api/client'
-import { getItemStatus, getItems, getRecordRevisions, getVisit, getVisits, itemStatusQuery, saveVisit, updateRecord, visitListQuery } from './api'
-import { mockGetItemStatus, mockGetItems, mockGetRecordRevisions, mockGetVisit, mockGetVisits, mockSaveVisit, mockUpdateRecord, type ItemStatusPreviewFixture } from './mocks'
+import { createItem, getItemStatus, getItems, getRecordRevisions, getVisit, getVisits, itemStatusQuery, saveVisit, updateRecord, visitListQuery } from './api'
+import { mockCreateItem, mockGetItemStatus, mockGetItems, mockGetRecordRevisions, mockGetVisit, mockGetVisits, mockSaveVisit, mockUpdateRecord, type ItemStatusPreviewFixture } from './mocks'
 import itemStatusPreviewFixture from './mocks/item-status-preview.json'
 import itemStatusFixture from './mocks/item-status.json'
 import itemsOk from './mocks/items.json'
@@ -516,5 +516,24 @@ describe('37·38 정비 기록 수정·수정 이력 (P0-나머지 #34, 08 7.1 3
     expect(parseError(mockGetRecordRevisions(999)).code).toBe('NOT_FOUND')
     const edited = Object.values(FIXTURES[1]).flat().flatMap((v) => v.records).filter((r) => r.edited)
     expect(edited.map((r) => r.recordId)).toEqual([16])
+  })
+})
+
+describe('56 새 항목 추가 (P1-보완 03-4, chagok-docs#316)', () => {
+  it('POST /api/items 에 본문 그대로, 응답은 13의 항목 하나', async () => {
+    const created = { itemId: 7, code: 'CUSTOM_1', name: '냉각수', cycleMonths: 24, cycleKm: 40000, active: true, sortOrder: 7 }
+    fetchMock.mockResolvedValue(jsonResponse(200, okBody(created)))
+    await expect(createItem({ name: '냉각수', cycleMonths: 24, cycleKm: 40000 })).resolves.toEqual(created)
+    const [path, init] = fetchMock.mock.calls[0]
+    expect([path, init.method, JSON.parse(init.body)]).toEqual(['/api/items', 'POST', { name: '냉각수', cycleMonths: 24, cycleKm: 40000 }])
+  })
+
+  it('Mock: 서버와 같은 순서 — 형식 400(필드마다) → 같은 이름 409 CONFLICT, 정상이면 CUSTOM_1·맨 뒤·사용', () => {
+    const bad = parseError(mockCreateItem({ name: ' ', cycleMonths: 0, cycleKm: 40000 }))
+    expect(bad.fieldErrors).toEqual([{ field: 'name', reason: '필수 입력입니다.' }, { field: 'cycleMonths', reason: '1 이상이어야 합니다.' }])
+    expect(parseError(mockCreateItem({ name: '엔진오일', cycleMonths: 6, cycleKm: 10000 })).code).toBe('CONFLICT')
+    expect(parse<ServiceItem>(mockCreateItem({ name: ' 냉각수 ', cycleMonths: 24, cycleKm: 40000 }))).toEqual(
+      { itemId: 7, code: 'CUSTOM_1', name: '냉각수', cycleMonths: 24, cycleKm: 40000, active: true, sortOrder: 7 },
+    )
   })
 })

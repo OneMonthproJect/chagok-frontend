@@ -3,7 +3,7 @@ import './ItemIcon.css'
 
 // 정비·점검 항목 아이콘 (UI·UX 통합 개선 20절, chagok-frontend#110). 항목 이름 왼쪽에 작은 선 아이콘을 둔다.
 // - 항목은 08 0.4 code(ENGINE_OIL 등)로 고른다. code가 없는 응답(11 records·14 targetItems·17 itemStatuses 등)은
-//   기본 항목 이름으로 고른다 — 6개 항목 이름은 정비소마다 같고 바꾸는 API가 없다(08 27은 주기·켜기만, 새 항목은 P2).
+//   기본 항목 이름으로 고른다 — 기본 6개 항목 이름은 정비소마다 같고 바꾸는 API가 없다(08 27은 주기·켜기만). 정비소가 추가한 항목(56)은 공구.
 // - 모르는 항목은 공구 아이콘. 고르는 규칙은 shared/lib/itemIconKey 한 곳. 아이콘만으로 뜻을 전하지 않는다 — 이름을 항상 함께 쓰고 아이콘은 aria-hidden.
 // - 상태·정렬·선택 동작과 무관하다(표시만).
 // 사용: <ItemIcon code="ENGINE_OIL" /> · <ItemIcon name={record.itemName} />

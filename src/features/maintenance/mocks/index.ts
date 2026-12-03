@@ -15,13 +15,14 @@
 // api.ts만 동적 import()로 부른다. 화면·pages는 import하지 않는다.
 
 import type { FieldError, MockResponse } from '@/shared/api/client'
-import type { ItemStatusItem, ItemStatusResponse, ItemUpdateRequest, RecordUpdateRequest, Visit, VisitListParams, VisitSaveRequest } from '../types'
+import type { ItemCreateRequest, ItemStatusItem, ItemStatusResponse, ItemUpdateRequest, RecordUpdateRequest, Visit, VisitListParams, VisitSaveRequest } from '../types'
 import itemStatusPreviewFixture from './item-status-preview.json'
 import itemStatusFixture from './item-status.json'
 import itemsOk from './items.json'
 import visitsFixture from './visits.json'
 // 07 3.7 visit_key CHAR(36) 형식 — 화면(parseVisitKey)과 같은 한 벌, 서버 MaintenanceService.VISIT_KEY와 같은 UUID 8-4-4-4-12
 import { VISIT_KEY_PATTERN } from '../visitDetailFlow'
+import { ITEM_LIMIT } from '../itemCycleForm'
 
 const ITEM_STATUS = itemStatusFixture as Record<string, ItemStatusResponse>
 /** 차량 id → mileage → 바뀌는 항목만 (itemId로 item-status.json 위에 덮어쓴다) */
@@ -256,6 +257,30 @@ export function mockSaveVisit(vehicleId: number, body: VisitSaveRequest): MockRe
 export function mockGetItems(): MockResponse {
   return { status: 200, body: itemsOk }
 }
+
+/**
+ * 08 56 새 항목 추가 (P1-보완 03-4) — 서버와 같은 순서: 형식·범위(400, 필드마다) → 상한 12개(400 name) → 같은 이름(409 CONFLICT).
+ * 상태를 쌓지 않는다: 늘 items.json 6개 기준으로 판단하고 CUSTOM_1·순서 7을 돌려준다(다시 불러도 목록에 남지 않음 — 개발용 LIMIT).
+ */
+export function mockCreateItem(body: ItemCreateRequest): MockResponse {
+  const name = typeof body.name === 'string' ? body.name.trim() : ''
+  const fieldErrors: FieldError[] = []
+  if (!name) fieldErrors.push({ field: 'name', reason: M.REQUIRED })
+  else if (name.length > 30) fieldErrors.push({ field: 'name', reason: '30자 이하로 입력해 주세요.' })
+  for (const field of ['cycleMonths', 'cycleKm'] as const) {
+    const value = body[field]
+    if (value == null) fieldErrors.push({ field, reason: M.REQUIRED })
+    else if (value < 1) fieldErrors.push({ field, reason: '1 이상이어야 합니다.' })
+    else if (field === 'cycleMonths' && value > 32767) fieldErrors.push({ field, reason: '32767 이하여야 합니다.' })
+  }
+  if (fieldErrors.length > 0) return invalid(fieldErrors)
+  if (itemsOk.data.length >= MAX_ITEMS) return invalid([{ field: 'name', reason: `항목은 ${MAX_ITEMS}개까지 만들 수 있습니다.` }])
+  if (itemsOk.data.some((item) => item.name === name)) return error(409, 'CONFLICT', '이미 사용 중인 값입니다.')
+  return ok({ itemId: 7, code: 'CUSTOM_1', name, cycleMonths: body.cycleMonths, cycleKm: body.cycleKm, active: true, sortOrder: 7 })
+}
+
+/** 08 56 항목 수 상한 — 화면 상수(itemCycleForm ITEM_LIMIT, 서버 ItemService.MAX_ITEMS와 같음) 한 곳을 쓴다 */
+const MAX_ITEMS = ITEM_LIMIT
 
 /**
  * 08 27 (P1, #115) — 검사만 하고 바뀐 항목 하나를 돌려준다. 위 원칙대로 상태를 쌓지 않아, 13을 다시 부르면 처음 값이다
