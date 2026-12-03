@@ -93,10 +93,15 @@ function SummaryTab({ report, onChangeTab, suggestionTarget }) {
               const target = suggestionTarget(s)
               return (
                 <li key={s.id}>
-                  <span>{s.message}</span>
-                  {target?.tab && <button type="button" className="report-link" onClick={() => onChangeTab(target.tab)}>확인하기 <span aria-hidden="true">→</span></button>}
-                  {target?.to && <Link to={target.to}>확인하기 <span aria-hidden="true">→</span></Link>}
-                  {target?.note && <span className="report-muted">{target.note}</span>}
+                  <span className="report-suggestions__message">{s.message}</span>
+                  {/* 안내 → 확인하기 순서로 한 묶음: 안내가 있든 없든 「확인하기 →」가 줄 오른쪽 끝에 선다(#216) */}
+                  {target && (
+                    <span className="report-suggestions__actions">
+                      {target.note && <span className="report-muted">{target.note}</span>}
+                      {target.tab && <button type="button" className="report-link" onClick={() => onChangeTab(target.tab)}>확인하기 <span aria-hidden="true">→</span></button>}
+                      {target.to && <Link to={target.to}>확인하기 <span aria-hidden="true">→</span></Link>}
+                    </span>
+                  )}
                 </li>
               )
             })}
