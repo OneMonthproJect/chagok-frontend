@@ -270,6 +270,28 @@ describe('지적 보완 (PR 자가 점검)', () => {
     expect(result.className).not.toContain('--ok')
   })
 
+  it('같은 번호를 다시 확인하는 동안에는 이전 결과 줄을 남기지 않는다 (PM 리뷰 #203 4)', async () => {
+    routes['POST /api/admin/business-status'] = () =>
+      ok({ brn: '1234567890', status: 'ACTIVE', closedDate: null, checkedAt: '2026-12-03T10:15:00' })
+    render(<Harness initial={{ brn: '1234567890' }} />)
+    click(buttonIn(document, '국세청 상태 확인'))
+    await settle()
+    expect(document.querySelector('.brn-check__result').className).toContain('--ok')
+
+    let release
+    routes['POST /api/admin/business-status'] = () =>
+      new Promise((resolve) => {
+        release = () => resolve(ok({ brn: '1234567890', status: 'CLOSED', closedDate: '2025-01-31', checkedAt: '2026-12-03T10:20:00' }))
+      }).then((r) => r)
+    click(buttonIn(document, '국세청 상태 확인'))
+    await settle()
+    expect(document.querySelector('.brn-check__result')).toBeNull()
+
+    await act(async () => release())
+    await settle()
+    expect(document.querySelector('.brn-check__result').className).not.toContain('--ok')
+  })
+
   it('정보 수정 모달(54) 안에서 연 주소 검색은 겹친 대화상자: Esc는 위만 닫고 54 저장 요청이 없다', async () => {
     const info = { shopId: 3, name: '새길카센터', phone: '02-0000-0003', brn: '1234567890', shopAddress: '서울시 새길구 새길로 1' }
     routes['GET /api/admin/shops/3'] = () => ok(info)

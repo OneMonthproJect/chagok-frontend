@@ -24,6 +24,7 @@ export default function BusinessStatusCheck({ brn, onInvalid }) {
     }
     const seq = ++requestSeq.current
     setError(null)
+    setResult(null) // 다시 확인하는 동안 이전 결과 줄을 남기지 않는다(버튼의 「확인 중…」과 어긋나지 않게, PM 리뷰 #203 4)
     try {
       const data = await checkBusinessStatus({ brn: brn.trim() })
       if (seq === requestSeq.current) setResult(data)
