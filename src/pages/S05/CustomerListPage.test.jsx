@@ -386,5 +386,68 @@ describe('S-05 고객·차량 목록', () => {
     expect(new URLSearchParams(location.search).get('page')).toBe('3')
     expect(fetchMock.mock.calls.map(([u]) => new URL(u, 'http://x').searchParams.get('page'))).toEqual(['0', '1', '2'])
   })
-})
 
+  const SONATA = {
+    vehicleId: 10, plateNumber: '55차0010', model: '쏘나타', modelYear: 2018, latestMileage: 97000, active: false,
+    customerId: 10, customerName: '오세훈', phone: '010-****-0010', lastVisitDate: '2026-05-01', maintenanceCount: 3, nextDueDate: null,
+  }
+  const vehicleBody = (items, totalElements = items.length, page = 0, totalAll = totalElements) => ({
+    success: true,
+    data: { items, page, size: 10, totalElements, totalPages: Math.ceil(totalElements / 10), totalAll },
+    error: null,
+  })
+
+  it('(P2-E5) 「차량」 보기: URL ?view=vehicles, 차량 목록 API를 부르고 05는 부르지 않는다. 정렬·쪽은 처음으로, 검색어·비활성 포함은 그대로', async () => {
+    fetchMock.mockImplementation((url) =>
+      Promise.resolve(jsonResponse(200, url.startsWith('/api/vehicles') ? vehicleBody([SONATA], 1, 0, 11) : listBody([KIM], 1, 0))))
+    renderPage('/customers?q=%EC%98%A4&sort=name,asc&page=2&includeInactive=true')
+    await waitSearch()
+    const before = fetchMock.mock.calls.length
+    click(button('차량'))
+    await waitSearch()
+    const params = new URLSearchParams(location.search)
+    expect(params.get('view')).toBe('vehicles')
+    expect(params.get('sort')).toBeNull()
+    expect(params.get('page')).toBeNull()
+    expect(params.get('q')).toBe('오')
+    expect(params.get('includeInactive')).toBe('true')
+    const after = fetchMock.mock.calls.slice(before).map(([u]) => u)
+    expect(after).toEqual([`/api/vehicles?q=${encodeURIComponent('오')}&page=0&size=10&includeInactive=true`])
+    expect(button('차량').getAttribute('aria-pressed')).toBe('true')
+    expect(document.querySelector('.s05__count').textContent).toBe('전체 11대 중 ‘오’ 검색 결과 1대')
+    const text = document.body.textContent
+    for (const value of ['55차0010', '쏘나타', '2018', '97,000km', '오세훈', '010-****-0010', '2026-05-01', '3회', '비활성']) {
+      expect(text).toContain(value)
+    }
+  })
+
+  it('(P2-E5) 「차량」 보기 정렬은 차량 정렬 값, 차량번호 → S-07(목록 주소를 listSearch로), 「고객」으로 돌아오면 view가 빠진다', async () => {
+    fetchMock.mockImplementation((url) =>
+      Promise.resolve(jsonResponse(200, url.startsWith('/api/vehicles') ? vehicleBody([SONATA]) : listBody([KIM]))))
+    renderPage('/customers?view=vehicles&sort=name,asc')
+    await waitSearch()
+    // 고객 정렬 값(name)은 차량 보기에서 모르는 값 → 기본(보내지 않음)
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/vehicles?page=0&size=10')
+    choose('정렬', 'nextDueDate,asc')
+    await waitSearch()
+    expect(fetchMock.mock.calls.at(-1)[0]).toBe('/api/vehicles?page=0&size=10&sort=nextDueDate%2Casc')
+
+    click(document.querySelector('a[href="/vehicles/10"]'))
+    await settle()
+    expect(location.pathname).toBe('/vehicles/10')
+    expect(location.state.listSearch).toBe('?view=vehicles&sort=nextDueDate%2Casc')
+  })
+
+  it('(P2-E5) 「차량」 보기에서 「고객」을 누르면 view·sort가 빠지고 05를 다시 부른다, 차량이 없으면 「등록된 차량이 없습니다.」', async () => {
+    fetchMock.mockImplementation((url) =>
+      Promise.resolve(jsonResponse(200, url.startsWith('/api/vehicles') ? vehicleBody([]) : listBody([KIM]))))
+    renderPage('/customers?view=vehicles&sort=plateNumber,asc')
+    await waitSearch()
+    expect(document.body.textContent).toContain('등록된 차량이 없습니다.')
+    click(button('고객'))
+    await waitSearch()
+    expect(location.search).toBe('')
+    expect(fetchMock.mock.calls.at(-1)[0]).toBe('/api/customers?page=0&size=10')
+    expect(document.body.textContent).toContain('김민수')
+  })
+})

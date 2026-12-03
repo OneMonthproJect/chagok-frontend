@@ -81,3 +81,30 @@ export const CUSTOMER_SORT_OPTIONS = [
   { value: 'vehicleCount,desc', label: '차량 많은 순' },
   { value: 'nextDueDate,asc', label: '점검 예정일 빠른 순' },
 ] as const
+
+/**
+ * (P2-E5) S-05 「차량」 보기 정렬 선택지 — 차량 목록 sort 값 그대로(chagok-docs#335 규약 3장). 첫 값이 기본(최근 등록순).
+ * 값이 없는 차량(방문 없음·연식·주행거리·다음 정비일 없음)은 서버가 맨 뒤로 보낸다.
+ */
+export const VEHICLE_SORT_OPTIONS = [
+  { value: 'createdAt,desc', label: '최근 등록순' },
+  { value: 'createdAt,asc', label: '오래된 등록순' },
+  { value: 'lastVisitDate,desc', label: '최근 방문순' },
+  { value: 'maintenanceCount,desc', label: '정비 많은 순' },
+  { value: 'nextDueDate,asc', label: '다음 정비일 빠른 순' },
+  { value: 'modelYear,desc', label: '연식 최신순' },
+  { value: 'latestMileage,desc', label: '주행거리 많은 순' },
+  { value: 'plateNumber,asc', label: '차량번호순' },
+] as const
+
+/** (P2-E5) 「차량」 보기 머리 건수 */
+export function vehicleCountText(query: string, totalElements: number, totalAll?: number): string {
+  const q = query.trim()
+  if (q && totalAll !== undefined) return `전체 ${totalAll}대 중 ‘${q}’ 검색 결과 ${totalElements}대`
+  return q ? `‘${q}’ 검색 결과 차량 ${totalElements}대` : `등록 차량 ${totalElements}대`
+}
+
+/** (P2-E5) 「차량」 보기 빈 상태: 검색어가 있으면 검색 결과 없음, 없으면 등록된 차량 없음 */
+export function vehicleEmptyTitle(query: string): string {
+  return query.trim() ? NO_RESULTS_MESSAGE : '등록된 차량이 없습니다.'
+}

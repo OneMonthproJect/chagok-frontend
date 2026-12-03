@@ -1,0 +1,83 @@
+import { Link } from 'react-router-dom'
+import EmptyState from '@/shared/ui/EmptyState.jsx'
+import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
+import Skeleton from '@/shared/ui/Skeleton.jsx'
+import mascotClipboard from '@/shared/ui/assets/mascot-clipboard.png'
+import { INACTIVE_TAG } from '../lifecycleFlow'
+import { LOAD_FAILED_MESSAGE, RELOAD_LABEL, vehicleEmptyTitle } from '../searchFlow'
+import './customer.css'
+
+// (P2-E5) S-05 「차량」 보기 결과 영역 (chagok-docs#335 규약 3장). 모양은 CustomerResultList와 같다:
+// 처음 불러올 때만 자리 표시, 다시 부르는 동안에는 이전 목록을 흐리게 둔다. 실패는 사람이 누르는 「다시 불러오기」.
+// 값은 서버가 준 그대로 보인다(연락처는 서버가 가림, 다음 정비일은 서버 계산). 값이 없으면 「-」.
+// rowLink(차량) → { to, state }: 차량번호를 눌러 갈 곳(S-07). pages가 정한다.
+
+const SKELETON_ROWS = 5
+const dash = (value) => (value === null || value === undefined || value === '' ? '-' : value)
+
+export default function VehicleResultList({ list, rowLink }) {
+  const { status, data, error, query, reload } = list
+
+  if (status === 'error') {
+    return (
+      <div className="customer-results__state">
+        <ErrorNotice title={LOAD_FAILED_MESSAGE} error={error} onRetry={reload} retryLabel={RELOAD_LABEL} />
+      </div>
+    )
+  }
+
+  if (!data) {
+    return <Skeleton className="customer-results__state" sizes={Array.from({ length: SKELETON_ROWS }, () => 44)} />
+  }
+
+  if (data.items.length === 0) {
+    return <EmptyState title={vehicleEmptyTitle(query)} illustration={<img src={mascotClipboard} alt="" width="96" height="96" />} />
+  }
+
+  return (
+    <div className={`customer-results${status === 'loading' ? ' customer-results--refreshing' : ''}`} aria-busy={status === 'loading'}>
+      <table className="vehicle-table">
+        <thead>
+          <tr>
+            <th scope="col">차량번호</th>
+            <th scope="col">차종</th>
+            <th scope="col">연식</th>
+            <th scope="col">주행거리</th>
+            <th scope="col">고객</th>
+            <th scope="col">연락처</th>
+            <th scope="col">최근 방문</th>
+            <th scope="col">정비 횟수</th>
+            <th scope="col">다음 정비일</th>
+          </tr>
+        </thead>
+        <tbody>
+          {data.items.map((vehicle) => {
+            const link = rowLink?.(vehicle)
+            return (
+              <tr key={vehicle.vehicleId}>
+                <td>
+                  {link ? (
+                    <Link className="vehicle-table__plate" to={link.to} state={link.state}>
+                      {vehicle.plateNumber}
+                    </Link>
+                  ) : (
+                    vehicle.plateNumber
+                  )}
+                  {!vehicle.active && <span className="customer-inactive">{INACTIVE_TAG}</span>}
+                </td>
+                <td>{dash(vehicle.model)}</td>
+                <td>{dash(vehicle.modelYear)}</td>
+                <td>{vehicle.latestMileage === null ? '-' : `${vehicle.latestMileage.toLocaleString('ko-KR')}km`}</td>
+                <td>{vehicle.customerName}</td>
+                <td>{vehicle.phone}</td>
+                <td>{dash(vehicle.lastVisitDate)}</td>
+                <td>{vehicle.maintenanceCount}회</td>
+                <td>{dash(vehicle.nextDueDate)}</td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    </div>
+  )
+}

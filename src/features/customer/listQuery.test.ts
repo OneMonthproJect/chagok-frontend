@@ -1,15 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { parseResponse } from '@/shared/api/client'
 import { customerSearchQuery, getRetentionDue } from './api'
-import { mockSearchCustomers } from './mocks'
+import { mockListVehicles, mockSearchCustomers } from './mocks'
 import { mockRetentionDue, resetRetentionMocks } from './mocks/retention'
 import {
   RETENTION_SORT_OPTIONS,
   retentionCountText,
   retentionCriteriaLines,
 } from './retentionFlow'
-import { CUSTOMER_SORT_OPTIONS, countText } from './searchFlow'
-import type { CustomerSearchResponse, RetentionDuePage } from './types'
+import { CUSTOMER_SORT_OPTIONS, VEHICLE_SORT_OPTIONS, countText, vehicleCountText, vehicleEmptyTitle } from './searchFlow'
+import type { CustomerSearchResponse, RetentionDuePage, VehicleListResponse } from './types'
 
 // P2-E5 공통 목록 규약 (chagok-docs#335 · chagok-frontend#224): 05·48 요청의 sort·q, Mock의 정렬·마지막 쪽·totalAll·criteria, 화면 문구
 
@@ -79,6 +79,52 @@ describe('05 Mock 정렬·마지막 쪽·totalAll (서버와 같은 규칙)', ()
     const bad = mockSearchCustomers({ sort: 'name,up' }) as { status: number; body: { error: { fieldErrors: { field: string }[] } } }
     expect(bad.status).toBe(400)
     expect(bad.body.error.fieldErrors[0].field).toBe('sort')
+  })
+})
+
+describe('차량 목록 Mock (P2-E5 S-05 「차량」 보기, 서버와 같은 규칙)', () => {
+  it('기본 최근 등록순(차량 id 내림차순), 연락처는 가린 값, totalAll', () => {
+    const r = data<VehicleListResponse>(mockListVehicles({ size: 50 }))
+    const ids = r.items.map((v) => v.vehicleId)
+    expect(ids).toEqual([...ids].sort((a, b) => b - a))
+    expect(r.items.every((v) => v.phone.includes('****'))).toBe(true)
+    expect(r.totalAll).toBe(r.totalElements)
+  })
+
+  it('검색: 차량번호(하이픈·공백 무시)·차종·고객 이름, totalAll은 검색 없는 수', () => {
+    const all = data<VehicleListResponse>(mockListVehicles({ size: 50 }))
+    const first = all.items[0]
+    const byPlate = data<VehicleListResponse>(mockListVehicles({ q: first.plateNumber.split('').join(' ') }))
+    expect(byPlate.items.map((v) => v.vehicleId)).toContain(first.vehicleId)
+    const byModel = data<VehicleListResponse>(mockListVehicles({ q: '쏘나타', size: 50 }))
+    expect(byModel.items.length).toBeGreaterThan(0)
+    expect(byModel.items.every((v) => v.model === '쏘나타')).toBe(true)
+    expect(byModel.totalAll).toBe(all.totalElements)
+  })
+
+  it('정렬: 값 없음은 맨 뒤, 범위 밖 쪽은 마지막 쪽, 허용 밖 sort는 400 field sort', () => {
+    const years = data<VehicleListResponse>(mockListVehicles({ sort: 'modelYear,asc', size: 50 })).items.map((v) => v.modelYear)
+    const firstNull = years.indexOf(null)
+    expect(firstNull).toBeGreaterThanOrEqual(0)
+    expect(years.slice(firstNull).every((y) => y === null)).toBe(true)
+    const nonNull = years.slice(0, firstNull) as number[]
+    expect(nonNull).toEqual([...nonNull].sort((a, b) => a - b))
+    const beyond = data<VehicleListResponse>(mockListVehicles({ size: 3, page: 99 }))
+    expect(beyond.page).toBe(beyond.totalPages - 1)
+    for (const bad of ['lastMaintenanceDate', 'name', 'plateNumber,up']) {
+      const r = mockListVehicles({ sort: bad }) as { status: number; body: { error: { fieldErrors: { field: string }[] } } }
+      expect(r.status).toBe(400)
+      expect(r.body.error.fieldErrors[0].field).toBe('sort')
+    }
+  })
+
+  it('정렬 선택지는 규약 3장의 차량 필드만, 첫 값이 서버 기본 · 건수·빈 상태 문구', () => {
+    expect(VEHICLE_SORT_OPTIONS[0].value).toBe('createdAt,desc')
+    for (const o of VEHICLE_SORT_OPTIONS) expect(mockListVehicles({ sort: o.value }).status).toBe(200)
+    expect(vehicleCountText('쏘', 2, 11)).toBe('전체 11대 중 ‘쏘’ 검색 결과 2대')
+    expect(vehicleCountText('', 11, 11)).toBe('등록 차량 11대')
+    expect(vehicleEmptyTitle('')).toBe('등록된 차량이 없습니다.')
+    expect(vehicleEmptyTitle('x')).toBe('검색 결과가 없습니다.')
   })
 })
 
