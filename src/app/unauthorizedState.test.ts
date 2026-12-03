@@ -24,6 +24,7 @@ describe('unauthorizedState', () => {
   it('로그인 화면의 다른 state(단계 안내·이상한 값)는 이어받지 않고 from 없이 expired', () => {
     expect(unauthorizedState({ pathname: '/login', state: { reason: 'onboarding' } }, '/login')).toEqual({ reason: 'expired' })
     expect(unauthorizedState({ pathname: '/login', state: { reason: 'inactive' } }, '/login')).toEqual({ reason: 'expired' })
+    expect(unauthorizedState({ pathname: '/login', state: { reason: 'suspended' } }, '/login')).toEqual({ reason: 'expired' })
     expect(unauthorizedState({ pathname: '/login', state: { reason: 'expired', from: 42 } }, '/login')).toEqual({ reason: 'expired' })
     expect(unauthorizedState({ pathname: '/login', state: 'x' }, '/login')).toEqual({ reason: 'expired' })
   })
@@ -35,6 +36,11 @@ describe('unauthorizedState', () => {
 
   it('(P1) 403 ACCOUNT_INACTIVE는 from 없이 reason inactive (쓸 수 없는 계정, 09 S-01)', () => {
     expect(unauthorizedState({ pathname: '/customers/3', search: '?tab=car' }, '/login', 'inactive')).toEqual({ reason: 'inactive' })
+  })
+
+  it('(P2 S6) 403 SHOP_SUSPENDED는 from 없이 reason suspended, 로그인 화면에서 난 것이어도 그대로 (09 S-01)', () => {
+    expect(unauthorizedState({ pathname: '/customers/3', search: '?tab=car' }, '/login', 'suspended')).toEqual({ reason: 'suspended' })
+    expect(unauthorizedState({ pathname: '/login' }, '/login', 'suspended')).toEqual({ reason: 'suspended' })
   })
 
   it('(P1) 403 단계 코드는 from 없이 reason onboarding (단계를 마치면 S-02, 09 S-01)', () => {

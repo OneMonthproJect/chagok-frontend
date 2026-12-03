@@ -215,6 +215,20 @@ describe('UnauthorizedRedirect', () => {
     expect(loginState()).toEqual({ reason: 'inactive' })
   })
 
+  it('(P2 S6) 403 SHOP_SUSPENDED: 토큰을 지우고 로그인 화면으로, reason suspended (from 없음)', async () => {
+    setToken('suspended-token')
+    const router = renderAt('/customers?q=kim')
+    await settle()
+
+    const error = await callWith(403, errorBody('SHOP_SUSPENDED', '정지된 정비소입니다. 서비스 관리자에게 문의해 주세요.'))
+
+    expect(error?.code).toBe('SHOP_SUSPENDED')
+    expect(getToken()).toBeNull()
+    expect(router.state.location.pathname).toBe(PATHS.LOGIN)
+    expect(router.state.historyAction).toBe('REPLACE')
+    expect(loginState()).toEqual({ reason: 'suspended' })
+  })
+
   it.each(['PASSWORD_CHANGE_REQUIRED', 'TERMS_AGREEMENT_REQUIRED'])(
     '(P1) 403 %s: 공통 403 안내가 아니라 S-01로(reason onboarding), 토큰은 그대로 (09 S-01 「단계 가드」)',
     async (code) => {
@@ -254,6 +268,18 @@ describe('UnauthorizedRedirect', () => {
     expect(getToken()).toBeNull()
     expect(router.state.location.pathname).toBe(PATHS.LOGIN)
     expect(loginState()).toEqual({ reason: 'inactive' })
+  })
+
+  it('(P2 S6) 가드 자신의 03이 403 SHOP_SUSPENDED여도 reason suspended가 남고 반복 이동하지 않는다', async () => {
+    setToken('suspended-token')
+    fetchMock.mockImplementation(() => Promise.resolve(jsonResponse(403, errorBody('SHOP_SUSPENDED', '정지된 정비소입니다.'))))
+    const router = renderAt('/customers')
+    await settle()
+    await settle()
+
+    expect(getToken()).toBeNull()
+    expect(router.state.location.pathname).toBe(PATHS.LOGIN)
+    expect(loginState()).toEqual({ reason: 'suspended' })
   })
 
   it('403 FORBIDDEN은 이동하지 않는다 (화면이 권한 안내, POL-127)', async () => {

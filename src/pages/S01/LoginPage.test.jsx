@@ -269,6 +269,16 @@ describe('S-01 P1 단계 (09 S-01)', () => {
     expect($('#login-id').value).toBe('mech_off') // 입력값 유지 (POL-122)
   })
 
+  it('(P2 S6) 01이 403 SHOP_SUSPENDED면 위 안내 하나만(폼 아래 문구 없음), 토큰 없음, 입력값 유지', async () => {
+    server.login = () => fail(403, 'SHOP_SUSPENDED', '정지된 정비소입니다. 서비스 관리자에게 문의해 주세요.')
+    renderAt(PATHS.LOGIN)
+    await login('owner_a')
+    expect($('.login-notice').textContent).toBe('정지된 정비소입니다. 서비스 관리자에게 문의해 주세요.')
+    expect($('.login-error')).toBeNull()
+    expect(getToken()).toBeNull()
+    expect($('#login-id').value).toBe('owner_a')
+  })
+
   it('D-97: 01이 429 LOGIN_TOO_MANY_ATTEMPTS면 서버 문구 그대로(LOGIN_FAILED 문구로 바꾸지 않음), 입력값 유지, 자동으로 다시 보내지 않는다 (09 S-01, 08 0.2)', async () => {
     server.login = () => fail(429, 'LOGIN_TOO_MANY_ATTEMPTS', '로그인 시도가 너무 많습니다. 잠시 뒤 다시 시도해 주세요.')
     renderAt(PATHS.LOGIN)

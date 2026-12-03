@@ -9,7 +9,7 @@ import './LoginForm.css'
 //   응답 없음은 연결 확인 문구(상태 05), 만료·로그아웃 안내는 notice로 받는다(상태 06·07).
 // - 입력값은 컴포넌트 상태에만 둔다(브라우저 저장소에 두지 않음). 실패해도 입력값을 지우지 않는다 (05 POL-122).
 // - Enter로도 보내고, 요청 중 두 번 보내지 않는다 (05 POL-120).
-// - (P1) 403 ACCOUNT_INACTIVE는 폼 아래 문구를 비운다 — client가 로그인 화면으로 다시 보내 notice(kind 'inactive')로 한 번만 보인다.
+// - (P1) 403 ACCOUNT_INACTIVE, (P2 S6) 403 SHOP_SUSPENDED는 폼 아래 문구를 비운다 — client가 로그인 화면으로 다시 보내 notice(kind 'inactive'·'suspended')로 한 번만 보인다.
 // - (P1) 「서비스 관리자 로그인」 전환 (09 S-01 💡, #128 31-b): admin이면 02, 아니면 01을 부른다. 칸·검사·실패 문구는 같다(08 02).
 //   전환하면 아이디는 그대로 두고(POL-122) 비밀번호와 실패 문구는 지운다(#164 리뷰 — 다른 계정 종류로 비밀번호가 넘어가지 않게). 요청 중에는 바꾸지 않는다.
 // 사용: <LoginForm mascotSrc={img} notice={{ kind: 'expired', message: '…' }} admin={false} onSwitchMode={() => ...} onSuccess={(res) => ...} />

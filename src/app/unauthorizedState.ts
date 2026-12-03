@@ -12,6 +12,7 @@ export interface CurrentLocation {
 export type LoginRedirectState =
   | { reason: 'expired'; from?: string }
   | { reason: 'inactive' }
+  | { reason: 'suspended' }
   | { reason: 'onboarding' }
   | { reason: 'other-tab-logout'; from?: string }
 
@@ -20,11 +21,13 @@ export type LoginRedirectState =
  *   단, 앞선 401·다른 탭 로그아웃으로 이미 로그인 화면에 와 있으면 그 state(안내·from)를 그대로 둔다 —
  *   동시에 보낸 요청의 401이 늦게 와도 돌아갈 화면이 지워지지 않게
  * - inactive(403 ACCOUNT_INACTIVE): 쓸 수 없는 계정이라 돌아갈 곳(from)을 넘기지 않는다. 로그인 화면이 안내를 보인다 (09 S-01)
+ * - suspended(403 SHOP_SUSPENDED, P2 S6): 정지된 정비소라 돌아갈 곳(from)을 넘기지 않는다. 로그인 화면이 안내를 보인다 (09 S-01)
  * - onboarding(403 PASSWORD_CHANGE_REQUIRED·TERMS_AGREEMENT_REQUIRED): S-01이 03을 다시 불러 남은 단계를 보인다.
  *   단계를 마치면 S-02로 가므로 from을 넘기지 않는다 (09 S-01)
  */
 export function unauthorizedState(location: CurrentLocation, loginPath: string, reason: AuthRedirectReason = 'expired'): LoginRedirectState {
   if (reason === 'inactive') return { reason: 'inactive' }
+  if (reason === 'suspended') return { reason: 'suspended' }
   if (reason === 'onboarding') return { reason: 'onboarding' }
   if (location.pathname === loginPath) return earlierLogoutState(location.state) ?? { reason: 'expired' }
   return { reason: 'expired', from: location.pathname + (location.search ?? '') }
