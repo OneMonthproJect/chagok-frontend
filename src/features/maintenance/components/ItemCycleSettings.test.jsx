@@ -220,6 +220,28 @@ describe('ItemCycleSettings', () => {
       expect(byId('item-new-cycleKm').value).toBe('10000')
     })
 
+    it('400 칸 오류(cycleMonths·cycleKm)는 틀린 첫 칸으로, 403 안내는 「항목 이름」으로 초점 (dyk816 리뷰)', async () => {
+      await renderTab(ok(ITEMS))
+      fill('냉각수', '24', '40000')
+      queue.push(fail(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', [
+        { field: 'cycleKm', reason: '1 이상이어야 합니다.' },
+        { field: 'cycleMonths', reason: '1 이상이어야 합니다.' },
+      ]))
+      click(addButton())
+      await settle()
+      await settle()
+      expect(document.activeElement).toBe(byId('item-new-cycleMonths')) // 응답 순서와 관계없이 화면 순서의 첫 칸
+
+      type(byId('item-new-cycleMonths'), '12')
+      type(byId('item-new-cycleKm'), '10000')
+      queue.push(fail(403, 'FORBIDDEN', '이 기능을 사용할 권한이 없습니다.'))
+      click(addButton())
+      await settle()
+      await settle()
+      expect(document.querySelector('.item-cycle__add [role="alert"]')).not.toBeNull()
+      expect(document.activeElement).toBe(byId('item-new-name'))
+    })
+
     it('항목이 이미 12개면 미리 알리고 칸·[추가]를 막는다', async () => {
       const twelve = Array.from({ length: 12 }, (_, i) => ({ ...ITEMS[0], itemId: i + 1, name: `항목${i + 1}`, sortOrder: i + 1 }))
       await renderTab(ok(twelve))

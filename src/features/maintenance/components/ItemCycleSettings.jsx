@@ -84,6 +84,7 @@ function NewItemForm({ full, onCreated }) {
   const body = itemCreateBody(draft)
   const errorOf = (field) => serverErrors[field] ?? (shown[field] ? newItemFieldError(field, draft) : undefined)
   const change = (field, value) => {
+    justAdded.current = false // 다음 항목을 쓰기 시작하면 「방금 추가」 표시를 끈다(나중에 다른 경로로 12개가 돼도 초점을 옮기지 않게)
     setDraft((prev) => ({ ...prev, [field]: value }))
     setServerErrors((prev) => ({ ...prev, [field]: undefined }))
     setDone(false)
@@ -100,6 +101,7 @@ function NewItemForm({ full, onCreated }) {
     }
     setPending(true)
     setNotice(null)
+    justAdded.current = false
     createItem(body)
       .then(() => {
         setDraft(EMPTY_NEW_ITEM)
