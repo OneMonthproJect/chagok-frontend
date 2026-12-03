@@ -5,6 +5,9 @@
 
 import { MOCK_ENABLED, request } from '@/shared/api/client'
 import type {
+  AddressSearchResponse,
+  BusinessStatusRequest,
+  BusinessStatusResponse,
   OwnerPasswordResetRequest,
   ShopCreateRequest,
   ShopCreateResponse,
@@ -57,6 +60,28 @@ export function suspendShop(shopId: number): Promise<ShopStatusResponse> {
 export function resumeShop(shopId: number): Promise<ShopStatusResponse> {
   return request<ShopStatusResponse>('POST', `${shopPath(shopId)}/resume`, {
     mock: MOCK_ENABLED ? () => import('./mocks').then((m) => m.mockResumeShop(shopId)) : undefined,
+  })
+}
+
+/**
+ * 59 주소 검색 (chagok-docs#317 02-2 D). 400 fieldErrors[keyword·page]. 외부 장애·키 없음은 200 status UNAVAILABLE(오류가 아님).
+ * 화면은 고른 주소를 정비소 주소 칸에 넣을 뿐이고, 칸은 직접 입력도 된다.
+ */
+export function searchAddress(keyword: string, page: number): Promise<AddressSearchResponse> {
+  const query = new URLSearchParams({ keyword, page: String(page) })
+  return request<AddressSearchResponse>('GET', `/api/admin/address-search?${query}`, {
+    mock: MOCK_ENABLED ? () => import('./mocks').then((m) => m.mockSearchAddress(keyword, page)) : undefined,
+  })
+}
+
+/**
+ * 60 사업자 상태조회 (chagok-docs#317 02-2 E). 400 fieldErrors[brn]. 결과는 참고 표시만 하고 저장·개설을 막지 않는다.
+ * UNAVAILABLE을 확인된 것처럼 보이지 않는다(#277 안전장치 7).
+ */
+export function checkBusinessStatus(body: BusinessStatusRequest): Promise<BusinessStatusResponse> {
+  return request<BusinessStatusResponse>('POST', '/api/admin/business-status', {
+    body,
+    mock: MOCK_ENABLED ? () => import('./mocks').then((m) => m.mockCheckBusinessStatus(body)) : undefined,
   })
 }
 

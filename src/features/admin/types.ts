@@ -66,3 +66,42 @@ export interface ShopInfoUpdateRequest {
 export interface OwnerPasswordResetRequest {
   temporaryPassword: string
 }
+
+// 59·60 외부 공공데이터 조회 (P1-보완 02-2, chagok-docs#317 issuecomment-7362567263). 서버만 외부를 부르고 화면은 차곡 서버만 부른다.
+
+/** 59 status — OK(0건 포함)·UNAVAILABLE(키 없음·장애·시간 초과, 목록 비움) */
+export type AddressSearchStatus = 'OK' | 'UNAVAILABLE'
+
+/** 59 items[] */
+export interface AddressSearchItem {
+  roadAddress: string
+  jibunAddress: string
+  zipCode: string
+}
+
+/** 59 응답 data — 한 쪽 10건 고정, page는 0부터 */
+export interface AddressSearchResponse {
+  status: AddressSearchStatus
+  items: AddressSearchItem[]
+  page: number
+  size: number
+  totalElements: number
+  totalPages: number
+}
+
+/** 60 status 6종 */
+export type BusinessStatus = 'ACTIVE' | 'SUSPENDED' | 'CLOSED' | 'NOT_REGISTERED' | 'UNAVAILABLE' | 'DEMO_EXCEPTION'
+
+/** 60 요청 — 하이픈 허용, 정규화는 서버 */
+export interface BusinessStatusRequest {
+  brn: string
+}
+
+/** 60 응답 data — 저장하지 않는 참고 값. closedDate는 CLOSED이고 폐업일이 있을 때만 */
+export interface BusinessStatusResponse {
+  brn: string
+  status: BusinessStatus
+  closedDate: string | null
+  /** 서버가 확인한 서울 시각 "2026-12-03T10:15:00" */
+  checkedAt: string
+}

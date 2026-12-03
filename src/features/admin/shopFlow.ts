@@ -8,7 +8,8 @@
 import { NETWORK_ERROR } from '@/shared/api/client'
 import type { ApiError, FieldError } from '@/shared/api/client'
 import { NEW_PASSWORD_ERROR, NEW_PASSWORD_HINT, isValidNewLoginId, isValidNewPassword } from '@/shared/lib/accountRules'
-import type { ShopCreateRequest, ShopInfo, ShopInfoUpdateRequest, ShopStatus } from './types'
+import { dateDotText } from '@/shared/lib/date'
+import type { BusinessStatusResponse, ShopCreateRequest, ShopInfo, ShopInfoUpdateRequest, ShopStatus } from './types'
 
 export const REQUIRED = '필수 입력입니다.'
 /** 08 8.1 32 brn 문구 (09 S-10 원문) */
@@ -236,4 +237,76 @@ export function shopActionErrorNotice(code: string): ShopActionNotice {
     default:
       return { title: '처리하지 못했습니다.', tone: 'error', reload: false }
   }
+}
+
+// ── 59·60 외부 공공데이터 조회 (P1-보완 02-2, chagok-docs#317 issuecomment-7362567263) ──
+// 참고 조회만 한다: 고른 주소는 칸 값이 될 뿐이고, 상태 조회 결과는 저장하지 않으며 개설(32)·수정(54)을 막지 않는다.
+// 확인하지 못한 것(UNAVAILABLE)을 확인된 것처럼 보이지 않는다(#277 안전장치 7). 문구는 계약 댓글의 화면 표시 그대로.
+
+/** 59 검색어 검사 (서버와 같은 규칙: 앞뒤 공백을 뺀 뒤 2~80자). 통과면 undefined */
+export function addressKeywordError(keyword: string): string | undefined {
+  const trimmed = keyword.trim()
+  if (trimmed.length < 2) return '2자 이상 입력해 주세요.'
+  return trimmed.length > 80 ? '80자 이하로 입력해 주세요.' : undefined
+}
+
+export const ADDRESS_SEARCH_TEXT = {
+  open: '주소 검색',
+  title: '주소 검색',
+  subtitle: '도로명주소를 고르면 정비소 주소 칸에 들어갑니다. 상세주소는 칸에 이어서 입력해 주세요.',
+  keyword: '검색어',
+  keywordHint: '도로명·건물명·지번 (예: 세종대로 110)',
+  search: '검색',
+  pick: '선택',
+  close: '닫기',
+  unavailable: '지금은 주소 검색을 쓸 수 없습니다. 직접 입력해 주세요.',
+  empty: '검색 결과가 없습니다. 검색어를 바꾸거나 직접 입력해 주세요.',
+  searchError: '주소를 검색하지 못했습니다.',
+  listLabel: '주소 검색 결과',
+} as const
+
+/** 결과 한 줄 [선택] 버튼의 접근 이름 — 같은 글자 버튼이 여러 개라 주소를 붙인다 */
+export function addressPickLabel(roadAddress: string): string {
+  return `${roadAddress} 선택`
+}
+
+export const BUSINESS_STATUS_TEXT = {
+  check: '국세청 상태 확인',
+  checking: '확인 중…',
+  hint: '참고용입니다. 결과와 관계없이 저장할 수 있고, 결과는 저장하지 않습니다.',
+  checkError: '상태를 확인하지 못했습니다.',
+  stale: '번호를 바꿨습니다. 다시 확인해 주세요.',
+} as const
+
+/** 60 결과 줄의 성격 — ok(확인됨)·warn(휴업·폐업·미등록)·unknown(확인 못 함)·demo(시연용 예외) */
+export type BusinessStatusTone = 'ok' | 'warn' | 'unknown' | 'demo'
+
+/** "2026-12-03T10:15:00" → "2026.12.03 10:15" (시간대 변환 없이 글자만) */
+function checkedAtText(checkedAt: string): string {
+  const [date, time = ''] = checkedAt.split('T')
+  return `${dateDotText(date)} ${time.slice(0, 5)}`.trim()
+}
+
+/** 60 응답 → 화면 한 줄. UNAVAILABLE은 ok가 아니다 */
+export function businessStatusView(result: BusinessStatusResponse): { tone: BusinessStatusTone; text: string } {
+  switch (result.status) {
+    case 'ACTIVE':
+      return { tone: 'ok', text: `영업 중(계속사업자) — 국세청 조회 ${checkedAtText(result.checkedAt)}` }
+    case 'SUSPENDED':
+      return { tone: 'warn', text: '휴업 상태입니다.' }
+    case 'CLOSED':
+      return { tone: 'warn', text: result.closedDate ? `폐업 상태입니다(폐업일 ${dateDotText(result.closedDate)}).` : '폐업 상태입니다.' }
+    case 'NOT_REGISTERED':
+      return { tone: 'warn', text: '국세청에 등록되지 않은 번호입니다.' }
+    case 'DEMO_EXCEPTION':
+      return { tone: 'demo', text: '국세청에 조회하지 않은 시연용 번호입니다.' }
+    case 'UNAVAILABLE':
+    default:
+      return { tone: 'unknown', text: '확인하지 못했습니다. 직접 확인해 주세요.' }
+  }
+}
+
+/** 확인한 번호와 지금 칸의 번호가 같은가(하이픈·앞뒤 공백 무시) — 다르면 결과를 지금 번호의 것으로 보이지 않는다 */
+export function isSameBrn(input: string, checkedBrn: string): boolean {
+  return input.trim().replaceAll('-', '') === checkedBrn
 }
