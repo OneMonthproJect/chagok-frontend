@@ -42,25 +42,28 @@ function ReservationCard({ reservation, selected, onSelect, drag }) {
   if (selected) classes.push('is-selected')
   const draggable = drag !== null && canDragReservation(r)
   if (draggable && drag.draggingId === r.reservationId) classes.push('is-dragging')
+  // draggable은 카드 버튼이 아니라 감싼 li에 둔다 — 브라우저(Firefox 등)에 따라 button 요소에서는 끌기가 시작되지 않는다(#204 리뷰)
   return (
-    <li>
+    <li
+      className={draggable ? 'wcal__card-item is-draggable' : undefined}
+      draggable={draggable || undefined}
+      onDragStart={
+        draggable
+          ? (event) => {
+              event.dataTransfer.effectAllowed = 'move'
+              event.dataTransfer.setData('text/plain', String(r.reservationId))
+              drag.start(r)
+            }
+          : undefined
+      }
+      onDragEnd={draggable ? drag.end : undefined}
+    >
       <button
         type="button"
         className={classes.join(' ')}
         aria-current={selected ? 'true' : undefined}
         data-reservation-id={r.reservationId}
         onClick={() => onSelect(r.reservationId)}
-        draggable={draggable || undefined}
-        onDragStart={
-          draggable
-            ? (event) => {
-                event.dataTransfer.effectAllowed = 'move'
-                event.dataTransfer.setData('text/plain', String(r.reservationId))
-                drag.start(r)
-              }
-            : undefined
-        }
-        onDragEnd={draggable ? drag.end : undefined}
       >
         <span className="wcal-card__time">{formatTime(r.reservedAt)}</span>
         <LicensePlate number={r.plateNumber} compact className="wcal-card__plate" />

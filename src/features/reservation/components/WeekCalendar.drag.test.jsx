@@ -9,7 +9,7 @@ import WeekCalendar from './WeekCalendar.jsx'
 afterEach(() => cleanup())
 
 const NOW = '2026-12-03T10:10:00' // 목요일
-const item = (id, reservedAt, status = 'RESERVED') => ({
+const makeItem = (id, reservedAt, status = 'RESERVED') => ({
   reservationId: id,
   reservedAt,
   status,
@@ -22,7 +22,7 @@ const item = (id, reservedAt, status = 'RESERVED') => ({
   phone: '010-0000-0000',
   purposeSummary: null,
 })
-const ITEMS = [item(1, '2026-12-04T10:00:00'), item(2, '2026-12-04T11:00:00', 'IN_PROGRESS')]
+const ITEMS = [makeItem(1, '2026-12-04T10:00:00'), makeItem(2, '2026-12-04T11:00:00', 'IN_PROGRESS')]
 
 /** jsdom에는 DragEvent·DataTransfer가 없어 같은 이름의 이벤트에 dataTransfer를 붙여 보낸다 */
 function fire(type, element) {
@@ -35,6 +35,8 @@ function fire(type, element) {
 }
 
 const card = (id) => document.querySelector(`[data-reservation-id="${id}"]`)
+/** 끄는 요소는 카드를 감싼 li (button에 draggable을 두면 브라우저에 따라 끌리지 않음) */
+const item = (id) => card(id).closest('li')
 /** 날짜 줄(머리 th의 data-date) × 시간 머리줄 칸 */
 function cellAt(date, slot) {
   const row = document.querySelector(`th[data-date="${date}"]`).closest('tr')
@@ -61,19 +63,19 @@ function show(props = {}) {
 describe('WeekCalendar 드래그 이동', () => {
   it('onMoveReservation이 없으면 끌 수 없다(기존과 같음)', () => {
     show()
-    expect(card(1).getAttribute('draggable')).toBeNull()
+    expect(item(1).getAttribute('draggable')).toBeNull()
   })
 
   it('「예약」 카드만 끌 수 있다', () => {
     show({ onMoveReservation: vi.fn() })
-    expect(card(1).getAttribute('draggable')).toBe('true')
-    expect(card(2).getAttribute('draggable')).toBeNull()
+    expect(item(1).getAttribute('draggable')).toBe('true')
+    expect(item(2).getAttribute('draggable')).toBeNull()
   })
 
   it('놓을 수 있는 칸에 놓으면 새 일시로 onMoveReservation', () => {
     const onMove = vi.fn()
     show({ onMoveReservation: onMove })
-    fire('dragstart', card(1))
+    fire('dragstart', item(1))
     const target = cellAt('2026-12-05', '14:30')
     expect(target.classList.contains('is-drop-ok')).toBe(true)
     expect(fire('dragover', target).defaultPrevented).toBe(true)
@@ -89,7 +91,7 @@ describe('WeekCalendar 드래그 이동', () => {
   it('지난 날짜·오늘의 지난 칸·같은 칸은 막고 놓아도 부르지 않는다', () => {
     const onMove = vi.fn()
     show({ onMoveReservation: onMove })
-    fire('dragstart', card(1))
+    fire('dragstart', item(1))
     for (const [date, slot] of [['2026-12-01', '15:00'], ['2026-12-03', '10:00'], ['2026-12-04', '10:00']]) {
       const blocked = cellAt(date, slot)
       expect(blocked.classList.contains('is-drop-blocked')).toBe(true)
@@ -107,14 +109,14 @@ describe('WeekCalendar 드래그 이동', () => {
         date="2026-12-03"
         today="2026-12-03"
         now={NOW}
-        state={{ kind: 'ok', items: [...ITEMS, item(3, '2026-12-05T07:30:00'), item(4, '2026-12-05T20:30:00')] }}
+        state={{ kind: 'ok', items: [...ITEMS, makeItem(3, '2026-12-05T07:30:00'), makeItem(4, '2026-12-05T20:30:00')] }}
         onSelectDate={() => {}}
         onSelectReservation={() => {}}
         onReload={() => {}}
         onMoveReservation={onMove}
       />,
     )
-    fire('dragstart', card(1))
+    fire('dragstart', item(1))
     for (const edge of [cellAt('2026-12-06', '08:00 전'), cellAt('2026-12-06', '20:00 이후')]) {
       expect(edge.classList.contains('is-drop-blocked')).toBe(true)
       fire('drop', edge)
@@ -124,9 +126,9 @@ describe('WeekCalendar 드래그 이동', () => {
 
   it('끌기를 끝내면(dragend) 놓기 표시를 지운다', () => {
     show({ onMoveReservation: vi.fn() })
-    fire('dragstart', card(1))
+    fire('dragstart', item(1))
     expect(card(1).classList.contains('is-dragging')).toBe(true)
-    fire('dragend', card(1))
+    fire('dragend', item(1))
     expect(card(1).classList.contains('is-dragging')).toBe(false)
     expect(document.querySelector('.is-drop-ok')).toBeNull()
   })

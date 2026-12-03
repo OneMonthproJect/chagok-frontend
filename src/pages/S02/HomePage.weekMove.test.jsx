@@ -81,7 +81,7 @@ async function dragToSaturday() {
   )
   await settle()
   await settle()
-  fire('dragstart', document.querySelector('.wcal [data-reservation-id="4"]'))
+  fire('dragstart', document.querySelector('.wcal [data-reservation-id="4"]').closest('li'))
   fire('drop', cellAt('2026-12-05', '14:30'))
   await settle()
 }
