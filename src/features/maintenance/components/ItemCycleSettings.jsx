@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Button from '@/shared/ui/Button.jsx'
 import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
 import { createItem, updateItem } from '../api'
@@ -47,7 +47,13 @@ export default function ItemCycleSettings() {
   )
 }
 
-/** 「항목 추가」 (56). 성공하면 칸을 비우고 onCreated(13 다시 부르기) */
+const NEW_ITEM_FIELDS = ['name', 'cycleMonths', 'cycleKm']
+
+/**
+ * 「항목 추가」 (56). 성공하면 칸을 비우고 onCreated(13 다시 부르기).
+ * 초점: 보내는 동안 [추가]가 잠겨 초점이 문서 맨 위로 빠지므로, 끝나면 되돌린다 — 성공은 「항목 이름」(다음 항목 바로 입력),
+ * 오류는 틀린 첫 칸. 12개가 되어 칸이 잠기면 「항목 추가」 제목(안내 문구가 바로 아래)으로 옮긴다.
+ */
 function NewItemForm({ full, onCreated }) {
   const [draft, setDraft] = useState(EMPTY_NEW_ITEM)
   const [shown, setShown] = useState({})
@@ -55,6 +61,25 @@ function NewItemForm({ full, onCreated }) {
   const [notice, setNotice] = useState(null)
   const [done, setDone] = useState(false)
   const [pending, setPending] = useState(false)
+  const [focusTarget, setFocusTarget] = useState(null) // 보내기가 끝난 뒤 초점을 둘 칸(name·cycleMonths·cycleKm)
+  const inputRefs = useRef({})
+  const titleRef = useRef(null)
+  const justAdded = useRef(false) // 이 화면에서 방금 추가했을 때만 상한 도달 초점 이동(처음부터 12개면 초점을 건드리지 않음)
+
+  useEffect(() => {
+    if (!focusTarget || pending) return
+    const input = inputRefs.current[focusTarget]
+    if (input && !input.disabled) input.focus()
+    else titleRef.current?.focus()
+    setFocusTarget(null)
+  }, [focusTarget, pending])
+
+  // 성공 뒤 다시 부른 13으로 12개가 되면 「항목 이름」이 잠겨 초점이 빠진다 → 제목으로
+  useEffect(() => {
+    if (!full || !justAdded.current) return
+    justAdded.current = false
+    if (document.activeElement === document.body || document.activeElement?.disabled) titleRef.current?.focus()
+  }, [full])
 
   const body = itemCreateBody(draft)
   const errorOf = (field) => serverErrors[field] ?? (shown[field] ? newItemFieldError(field, draft) : undefined)
@@ -70,6 +95,7 @@ function NewItemForm({ full, onCreated }) {
     if (pending || full) return
     if (!body) {
       setShown({ name: true, cycleMonths: true, cycleKm: true }) // 누르면 틀린 칸을 모두 보인다
+      setFocusTarget(NEW_ITEM_FIELDS.find((f) => newItemFieldError(f, draft)) ?? 'name')
       return
     }
     setPending(true)
@@ -79,17 +105,21 @@ function NewItemForm({ full, onCreated }) {
         setDraft(EMPTY_NEW_ITEM)
         setShown({})
         setDone(true)
+        justAdded.current = true
+        setFocusTarget('name')
         onCreated()
       })
       .catch((e) => {
         if (e?.code === 'CONFLICT') {
           setServerErrors({ name: NEW_ITEM_TEXT.DUPLICATE })
+          setFocusTarget('name')
           return
         }
         const fieldErrors = {}
-        for (const fe of e?.fieldErrors ?? []) if (['name', 'cycleMonths', 'cycleKm'].includes(fe.field)) fieldErrors[fe.field] = fe.reason
+        for (const fe of e?.fieldErrors ?? []) if (NEW_ITEM_FIELDS.includes(fe.field)) fieldErrors[fe.field] = fe.reason
         setServerErrors(fieldErrors)
         setNotice(Object.keys(fieldErrors).length > 0 ? null : e)
+        setFocusTarget(NEW_ITEM_FIELDS.find((f) => fieldErrors[f]) ?? 'name')
       })
       .finally(() => setPending(false))
   }
@@ -101,7 +131,7 @@ function NewItemForm({ full, onCreated }) {
   ]
   return (
     <form className="item-cycle__add" aria-labelledby="item-cycle-add-title" onSubmit={submit} noValidate>
-      <h3 id="item-cycle-add-title" className="item-cycle__add-title">{NEW_ITEM_TEXT.TITLE}</h3>
+      <h3 id="item-cycle-add-title" className="item-cycle__add-title" tabIndex={-1} ref={titleRef}>{NEW_ITEM_TEXT.TITLE}</h3>
       <p className="item-cycle__desc">{NEW_ITEM_TEXT.DESC}</p>
       {full && <p className="item-cycle__add-full">{NEW_ITEM_TEXT.LIMIT}</p>}
       <div className="item-cycle__add-fields">
@@ -114,6 +144,7 @@ function NewItemForm({ full, onCreated }) {
               <div className={`item-cycle__input${unit ? '' : ' item-cycle__input--text'}`}>
                 <input
                   id={id}
+                  ref={(el) => { inputRefs.current[field] = el }}
                   inputMode={unit ? 'numeric' : undefined}
                   maxLength={field === 'name' ? 40 : undefined}
                   autoComplete="off"

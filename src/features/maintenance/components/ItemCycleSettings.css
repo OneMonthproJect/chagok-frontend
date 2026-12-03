@@ -168,6 +168,9 @@
   font-weight: var(--ck-fw-bold);
   color: var(--ck-text-1);
 }
+/* 12개가 되어 칸이 잠길 때 코드가 옮기는 제목 초점 — 예약 패널 제목(.rsv-panel__title)과 같은 표시 */
+.item-cycle__add-title:focus { outline: none; }
+.item-cycle__add-title:focus-visible { outline: 2px solid var(--ck-brand-ring); outline-offset: 2px; }
 /* 이름 칸은 글자라 왼쪽 정렬(개월·km 숫자 칸만 오른쪽) */
 .item-cycle__add .item-cycle__input--text input {
   text-align: left;
