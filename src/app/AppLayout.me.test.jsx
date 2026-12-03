@@ -9,7 +9,7 @@ import UnauthorizedRedirect from '@/app/UnauthorizedRedirect.jsx'
 import { clearToken, getToken, setToken } from '@/shared/lib/tokenStore'
 import { useMe } from '@/features/auth/useMe'
 
-// #133 R8: 03(GET /api/me)은 앱 틀(AppLayout)의 MeProvider가 한 번 불러 머리·메뉴·화면이 나눠 쓴다(STARTER 07 2장).
+// #133 R8: 03(GET /api/me)은 한 번 불러 MeProvider로 머리·메뉴·화면이 나눠 쓴다(STARTER 07 2장). 앱에서는 로그인 가드가 부른 값(07-1 B안).
 // 예전: 첫 진입 때 틀 1 + 머리 1 + 화면 1, 화면을 옮길 때마다 화면이 1번 더. 지금: 첫 진입 1번, 화면 이동 0번.
 // 로그아웃(앱 틀을 벗어남) → 다른 계정 로그인이면 새로 불러 이전 사용자 값이 남지 않는다.
 // 07-1 B안(chagok-docs#315 ⑤): 로그인 가드(RequireAuth)가 단계 확인에 받은 03 값을 넘겨 새로 고침당 03은 1번(예전 가드 1 + 틀 1 = 2번).
