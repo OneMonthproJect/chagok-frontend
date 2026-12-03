@@ -1,9 +1,11 @@
+import { useState } from 'react'
 import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
 import { holidaysOn, uncoveredHolidayNotice } from '@/shared/lib/holidays'
 import LicensePlate from '@/shared/ui/LicensePlate.jsx'
 import { WEEKDAYS, addDays, formatDayLabel, formatTime, formatWeekLabel, nowSeoul, weekRange, weekdayIndex } from '../dates'
 import { WEEK_SLOTS, hasItems, nowMarker, placeWeek } from '../weekCalendar'
 import { dayToneClasses } from '../dayTone'
+import { canDragReservation, canDropAt, slotDateTime } from '../weekDrag'
 import AssigneeLabel from './AssigneeLabel.jsx'
 import { assigneeColorClass } from '../assigneeColor'
 import PeriodNavigator from './PeriodNavigator.jsx'
@@ -24,18 +26,38 @@ import './WeekCalendar.css'
 //   실패하면 안내 + 사람이 누르는 다시 시도(onReload, 05 POL-125 자동 재요청 없음).
 // - state: usePeriodReservations(주 from·to)의 상태.
 // - 요일·공휴일(#110 9절): 날짜 열에 일요일 빨강·토요일 파랑, 공휴일은 빨강 + 공식 명칭(월 보기와 같은 규칙, dayTone).
+// - 드래그 이동(P2-B2b, #198): onMoveReservation을 주면 상태 「예약」 카드를 끌어 30분 칸에 놓을 수 있다(HTML 드래그, 라이브러리 없음).
+//   놓을 수 있는 칸·없는 칸(지난 날짜·오늘의 지난 칸·같은 칸·맨 앞/뒤 열) 판정은 weekDrag. 놓으면 onMoveReservation(예약, 새 일시)만 부르고
+//   확인·저장(08 19)은 화면이 한다. 표는 저장 전에는 바꾸지 않는다(실패하면 카드가 원래 자리에 그대로).
+//   키보드·터치는 지금처럼 카드를 눌러 패널의 [변경]으로 바꾼다(드래그는 마우스 지름길). onMoveReservation이 없으면 끌 수 없다.
 // 사용: <WeekCalendar date="2026-11-24" today="2026-11-24" state={week.state} selectedId={4}
 //        onSelectDate={...} onSelectReservation={...} onReload={week.reload} />
 
-function ReservationCard({ reservation, selected, onSelect }) {
+function ReservationCard({ reservation, selected, onSelect, drag }) {
   const r = reservation
   const color = assigneeColorClass(r.assignee) // 색 띠는 라벨과 같은 색 클래스(규칙 한 곳)
   const classes = ['wcal-card']
   if (color) classes.push(color)
   if (r.status === 'CANCELED' || r.status === 'NO_SHOW') classes.push('is-ended')
   if (selected) classes.push('is-selected')
+  const draggable = drag !== null && canDragReservation(r)
+  if (draggable && drag.draggingId === r.reservationId) classes.push('is-dragging')
+  // draggable은 카드 버튼이 아니라 감싼 li에 둔다 — 브라우저(Firefox 등)에 따라 button 요소에서는 끌기가 시작되지 않는다(#204 리뷰)
   return (
-    <li>
+    <li
+      className={draggable ? 'wcal__card-item is-draggable' : undefined}
+      draggable={draggable || undefined}
+      onDragStart={
+        draggable
+          ? (event) => {
+              event.dataTransfer.effectAllowed = 'move'
+              event.dataTransfer.setData('text/plain', String(r.reservationId))
+              drag.start(r)
+            }
+          : undefined
+      }
+      onDragEnd={draggable ? drag.end : undefined}
+    >
       <button
         type="button"
         className={classes.join(' ')}
@@ -54,23 +76,69 @@ function ReservationCard({ reservation, selected, onSelect }) {
   )
 }
 
-/** 한 칸(날짜 × 시각 또는 맨 앞·맨 뒤 열)의 카드들. nowOffset: 현재 시각선의 칸 안 위치(0~1) */
-function Cell({ items, selectedId, onSelect, nowOffset = null }) {
+/**
+ * 한 칸(날짜 × 시각 또는 맨 앞·맨 뒤 열)의 카드들. nowOffset: 현재 시각선의 칸 안 위치(0~1).
+ * drop: 끄는 중일 때만 { ok, over, onOver, onLeave, onDrop } — ok면 놓을 수 있는 칸, over면 지금 그 위.
+ */
+function Cell({ items, selectedId, onSelect, nowOffset = null, drag, drop = null }) {
   const line = nowOffset === null ? null : <span className="wcal__now" style={{ left: `${nowOffset * 100}%` }} aria-hidden="true" />
-  if (!items || items.length === 0) return <td className="wcal__cell">{line}</td>
+  const classes = ['wcal__cell']
+  if (drop) classes.push(drop.ok ? 'is-drop-ok' : 'is-drop-blocked')
+  if (drop?.ok && drop.over) classes.push('is-drop-over')
+  const dropProps = drop?.ok
+    ? {
+        onDragOver: (event) => {
+          event.preventDefault() // 놓기 허용
+          event.dataTransfer.dropEffect = 'move'
+          drop.onOver()
+        },
+        onDragLeave: (event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) drop.onLeave() // 칸 안 카드로 들어갈 때는 그대로
+        },
+        onDrop: (event) => {
+          event.preventDefault()
+          drop.onDrop()
+        },
+      }
+    : {}
   return (
-    <td className="wcal__cell">
+    <td className={classes.join(' ')} {...dropProps}>
       {line}
-      <ul className="wcal__cards">
-        {items.map((r) => (
-          <ReservationCard key={r.reservationId} reservation={r} selected={r.reservationId === selectedId} onSelect={onSelect} />
-        ))}
-      </ul>
+      {items && items.length > 0 && (
+        <ul className="wcal__cards">
+          {items.map((r) => (
+            <ReservationCard key={r.reservationId} reservation={r} selected={r.reservationId === selectedId} onSelect={onSelect} drag={drag} />
+          ))}
+        </ul>
+      )}
     </td>
   )
 }
 
-export default function WeekCalendar({ date, today, state, selectedId = null, now = nowSeoul(), onSelectDate, onSelectReservation, onReload }) {
+export default function WeekCalendar({
+  date,
+  today,
+  state,
+  selectedId = null,
+  now = nowSeoul(),
+  onSelectDate,
+  onSelectReservation,
+  onReload,
+  onMoveReservation,
+}) {
+  const [dragging, setDragging] = useState(null) // 끄는 중인 예약(15 목록 항목)
+  const [overKey, setOverKey] = useState(null) // 지금 끌고 있는 칸 "날짜 시각"
+  const drag = onMoveReservation
+    ? {
+        draggingId: dragging?.reservationId ?? null,
+        start: (reservation) => setDragging(reservation),
+        end: () => {
+          setDragging(null)
+          setOverKey(null)
+        },
+      }
+    : null
+
   const { days, from, to } = weekRange(date)
   const placement = placeWeek(state.kind === 'ok' ? state.items : [], days)
   const label = formatWeekLabel(from, to)
@@ -85,6 +153,26 @@ export default function WeekCalendar({ date, today, state, selectedId = null, no
     onSelectDate(weekRange(target).days.includes(today) ? today : target)
   }
 
+  /** 끄는 중일 때 그 칸의 놓기 정보. 맨 앞·맨 뒤 열(slot 없음)은 놓을 수 없다 */
+  function dropOf(day, slot) {
+    if (!drag || !dragging) return null
+    const key = `${day} ${slot}`
+    const ok = slot !== undefined && canDropAt(dragging, day, slot, now)
+    return {
+      ok,
+      over: overKey === key,
+      onOver: () => {
+        if (overKey !== key) setOverKey(key)
+      },
+      onLeave: () => setOverKey((current) => (current === key ? null : current)),
+      onDrop: () => {
+        const moved = dragging
+        drag.end()
+        onMoveReservation(moved, slotDateTime(day, slot))
+      },
+    }
+  }
+
   const cell = (key, byDate, day, slot) => (
     <Cell
       key={key}
@@ -92,11 +180,13 @@ export default function WeekCalendar({ date, today, state, selectedId = null, no
       selectedId={selectedId}
       onSelect={onSelectReservation}
       nowOffset={marker && slot === marker.slot && day === marker.date ? marker.offset : null}
+      drag={drag}
+      drop={dropOf(day, slot)}
     />
   )
 
   return (
-    <div className="wcal">
+    <div className={`wcal${dragging ? ' is-dragging' : ''}`}>
       <div className="wcal__head">
         <PeriodNavigator
           unit="week"
