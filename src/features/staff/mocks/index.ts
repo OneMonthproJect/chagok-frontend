@@ -5,11 +5,11 @@
 // api.ts만 동적 import()로 부른다. 화면·pages는 import하지 않는다.
 
 import type { MockResponse } from '@/shared/api/client'
-import { isValidNewLoginId, isValidNewPassword } from '@/shared/lib/accountRules'
+import { isValidNewLoginId, isValidNewPassword, NEW_PASSWORD_ERROR } from '@/shared/lib/accountRules'
 import type { StaffAccount, StaffCreateRequest, StaffPasswordResetRequest } from '../types'
 
-// 400 문구는 백엔드(chagok-backend#171) 문구에 맞춘다 — 08이 정하지 않은 값이라 화면이 그대로 보인다(Mock과 실서버 화면을 같게)
-const PASSWORD_REASON = '8~20자, 영문·숫자·특수문자를 각 1자 이상 넣어 주세요.'
+// 비밀번호 400 문구는 08 8.1 공통 입력 규칙(24·26·32·35·51 같은 문구, chagok-docs#288) = 백엔드 PasswordRule = auth·admin Mock과 같다
+const PASSWORD_REASON = NEW_PASSWORD_ERROR
 
 const SEED_ACCOUNTS: StaffAccount[] = [
   { staffId: 1, loginId: 'owner_a', name: '박사장', role: 'OWNER' },
