@@ -20,6 +20,7 @@ const CUSTOMER: CustomerDetail = {
   version: 2,
   lastVisitDate: null,
   visitCount: 0,
+  noShowCount: 0,
   hasUpcomingCheck: false,
   status: 'ACTIVE',
   vehicles: [],

@@ -18,8 +18,11 @@ export type RecordSource = 'SHOP' | 'CUSTOMER_STATEMENT'
 /** 08 0.4 점검 결과 (P0-나머지) */
 export type InspectResult = 'GOOD' | 'CAUTION'
 
-/** 08 0.4 항목 code */
-export type ItemCode = 'ENGINE_OIL' | 'AIR_CLEANER' | 'AC_FILTER' | 'BRAKE_PAD' | 'TIRE' | 'BATTERY'
+/** 08 0.4 기본 항목 code — 정비소 개설 때 만드는 6행(07 3.6 D-01). 약식 도면 위치는 이 6개에만 있다 */
+export type BaseItemCode = 'ENGINE_OIL' | 'AIR_CLEANER' | 'AC_FILTER' | 'BRAKE_PAD' | 'TIRE' | 'BATTERY'
+
+/** 08 0.4 항목 code — 기본 6개 + 정비소가 추가한 항목 `CUSTOM_n`(P1-보완 03-4, 56, chagok-docs#316). 도면에는 기본 6개만 */
+export type ItemCode = BaseItemCode | `CUSTOM_${number}`
 
 /** 08 10 items[].baseRecord — 기준 기록 */
 export interface BaseRecord {
@@ -167,11 +170,19 @@ export interface ServiceItem {
 }
 
 // ---- 27 PATCH /api/items/{itemId} — 항목 기준표 수정 (P1, F-ITEM-01, 08 8장 27, #115) ----
-/** 보낸 필드만 바꾼다. 새 항목 추가는 없다(P2). 응답 data는 13의 항목 하나(ServiceItem) */
+/** 보낸 필드만 바꾼다. 응답 data는 13의 항목 하나(ServiceItem). 새 항목 추가는 56(ItemCreateRequest) */
 export interface ItemUpdateRequest {
   cycleMonths?: number
   cycleKm?: number
   active?: boolean
+}
+
+// ---- 56 POST /api/items — 새 항목 추가 (P1-보완 03-4, 사장, chagok-docs#316, 계약 #317 issuecomment-7343768480) ----
+/** 모두 필수. code·순서·사용 여부는 서버가 정한다(CUSTOM_n, 맨 뒤, 사용). 응답 data는 13의 항목 하나(ServiceItem) */
+export interface ItemCreateRequest {
+  name: string
+  cycleMonths: number
+  cycleKm: number
 }
 
 // ---- 37 PATCH /api/records/{recordId} — 정비 기록 수정 (P0-나머지 #34, F-MNT-04, 08 7.1 37) ----
