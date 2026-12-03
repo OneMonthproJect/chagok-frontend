@@ -155,6 +155,25 @@ describe('ItemCycleSettings', () => {
       expect(rows().map((r) => r.querySelector('.item-cycle__label').textContent)).toEqual(['엔진오일', '에어클리너', '냉각수'])
       expect(byId('item-new-name').value).toBe('')
       expect(document.querySelector('.item-cycle__add [role="status"]').textContent).toBe('항목을 추가했습니다.')
+      // 보내는 동안 [추가]가 잠겨도 초점이 문서 맨 위로 빠지지 않고 「항목 이름」으로 돌아온다(다음 항목 바로 입력)
+      expect(document.activeElement).toBe(byId('item-new-name'))
+    })
+
+    it('11개에서 추가해 12개가 되면 칸이 잠기고 초점은 「항목 추가」 제목으로, 처음부터 12개면 초점을 건드리지 않는다', async () => {
+      const eleven = Array.from({ length: 11 }, (_, i) => ({ ...ITEMS[0], itemId: i + 1, name: `항목${i + 1}`, sortOrder: i + 1 }))
+      await renderTab(ok(eleven))
+      fill('냉각수', '24', '40000')
+      queue.push(ok(CREATED), ok([...eleven, { ...CREATED, itemId: 12, sortOrder: 12 }]))
+      click(addButton())
+      await settle()
+      await settle()
+      expect(byId('item-new-name').disabled).toBe(true)
+      expect(document.activeElement).toBe(document.querySelector('.item-cycle__add h3'))
+
+      cleanup()
+      const twelve = Array.from({ length: 12 }, (_, i) => ({ ...ITEMS[0], itemId: i + 1, name: `항목${i + 1}`, sortOrder: i + 1 }))
+      await renderTab(ok(twelve))
+      expect(document.activeElement).toBe(document.body)
     })
 
     it('빈 칸·31자·0은 누르면 칸마다 오류, 요청하지 않는다', async () => {
@@ -164,6 +183,7 @@ describe('ItemCycleSettings', () => {
       expect(byId('item-new-name').getAttribute('aria-invalid')).toBe('true')
       expect(byId(byId('item-new-name').getAttribute('aria-describedby')).textContent).toBe('필수 입력입니다.')
       expect(byId('item-new-cycleMonths').getAttribute('aria-invalid')).toBe('true')
+      expect(document.activeElement).toBe(byId('item-new-name')) // 틀린 첫 칸으로 초점
       fill('가'.repeat(31), '0', '1000')
       expect(byId(byId('item-new-name').getAttribute('aria-describedby')).textContent).toBe('30자 이하로 입력해 주세요.')
       expect(byId(byId('item-new-cycleMonths').getAttribute('aria-describedby')).textContent).toBe('1 이상이어야 합니다.')
@@ -181,6 +201,7 @@ describe('ItemCycleSettings', () => {
       await settle()
       expect(byId(byId('item-new-name').getAttribute('aria-describedby')).textContent).toBe('이미 있는 항목 이름입니다.')
       expect(byId('item-new-name').value).toBe('엔진오일')
+      expect(document.activeElement).toBe(byId('item-new-name')) // 오류 칸으로 초점(빠지지 않음)
 
       type(byId('item-new-name'), '냉각수')
       expect(byId('item-new-name').getAttribute('aria-invalid')).toBeNull() // 고치면 서버 오류를 지운다
@@ -197,6 +218,28 @@ describe('ItemCycleSettings', () => {
       await settle()
       expect(document.querySelector('.item-cycle__add [role="alert"]').textContent).toContain('이 기능을 사용할 권한이 없습니다.')
       expect(byId('item-new-cycleKm').value).toBe('10000')
+    })
+
+    it('400 칸 오류(cycleMonths·cycleKm)는 틀린 첫 칸으로, 403 안내는 「항목 이름」으로 초점 (dyk816 리뷰)', async () => {
+      await renderTab(ok(ITEMS))
+      fill('냉각수', '24', '40000')
+      queue.push(fail(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', [
+        { field: 'cycleKm', reason: '1 이상이어야 합니다.' },
+        { field: 'cycleMonths', reason: '1 이상이어야 합니다.' },
+      ]))
+      click(addButton())
+      await settle()
+      await settle()
+      expect(document.activeElement).toBe(byId('item-new-cycleMonths')) // 응답 순서와 관계없이 화면 순서의 첫 칸
+
+      type(byId('item-new-cycleMonths'), '12')
+      type(byId('item-new-cycleKm'), '10000')
+      queue.push(fail(403, 'FORBIDDEN', '이 기능을 사용할 권한이 없습니다.'))
+      click(addButton())
+      await settle()
+      await settle()
+      expect(document.querySelector('.item-cycle__add [role="alert"]')).not.toBeNull()
+      expect(document.activeElement).toBe(byId('item-new-name'))
     })
 
     it('항목이 이미 12개면 미리 알리고 칸·[추가]를 막는다', async () => {
