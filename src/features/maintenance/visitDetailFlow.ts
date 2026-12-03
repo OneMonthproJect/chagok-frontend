@@ -4,6 +4,7 @@
 //   지금의 주기 상태로 오해하지 않게, 기록한 항목은 상세도면의 「정기 관리」와 같은 차콜 번호 + 구분 글자, 안 한 항목은 실버 번호 + 「기록 없음」.
 //   구분은 색이 아니라 글자로 알린다. 항목 code는 08 13(itemId → code)으로 찾는다(11·55에는 code가 없다).
 // - 항목별 지난 기록(#314 ③): 이미 받은 11 목록(첫 쪽 한 번)에서 이 방문보다 뒤(오래된) 방문의 같은 항목 기록을 최대 3건. 새 조회 없음.
+//   이 방문이 첫 쪽 밖이면(isOutsideRecent) 지난 기록 대신 차량 상세의 정비 이력으로 안내한다. 55에 지난 기록을 넣는 계약 변경은 PM 결정(chagok-docs#317).
 
 import { dateDotText } from '@/shared/lib/date'
 import { RECORD_TYPE_LABELS, isCustomerStatement } from './maintenanceFlow'
@@ -19,6 +20,7 @@ export const VISIT_DETAIL_TEXT = {
   PREVIOUS_TITLE: '이 항목의 지난 기록',
   NO_PREVIOUS: '이전 방문의 같은 항목 기록이 없습니다.',
   NO_PREVIOUS_RECENT: '최근 방문 기록 안에는 같은 항목 기록이 없습니다.',
+  OUTSIDE_RECENT: '최근 방문 기록보다 오래된 방문이라 여기서는 지난 기록을 보여 주지 않습니다. 차량 상세의 정비 이력에서 확인하세요.',
   PREVIOUS_FAILED: '지난 기록을 불러오지 못했습니다.',
   PREVIOUS_MORE: '더 오래된 기록은 차량 상세의 정비 이력에서 볼 수 있습니다.',
   DIAGRAM_TITLE: '이 방문에서 한 항목',
@@ -64,6 +66,14 @@ export function previousRecords(history: readonly Visit[], visit: Visit, itemId:
     .flatMap((v) => v.records.filter((r) => r.itemId === itemId))
     .slice(0, limit)
     .map((r) => ({ recordId: r.recordId, date: r.date, type: r.type, inspectResult: r.inspectResult }))
+}
+
+/**
+ * 이 방문이 받은 11 첫 쪽 밖인가 — 쪽이 더 있는데 첫 쪽에 이 방문이 없으면, 더 오래된 방문은 모두 다음 쪽에 있어 지난 기록을 알 수 없다.
+ * 그때는 「없다」고 하지 않고 차량 상세의 정비 이력으로 안내한다(chagok-frontend#192 PM 사후 리뷰 major 2). 쪽이 하나뿐이면 다 받았으므로 false.
+ */
+export function isOutsideRecent(history: readonly Visit[], visit: Visit, totalPages: number): boolean {
+  return totalPages > 1 && !history.some((v) => v.visitKey === visit.visitKey)
 }
 
 export interface VisitDiagramCallout {

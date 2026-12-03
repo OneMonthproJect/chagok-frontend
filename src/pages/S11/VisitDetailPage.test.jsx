@@ -159,6 +159,23 @@ describe('S-11 방문 상세', () => {
     expect(document.body.textContent).toContain('더 오래된 기록은 차량 상세의 정비 이력에서')
   })
 
+  it('11 첫 쪽 밖의 방문(11번째 이후)은 「없다」 대신 차량 상세의 정비 이력에서 확인하라고 안내한다 (#192 PM 사후 리뷰 major 2)', async () => {
+    const recent = Array.from({ length: 10 }, (_, i) =>
+      OLD(i, `2026-1${i % 2}-0${i + 1}`, [record({ recordId: 100 + i, date: `2026-1${i % 2}-0${i + 1}` })]),
+    )
+    routes['/api/vehicles/10/visits?page=0&size=10'] = ok({ ...HISTORY, items: recent, totalElements: 15, totalPages: 2, visitCount: 15 })
+    renderPage()
+    await settle()
+    for (const card of cards()) {
+      expect(card.querySelector('.record-card__previous-note').textContent).toBe(
+        '최근 방문 기록보다 오래된 방문이라 여기서는 지난 기록을 보여 주지 않습니다. 차량 상세의 정비 이력에서 확인하세요.',
+      )
+      expect(card.querySelector('.record-card__previous-list')).toBeNull()
+    }
+    // 11은 첫 쪽 한 번만 부른다(새 조회 없음)
+    expect(calledPaths().filter((p) => p.startsWith('/api/vehicles/10/visits?'))).toEqual(['/api/vehicles/10/visits?page=0&size=10'])
+  })
+
   it('지난 기록이 없으면 안내, 11 실패면 지난 기록만 실패 안내 + 다시 불러오기(본문은 그대로)', async () => {
     routes['/api/vehicles/10/visits?page=0&size=10'] = ok({ ...HISTORY, items: [VISIT], totalElements: 1 })
     renderPage()
