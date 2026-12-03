@@ -208,3 +208,19 @@ export interface VehicleActiveResponse {
   vehicleId: number
   active: boolean
 }
+
+/** 08 61 우리 정비소 등록 차종 한 묶음 (P1-보완 02-2 A, chagok-docs#317 issuecomment-7364602686). 이 세 키만 온다 */
+export interface VehicleModelItem {
+  /** 묶음의 표시 글자(가장 최근 등록 차량의 값, 1~50자) */
+  model: string
+  /** 그 묶음으로 등록된 차량 수 */
+  vehicleCount: number
+  /** 묶음의 가장 최근 등록 일시 (08 0.1 일시) */
+  lastRegisteredAt: string
+}
+
+/** 08 61 응답 data: items는 lastRegisteredAt 내림차순 최대 300개, totalModels는 전체 묶음 수 */
+export interface VehicleModelListResponse {
+  items: VehicleModelItem[]
+  totalModels: number
+}

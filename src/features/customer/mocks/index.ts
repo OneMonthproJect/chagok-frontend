@@ -18,6 +18,7 @@ import type {
   CustomerUpdateRequest,
   VehicleDetail,
   VehicleInput,
+  VehicleModelItem,
   VehicleUpdateRequest,
 } from '../types'
 import customersOk from './customers.json'
@@ -313,4 +314,25 @@ export function mockUpdateVehicle(vehicleId: number, body: VehicleUpdateRequest)
   }
   const changed = (Object.keys(next) as (keyof typeof next)[]).some((key) => next[key] !== current[key])
   return ok({ vehicleId, ...next, version: changed ? MOCK_VERSION + 1 : MOCK_VERSION })
+}
+
+/**
+ * 08 61 우리 정비소 등록 차종 (P1-보완 02-2 A, chagok-docs#317 issuecomment-7364602686). A 정비소 시드 차량 11대의 차종을 묶는다
+ * (아반떼 3·쏘나타 2·나머지 1). 시드에는 등록 시각이 없어 Mock 고정 값(차량 id 순으로 하루씩 뒤)을 쓴다. 정렬은 08 그대로
+ * (최근 등록 내림차순 → 같으면 글자 오름차순). B 정비소 차량 12는 없다(X22).
+ */
+export function mockGetVehicleModels(): MockResponse {
+  const groups = new Map<string, VehicleModelItem>()
+  for (const [id, spec] of Object.entries(VEHICLE_SPECS)) {
+    if (!spec.model) continue
+    const at = `2026-11-${String(10 + Number(id)).padStart(2, '0')}T10:00:00`
+    const group = groups.get(spec.model)
+    if (group) {
+      group.vehicleCount += 1
+      if (at > group.lastRegisteredAt) group.lastRegisteredAt = at
+    } else groups.set(spec.model, { model: spec.model, vehicleCount: 1, lastRegisteredAt: at })
+  }
+  const items = [...groups.values()].sort((a, b) =>
+    a.lastRegisteredAt === b.lastRegisteredAt ? (a.model < b.model ? -1 : 1) : a.lastRegisteredAt < b.lastRegisteredAt ? 1 : -1)
+  return ok({ items, totalModels: items.length })
 }

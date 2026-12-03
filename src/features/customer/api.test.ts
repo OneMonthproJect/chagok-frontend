@@ -12,6 +12,7 @@ import {
   deleteCustomer,
   getCustomer,
   getVehicle,
+  getVehicleModels,
   searchCustomers,
   updateCustomer,
   updateVehicle,
@@ -26,6 +27,7 @@ import {
   mockCreateCustomer,
   mockGetCustomer,
   mockGetVehicle,
+  mockGetVehicleModels,
   maskPhone,
   mockSearchCustomers,
   mockUpdateCustomer,
@@ -467,5 +469,26 @@ describe('Mock (CONVENTIONS 7장, 07 7.2·7.4 시드)', () => {
     for (const response of [mockDeactivateCustomer(11), mockActivateCustomer(11), mockDeleteCustomer(11), mockDeactivateVehicle(12), mockActivateVehicle(12)]) {
       expect(() => parse(response)).toThrowError(expect.objectContaining({ code: 'NOT_FOUND', status: 404 }))
     }
+  })
+})
+
+describe('61 우리 정비소 등록 차종 (P1-보완 02-2 A, chagok-docs#317)', () => {
+  it('GET /api/vehicle-models, 쿼리·본문 없음, data 그대로', async () => {
+    const data = { items: [{ model: '쏘렌토', vehicleCount: 3, lastRegisteredAt: '2026-12-02T15:20:00' }], totalModels: 1 }
+    fetchMock.mockResolvedValue(jsonResponse(200, okBody(data)))
+    expect(await getVehicleModels()).toEqual(data)
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(`${init.method} ${url}`).toBe('GET /api/vehicle-models')
+    expect(init.body).toBeUndefined()
+  })
+
+  it('Mock: A 정비소 시드 차량 11대의 묶음, 세 키만, 최근 등록 내림차순, B 정비소 차량 없음', () => {
+    const { items, totalModels } = parse<{ items: Record<string, unknown>[]; totalModels: number }>(mockGetVehicleModels())
+    expect(totalModels).toBe(items.length)
+    for (const item of items) expect(Object.keys(item).sort()).toEqual(['lastRegisteredAt', 'model', 'vehicleCount'])
+    expect(items.reduce((sum, i) => sum + (i.vehicleCount as number), 0)).toBe(11)
+    expect(items.find((i) => i.model === '아반떼')?.vehicleCount).toBe(3)
+    const times = items.map((i) => i.lastRegisteredAt as string)
+    expect([...times].sort().reverse()).toEqual(times)
   })
 })

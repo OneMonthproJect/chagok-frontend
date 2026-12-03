@@ -1,4 +1,5 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { frequentShopModels, loadShopVehicleModels, matchShopModels, recentShopModels } from '../shopVehicleModels'
 import { loadVehicleModelIndex } from '../vehicleModelData'
 import { highlightRange, searchModels } from '../vehicleModelSearch'
 import './vehicleModelInput.css'
@@ -10,15 +11,24 @@ import './vehicleModelInput.css'
 // - 키보드: ↓↑ 이동, Enter 고르기(한글 조합 중에는 고르지 않음), Esc 목록만 닫기(모달은 그대로), Tab 목록 닫고 다음 칸.
 // - 데이터는 칸에 처음 들어갈 때 불러온다. 실패하면 추천 없이 평범한 칸으로 쓴다(재시도는 다음에 칸에 들어갈 때).
 // - 원천 글자는 React 글자로만 그린다(HTML로 넣지 않음). 추천 내용·검색어를 저장하지 않는다.
+// - (08 61) 우리 정비소 등록 차종: 빈 칸에 들어가면 「최근 등록한 모델」·「자주 등록한 모델」, 입력 중에는 「우리 정비소 등록 모델」을
+//   공공데이터 결과 위에 구분해 보인다. 값은 세션 메모리에만(shopVehicleModels). 못 받으면 이 영역만 없다.
 // props: FormField가 넘기는 id·aria-* 와 value, onChange(value), onBlur(), placeholder
 
 const PAGE = 10
 const DEBOUNCE_MS = 120
+const SECTION_LABEL = {
+  recent: '최근 등록한 모델',
+  frequent: '자주 등록한 모델',
+  shop: '우리 정비소 등록 모델',
+  public: '공공 차종 자료',
+}
 
 export default function VehicleModelInput({ value, onChange, onBlur, placeholder, ...inputProps }) {
   const listId = useId()
   const optionId = (i) => `${listId}-opt-${i}`
   const [index, setIndex] = useState(null)
+  const [shop, setShop] = useState(null) // 08 61 응답 data, 없거나 실패하면 null
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(-1)
@@ -28,6 +38,11 @@ export default function VehicleModelInput({ value, onChange, onBlur, placeholder
   const inputRef = useRef(null)
 
   function ensureLoaded() {
+    if (!shop) {
+      loadShopVehicleModels().then((loaded) => {
+        if (loaded) setShop(loaded)
+      })
+    }
     if (index) return
     loadVehicleModelIndex().then((loaded) => {
       if (loaded) setIndex(loaded)
@@ -40,29 +55,39 @@ export default function VehicleModelInput({ value, onChange, onBlur, placeholder
     return () => clearTimeout(id)
   }, [value])
 
-  const result = useMemo(() => (open && index && query.trim() ? searchModels(index, query, limit) : null), [open, index, query, limit])
+  const typed = query.trim() !== ''
+  const result = useMemo(() => (open && index && typed ? searchModels(index, query, limit) : null), [open, index, query, typed, limit])
+
+  // 우리 정비소 영역(08 61): 빈 칸이면 최근·자주 등록한 모델, 입력 중이면 이름이 맞는 모델
+  const shopRows = useMemo(() => {
+    if (!open || !shop) return []
+    const toRow = (section) => (item) => ({ kind: 'shop', section, entry: item })
+    if (!typed) return [...recentShopModels(shop.items).map(toRow('recent')), ...frequentShopModels(shop.items).map(toRow('frequent'))]
+    return matchShopModels(shop.items, query).map(toRow('shop'))
+  }, [open, shop, query, typed])
 
   const rows = useMemo(() => {
-    if (!result) return []
-    const out = []
+    const out = [...shopRows]
+    if (!result) return out
+    const push = (row) => out.push({ ...row, section: 'public' })
     for (const hit of result.hits) {
       const e = hit.entry
-      out.push({ kind: e.type, entry: e })
+      push({ kind: e.type, entry: e })
       if (e.type === 'group' && e.count > 0) {
         const shown = expanded[e.index] ?? 0
         if (shown > 0) {
           const members = [...(index.members.get(e.index) ?? [])].sort((a, b) => a.name.localeCompare(b.name, 'ko'))
-          members.slice(0, shown).forEach((m) => out.push({ kind: 'model', entry: m, child: true }))
-          if (members.length > shown) out.push({ kind: 'moreMembers', entry: e, rest: members.length - shown })
+          members.slice(0, shown).forEach((m) => push({ kind: 'model', entry: m, child: true }))
+          if (members.length > shown) push({ kind: 'moreMembers', entry: e, rest: members.length - shown })
         }
-        out.push({ kind: 'toggle', entry: e, expanded: shown > 0 })
+        push({ kind: 'toggle', entry: e, expanded: shown > 0 })
       }
     }
-    if (result.total > result.hits.length) out.push({ kind: 'more', rest: result.total - result.hits.length })
+    if (result.total > result.hits.length) push({ kind: 'more', rest: result.total - result.hits.length })
     return out
-  }, [result, expanded, index])
+  }, [shopRows, result, expanded, index])
 
-  const showList = open && result !== null
+  const showList = open && (result !== null || shopRows.length > 0)
 
   // 펼친 세부 모델을 접는 등 목록이 짧아지면 선택 위치를 목록 안으로(사라진 번호에 남아 Enter가 폼 저장으로 새지 않게)
   const activeIndex = active >= rows.length ? rows.length - 1 : active
@@ -79,7 +104,11 @@ export default function VehicleModelInput({ value, onChange, onBlur, placeholder
   }
 
   function choose(row) {
-    if (row.kind === 'group' || row.kind === 'model') {
+    if (row.kind === 'shop') {
+      onChange(row.entry.model)
+      close()
+      inputRef.current?.focus()
+    } else if (row.kind === 'group' || row.kind === 'model') {
       onChange(row.entry.name)
       close()
       inputRef.current?.focus()
@@ -120,7 +149,11 @@ export default function VehicleModelInput({ value, onChange, onBlur, placeholder
   }
 
   const activeRow = showList && activeIndex >= 0 ? rows[activeIndex] : null
-  const status = !showList ? '' : result.total === 0 ? '일치하는 차종이 없습니다. 입력한 그대로 저장할 수 있습니다.' : `차종 추천 ${result.total}개`
+  const total = (result?.total ?? 0) + shopRows.length
+  const status = !showList ? '' : total === 0 ? '일치하는 차종이 없습니다. 입력한 그대로 저장할 수 있습니다.' : `차종 추천 ${total}개`
+  // 영역 제목: 우리 정비소 영역이 있을 때만 공공 자료에도 제목을 달아 둘을 구분한다
+  const headingAt = (i) => rows[i].section !== rows[i - 1]?.section && (rows[i].section !== 'public' || shopRows.length > 0)
+  const shopTruncated = shop !== null && shop.totalModels > shop.items.length
 
   return (
     <div className="vm-combo" onBlur={(event) => !event.currentTarget.contains(event.relatedTarget) && close()}>
@@ -136,7 +169,10 @@ export default function VehicleModelInput({ value, onChange, onBlur, placeholder
         autoComplete="off"
         value={value}
         placeholder={placeholder}
-        onFocus={ensureLoaded}
+        onFocus={() => {
+          ensureLoaded()
+          if (!value) setOpen(true) // 빈 칸이면 우리 정비소 최근·자주 등록한 모델을 바로 보인다(값이 있으면 입력할 때 연다)
+        }}
         onChange={(event) => {
           onChange(event.target.value)
           setOpen(true)
@@ -172,25 +208,39 @@ export default function VehicleModelInput({ value, onChange, onBlur, placeholder
           {rows.length > 0 ? (
             <ul className="vm-combo__list" role="listbox" id={listId} aria-label="차종 추천">
               {rows.map((row, i) => (
-                <li
-                  key={rowKey(row, i)}
-                  id={optionId(i)}
-                  role="option"
-                  aria-selected={i === activeIndex}
-                  className={`vm-combo__option vm-combo__option--${row.kind}${row.child ? ' vm-combo__option--child' : ''}${i === activeIndex ? ' is-active' : ''}`}
-                  onClick={() => choose(row)}
-                  onMouseEnter={() => setActive(i)}
-                >
-                  <RowContent row={row} query={query} />
-                </li>
+                <Fragment key={rowKey(row, i)}>
+                  {headingAt(i) && (
+                    <li role="presentation" className="vm-combo__heading">
+                      {SECTION_LABEL[row.section]}
+                    </li>
+                  )}
+                  <li
+                    id={optionId(i)}
+                    role="option"
+                    aria-selected={i === activeIndex}
+                    className={`vm-combo__option vm-combo__option--${row.kind}${row.child ? ' vm-combo__option--child' : ''}${i === activeIndex ? ' is-active' : ''}`}
+                    onClick={() => choose(row)}
+                    onMouseEnter={() => setActive(i)}
+                  >
+                    <RowContent row={row} query={query} />
+                  </li>
+                </Fragment>
               ))}
             </ul>
           ) : (
             <p className="vm-combo__empty">일치하는 차종이 없습니다. 입력한 그대로 저장할 수 있습니다.</p>
           )}
-          <p className="vm-combo__source">
-            차종 자료: 한국에너지공단·제주특별자치도(공공데이터포털, 이용허락범위 제한 없음), 위키데이터(CC0). 고른 이름은 참고용이며 실제 차량과 다를 수 있습니다.
-          </p>
+          {shopRows.length > 0 && (
+            <p className="vm-combo__source">
+              우리 정비소 모델: 이 정비소에 등록된 차량 기준(익명화한 고객 제외).
+              {shopTruncated && ' 등록 차종이 많아 최근 등록한 300개 차종까지만 봅니다(오래된 차종부터 빠짐).'}
+            </p>
+          )}
+          {result !== null && (
+            <p className="vm-combo__source">
+              차종 자료: 한국에너지공단·제주특별자치도(공공데이터포털, 이용허락범위 제한 없음), 위키데이터(CC0). 고른 이름은 참고용이며 실제 차량과 다를 수 있습니다.
+            </p>
+          )}
         </div>
       )}
     </div>
@@ -198,11 +248,22 @@ export default function VehicleModelInput({ value, onChange, onBlur, placeholder
 }
 
 function rowKey(row, i) {
+  if (row.kind === 'shop') return `shop-${row.section}-${row.entry.model}`
   if (row.kind === 'group' || row.kind === 'model') return `${row.kind}-${row.entry.index}-${row.child ? 'c' : 't'}`
   return `${row.kind}-${row.entry?.index ?? ''}-${i}`
 }
 
 function RowContent({ row, query }) {
+  if (row.kind === 'shop') {
+    return (
+      <>
+        <span className="vm-combo__name">
+          <Highlighted text={row.entry.model} query={query} />
+        </span>
+        <span className="vm-combo__meta">우리 정비소 {row.entry.vehicleCount}대</span>
+      </>
+    )
+  }
   if (row.kind === 'toggle') return <span className="vm-combo__action">{row.expanded ? '세부 모델 접기' : `세부 모델 ${row.entry.count}개 보기`}</span>
   if (row.kind === 'moreMembers') return <span className="vm-combo__action">세부 모델 더 보기 ({row.rest}개 남음)</span>
   if (row.kind === 'more') return <span className="vm-combo__action">결과 더 보기 ({row.rest}개 남음)</span>
