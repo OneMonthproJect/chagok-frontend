@@ -3,7 +3,7 @@
 // 상태를 쌓지 않는다. api.ts만 동적 import()로 부른다.
 
 import type { MockResponse } from '@/shared/api/client'
-import { isValidDate } from '@/shared/lib/date'
+import { isOutsideQueryDateRange, isValidDate, QUERY_DATE_RANGE_ERROR } from '@/shared/lib/date'
 import type { BriefingResponse, ReportQuery, ReportResponse } from '../types'
 
 function todaySeoul(): string {
@@ -74,17 +74,12 @@ export function mockGetBriefing(): MockResponse {
   return ok(data)
 }
 
-/** 58 DB 날짜 범위 — 백엔드 QueryDateRange(1000-01-01 ~ 9999-12-30, 2차 통합 안정화 D5)와 같다. 문자열 비교로 충분하다(YYYY-MM-DD) */
-const QUERY_DATE_MIN = '1000-01-01'
-const QUERY_DATE_MAX = '9999-12-30'
-const outOfQueryRange = (date?: string) => date !== undefined && (date < QUERY_DATE_MIN || date > QUERY_DATE_MAX)
-
 /** 58 — 서버와 같은 순서: 형식(400 그 쿼리) → DB 날짜 범위 밖(400 그 쿼리) → from > to(400 from) → 92일 초과(400 from). 값은 고정 예시 */
 export function mockGetReport(query: ReportQuery = {}): MockResponse {
   if (query.from && !isValidDate(query.from)) return invalid('from', '형식이 올바르지 않습니다.')
   if (query.to && !isValidDate(query.to)) return invalid('to', '형식이 올바르지 않습니다.')
-  if (outOfQueryRange(query.from)) return invalid('from', '날짜를 확인해 주세요.')
-  if (outOfQueryRange(query.to)) return invalid('to', '날짜를 확인해 주세요.')
+  if (isOutsideQueryDateRange(query.from)) return invalid('from', QUERY_DATE_RANGE_ERROR)
+  if (isOutsideQueryDateRange(query.to)) return invalid('to', QUERY_DATE_RANGE_ERROR)
   const to = query.to ?? todaySeoul()
   const from = query.from ?? plusDays(to, -29)
   if (from > to) return invalid('from', '시작일은 종료일보다 늦을 수 없습니다.')

@@ -49,7 +49,7 @@ export function mockGetStaff(): MockResponse {
 /** 08 26 */
 export function mockCreateStaff(body: StaffCreateRequest): MockResponse {
   const fieldErrors = []
-  if (!isValidNewLoginId(body.loginId ?? '')) fieldErrors.push({ field: 'loginId', reason: '6~20자, 영문 소문자로 시작하고 영문 소문자·숫자·_만 쓸 수 있습니다.' })
+  if (!isValidNewLoginId(body.loginId ?? '')) fieldErrors.push({ field: 'loginId', reason: '6~20자, 영문 소문자로 시작하고 소문자·숫자·밑줄만 쓸 수 있습니다.' }) // 백엔드 LoginIdRule 문구 그대로
   // 백엔드 StaffCreateRequest와 같게: 앞뒤 공백을 뺀 뒤 비었으면 「필수 입력입니다.」, 50자 넘으면 「1~50자로 입력해 주세요.」(32 owner.name과 같음)
   const name = (body.name ?? '').trim()
   if (name.length < 1) fieldErrors.push({ field: 'name', reason: '필수 입력입니다.' })

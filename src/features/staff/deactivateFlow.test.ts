@@ -64,6 +64,12 @@ describe('Mock 26·51 비밀번호 400 문구 (08 8.1 공통 입력 규칙, chag
       .toThrowError(expect.objectContaining({ code: 'INVALID_INPUT', fieldErrors: passwordError }))
   })
 
+  it('26 loginId 형식 오류 문구는 백엔드 LoginIdRule 그대로', async () => {
+    const { mockCreateStaff } = await import('./mocks')
+    expect(() => parse(mockCreateStaff({ loginId: 'Bad-Id', name: '새정비', temporaryPassword: 'Temp#2026a' })))
+      .toThrowError(expect.objectContaining({ fieldErrors: [{ field: 'loginId', reason: '6~20자, 영문 소문자로 시작하고 소문자·숫자·밑줄만 쓸 수 있습니다.' }] }))
+  })
+
   it('26 name: 앞뒤 공백을 뺀 뒤 비었으면 「필수 입력입니다.」, 51자면 「1~50자로 입력해 주세요.」 (백엔드 StaffCreateRequest와 같음)', async () => {
     const { mockCreateStaff } = await import('./mocks')
     for (const name of ['', '   ']) {
