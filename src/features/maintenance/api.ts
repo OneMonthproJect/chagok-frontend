@@ -5,6 +5,7 @@
 
 import { MOCK_ENABLED, request } from '@/shared/api/client'
 import type {
+  ItemCreateRequest,
   ItemStatusResponse,
   ItemUpdateRequest,
   RecordRevisionListResponse,
@@ -81,6 +82,17 @@ export function updateItem(itemId: number, body: ItemUpdateRequest): Promise<Ser
   return request<ServiceItem>('PATCH', `/api/items/${encodeURIComponent(itemId)}`, {
     body,
     mock: MOCK_ENABLED ? () => import('./mocks').then((m) => m.mockUpdateItem(itemId, body)) : undefined,
+  })
+}
+
+/**
+ * 08 56 새 항목 추가 (P1-보완 03-4, 사장, chagok-docs#316). 응답은 13의 항목 하나(code CUSTOM_n, 맨 뒤, 사용).
+ * 같은 이름은 409 CONFLICT, 항목 12개면 400 INVALID_INPUT(name). 자동으로 다시 보내지 않는다(POL-125).
+ */
+export function createItem(body: ItemCreateRequest): Promise<ServiceItem> {
+  return request<ServiceItem>('POST', '/api/items', {
+    body,
+    mock: MOCK_ENABLED ? () => import('./mocks').then((m) => m.mockCreateItem(body)) : undefined,
   })
 }
 

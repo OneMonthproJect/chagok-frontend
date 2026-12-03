@@ -7,7 +7,7 @@
 
 import { dateDotText } from '@/shared/lib/date'
 import { RECORD_TYPE_LABELS, isCustomerStatement } from './maintenanceFlow'
-import { GENERIC_TOP, type DiagramLayout, type DiagramSpot } from './vehicleDiagramFlow'
+import { GENERIC_TOP, spotOf, type DiagramLayout, type DiagramSpot } from './vehicleDiagramFlow'
 import type { InspectResult, ItemCode, RecordType, ServiceItem, Visit } from './types'
 
 export const VISIT_DETAIL_TEXT = {
@@ -86,7 +86,7 @@ export function visitDiagramCallouts(
 ): VisitDiagramCallout[] {
   const callouts: VisitDiagramCallout[] = []
   for (const item of [...items].sort((a, b) => a.sortOrder - b.sortOrder)) {
-    const spot = layout.spots[item.code]
+    const spot = spotOf(layout, item.code)
     if (!spot) continue
     const record = visit.records.find((r) => r.itemId === item.itemId)
     if (!record && !item.active) continue

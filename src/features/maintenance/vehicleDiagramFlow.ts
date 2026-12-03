@@ -6,7 +6,7 @@
 // - 위치는 API가 아니라 화면 상수다(design/references/PAGE_API_MAPPING 10 「DIAGRAM_POS」). 좌표는 GENERIC_TOP.viewBox 기준.
 //   차체 유형별 그림을 더하게 되면 같은 모양(viewBox·spots)의 상수를 하나 더 두고 그림과 짝지어 넘긴다(지금은 일반 승용 1종).
 
-import type { ItemCode, ItemStatus, ItemStatusItem } from './types'
+import type { BaseItemCode, ItemCode, ItemStatus, ItemStatusItem } from './types'
 
 /** 영역 머리 설명 (디자인 v3.0 S-07 「약식 도면」) */
 export const DIAGRAM_TITLE = '약식 도면'
@@ -41,7 +41,8 @@ export interface DiagramSpot {
 
 export interface DiagramLayout {
   viewBox: { width: number; height: number }
-  spots: Record<ItemCode, DiagramSpot>
+  /** 기본 6개 code만 위치가 있다. 정비소가 추가한 CUSTOM_n은 도면에 그리지 않는다(chagok-docs#316 ⑥) */
+  spots: Record<BaseItemCode, DiagramSpot>
 }
 
 /**
@@ -77,11 +78,16 @@ export interface DiagramCallout {
 export function diagramCallouts(items: ItemStatusItem[], layout: DiagramLayout = GENERIC_TOP): DiagramCallout[] {
   const callouts: DiagramCallout[] = []
   for (const item of items) {
-    const spot = layout.spots[item.code]
+    const spot = spotOf(layout, item.code)
     if (!spot) continue
     callouts.push({ code: item.code, name: item.name, status: item.status, number: callouts.length + 1, spot })
   }
   return callouts
+}
+
+/** 그 code의 도면 위치. 기본 6개 밖(CUSTOM_n·08 0.4 밖 값)이면 undefined — 지어낸 위치에 그리지 않는다 */
+export function spotOf(layout: DiagramLayout, code: ItemCode): DiagramSpot | undefined {
+  return Object.prototype.hasOwnProperty.call(layout.spots, code) ? layout.spots[code as BaseItemCode] : undefined
 }
 
 /** 그림 좌표 → 그림 상자 안 백분율(표시 점·설명을 HTML로 얹을 때) */

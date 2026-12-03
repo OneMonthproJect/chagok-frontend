@@ -88,6 +88,11 @@ describe('diagramCallouts', () => {
     expect(diagramCallouts([odd, SIX[5]]).map((c) => [c.number, c.code])).toEqual([[1, 'BATTERY']])
   })
 
+  it('정비소가 추가한 CUSTOM_n 항목은 도면에 그리지 않고 번호는 기본 항목끼리 이어진다 (56, chagok-docs#316 ⑥)', () => {
+    const custom = { ...SIX[0], itemId: 7, code: 'CUSTOM_1' as const, name: '냉각수' }
+    expect(diagramCallouts([SIX[0], custom, SIX[5]]).map((c) => [c.number, c.code])).toEqual([[1, 'ENGINE_OIL'], [2, 'BATTERY']])
+  })
+
   it('빈 응답이면 빈 목록', () => {
     expect(diagramCallouts([])).toEqual([])
   })

@@ -1,4 +1,5 @@
 import { dateDotText } from '@/shared/lib/date'
+import { noShowText } from '@/shared/lib/noShow'
 import { consentText } from '../detailFlow'
 import { INACTIVE_TAG } from '../lifecycleFlow'
 import { NO_VISIT_SR_TEXT, NO_VISIT_TEXT, UPCOMING_CHECK_LABEL, visitCountText } from '../metricsFlow'
@@ -13,6 +14,7 @@ import './customerDetail.css'
 export default function CustomerInfoCard({ customer }) {
   const { name, phone, consent, lastVisitDate, visitCount, hasUpcomingCheck } = customer
   const lastVisit = dateDotText(lastVisitDate)
+  const noShow = noShowText(customer.noShowCount) // (P2-B2a) 1회 이상일 때만, 사실만
   return (
     <section className="customer-info" aria-label="고객 정보">
       <span className="customer-info__avatar" aria-hidden="true">
@@ -41,6 +43,12 @@ export default function CustomerInfoCard({ customer }) {
             <dt>방문 횟수</dt>
             <dd>{visitCountText(visitCount)}</dd>
           </div>
+          {noShow && (
+            <div>
+              <dt className="visually-hidden">노쇼</dt>
+              <dd>{noShow}</dd>
+            </div>
+          )}
           {hasUpcomingCheck && (
             <div>
               <dt className="visually-hidden">점검</dt>
