@@ -17,7 +17,7 @@ import './LoginPage.css'
 
 // S-01 로그인 (09 S-01, D-68, 디자인 v3.0 S-01). 넓은 화면은 왼쪽 브랜드 영역 + 오른쪽 로그인 카드, 1023px 이하는 카드만(#144).
 // - 성공: state.from(로그인 가드·401 처리가 넘긴 원래 화면)이 있으면 그곳, 없으면 홈(S-02).
-// - 안내: 401 만료(reason='expired'), 로그아웃(reason='logout', 앱 골격 #17이 넘김), (P1) 비활성 계정(reason='inactive')
+// - 안내: 401 만료(reason='expired'), 로그아웃(reason='logout', 앱 골격 #17이 넘김), (P1) 비활성 계정(reason='inactive'), (P2 S6) 정지 정비소(reason='suspended')
 // - (P1) 단계 (09 S-01, 08 0.6): 로그인 성공 또는 이미 토큰이 있으면 03을 불러 남은 단계를 이 화면 안에서 보인다(새 라우트 없음).
 //   비밀번호 변경 → (사장이면) 약관 동의 → S-02. 단계를 거쳤으면 from이 아니라 S-02로 간다(09 S-01). 단계 도중 로그아웃은 항상 가능.
 //   403 PASSWORD_CHANGE_REQUIRED·TERMS_AGREEMENT_REQUIRED로 보내져 왔는데(reason='onboarding') 03이 남은 단계가 없다고 하면

@@ -3,7 +3,7 @@ import { ApiError, NETWORK_ERROR, onUnauthorized, parseResponse } from '@/shared
 import { getAccountKind, getToken, setToken } from '@/shared/lib/tokenStore'
 import { ROLE_LABEL, adminLogin, agreeTerms, changePassword, getMe, login, logout } from './api'
 import {
-  EXPIRED_MESSAGE, LOGIN_FAILED_MESSAGE, LOGIN_NETWORK_MESSAGE,
+  EXPIRED_MESSAGE, LOGIN_FAILED_MESSAGE, LOGIN_NETWORK_MESSAGE, SUSPENDED_MESSAGE,
   emptyFieldErrors, isAdminReturn, isExpired, loginErrorMessage, loginNotice, returnPath,
 } from './loginFlow'
 import { mockAdminLogin, mockLogin, mockMe } from './mocks'
@@ -198,6 +198,8 @@ describe('loginFlow (09 S-01)', () => {
     expect(loginErrorMessage(null)).toContain('일시적인 오류')
     // (P1) 비활성 계정은 폼 문구 없이 — 로그인 화면 위 안내로 한 번만 (08 0.2 표)
     expect(loginErrorMessage(new ApiError(403, 'ACCOUNT_INACTIVE', '사용할 수 없는 계정입니다.'))).toBeNull()
+    // (P2 S6) 정지 정비소도 같다 — 인라인 문구를 비우고 notice 한 곳으로 (계약 확정본 ⓔ)
+    expect(loginErrorMessage(new ApiError(403, 'SHOP_SUSPENDED', '정지된 정비소입니다.'))).toBeNull()
   })
 
   it('빈 칸: 칸별 문구, 로그인 칸에는 신규 아이디·비밀번호 규칙을 적용하지 않는다(1234 허용)', () => {
@@ -211,6 +213,8 @@ describe('loginFlow (09 S-01)', () => {
     expect(loginNotice({ reason: 'logout' })?.message).toBe('로그아웃했습니다.')
     expect(loginNotice({ reason: 'other-tab-logout' })).toEqual({ kind: 'logout', message: '다른 탭에서 로그아웃했습니다.' }) // D-90
     expect(loginNotice({ reason: 'inactive' })).toEqual({ kind: 'inactive', message: '사용할 수 없는 계정입니다. 사장에게 문의해 주세요.' })
+    expect(loginNotice({ reason: 'suspended' })).toEqual({ kind: 'suspended', message: SUSPENDED_MESSAGE })
+    expect(SUSPENDED_MESSAGE).toBe('정지된 정비소입니다. 서비스 관리자에게 문의해 주세요.')
     expect(loginNotice({ reason: 'onboarding' })).toBeNull()
     expect(loginNotice({})).toBeNull()
     expect(loginNotice(null)).toBeNull()

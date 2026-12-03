@@ -43,7 +43,7 @@ export function useOnboardingStep(enabled: boolean, sessionKey = ''): Onboarding
     getMe()
       .then((data) => { if (current) setResult({ sessionKey, nonce, ok: true, data, error: null }) })
       .catch((error) => {
-        // 토큰이 사라졌으면(401 AUTH_REQUIRED·403 ACCOUNT_INACTIVE) client가 이미 이유(reason)를 붙여 로그인 화면으로 보냈다.
+        // 토큰이 사라졌으면(401 AUTH_REQUIRED·403 ACCOUNT_INACTIVE·SHOP_SUSPENDED) client가 이미 이유(reason)를 붙여 로그인 화면으로 보냈다.
         // 여기서 상태를 바꿔 다시 그리면 로그인 가드의 「토큰 없음」 이동이 그 이유를 덮어쓰므로 아무것도 하지 않는다.
         if (current && getToken() !== null) {
           setResult((prev) => ({ sessionKey, nonce, ok: false, data: prev?.sessionKey === sessionKey ? prev.data : null, error }))

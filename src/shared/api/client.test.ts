@@ -117,6 +117,19 @@ describe('request — 오류 (05 POL-121~129, 08 0.2)', () => {
     expect(listener.mock.calls).toEqual([['inactive']])
   })
 
+  it('(P2 S6) 403 SHOP_SUSPENDED: 토큰을 지우고 suspended로 한 번만 알린다, 오류는 그대로 던진다 (08 0.6 1b)', async () => {
+    setToken('suspended-token')
+    const listener = vi.fn()
+    const unsubscribe = onUnauthorized(listener)
+    fetchMock.mockResolvedValue(jsonResponse(403, errorBody('SHOP_SUSPENDED', '정지된 정비소입니다. 서비스 관리자에게 문의해 주세요.')))
+    const e = await caught(request('GET', '/api/customers'))
+    unsubscribe()
+    expect([e.status, e.code]).toEqual([403, 'SHOP_SUSPENDED'])
+    expect(getToken()).toBeNull()
+    expect(listener.mock.calls).toEqual([['suspended']])
+    expect(fetchMock).toHaveBeenCalledTimes(1) // 자동 재시도 없음 (POL-125)
+  })
+
   it.each(['PASSWORD_CHANGE_REQUIRED', 'TERMS_AGREEMENT_REQUIRED'])(
     '(P1) 403 %s: 토큰은 그대로 두고 onboarding으로 알린다 — 같은 토큰으로 03·24·52를 부른다 (08 0.6)',
     async (code) => {
@@ -152,6 +165,7 @@ describe('request — 오류 (05 POL-121~129, 08 0.2)', () => {
   it.each([
     [401, 'AUTH_REQUIRED', 'expired'],
     [403, 'ACCOUNT_INACTIVE', 'inactive'],
+    [403, 'SHOP_SUSPENDED', 'suspended'],
   ])('(P1) onboardingAllowed여도 %i %s는 그대로 토큰을 지우고 %s로 알린다 (인증·비활성 처리는 바꾸지 않음)', async (status, code, reason) => {
     setToken('some-token')
     const listener = vi.fn()

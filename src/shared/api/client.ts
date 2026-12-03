@@ -3,7 +3,7 @@
 // - 성공이면 data를 돌려주고, 실패면 ApiError를 던진다. 화면은 ApiError.code로 갈라 처리한다.
 // - 401 AUTH_REQUIRED: 토큰을 지우고 onUnauthorized 구독자(app의 로그인 가드)에게 'expired'로 알린다. 라우터는 모른다.
 // - (P1) 계정 상태 403 세 가지 (08 0.2 표·0.6, 09 S-01 「단계 가드」). 공통 403 안내가 아니라 S-01로 보낸다:
-//   ACCOUNT_INACTIVE → 토큰을 지우고 'inactive'. PASSWORD_CHANGE_REQUIRED·TERMS_AGREEMENT_REQUIRED → 토큰은 그대로 두고 'onboarding'
+//   ACCOUNT_INACTIVE → 토큰을 지우고 'inactive'. (P2 S6) SHOP_SUSPENDED(정지 정비소) → 토큰을 지우고 'suspended'. PASSWORD_CHANGE_REQUIRED·TERMS_AGREEMENT_REQUIRED → 토큰은 그대로 두고 'onboarding'
 //   (같은 토큰으로 03을 다시 불러 남은 단계를 보인다). 어느 경우든 ApiError는 그대로 던진다(화면의 입력값 유지, POL-122).
 //   단, 03 자신(onboardingAllowed)의 단계 403은 보내지 않는다 — S-01↔03 반복 이동 방지(RequestOptions.onboardingAllowed).
 // - 자동으로 다시 보내지 않는다 (POL-125). 재시도는 사람이 한다.
@@ -73,8 +73,8 @@ export class ApiError extends Error {
 }
 
 // ---- 로그인 화면(S-01)으로 보내는 알림 (app의 로그인 가드가 구독) ----
-/** expired: 401 AUTH_REQUIRED · inactive: 403 ACCOUNT_INACTIVE · onboarding: 403 PASSWORD_CHANGE_REQUIRED·TERMS_AGREEMENT_REQUIRED */
-export type AuthRedirectReason = 'expired' | 'inactive' | 'onboarding'
+/** expired: 401 AUTH_REQUIRED · inactive: 403 ACCOUNT_INACTIVE · suspended: 403 SHOP_SUSPENDED · onboarding: 403 PASSWORD_CHANGE_REQUIRED·TERMS_AGREEMENT_REQUIRED */
+export type AuthRedirectReason = 'expired' | 'inactive' | 'suspended' | 'onboarding'
 type UnauthorizedListener = (reason: AuthRedirectReason) => void
 const unauthorizedListeners = new Set<UnauthorizedListener>()
 
@@ -85,6 +85,7 @@ const ONBOARDING_CODES: ReadonlySet<string> = new Set(['PASSWORD_CHANGE_REQUIRED
 function authRedirectReason(status: number, code: ErrorCode): AuthRedirectReason | null {
   if (status === 401 && code === 'AUTH_REQUIRED') return 'expired'
   if (status === 403 && code === 'ACCOUNT_INACTIVE') return 'inactive'
+  if (status === 403 && code === 'SHOP_SUSPENDED') return 'suspended'
   if (status === 403 && ONBOARDING_CODES.has(code)) return 'onboarding'
   return null
 }
@@ -132,7 +133,7 @@ export interface RequestOptions {
    * (P1) 08 0.6에서 남은 단계가 있어도 부를 수 있는 03 `GET /api/me`만 켠다(features/auth의 getMe).
    * 켜면 403 PASSWORD_CHANGE_REQUIRED·TERMS_AGREEMENT_REQUIRED가 와도 S-01로 보내지 않고 ApiError만 던진다.
    * 03은 단계를 읽는 API라 여기서 단계 403이 오면 서버 응답이 엇갈린 것이고, S-01로 보내면 S-01이 03을 다시 불러
-   * 이동이 끝없이 반복된다. 401 AUTH_REQUIRED·403 ACCOUNT_INACTIVE는 켜도 그대로 처리한다.
+   * 이동이 끝없이 반복된다. 401 AUTH_REQUIRED·403 ACCOUNT_INACTIVE·SHOP_SUSPENDED는 켜도 그대로 처리한다.
    */
   onboardingAllowed?: boolean
 }

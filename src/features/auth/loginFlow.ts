@@ -26,6 +26,9 @@ export const STAFF_LOGIN_LABEL = '정비소 계정으로 로그인'
 /** (P1) 403 ACCOUNT_INACTIVE로 이동해 왔을 때 (09 S-01 「단계 가드」 💡, 08 0.2 표) */
 export const INACTIVE_MESSAGE = '사용할 수 없는 계정입니다. 사장에게 문의해 주세요.'
 
+/** (P2 S6) 403 SHOP_SUSPENDED로 이동해 왔을 때 — ErrorCode 문구 그대로 (09 S-01, chagok-docs#323 계약 확정본 ⓔ) */
+export const SUSPENDED_MESSAGE = '정지된 정비소입니다. 서비스 관리자에게 문의해 주세요.'
+
 /** 로그인 화면이 받는 router state: 로그인 가드·401 처리·로그아웃이 넘긴다 */
 export interface LoginLocationState {
   from?: unknown
@@ -33,7 +36,7 @@ export interface LoginLocationState {
 }
 
 export interface LoginNotice {
-  kind: 'expired' | 'logout' | 'inactive'
+  kind: 'expired' | 'logout' | 'inactive' | 'suspended'
   message: string
 }
 
@@ -63,12 +66,13 @@ export function isExpired(state: LoginLocationState | null | undefined): boolean
   return state?.reason === 'expired'
 }
 
-/** 로그인 화면 위 안내: 401 만료, 로그아웃 (디자인 S-01 상태 06·07), 다른 탭 로그아웃 (D-90, 로그아웃과 같은 모양), (P1) 비활성 계정 (09 S-01) */
+/** 로그인 화면 위 안내: 401 만료, 로그아웃 (디자인 S-01 상태 06·07), 다른 탭 로그아웃 (D-90, 로그아웃과 같은 모양), (P1) 비활성 계정, (P2 S6) 정지 정비소 (09 S-01) */
 export function loginNotice(state: LoginLocationState | null | undefined): LoginNotice | null {
   if (state?.reason === 'expired') return { kind: 'expired', message: EXPIRED_MESSAGE }
   if (state?.reason === 'logout') return { kind: 'logout', message: LOGGED_OUT_MESSAGE }
   if (state?.reason === 'other-tab-logout') return { kind: 'logout', message: OTHER_TAB_LOGOUT_MESSAGE }
   if (state?.reason === 'inactive') return { kind: 'inactive', message: INACTIVE_MESSAGE }
+  if (state?.reason === 'suspended') return { kind: 'suspended', message: SUSPENDED_MESSAGE }
   return null
 }
 
@@ -88,11 +92,11 @@ export function emptyFieldErrors(loginId: string, password: string): { loginId?:
 /**
  * 실패 문구. 아이디·비밀번호 문제(LOGIN_FAILED, 입력 검증 INVALID_INPUT)는 문구 하나로,
  * 응답 없음은 연결 확인 문구로, 그 밖의 서버 오류는 client가 정한 문구(05 POL-128)로 보인다.
- * (P1) ACCOUNT_INACTIVE는 null — client가 로그인 화면으로 다시 보내 위 안내(INACTIVE_MESSAGE)로 한 번만 보인다(08 0.2 표).
+ * (P1) ACCOUNT_INACTIVE, (P2 S6) SHOP_SUSPENDED는 null — client가 로그인 화면으로 다시 보내 위 안내(INACTIVE_MESSAGE·SUSPENDED_MESSAGE)로 한 번만 보인다(08 0.2 표).
  */
 export function loginErrorMessage(error: unknown): string | null {
   const code = (error as { code?: unknown } | null)?.code
-  if (code === 'ACCOUNT_INACTIVE') return null
+  if (code === 'ACCOUNT_INACTIVE' || code === 'SHOP_SUSPENDED') return null
   if (code === 'LOGIN_FAILED' || code === 'INVALID_INPUT') return LOGIN_FAILED_MESSAGE
   if (code === NETWORK_ERROR) return LOGIN_NETWORK_MESSAGE
   const message = (error as { message?: unknown } | null)?.message

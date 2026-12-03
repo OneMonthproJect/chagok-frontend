@@ -9,6 +9,7 @@ import { onTokenChangedElsewhere } from '@/shared/lib/tokenStore'
 // client가 로그인 화면으로 보낼 응답을 받으면 S-01로 보낸다 (05 POL-126, 08 0.2 표, 09 S-01 「단계 가드」).
 // - expired(401 AUTH_REQUIRED, 토큰은 client가 이미 지움): reason 'expired' → 「다시 로그인해 주세요.」, from = 401이 난 화면 (D-68)
 // - inactive(403 ACCOUNT_INACTIVE, 토큰은 client가 이미 지움): reason 'inactive' → 「사용할 수 없는 계정입니다. …」
+// - suspended(403 SHOP_SUSPENDED, 토큰은 client가 이미 지움): reason 'suspended' → 「정지된 정비소입니다. …」
 // - onboarding(403 PASSWORD_CHANGE_REQUIRED·TERMS_AGREEMENT_REQUIRED, 토큰 유지): reason 'onboarding' → S-01이 03을 다시 불러 남은 단계
 // 다른 탭에서 토큰이 바뀌면 (D-90, 05 POL-12, 09 S-01, chagok-frontend#136):
 // - 지워짐: 401과 같은 방식으로 S-01, reason 'other-tab-logout' → 「다른 탭에서 로그아웃했습니다.」 (S-01 단계 화면에서도)
