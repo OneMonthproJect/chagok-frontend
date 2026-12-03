@@ -281,7 +281,7 @@ function CustomersTab({ report, vehicleLink, suggestionTarget, onChangeTab }) {
             ))}
           </ul>
         )}
-        <ChartNote report={report} chart="CANCELED_NOT_REBOOKED" />
+        <ChartNote report={report} chart="CANCELED_NOT_REBOOKED" suggestionTarget={suggestionTarget} onChangeTab={onChangeTab} />
       </Section>
     </>
   )
