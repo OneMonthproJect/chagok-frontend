@@ -100,25 +100,4 @@
   font-weight: var(--ck-fw-semibold);
 }
 
-/* 주소 검색 대화상자 (API 59) */
-.address-search__bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: var(--ck-space-2); }
-.address-search__bar > .button { margin-top: 26px; }
-.address-search__notice { margin: var(--ck-space-3) 0 0; color: var(--ck-text-2); }
-.address-search__list { display: grid; margin: var(--ck-space-3) 0 0; padding: 0; list-style: none; }
-.address-search__item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--ck-space-3);
-  padding: var(--ck-space-2) 0;
-  border-bottom: 1px solid var(--ck-border-soft);
-}
-.address-search__text { display: grid; gap: var(--ck-space-1); min-width: 0; overflow-wrap: anywhere; }
-.address-search__road { font-weight: var(--ck-fw-semibold); color: var(--ck-text-1); }
-.address-search__meta { color: var(--ck-text-2); font-size: var(--ck-fs-meta); }
-.address-search__pager { margin-top: var(--ck-space-3); }
-
-@media (max-width: 640px) {
-  .address-search__bar { grid-template-columns: 1fr; }
-  .address-search__bar > .button { margin-top: 0; justify-self: start; }
-}
+/* 주소 검색 대화상자 스타일은 shared/ui/AddressSearchDialog.css */

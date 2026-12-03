@@ -9,18 +9,14 @@ import { NETWORK_ERROR } from '@/shared/api/client'
 import type { ApiError, FieldError } from '@/shared/api/client'
 import { NEW_PASSWORD_ERROR, NEW_PASSWORD_HINT, isValidNewLoginId, isValidNewPassword } from '@/shared/lib/accountRules'
 import { dateDotText } from '@/shared/lib/date'
+import { REQUIRED, brnError, shopAddressError, shopNameError, shopPhoneError } from '@/shared/lib/shopRules'
 import type { BusinessStatusResponse, ShopCreateRequest, ShopInfo, ShopInfoUpdateRequest, ShopStatus } from './types'
 
-export const REQUIRED = '필수 입력입니다.'
-/** 08 8.1 32 brn 문구 (09 S-10 원문) */
-export const BRN_ERROR = '사업자등록번호는 숫자 10자리로 입력해 주세요.'
-/** 08 8.1 32 shopAddress 문구 (09 S-10 원문) */
-export const ADDRESS_MAX_ERROR = '200자 이하로 입력해 주세요.'
-/** 💡 07 3.2 shop.name·3.3 staff.name VARCHAR(50) */
-export const NAME_MAX_ERROR = '50자 이하로 입력해 주세요.'
-/** 08 8.1 32 정비소 phone = 06 고객 연락처와 같은 형식(숫자·하이픈 9~20자, chagok-docs#288) — 문구도 06 서버 문구와 같다 */
-export const PHONE_PATTERN_ERROR = '숫자와 하이픈만 입력할 수 있습니다.'
-export const PHONE_LENGTH_ERROR = '9~20자로 입력해 주세요.'
+// 정비소 칸 규칙·주소 검색 문구는 shared/lib/shopRules 한 곳(사장 사업장정보 P2-E1 68과 같은 규칙) — 여기서는 같은 이름으로 다시 내보낸다
+export {
+  ADDRESS_MAX_ERROR, ADDRESS_SEARCH_TEXT, BRN_ERROR, NAME_MAX_ERROR, PHONE_LENGTH_ERROR, PHONE_PATTERN_ERROR, REQUIRED,
+  addressKeywordError, addressPickLabel,
+} from '@/shared/lib/shopRules'
 /** 💡 08 8.1 신규 아이디 규칙을 풀어 쓴 문구 (09에 원문 없음) */
 export const LOGIN_ID_HINT = '영문 소문자로 시작, 영문 소문자·숫자·_ 6~20자'
 export const LOGIN_ID_ERROR = '영문 소문자로 시작하는 6~20자(영문 소문자·숫자·_)로 입력해 주세요.'
@@ -55,18 +51,13 @@ export function shopFieldError(field: ShopFormField, value: string): string | un
   switch (field) {
     case 'name':
     case 'owner.name':
-      if (!trimmed) return REQUIRED
-      return trimmed.length > 50 ? NAME_MAX_ERROR : undefined
+      return shopNameError(trimmed)
     case 'phone':
-      if (!trimmed) return REQUIRED
-      if (!/^[0-9-]+$/.test(trimmed)) return PHONE_PATTERN_ERROR
-      return trimmed.length < 9 || trimmed.length > 20 ? PHONE_LENGTH_ERROR : undefined
-    case 'brn': // 08 8.1 32: 앞뒤 공백을 뺀 뒤 숫자·하이픈만, 하이픈을 뺀 숫자 10자리. 체크섬 없음
-      if (!trimmed) return REQUIRED
-      return /^[0-9-]+$/.test(trimmed) && trimmed.replaceAll('-', '').length === 10 ? undefined : BRN_ERROR
-    case 'shopAddress': // 08 8.1 32: 앞뒤 공백을 뺀 뒤 1~200자
-      if (!trimmed) return REQUIRED
-      return trimmed.length > 200 ? ADDRESS_MAX_ERROR : undefined
+      return shopPhoneError(trimmed)
+    case 'brn': // 08 8.1 32 — shared/lib/shopRules
+      return brnError(trimmed)
+    case 'shopAddress':
+      return shopAddressError(trimmed)
     case 'owner.loginId': // 신규 아이디 규칙(공백을 자르지 않고 검사 — 공백이 있으면 형식 오류)
       if (!value) return REQUIRED
       return isValidNewLoginId(value) ? undefined : LOGIN_ID_ERROR
@@ -243,32 +234,7 @@ export function shopActionErrorNotice(code: string): ShopActionNotice {
 // 참고 조회만 한다: 고른 주소는 칸 값이 될 뿐이고, 상태 조회 결과는 저장하지 않으며 개설(32)·수정(54)을 막지 않는다.
 // 확인하지 못한 것(UNAVAILABLE)을 확인된 것처럼 보이지 않는다(#277 안전장치 7). 문구는 계약 댓글의 화면 표시 그대로.
 
-/** 59 검색어 검사 (서버와 같은 규칙: 앞뒤 공백을 뺀 뒤 2~80자). 통과면 undefined */
-export function addressKeywordError(keyword: string): string | undefined {
-  const trimmed = keyword.trim()
-  if (trimmed.length < 2) return '2자 이상 입력해 주세요.'
-  return trimmed.length > 80 ? '80자 이하로 입력해 주세요.' : undefined
-}
-
-export const ADDRESS_SEARCH_TEXT = {
-  open: '주소 검색',
-  title: '주소 검색',
-  subtitle: '도로명주소를 고르면 정비소 주소 칸에 들어갑니다. 상세주소는 칸에 이어서 입력해 주세요.',
-  keyword: '검색어',
-  keywordHint: '도로명·건물명·지번 (예: 세종대로 110)',
-  search: '검색',
-  pick: '선택',
-  close: '닫기',
-  unavailable: '지금은 주소 검색을 쓸 수 없습니다. 직접 입력해 주세요.',
-  empty: '검색 결과가 없습니다. 검색어를 바꾸거나 직접 입력해 주세요.',
-  searchError: '주소를 검색하지 못했습니다.',
-  listLabel: '주소 검색 결과',
-} as const
-
-/** 결과 한 줄 [선택] 버튼의 접근 이름 — 같은 글자 버튼이 여러 개라 주소를 붙인다 */
-export function addressPickLabel(roadAddress: string): string {
-  return `${roadAddress} 선택`
-}
+// 59 검색어 검사·주소 검색 문구(addressKeywordError·ADDRESS_SEARCH_TEXT·addressPickLabel)는 shared/lib/shopRules(위에서 다시 내보냄)
 
 export const BUSINESS_STATUS_TEXT = {
   check: '국세청 상태 확인',
