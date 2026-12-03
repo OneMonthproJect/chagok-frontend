@@ -121,6 +121,29 @@ describe('useVisitHistory 쪽 나누기', () => {
     expect(hook.pageError).toBeNull()
   })
 
+  it('오류 상태(보이는 쪽 없음)에서 reload는 0쪽이 아니라 받으려던 쪽을 다시 받는다', async () => {
+    routes[url(4, 0)] = ok(pageOf(0, [1]))
+    routes[url(4, 2)] = ok(pageOf(2, [21]))
+    mount({ vehicleId: 4 })
+    await settle()
+    act(() => hook.goToPage(2))
+    await settle()
+    expect(hook.last.page).toBe(2)
+    // 3쪽을 다시 받다 실패 → 처음 부르기처럼 'error'(보이는 쪽 없음)
+    routes[url(4, 2)] = fail()
+    act(() => hook.reload())
+    await settle()
+    expect(hook.status).toBe('error')
+    expect(hook.last).toBeNull()
+    // 사람이 다시 누르면 같은 3쪽을 다시 받는다
+    routes[url(4, 2)] = ok(pageOf(2, [22]))
+    act(() => hook.reload())
+    await settle()
+    expect(visitCalls().at(-1)).toBe(url(4, 2))
+    expect(hook.status).toBe('ready')
+    expect(hook.last.page).toBe(2)
+  })
+
   it('쪽 이동 중 필터가 바뀌면 늦게 온 이전 쪽 응답은 버린다', async () => {
     routes[url(4, 0)] = ok(pageOf(0, [1]))
     routes[url(4, 0, '&itemId=1')] = ok(pageOf(0, [2], 3))

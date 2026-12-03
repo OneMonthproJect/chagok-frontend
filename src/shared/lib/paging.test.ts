@@ -49,4 +49,26 @@ describe('pageWindow', () => {
     expect(pageWindow(0, 12)).toEqual([0, 1, 2, 3, 'gap', 11])
     expect(pageWindow(11, 12)).toEqual([0, 'gap', 8, 9, 10, 11])
   })
+
+  it('「…」이 쪽 하나만 가리면 그 번호를 그린다(칸 수는 7을 넘지 않는다)', () => {
+    // 8쪽 중 4쪽: 「1 … 3 4 5 … 8」이 아니라 「1 2 3 4 5 … 8」
+    expect(pageWindow(3, 8)).toEqual([0, 1, 2, 3, 4, 'gap', 7])
+    // 8쪽 중 5쪽: 「1 … 4 5 6 … 8」이 아니라 「1 … 4 5 6 7 8」
+    expect(pageWindow(4, 8)).toEqual([0, 'gap', 3, 4, 5, 6, 7])
+    // 9쪽 중 4쪽: 앞은 한 쪽(2)만 가려 번호로, 뒤는 여러 쪽이라 「…」
+    expect(pageWindow(3, 9)).toEqual([0, 1, 2, 3, 4, 'gap', 8])
+    for (let total = 8; total <= 20; total += 1) {
+      for (let page = 0; page < total; page += 1) {
+        const w = pageWindow(page, total)
+        expect(w.length).toBeLessThanOrEqual(7)
+        expect(w[0]).toBe(0)
+        expect(w[w.length - 1]).toBe(total - 1)
+        expect(w).toContain(page)
+        // 「…」 양옆 번호 사이는 늘 두 쪽 이상
+        w.forEach((p, i) => {
+          if (p === 'gap') expect((w[i + 1] as number) - (w[i - 1] as number)).toBeGreaterThan(2)
+        })
+      }
+    }
+  })
 })

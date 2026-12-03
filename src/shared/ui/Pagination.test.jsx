@@ -31,6 +31,15 @@ describe('Pagination', () => {
     expect(document.querySelector('.pager__range').textContent).toBe('이력 47건 중 41–47')
   })
 
+  it('범위 글은 aria-live="polite" — 쪽을 옮기면 바뀐 범위를 화면 읽기 프로그램이 읽는다(같은 요소에서 글만 바뀜)', () => {
+    const view = render(<Pagination {...base} page={0} totalPages={5} total={47} count={10} />)
+    const range = document.querySelector('.pager__range')
+    expect(range.getAttribute('aria-live')).toBe('polite')
+    view.rerender(<Pagination {...base} page={1} totalPages={5} total={47} count={10} />)
+    expect(document.querySelector('.pager__range')).toBe(range)
+    expect(range.textContent).toBe('47건 중 11–20')
+  })
+
   it('첫 쪽에서 이전, 끝 쪽에서 다음은 비활성. 지금 쪽은 aria-current, 이름은 「n쪽」, 누르면 0부터 센 쪽', () => {
     const onChange = vi.fn()
     render(<Pagination {...base} page={0} totalPages={3} total={25} count={10} onChange={onChange} />)
@@ -85,6 +94,10 @@ describe('Pagination', () => {
     cleanup()
     render(<Pagination {...base} page={0} totalPages={12} total={115} count={10} />)
     expect(pageLabels()).toEqual(['이전 쪽', '1', '2', '3', '4', '…', '12', '다음 쪽'])
+    cleanup()
+    // 「…」이 쪽 하나만 가리면 그 번호를 그린다(「1 … 3 4 5 … 8」 아님)
+    render(<Pagination {...base} page={3} totalPages={8} total={75} count={10} />)
+    expect(pageLabels()).toEqual(['이전 쪽', '1', '2', '3', '4', '5', '…', '8', '다음 쪽'])
   })
 
   it('버튼은 기본 button이라 키보드(Tab·Enter·Space)로 움직인다', () => {

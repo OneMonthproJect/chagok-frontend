@@ -108,6 +108,28 @@ describe('StaffAccountsTab — 목록 (25)', () => {
     expect(document.querySelector('.pagination')).toBeNull()
     expect(document.querySelector('.pager__range').textContent).toBe('10명 중 1–10')
   })
+
+  it('2쪽에서 목록이 한 쪽으로 줄어 1쪽을 보인 뒤 다시 늘어도 1쪽에 머문다(옛 쪽으로 튀지 않음)', async () => {
+    const many = [LIST[0], ...Array.from({ length: 10 }, (_, i) => ({ staffId: 10 + i, loginId: `mech_${i}`, name: `정비${i}`, role: 'MECHANIC' }))]
+    await renderTab(ok(many), ok({ staffId: 19, active: false }), ok(many.slice(0, 10)))
+    click(Array.from(document.querySelectorAll('.pagination button')).find((b) => b.textContent === '2'))
+    await settle()
+    click(buttonByText('비활성화'))
+    await settle()
+    click(Array.from(document.querySelectorAll('[role="dialog"] button')).find((b) => b.textContent.trim() === '비활성화'))
+    await settle()
+    expect(document.querySelector('.pager__range').textContent).toBe('10명 중 1–10')
+
+    // 정비사를 추가해 다시 11명 → 보던 1쪽 그대로
+    fillCreate()
+    queue.push(ok({ staffId: 30 }), ok([...many.slice(0, 10), { staffId: 30, loginId: 'mech_kim01', name: '이정비', role: 'MECHANIC' }]))
+    act(() => { buttonByText('정비사 추가').closest('form').requestSubmit() })
+    await settle()
+    await settle()
+    expect(calls().slice(-2)).toEqual(['POST /api/staff', 'GET /api/staff'])
+    expect(document.querySelector('.pager__range').textContent).toBe('11명 중 1–10')
+    expect(document.querySelector('.pagination [aria-current="page"]').textContent).toBe('1')
+  })
 })
 
 describe('StaffAccountsTab — 추가 (26)', () => {
