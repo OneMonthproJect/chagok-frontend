@@ -120,6 +120,13 @@ describe('P2-E2 1단계 — 기간 1년·직전 기간 비교(서버 값 그대�
       ['TREND', 'STATUS', 'WEEKDAY_HOUR', 'VISITS', 'CONTACTS', 'CANCELED_NOT_REBOOKED', 'CANCELLATIONS', 'ITEMS', 'ASSIGNEES', 'NO_SHOWS'])
     expect(data.noShows.notRecovered.count).toBe(data.noShows.notRecovered.items.length)
     expect(data.reservations.byStatus.NO_SHOW).toBe(data.noShows.count) // 노쇼 블록 = 상태별 노쇼(같은 집합)
+    // 계약 점검: 칸 합 = 전체 예약·취소·노쇼, 회복 관찰 + 관찰 중 = 노쇼 수
+    expect(data.byWeekdayHourOutcome.reduce((a, c) => a + c.total, 0)).toBe(data.reservations.total)
+    expect(data.byWeekdayHourOutcome.reduce((a, c) => a + c.canceled, 0)).toBe(data.reservations.byStatus.CANCELED)
+    expect(data.byWeekdayHourOutcome.reduce((a, c) => a + c.noShow, 0)).toBe(data.noShows.count)
+    for (const r of [data.noShows.contactedWithin7Days, data.noShows.rebookedWithin14Days, data.noShows.visitedWithin30Days]) {
+      expect(r.observed + r.pending).toBe(data.noShows.count)
+    }
     expect(data.includesToday).toBe(true)
   })
 })
