@@ -6,6 +6,7 @@
 //   404 NOT_FOUND(없는 차량·다른 정비소 차량, X2)는 'notFound', 그 밖의 실패는 'error'.
 //   다른 쪽으로 옮기다 실패하면 보이던 쪽을 그대로 두고 pageError로 알린다(다시 누르면 다시 부름).
 // - reload는 지금 보이는 쪽을 처음 부를 때처럼 다시 받는다(status 'loading' → 'ready'·'error'). S-07 기록 수정 409 처리가 이 상태를 본다.
+//   보이는 쪽이 없으면(오류 상태) 받으려던 쪽을 다시 받는다(0쪽으로 돌아가지 않음).
 // - 받은 쪽이 비었는데 전체가 있으면(그사이 줄어 쪽 수가 줄었음) 마지막 쪽으로 옮긴다.
 // - P1-보완 03-2: filter(itemId·from·to, 선택)를 주면 서버가 거른 결과를 받는다(받은 쪽만 화면에서 거르지 않음).
 
@@ -101,10 +102,12 @@ export function useVisitHistory(vehicleId: number | null, filter: VisitFilter = 
 
   return {
     ...result,
-    // 지금 보이는 쪽을 다시 받는다(쪽 이동이 실패해 요청한 쪽과 보이는 쪽이 다를 때도 보이는 쪽 — 기록 수정 409가 그 쪽을 다시 찾음)
+    // 지금 보이는 쪽을 다시 받는다(쪽 이동이 실패해 요청한 쪽과 보이는 쪽이 다를 때도 보이는 쪽 — 기록 수정 409가 그 쪽을 다시 찾음).
+    // 보이는 쪽이 없으면(오류 상태 — 처음 부르기·reload 실패) 받으려던 쪽을 다시 받는다(0쪽으로 돌아가지 않게)
     reload: () => {
       reloading.current = true
-      setPageState((prev) => ({ key: queryKey, page: shownPage, try: prev.try + 1 }))
+      const target = result.last ? shownPage : page
+      setPageState((prev) => ({ key: queryKey, page: target, try: prev.try + 1 }))
     },
     goToPage,
   }

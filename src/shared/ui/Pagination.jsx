@@ -6,6 +6,7 @@ import './Pagination.css'
 // - busy(다음 쪽을 받는 중)면 모든 이동을 막아 같은 요청이 겹치지 않게 한다. 지금 쪽을 다시 눌러도 부르지 않는다.
 //   막을 때는 disabled가 아니라 aria-disabled를 쓴다(처음·끝 쪽의 이전·다음 포함) — 누른 버튼이 disabled가 되면
 //   키보드 초점이 body로 빠지기 때문(실서버 확인: 2쪽에서 Enter로 「이전 쪽」 → 1쪽이 되며 초점 손실, FE#192).
+// - 범위 글은 aria-live="polite" — 쪽을 옮기면 화면 읽기 프로그램이 바뀐 범위(「47건 중 11–20」)를 읽는다.
 // - 쪽이 하나뿐이면 쪽 번호 없이 범위 글만, 결과가 없으면(total 0) 아무것도 그리지 않는다(빈 상태 문구는 화면이 그린다).
 // - 7쪽을 넘으면 처음·끝·지금 앞뒤만 보이고 사이는 「…」(pageWindow).
 // - 버튼은 기본 <button>이라 Tab·Enter·Space로 움직인다. 좁은 화면에서는 범위 글 아래로 줄이 바뀐다(Pagination.css).
@@ -31,7 +32,7 @@ export default function Pagination({
   }
   return (
     <div className={`pager${className ? ` ${className}` : ''}`}>
-      <span className="pager__range">{range}</span>
+      <span className="pager__range" aria-live="polite">{range}</span>
       {totalPages > 1 && (
         <nav className="pagination" aria-label={label} aria-busy={busy || undefined}>
           <button type="button" className="pagination__step" aria-disabled={busy || page === 0 || undefined} onClick={() => go(page - 1)}>

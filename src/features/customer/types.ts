@@ -93,6 +93,8 @@ export interface CustomerDetail {
   lastVisitDate: string | null
   visitCount: number
   hasUpcomingCheck: boolean
+  /** (P2-B2a) 최근 12개월 노쇼 횟수(그 고객 모든 차량 합). 서버는 항상 값을 주지만 이전 서버 응답에는 없을 수 있어 화면은 없으면 0으로 본다 */
+  noShowCount: number
   /** (P1, D-56) 고객 상태 */
   status: CustomerStatus
   vehicles: CustomerDetailVehicle[]

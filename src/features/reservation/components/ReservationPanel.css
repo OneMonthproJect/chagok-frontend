@@ -34,6 +34,11 @@
   padding: var(--ck-space-4) var(--ck-space-5);
   border-bottom: 1px solid var(--ck-border-soft);
 }
+/* 머리 아래 한 줄(선택) — S-02 날짜 목록 패널의 날짜 이동 (#144 후속) */
+.rsv-panel__toolbar {
+  padding: var(--ck-space-3) var(--ck-space-5);
+  border-bottom: 1px solid var(--ck-border-soft);
+}
 .rsv-panel__title {
   margin: 0;
   font-size: var(--ck-fs-card-title);

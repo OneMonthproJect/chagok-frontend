@@ -15,14 +15,19 @@ describe('위쪽 줄 좁은 폭', () => {
     expect(rule('.top-bar__row {')).toMatch(/flex-wrap:\s*wrap/)
   })
 
-  it('로고·[+ 예약 등록]·[로그아웃]은 줄바꿈·줄어듦 없음', () => {
-    const r = rule('.top-bar .sidebar-brand,\n.top-bar__cta,\n.app-logout {') || rule('.app-logout { flex')
+  it('로고·[+ 예약 등록]·[로그아웃]은 줄바꿈·줄어듦 없음 — 위쪽 줄(.top-bar) 안에서만', () => {
+    const r = rule('.top-bar .sidebar-brand,\n.top-bar__cta,\n.top-bar .app-logout {')
     expect(r).toMatch(/flex:\s*none/)
     expect(r).toMatch(/white-space:\s*nowrap/)
+    // .top-bar 없이 .app-logout 전체에 줄바꿈 금지를 거는 규칙은 없다(#194 PM 사후 리뷰)
+    const bareNowrap = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter(
+      ([, selectors, body]) => selectors.split(',').some((s) => s.trim() === '.app-logout') && /white-space:\s*nowrap/.test(body),
+    )
+    expect(bareNowrap).toEqual([])
   })
 
   it('정비소·이름 요약만 한 줄 말줄임', () => {
-    const r = rule('.top-bar__account > span {')
+    const r = rule('.top-bar__account > span,\n.top-bar__summary {')
     expect(r).toMatch(/text-overflow:\s*ellipsis/)
     expect(r).toMatch(/white-space:\s*nowrap/)
     expect(rule('.top-bar__account {')).toMatch(/min-width:\s*0/)

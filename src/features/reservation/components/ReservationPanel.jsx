@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { noShowText } from '@/shared/lib/noShow'
 import Button from '@/shared/ui/Button.jsx'
 import EmptyState from '@/shared/ui/EmptyState.jsx'
 import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
@@ -151,6 +152,7 @@ function PanelBody({ status, data, error, reload, onOpenVehicle }) {
 
   const { reservation, customer, vehicle, recentVisits, totalVisitCount, itemStatuses } = data
   const purposes = purposeLabels(reservation.purpose)
+  const noShow = noShowText(customer.noShowCount) // (P2-B2a) 1회 이상일 때만, 사실만
   const detailEnabled = canOpenVehicleDetail(totalVisitCount)
 
   return (
@@ -206,6 +208,7 @@ function PanelBody({ status, data, error, reload, onOpenVehicle }) {
           <span className={vehicle.modelYear == null ? 'rsv-panel__muted' : undefined}>{modelYearText(vehicle.modelYear)}</span>
           <span className={vehicle.latestMileage == null ? 'rsv-panel__muted' : undefined}>{mileageText(vehicle.latestMileage)}</span>
         </p>
+        {noShow && <p className="rsv-panel__meta">{noShow}</p>}
       </section>
 
       <section className="rsv-panel__section" aria-labelledby="rsv-panel-cycle">

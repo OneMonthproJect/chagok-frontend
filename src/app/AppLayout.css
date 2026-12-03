@@ -265,10 +265,24 @@ a.sidebar-brand:focus-visible { outline: 3px solid var(--ck-brand-ring, #1f2bff5
 /* 로고·[+ 예약 등록]·[로그아웃]은 줄바꿈하지 않는다. 줄어드는 것은 정비소·이름 요약뿐(한 줄 말줄임, 전체는 title) */
 .top-bar .sidebar-brand,
 .top-bar__cta,
-.app-logout { flex: none; white-space: nowrap; }
+.top-bar .app-logout { flex: none; white-space: nowrap; } /* 위쪽 줄 안에서만(사이드바·다른 곳에 번지지 않게, #194 PM 사후 리뷰) */
 .top-bar__right { flex: 1 1 auto; justify-content: flex-end; }
 .top-bar__account { min-width: 0; }
-.top-bar__account > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.top-bar__account > span,
+.top-bar__summary { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 요약은 버튼이지만 글자처럼 보인다. 펼치면 줄바꿈해 전체를 보인다(#194 PM 사후 리뷰 minor 3) */
+.top-bar__summary {
+  padding: 2px 4px;
+  border: 0;
+  border-radius: var(--ck-radius-sm, 8px);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.top-bar__summary.is-expanded { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+.top-bar__summary:focus-visible { outline: 2px solid var(--ck-focus, #1f6feb); outline-offset: 2px; }
 .top-bar__account {
   display: flex;
   align-items: center;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ServiceItem, Visit, VisitRecord } from './types'
 import {
-  PREVIOUS_LIMIT, diagramTypeText, parseVisitKey, previousRecords, visitDiagramCallouts, visitLinkLabel, visitSummary,
+  PREVIOUS_LIMIT, diagramTypeText, isOutsideRecent, parseVisitKey, previousRecords, visitDiagramCallouts, visitLinkLabel, visitSummary,
 } from './visitDetailFlow'
 
 // S-11 방문 상세 (P1-보완 03-3, chagok-docs#314): 주소 형식, 링크 접근 이름, 요약, 항목별 지난 기록(11 첫 쪽 안에서), 도면 재활용 표시 줄.
@@ -73,6 +73,16 @@ describe('항목별 지난 기록 (#314 ③, 11 첫 쪽 안에서)', () => {
     const outside = visit('kx', '2026-06-01', [rec(99, 1)])
     expect(previousRecords(history, outside, 1).map((r) => r.recordId)).toEqual([20, 10, 5])
   })
+
+  it('첫 쪽 밖 판정: 쪽이 더 있는데 첫 쪽에 이 방문이 없을 때만(그때는 지난 기록을 알 수 없다, #192 PM 사후 리뷰)', () => {
+    const older = visit('k-old', '2024-01-01', [rec(1, 1)])
+    expect(isOutsideRecent(history, older, 2)).toBe(true)
+    // 첫 쪽에 있으면 쪽이 더 있어도 밖이 아니다
+    expect(isOutsideRecent(history, v0, 2)).toBe(false)
+    // 쪽이 하나뿐이면 다 받았으므로 밖이 아니다(없으면 방문일 비교로 처리)
+    expect(isOutsideRecent(history, older, 1)).toBe(false)
+    expect(isOutsideRecent([], older, 0)).toBe(false)
+  })
 })
 
 describe('도면 재활용 (#314 ②ⓒ)', () => {
@@ -96,6 +106,12 @@ describe('도면 재활용 (#314 ②ⓒ)', () => {
   it('쓰지 않는 항목은 이 방문에 기록이 있을 때만 그린다', () => {
     const callouts = visitDiagramCallouts(items, visit('k', '2026-10-24', [rec(1, 6, { type: 'EXTERNAL', source: 'CUSTOMER_STATEMENT' })]))
     expect(callouts.map((c) => [c.code, c.type])).toContainEqual(['BATTERY', 'EXTERNAL'])
+  })
+
+  it('정비소가 추가한 CUSTOM_n 항목은 기록이 있어도 도면에 그리지 않는다 (56, #316 ⑥)', () => {
+    const withCustom = [...items, { ...item(7, 'ENGINE_OIL', 7), code: 'CUSTOM_1' as const }]
+    const callouts = visitDiagramCallouts(withCustom, visit('k', '2026-10-24', [rec(1, 7)]))
+    expect(callouts.map((c) => c.code)).not.toContain('CUSTOM_1')
   })
 
   it('구분은 글자로: 교체·점검·외부·거절, 없으면 「기록 없음」', () => {

@@ -106,6 +106,41 @@ describe('S-10 정비소 관리', () => {
     expect(calls('GET', '/api/admin/shops')).toHaveLength(1)
   })
 
+  it('2쪽에서 31 목록이 한 쪽으로 줄어 1쪽을 보인 뒤 다시 늘어도 1쪽에 머문다(옛 쪽으로 튀지 않음)', async () => {
+    const shop = (i) => ({ shopId: i, name: `정비소${i}`, status: 'ACTIVE', createdAt: '2026-11-01T09:00:00' })
+    const many = Array.from({ length: 11 }, (_, i) => shop(i + 1))
+    let list = many
+    routes['GET /api/admin/shops'] = () => ok(list)()
+    routes['POST /api/admin/shops/11/suspend'] = ok({ shopId: 11, status: 'SUSPENDED' })
+    routes['POST /api/admin/shops/1/suspend'] = ok({ shopId: 1, status: 'SUSPENDED' })
+    renderPage()
+    await settle()
+    const names = () => Array.from(document.querySelectorAll('tbody tr th')).map((th) => th.textContent)
+    click(button('다음 쪽'))
+    await settle()
+    expect(names()).toEqual(['정비소11'])
+
+    // 다시 읽은 31이 10곳(한 쪽) → 1쪽
+    list = many.slice(0, 10)
+    click(rowButton('정비소11', '정지'))
+    await settle()
+    click(dialogButton('정지'))
+    await settle()
+    await settle()
+    expect(document.querySelector('.pager__range').textContent).toBe('10곳 중 1–10')
+
+    // 다시 11곳으로 늘어도 보던 1쪽 그대로
+    list = [...many.slice(0, 10), shop(12)]
+    click(rowButton('정비소1', '정지'))
+    await settle()
+    click(dialogButton('정지'))
+    await settle()
+    await settle()
+    expect(calls('GET', '/api/admin/shops')).toHaveLength(3)
+    expect(document.querySelector('.pager__range').textContent).toBe('11곳 중 1–10')
+    expect(names()[0]).toBe('정비소1')
+  })
+
   it('31 실패: 자동으로 다시 부르지 않고 [다시 불러오기]를 누를 때만', async () => {
     routes['GET /api/admin/shops'] = fail(500, 'INTERNAL_ERROR', '일시적인 오류가 발생했습니다.')
     renderPage()

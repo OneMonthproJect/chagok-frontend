@@ -1,13 +1,18 @@
 import { useState } from 'react'
 import Button from '@/shared/ui/Button.jsx'
 import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
-import { updateItem } from '../api'
+import { createItem, updateItem } from '../api'
 import { useServiceItems } from '../useServiceItems'
-import { cycleFieldError, draftOf, itemUpdateBody } from '../itemCycleForm'
+import {
+  EMPTY_NEW_ITEM, ITEM_LIMIT, NEW_ITEM_TEXT, cycleFieldError, draftOf, itemCreateBody, itemUpdateBody, newItemFieldError,
+} from '../itemCycleForm'
 import './ItemCycleSettings.css'
 
 // S-09 「항목 기준표」 탭 (P1, 사장, 09 S-09, 04 F-ITEM-01, 08 13·27, chagok-frontend#115).
-// - 6개 항목(13, sortOrder 순)마다 사용 켜기·끄기, 주기 개월·km. 새 항목 추가는 없다(P2, D-59).
+// - 항목(13, sortOrder 순)마다 사용 켜기·끄기, 주기 개월·km.
+// - (P1-보완 03-4, chagok-docs#316) 표 아래 「항목 추가」: 이름·개월·km → 56. 성공하면 13을 다시 불러 맨 뒤에 보인다.
+//   409(같은 이름)는 이름 칸에 「이미 있는 항목 이름입니다.」, 400 fieldErrors는 그 칸에, 그 밖은 안내. 실패해도 입력은 그대로(POL-121).
+//   항목이 이미 12개면 미리 알리고 [추가]를 막는다(막는 것은 서버). 지우기·이름 바꾸기는 없다(⑦⑧).
 // - 줄마다 [저장]: 서버 값과 다른 필드만 27로 보낸다. 바뀐 게 없거나 칸이 틀리면 비활성, 요청 중에도 비활성(POL-120).
 // - 개월·km 칸 오류는 blur 때 보이고 보인 뒤에는 입력마다 다시 검사한다(S-01과 같은 방식). 실패해도 입력값은 그대로(POL-121).
 // - 성공하면 27 응답(13의 항목 하나)으로 그 줄을 바꾼다. 바뀐 기준은 다음 상태 계산부터 서버가 반영한다(04 F-ITEM-01).
@@ -37,7 +42,107 @@ export default function ItemCycleSettings() {
           />
         ))}
       </ul>
+      <NewItemForm full={items.data.length >= ITEM_LIMIT} onCreated={items.reload} />
     </section>
+  )
+}
+
+/** 「항목 추가」 (56). 성공하면 칸을 비우고 onCreated(13 다시 부르기) */
+function NewItemForm({ full, onCreated }) {
+  const [draft, setDraft] = useState(EMPTY_NEW_ITEM)
+  const [shown, setShown] = useState({})
+  const [serverErrors, setServerErrors] = useState({})
+  const [notice, setNotice] = useState(null)
+  const [done, setDone] = useState(false)
+  const [pending, setPending] = useState(false)
+
+  const body = itemCreateBody(draft)
+  const errorOf = (field) => serverErrors[field] ?? (shown[field] ? newItemFieldError(field, draft) : undefined)
+  const change = (field, value) => {
+    setDraft((prev) => ({ ...prev, [field]: value }))
+    setServerErrors((prev) => ({ ...prev, [field]: undefined }))
+    setDone(false)
+    setNotice(null)
+  }
+
+  const submit = (event) => {
+    event.preventDefault()
+    if (pending || full) return
+    if (!body) {
+      setShown({ name: true, cycleMonths: true, cycleKm: true }) // 누르면 틀린 칸을 모두 보인다
+      return
+    }
+    setPending(true)
+    setNotice(null)
+    createItem(body)
+      .then(() => {
+        setDraft(EMPTY_NEW_ITEM)
+        setShown({})
+        setDone(true)
+        onCreated()
+      })
+      .catch((e) => {
+        if (e?.code === 'CONFLICT') {
+          setServerErrors({ name: NEW_ITEM_TEXT.DUPLICATE })
+          return
+        }
+        const fieldErrors = {}
+        for (const fe of e?.fieldErrors ?? []) if (['name', 'cycleMonths', 'cycleKm'].includes(fe.field)) fieldErrors[fe.field] = fe.reason
+        setServerErrors(fieldErrors)
+        setNotice(Object.keys(fieldErrors).length > 0 ? null : e)
+      })
+      .finally(() => setPending(false))
+  }
+
+  const fields = [
+    { field: 'name', label: NEW_ITEM_TEXT.NAME_LABEL, unit: null },
+    { field: 'cycleMonths', label: '주기(개월)', unit: '개월' },
+    { field: 'cycleKm', label: '주기(km)', unit: 'km' },
+  ]
+  return (
+    <form className="item-cycle__add" aria-labelledby="item-cycle-add-title" onSubmit={submit} noValidate>
+      <h3 id="item-cycle-add-title" className="item-cycle__add-title">{NEW_ITEM_TEXT.TITLE}</h3>
+      <p className="item-cycle__desc">{NEW_ITEM_TEXT.DESC}</p>
+      {full && <p className="item-cycle__add-full">{NEW_ITEM_TEXT.LIMIT}</p>}
+      <div className="item-cycle__add-fields">
+        {fields.map(({ field, label, unit }) => {
+          const error = errorOf(field)
+          const id = `item-new-${field}`
+          return (
+            <div key={field} className={`item-cycle__field${error ? ' is-error' : ''}`}>
+              <label htmlFor={id}>{label}</label>
+              <div className={`item-cycle__input${unit ? '' : ' item-cycle__input--text'}`}>
+                <input
+                  id={id}
+                  inputMode={unit ? 'numeric' : undefined}
+                  maxLength={field === 'name' ? 40 : undefined}
+                  autoComplete="off"
+                  value={draft[field]}
+                  disabled={full}
+                  aria-invalid={error ? 'true' : undefined}
+                  aria-describedby={error ? `${id}-error` : undefined}
+                  onChange={(e) => change(field, e.target.value)}
+                  onBlur={() => setShown((prev) => ({ ...prev, [field]: true }))}
+                />
+                {unit && <span aria-hidden="true">{unit}</span>}
+              </div>
+              {error && <p id={`${id}-error`} className="item-cycle__error">{error}</p>}
+            </div>
+          )
+        })}
+        <div className="item-cycle__actions">
+          <Button type="submit" size="sm" loading={pending} pendingText={NEW_ITEM_TEXT.PENDING} disabled={full}>
+            {NEW_ITEM_TEXT.SUBMIT}
+          </Button>
+          <span className="item-cycle__done" role="status">{done ? NEW_ITEM_TEXT.DONE : ''}</span>
+        </div>
+      </div>
+      {notice && (
+        <div className="item-cycle__notice">
+          <ErrorNotice error={notice} />
+        </div>
+      )}
+    </form>
   )
 }
 
