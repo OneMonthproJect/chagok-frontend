@@ -19,11 +19,19 @@ vi.mock('../vehicleModelData', async (importOriginal) => {
   }
 })
 
+// (08 61) 우리 정비소 등록 차종: 기본은 없음(null = 61 실패·로그인 전과 같음). 영역 시험만 값을 넣는다
+const shopLoader = vi.hoisted(() => ({ value: null }))
+vi.mock('../shopVehicleModels', async (importOriginal) => {
+  const real = await importOriginal()
+  return { ...real, loadShopVehicleModels: () => Promise.resolve(shopLoader.value) }
+})
+
 const submit = vi.fn()
 const modalClose = vi.fn()
 
 beforeEach(() => {
   loader.fail = false
+  shopLoader.value = null
   submit.mockClear()
   modalClose.mockClear()
 })
@@ -217,5 +225,146 @@ describe('차종 칸 추천', () => {
     expect(input().getAttribute('aria-expanded')).toBe('false')
     act(() => input().form.requestSubmit())
     expect(submit).toHaveBeenCalledWith('쏘렌토')
+  })
+})
+
+describe('우리 정비소 등록 차종 (08 61)', () => {
+  // 서버 순서 = 최근 등록 내림차순 (chagok-docs#317 issuecomment-7364602686)
+  const SHOP = {
+    items: [
+      { model: '쏘렌토', vehicleCount: 1, lastRegisteredAt: '2026-12-02T15:20:00' },
+      { model: '아반떼', vehicleCount: 3, lastRegisteredAt: '2026-12-01T10:00:00' },
+      { model: 'K5', vehicleCount: 2, lastRegisteredAt: '2026-11-28T09:10:00' },
+    ],
+    totalModels: 3,
+  }
+  const headings = () => Array.from(document.querySelectorAll('.vm-combo__heading')).map((h) => h.textContent)
+  const optionNames = () => options().map((o) => o.querySelector('.vm-combo__name')?.textContent ?? o.textContent)
+
+  async function until(check) {
+    for (let i = 0; i < 100 && !check(); i++) await wait(50)
+    await wait(20)
+  }
+  async function focusEmpty() {
+    act(() => input().focus())
+    await until(() => options().length > 0)
+  }
+  async function typeAndWaitPublic(value) {
+    act(() => input().focus())
+    await wait(0)
+    type(value)
+    await until(() => headings().includes('공공 차종 자료') || document.querySelector('.vm-combo__empty'))
+  }
+
+  it('빈 칸에 들어가면 「최근 등록한 모델」(최근순 5)·「자주 등록한 모델」(2대 이상, 대수순)', async () => {
+    shopLoader.value = SHOP
+    render(<Harness />)
+    await focusEmpty()
+    expect(headings()).toEqual(['최근 등록한 모델', '자주 등록한 모델'])
+    expect(optionNames()).toEqual(['쏘렌토', '아반떼', 'K5', '아반떼', 'K5'])
+    expect(options()[1].textContent).toContain('우리 정비소 3대')
+    expect(document.body.textContent).toContain('우리 정비소 모델: 이 정비소에 등록된 차량 기준')
+    expect(document.body.textContent).not.toContain('300개')
+  })
+
+  it('최근 영역에서 고르면 그 글자가 칸에 들어가고 폼은 제출되지 않는다', async () => {
+    shopLoader.value = SHOP
+    render(<Harness />)
+    await focusEmpty()
+    key('ArrowDown')
+    key('ArrowDown')
+    key('Enter')
+    expect(valueText()).toBe('아반떼')
+    expect(submit).not.toHaveBeenCalled()
+  })
+
+  it('값이 있는 칸에 들어갈 때는 목록을 열지 않는다(입력하면 연다)', async () => {
+    shopLoader.value = SHOP
+    render(<Harness initial="K5" />)
+    act(() => input().focus())
+    await wait(100)
+    expect(options()).toHaveLength(0)
+  })
+
+  it('입력 중: 맞는 우리 정비소 모델을 「우리 정비소 등록 모델」로 공공 자료 위에 구분해 보인다', async () => {
+    shopLoader.value = SHOP
+    render(<Harness />)
+    await typeAndWaitPublic('쏘렌토')
+    expect(headings()).toEqual(['우리 정비소 등록 모델', '공공 차종 자료'])
+    expect(options()[0].className).toContain('vm-combo__option--shop')
+    expect(options()[0].textContent).toContain('우리 정비소 1대')
+    expect(options()[1].className).not.toContain('--shop')
+    click(options()[0])
+    expect(valueText()).toBe('쏘렌토')
+  })
+
+  it('61이 없거나 실패하면 그 영역만 없고 공공데이터 검색은 그대로(제목도 붙이지 않음)', async () => {
+    render(<Harness />)
+    act(() => input().focus())
+    await wait(100)
+    expect(options()).toHaveLength(0)
+    await focusAndType('쏘렌토')
+    expect(headings()).toEqual([])
+    expect(options()[0].textContent).toContain('쏘렌토')
+    expect(document.body.textContent).not.toContain('우리 정비소 모델')
+  })
+
+  it('공공 데이터를 못 받아도 우리 정비소 모델은 보이고, 공공 자료 출처 줄은 없다', async () => {
+    loader.fail = true
+    shopLoader.value = SHOP
+    render(<Harness />)
+    act(() => input().focus())
+    await wait(0)
+    type('k5')
+    await until(() => headings().includes('우리 정비소 등록 모델'))
+    expect(optionNames()).toEqual(['K5'])
+    expect(document.body.textContent).not.toContain('차종 자료: 한국에너지공단')
+  })
+
+  it('모달 안: 빈 칸 초점으로 연 우리 정비소 목록도 Esc는 목록만 닫고, 다음 Esc가 모달을 닫는다', async () => {
+    shopLoader.value = SHOP
+    render(<Harness inModal />)
+    await focusEmpty()
+    key('Escape')
+    expect(options()).toHaveLength(0)
+    expect(modalClose).not.toHaveBeenCalled()
+    key('Escape')
+    expect(modalClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('×로 지우면 바로 최근·자주 등록한 모델이 열린다', async () => {
+    shopLoader.value = SHOP
+    render(<Harness initial="K5" />)
+    act(() => input().focus())
+    await wait(50)
+    click(document.querySelector('button[aria-label="차종 지우기"]'))
+    await until(() => options().length > 0)
+    expect(valueText()).toBe('')
+    expect(headings()).toEqual(['최근 등록한 모델', '자주 등록한 모델'])
+  })
+
+  it('화면 읽기: 영역 제목 줄은 숨기고, 같은 차종이 두 영역에 있어도 option 이름에 영역 이름이 들어가 구분된다', async () => {
+    shopLoader.value = SHOP
+    render(<Harness />)
+    await focusEmpty()
+    expect(Array.from(document.querySelectorAll('.vm-combo__heading')).every((h) => h.getAttribute('aria-hidden') === 'true')).toBe(true)
+    const avante = options().filter((o) => o.querySelector('.vm-combo__name')?.textContent === '아반떼')
+    expect(avante.map((o) => o.querySelector('.vm-combo__sr').textContent)).toEqual(['최근 등록한 모델: ', '자주 등록한 모델: '])
+  })
+
+  it('브라우저 저장소에 추천·검색어를 쓰지 않는다 (POL-148)', async () => {
+    shopLoader.value = SHOP
+    const before = [Object.keys(localStorage), Object.keys(sessionStorage)]
+    render(<Harness />)
+    await focusEmpty()
+    click(options()[0])
+    expect([Object.keys(localStorage), Object.keys(sessionStorage)]).toEqual(before)
+  })
+
+  it('totalModels가 받은 개수(300)보다 많으면 「오래된 차종부터 빠짐」 안내', async () => {
+    shopLoader.value = { ...SHOP, totalModels: 301 }
+    render(<Harness />)
+    await focusEmpty()
+    expect(document.body.textContent).toContain('최근 등록한 300개 차종까지만 봅니다(오래된 차종부터 빠짐)')
   })
 })

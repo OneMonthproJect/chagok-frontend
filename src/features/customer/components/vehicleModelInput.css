@@ -59,3 +59,20 @@
   color: var(--ck-text-2);
   font-size: var(--ck-fs-meta);
 }
+/* (08 61) 영역 제목: 우리 정비소 최근·자주·검색 결과와 공공 차종 자료를 나눈다. 고를 수 없는 줄 */
+.vm-combo__heading {
+  padding: var(--ck-space-2) var(--ck-space-3) var(--ck-space-1);
+  color: var(--ck-text-2);
+  font-size: var(--ck-fs-meta);
+  font-weight: var(--ck-fw-semibold);
+}
+.vm-combo__heading:not(:first-child) { margin-top: var(--ck-space-1); border-top: 1px solid var(--ck-border-soft); }
+/* 화면 읽기에만 읽히는 영역 이름(option 안) */
+.vm-combo__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

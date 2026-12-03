@@ -19,6 +19,7 @@ import type {
   VehicleActiveResponse,
   VehicleAddResponse,
   VehicleDetail,
+  VehicleModelListResponse,
   VehicleUpdateRequest,
   VehicleUpdateResponse,
 } from './types'
@@ -143,5 +144,12 @@ export function deactivateVehicle(vehicleId: number): Promise<VehicleActiveRespo
 export function activateVehicle(vehicleId: number): Promise<VehicleActiveResponse> {
   return request<VehicleActiveResponse>('POST', `/api/vehicles/${encodeURIComponent(vehicleId)}/activate`, {
     mock: MOCK_ENABLED ? () => import('./mocks').then((m) => m.mockActivateVehicle(vehicleId)) : undefined,
+  })
+}
+
+/** 08 61 우리 정비소 등록 차종(차종 칸 추천, P1-보완 02-2 A). 쿼리·본문 없음 — 정비소는 토큰으로 서버가 정한다(X8·X22) */
+export function getVehicleModels(): Promise<VehicleModelListResponse> {
+  return request<VehicleModelListResponse>('GET', '/api/vehicle-models', {
+    mock: MOCK_ENABLED ? () => import('./mocks').then((m) => m.mockGetVehicleModels()) : undefined,
   })
 }
