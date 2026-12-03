@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act } from 'react'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, click, keyDown, render } from '@/shared/lib/domTest'
 import { shiftMonth, todaySeoul } from '@/features/reservation/dates'
@@ -13,6 +13,7 @@ import HomePage from './HomePage.jsx'
 
 let fetchMock
 let location
+let navigateTo // 브라우저 뒤로 가기 흉내(navigateTo(-1))
 let handlers
 
 const jsonResponse = (status, body) =>
@@ -110,6 +111,7 @@ afterEach(() => {
 
 function LocationProbe() {
   location = useLocation()
+  navigateTo = useNavigate()
   return null
 }
 
@@ -783,12 +785,13 @@ describe('S-02 월 캘린더 (F-RSV-05, #30) — ?view=month', () => {
   it('날짜 칸을 누르면 ?date=와 함께 우측 패널에 그날 목록(15)을 열고, 같은 달이면 42를 다시 부르지 않는다 (#144 후속)', async () => {
     renderHome('/?date=2030-03-10&view=month')
     await settle()
-    expect(panel()).toBeNull() // 캘린더 아래 목록 카드는 없다
+    expect(panel()).toBeNull() // 칸을 누르기 전에는 목록 패널을 열지 않는다
     expect(listCalls()).toHaveLength(0)
     click(cell('2030-03-20'))
     await settle()
     expect(location.search).toBe('?date=2030-03-20&view=month&list=day')
     expect(panel().querySelector('#rsv-list-panel-title').textContent).toBe('예약 목록')
+    expect(document.activeElement).toBe(document.querySelector('#rsv-list-panel-title')) // 열리면 패널 제목으로 초점
     expect(document.querySelector('.home-panel-slot [aria-label="다음 날짜"]')).not.toBeNull() // 패널 머리의 날짜 이동
     expect(listCalls().at(-1)[0]).toBe('/api/reservations?from=2030-03-20&to=2030-03-20')
     expect(summaryCalls()).toHaveLength(1)
@@ -923,6 +926,50 @@ describe('S-02 월 캘린더 (F-RSV-05, #30) — ?view=month', () => {
     expect(listCard().textContent).toBe('오늘 예약')
     expect(document.querySelector('#rsv-panel-title')).toBeNull()
   })
+
+  it('패널의 날짜 이동으로 오늘에 오면 「오늘 예약」으로 바뀌고 그 제목으로 초점, 15는 부르지 않는다 (#144 후속)', async () => {
+    const today = todaySeoul()
+    renderHome(`/?date=${otherDayThisMonth(today)}&view=month&list=day`)
+    await settle()
+    const before = listCalls().length
+    click(document.querySelector('.home-panel-slot .period-nav__today')) // 패널 머리의 「오늘로」
+    await settle()
+    expect(location.search).toBe('?view=month&list=today')
+    expect(listCard().textContent).toBe('오늘 예약')
+    expect(document.activeElement).toBe(listCard())
+    expect(listCalls()).toHaveLength(before)
+  })
+
+  it('칸으로 연 목록 패널: 브라우저 뒤로 가기 한 번에 닫힌다(고르기 전 날짜로), [닫기]는 고른 날짜에 머문다 (#144 재오픈)', async () => {
+    renderHome('/?date=2030-03-10&view=month')
+    await settle()
+    click(cell('2030-03-20'))
+    await settle()
+    click(document.querySelector('[aria-label="다음 날짜"]')) // 열린 패널 안 이동은 기록을 바꿔 쓴다
+    await settle()
+    expect(location.search).toBe('?date=2030-03-21&view=month&list=day')
+    act(() => navigateTo(-1))
+    await settle()
+    expect(location.search).toBe('?date=2030-03-10&view=month')
+    expect(panel()).toBeNull()
+
+    click(cell('2030-03-20'))
+    await settle()
+    click(document.querySelector('[aria-label="예약 목록 닫기"]'))
+    await settle()
+    expect(location.search).toBe('?date=2030-03-20&view=month')
+    expect(panel()).toBeNull()
+  })
+
+  it('「오늘 예약」을 연 채 달을 옮기면 날짜만 바뀌고 패널은 「오늘 예약」 그대로, 15를 부르지 않는다 (09 S-02 「달 이동은 날짜만」)', async () => {
+    renderHome('/?view=month&list=today')
+    await settle()
+    click(document.querySelector('[aria-label="다음 달"]'))
+    await settle()
+    expect(location.search).toMatch(/^\?view=month&list=today&date=\d{4}-\d{2}-01$/)
+    expect(listCard().textContent).toBe('오늘 예약')
+    expect(listCalls()).toHaveLength(0)
+  })
 })
 
 // 주 캘린더 (chagok-frontend#36, 04 F-RSV-05 「주 보기」, 09 S-02, D-63 B08): 기본 보기, 월요일 시작, 08 15 주 기간,
@@ -1005,6 +1052,17 @@ describe('S-02 주 캘린더 (F-RSV-05, #36) — 기본 보기', () => {
     expect(panelCalls()).toHaveLength(1)
     expect(panel()).not.toBeNull()
     expect(document.querySelector('.wcal-card').getAttribute('aria-current')).toBe('true')
+  })
+
+  it('「오늘 예약」을 연 채 다음 주로 가면 패널은 그대로, 하루 15를 따로 부르지 않는다(주 15만) (#144 재오픈 리뷰)', async () => {
+    renderHome('/?list=today')
+    await settle()
+    click(document.querySelector('[aria-label="다음 주"]'))
+    await settle()
+    expect(location.search).toMatch(/^\?list=today&date=\d{4}-\d{2}-\d{2}$/)
+    expect(document.querySelector('#rsv-list-panel-title').textContent).toBe('오늘 예약')
+    const dayCalls = listCalls().filter(([url]) => /from=([\d-]+)&to=\1$/.test(url))
+    expect(dayCalls).toHaveLength(0)
   })
 
   it('다음 주 → 그 주 월요일, 이전 주, 오늘로 (오늘이 있는 주로 옮기면 오늘)', async () => {

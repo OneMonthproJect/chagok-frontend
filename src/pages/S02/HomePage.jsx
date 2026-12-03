@@ -20,13 +20,13 @@ import HomeReservationPanel from './HomeReservationPanel.jsx'
 import HomeCreateModals from './HomeCreateModals.jsx'
 import './HomePage.css'
 
-// S-02 홈 — 캘린더(주 #36 · 월 #30, P0-나머지) + 월 보기에서 고른 날짜의 예약 목록 + 예약 상세 패널 + 예약 등록·변경 M-02
+// S-02 홈 — 캘린더(주 #36 · 월 #30, P0-나머지) + 우측 패널(오늘 예약·월 보기에서 고른 날짜의 예약 목록·예약 상세) + 예약 등록·변경 M-02
 //   (09 S-02·M-02, F-RSV-01·02·03·04·05·06·07, 디자인 v3.0 Home-Core-TodayList·Home-Week·Home-Month·Modal-Create·Modal-Edit).
 // - 날짜는 ?date=YYYY-MM-DD (없거나 잘못되면 오늘, 오늘이면 URL에서 뺌). 새로 고쳐도 같은 날짜.
 // - 보기는 ?view=month일 때만 월 보기, 그 밖에는 주 보기(09 S-02 기본 주 보기, #36). 캘린더 카드 오른쪽 위 [주][월]로 바꾼다.
 //   날짜(?date=)·열린 패널(?reservation=)은 바꿔도 그대로다. 지금 보이는 보기의 API만 부른다.
 //   · 주 보기: 그 날짜가 속한 주(월요일 시작)를 08 15로 부르고 카드를 시각 칸에 놓는다. 카드를 누르면 상세 패널. 아래 날짜 목록은 없다.
-//   · 월 보기: 그 날짜가 속한 달(08 42 건수), 날짜 칸을 누르면 ?date=가 바뀌어 아래 목록(08 15, P0-핵심 목록 재사용)이 그날로 바뀐다.
+//   · 월 보기: 그 날짜가 속한 달(08 42 건수), 날짜 칸을 누르면 ?date=가 바뀌고 우측 패널이 그날 목록(08 15, P0-핵심 목록 재사용)이 된다.
 //   · "내 담당만" 토글(04 F-RSV-05·09 S-02 「보기 옵션」, docs#146 (c)안): 주 보기에서만 보인다. 기본 전체, 켜면 ?mine=1.
 //     주 15에 03 staffId를 assigneeId로 붙인다(화면 필터일 뿐 데이터 권한이 아님, 06). 월 보기는 토글이 없고 42·15 모두 정비소 전체다.
 //     03을 아직 못 받았으면 토글은 잠그고, ?mine=1이면 주 15를 받을 때까지 부르지 않는다. 03이 실패하면 토글을 끈 채 잠그고 전체를 보인다.
@@ -43,10 +43,7 @@ import './HomePage.css'
 // - 우측 패널 전환(UI·UX 통합 개선 6절, #110): [오늘 예약] 카드 → ?list=today, 같은 자리 패널이 오늘 예약 목록(08 04 todayReservations,
 //   요약 숫자와 같은 응답 — 따로 부르지 않음). 목록·캘린더에서 예약을 누르면 ?reservation=으로 같은 패널이 예약 상세로 바뀐다(list는 지움).
 //   카드를 다시 누르면 목록으로 돌아온다. 닫기는 두 쿼리를 함께 지운다. 날짜·보기·선택은 그대로 둔다.
-//   월 보기 아래 날짜 목록은 고른 날짜의 목록(날짜 이동 포함)이라 그대로 둔다 — 오늘 목록 패널이 그 기능을 다 대신하지 않는다.
-//   단 고른 날짜가 오늘이면 아래 목록을 그리지 않고(15도 부르지 않음) 우측 패널의 오늘 예약 목록만 쓴다 — 같은 목록을 두 곳에 두지 않는다(#144 후속).
-//   월 보기에서 오늘 칸을 누르거나 아래 목록의 날짜 이동으로 오늘에 오면, 상세 패널이 열려 있지 않을 때 우측 패널을 오늘 예약 목록으로 연다.
-//   달 이동(이전·다음 달·오늘로)은 날짜만 바꾼다(패널을 저절로 열지 않음).
+//   주·달 이동(이전·다음·오늘로)은 날짜만 바꾼다 — 패널을 저절로 열지 않고, 열린 「오늘 예약」도 그대로 둔다(그날 목록 패널이 오늘에 오면 「오늘 예약」으로).
 // - 머리 가운데 정비소명(08 03 shopName, #110 4절). 영업 상태·영업시간은 00 범위에서 P2라 보이지 않는다.
 // - 사이드바 개선(#144 후속): 메뉴 이름이 「예약 현황」이라 제목도 같다. [+ 예약 등록]은 사이드바(좁은 화면은 위쪽 줄) 하나로 옮겼다 —
 //   다른 화면에서 누르면 홈으로 오면서 location.state(NAV_STATE.OPEN_CREATE)로 M-02를 연다(URL·쿼리는 늘리지 않음).
@@ -85,8 +82,8 @@ export default function HomePage() {
   const mine = !isMonth && searchParams.get(QUERY.MINE) === MINE_ON && !meFailed // 월 보기에서는 쿼리가 남아 있어도 끈 것
   const reservationId = parseReservationId(searchParams.get(QUERY.RESERVATION)) // undefined면 상세 아님
   // 고른 날짜의 예약 목록은 캘린더 아래 카드가 아니라 우측 패널(오늘 예약·예약 상세와 같은 칸, #144 후속 2026-12-03).
-  // 오늘이면 같은 패널의 「오늘 예약」(04)을 쓰므로 15를 부르지 않는다
-  const dayListOpen = reservationId === undefined && searchParams.get(QUERY.LIST) === LIST_DAY && date !== today
+  // 월 보기에서만 연다(주 보기는 주 15가 그 날을 이미 담고 있다). 오늘이면 같은 패널의 「오늘 예약」(04)을 쓰므로 15를 부르지 않는다
+  const dayListOpen = isMonth && reservationId === undefined && searchParams.get(QUERY.LIST) === LIST_DAY && date !== today
   const { state, reload: reloadList } = useDayReservations(date, dayListOpen)
   const month = useMonthSummary(date, isMonth)
   const weekPeriod = weekRange(date)
@@ -143,17 +140,18 @@ export default function HomePage() {
     const params = new URLSearchParams(searchParams)
     if (next === today) params.delete(QUERY.DATE)
     else params.set(QUERY.DATE, next)
-    // 날짜 목록 패널이 열린 채 오늘로 오면 같은 패널을 「오늘 예약」으로, 오늘 목록에서 다른 날로 가면 그날 목록으로
-    const list = params.get(QUERY.LIST)
-    if (list === LIST_DAY && next === today) params.set(QUERY.LIST, LIST_TODAY)
-    else if (list === LIST_TODAY && next !== today) params.set(QUERY.LIST, LIST_DAY)
+    // 날짜 목록 패널이 열린 채 오늘로 오면 같은 패널을 「오늘 예약」으로. 「오늘 예약」은 다른 날로 가도 그대로 둔다
+    // (주·달 이동은 날짜만 바꾼다 — 09 S-02, #110 6절. 패널 안 날짜 이동은 selectMonthDate)
+    if (params.get(QUERY.LIST) === LIST_DAY && next === today) params.set(QUERY.LIST, LIST_TODAY)
     // 패널을 연 채 날짜를 바꾸면 닫기는 뒤로 가기가 아니라 쿼리 지우기(뒤로 가면 이전 날짜로 돌아가므로)
     setSearchParams(params, { replace: true, state: null })
   }
 
   /**
    * 월 보기에서 날짜 고르기(날짜 칸·패널의 날짜 이동). 우측 패널을 그날 예약 목록으로 연다 — 오늘이면 「오늘 예약」, 아니면 그날 목록.
-   * 예약 상세가 열려 있어도 날짜를 고르면 같은 패널이 그날 목록으로 바뀐다(#144 후속 2026-12-03). 기록은 changeDate와 같이 바꿔 쓴다(닫기 = 쿼리 지우기)
+   * 예약 상세가 열려 있어도 날짜를 고르면 같은 패널이 그날 목록으로 바뀐다(#144 후속 2026-12-03).
+   * 기록: 패널이 닫혀 있으면 새로 남겨 브라우저 뒤로 가기 한 번에 패널이 닫히고(고르기 전 날짜로), 이미 열려 있으면 바꿔 쓴다.
+   * [닫기]는 어느 쪽이든 쿼리만 지워 고른 날짜에 머문다 — 날짜가 바뀌므로 showPanel의 「닫기 = 뒤로 가기」를 쓰지 않는다(changeDate와 같은 이유)
    */
   function selectMonthDate(next) {
     const params = new URLSearchParams(searchParams)
@@ -161,7 +159,7 @@ export default function HomePage() {
     else params.set(QUERY.DATE, next)
     params.delete(QUERY.RESERVATION)
     params.set(QUERY.LIST, next === today ? LIST_TODAY : LIST_DAY) // 목록 패널은 열릴 때 제목으로 초점을 옮긴다
-    setSearchParams(params, { replace: true, state: null })
+    setSearchParams(params, { replace: panelOpen, state: null })
   }
 
   /** 같은 패널을 연다(이미 열려 있으면 내용만 바꿔 뒤로 가기 한 번에 닫히게) */
