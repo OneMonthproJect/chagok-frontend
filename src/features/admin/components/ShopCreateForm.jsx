@@ -120,10 +120,13 @@ export default function ShopCreateForm({ onCreated, onCancel }) {
     error: { body: U.listError, onRetry: () => checkCreated(unknown.name), retryLabel: U.recheck },
   }[unknown.status]
 
+  // 칸을 감싼 div는 넓은 화면(PC·태블릿)에서 2열 배치에 쓴다(shop-form__cell--<칸 이름>). 모바일은 1열 그대로
   const field = ({ field: key, label, hint, ...inputProps }) => (
-    <FormField key={key} id={`shop-${key}`} label={label} required hint={hint} error={serverErrors[key] ?? errors[key]}>
-      <input type="text" value={values[key]} onChange={change(key)} onBlur={blur(key)} {...inputProps} />
-    </FormField>
+    <div key={key} className={`shop-form__cell shop-form__cell--${key.replace('owner.', 'owner-')}`}>
+      <FormField id={`shop-${key}`} label={label} required hint={hint} error={serverErrors[key] ?? errors[key]}>
+        <input type="text" value={values[key]} onChange={change(key)} onBlur={blur(key)} {...inputProps} />
+      </FormField>
+    </div>
   )
 
   return (
@@ -144,21 +147,23 @@ export default function ShopCreateForm({ onCreated, onCancel }) {
       <fieldset className="shop-form__group">
         <legend>사장 계정</legend>
         {OWNER_FIELDS.map(field)}
-        <FormField
-          id="shop-owner.temporaryPassword"
-          label="임시 비밀번호"
-          required
-          hint={TEMP_PASSWORD_HINT}
-          error={serverErrors[PASSWORD_FIELD] ?? errors[PASSWORD_FIELD]}
-        >
-          <input
-            type={showPassword ? 'text' : 'password'}
-            autoComplete="new-password"
-            value={values[PASSWORD_FIELD]}
-            onChange={change(PASSWORD_FIELD)}
-            onBlur={blur(PASSWORD_FIELD)}
-          />
-        </FormField>
+        <div className="shop-form__cell shop-form__cell--owner-password">
+          <FormField
+            id="shop-owner.temporaryPassword"
+            label="임시 비밀번호"
+            required
+            hint={TEMP_PASSWORD_HINT}
+            error={serverErrors[PASSWORD_FIELD] ?? errors[PASSWORD_FIELD]}
+          >
+            <input
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="new-password"
+              value={values[PASSWORD_FIELD]}
+              onChange={change(PASSWORD_FIELD)}
+              onBlur={blur(PASSWORD_FIELD)}
+            />
+          </FormField>
+        </div>
         <button
           type="button"
           className="shop-form__toggle"
