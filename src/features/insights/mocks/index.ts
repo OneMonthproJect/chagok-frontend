@@ -122,8 +122,9 @@ export function mockGetReport(query: ReportQuery = {}): MockResponse {
       items: [{ vehicleId: 3, plateNumber: '56다0003', customerId: 3, customerName: '박지성', canceledReservationDate: plusDays(to, -6) }],
     },
     cancellations: {
-      withTime: 4, withoutTime: 1, rebookedWithin14Days: 1, rebookedWithin14DaysRate: 0.25,
-      leadTime: { SAME_DAY: 1, D1_2: 2, D3_7: 0, D8_PLUS: 1 },
+      // byStatus.CANCELED(3)와 같은 집합: 시각 있는 2 + 기록 전 1
+      withTime: 2, withoutTime: 1, rebookedWithin14Days: 1, rebookedWithin14DaysRate: 0.5,
+      leadTime: { SAME_DAY: 1, D1_2: 1, D3_7: 0, D8_PLUS: 0 },
     },
     byAssignee: [{ staffId: 2, name: '김정비', reservations: 15, completed: 10 }, { staffId: 1, name: '박사장', reservations: 6, completed: 5 }],
     byItem: [

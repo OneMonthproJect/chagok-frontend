@@ -161,7 +161,6 @@ export interface Suggestion {
   link: SuggestionLink
 }
 
-/** 58 응답 data */
 /** 취소 시점 구간: 예약 날짜 − 취소 날짜 (0 이하 / 1~2 / 3~7 / 8 이상) */
 export type LeadTimeKey = 'SAME_DAY' | 'D1_2' | 'D3_7' | 'D8_PLUS'
 
@@ -174,6 +173,7 @@ export interface ReportCancellations {
   leadTime: Record<LeadTimeKey, number>
 }
 
+/** 58 응답 data */
 export interface ReportResponse {
   period: ReportPeriod
   previousPeriod: ReportPeriod
