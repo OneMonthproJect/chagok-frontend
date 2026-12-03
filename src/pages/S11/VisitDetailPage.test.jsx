@@ -159,6 +159,23 @@ describe('S-11 방문 상세', () => {
     expect(document.body.textContent).toContain('더 오래된 기록은 차량 상세의 정비 이력에서')
   })
 
+  it('11 첫 쪽 밖의 방문(11번째 이후)은 「없다」 대신 차량 상세의 정비 이력에서 확인하라고 안내한다 (#192 PM 사후 리뷰 major 2)', async () => {
+    const recent = Array.from({ length: 10 }, (_, i) =>
+      OLD(i, `2026-1${i % 2}-0${i + 1}`, [record({ recordId: 100 + i, date: `2026-1${i % 2}-0${i + 1}` })]),
+    )
+    routes['/api/vehicles/10/visits?page=0&size=10'] = ok({ ...HISTORY, items: recent, totalElements: 15, totalPages: 2, visitCount: 15 })
+    renderPage()
+    await settle()
+    for (const card of cards()) {
+      expect(card.querySelector('.record-card__previous-note').textContent).toBe(
+        '최근 방문 기록보다 오래된 방문이라 여기서는 지난 기록을 보여 주지 않습니다. 차량 상세의 정비 이력에서 확인하세요.',
+      )
+      expect(card.querySelector('.record-card__previous-list')).toBeNull()
+    }
+    // 11은 첫 쪽 한 번만 부른다(새 조회 없음)
+    expect(calledPaths().filter((p) => p.startsWith('/api/vehicles/10/visits?'))).toEqual(['/api/vehicles/10/visits?page=0&size=10'])
+  })
+
   it('지난 기록이 없으면 안내, 11 실패면 지난 기록만 실패 안내 + 다시 불러오기(본문은 그대로)', async () => {
     routes['/api/vehicles/10/visits?page=0&size=10'] = ok({ ...HISTORY, items: [VISIT], totalElements: 1 })
     renderPage()
@@ -313,5 +330,31 @@ describe('S-11 기록 수정·수정 이력 (S-07과 같은 규칙, 08 37·38)',
     expect(dialog()).not.toBeNull()
     expect(Array.from(dialog().querySelectorAll('textarea'))[0].value).toBe('바꾼 메모')
     expect(dialog().textContent).toContain('최신 내용을 불러오지 못했습니다.')
+  })
+
+  it('409 뒤 55가 404(그사이 방문이 없어짐)면 모달·입력은 그대로 두되 「기록을 찾지 못했습니다」로 옛 version 저장을 막는다 (#192 PM 사후 리뷰 minor)', async () => {
+    routes['PATCH /api/records/16'] = fail(409, 'CONCURRENT_MODIFICATION', '다른 사용자가 먼저 수정했습니다.')
+    renderPage()
+    await settle()
+    click(cards()[0].querySelector('.visit-record__edit'))
+    await settle()
+    const memo = Array.from(dialog().querySelectorAll('textarea'))[0]
+    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set
+    act(() => {
+      setter.call(memo, '바꾼 메모')
+      memo.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    routes[`/api/vehicles/10/visits/${KEY}`] = fail(404, 'NOT_FOUND', '대상을 찾을 수 없습니다.')
+    click(buttonIn(dialog(), '저장'))
+    await settle()
+    await settle()
+    expect(dialog()).not.toBeNull()
+    expect(Array.from(dialog().querySelectorAll('textarea'))[0].value).toBe('바꾼 메모')
+    expect(dialog().textContent).toContain('최신 이력에서 이 기록을 찾지 못했습니다.')
+    const patches = () => fetchMock.mock.calls.filter(([, init]) => init?.method === 'PATCH').length
+    expect(patches()).toBe(1)
+    click(buttonIn(dialog(), '저장'))
+    await settle()
+    expect(patches()).toBe(1) // 옛 version으로 다시 보내지 않는다
   })
 })

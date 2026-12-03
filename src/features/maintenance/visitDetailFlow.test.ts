@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ServiceItem, Visit, VisitRecord } from './types'
 import {
-  PREVIOUS_LIMIT, diagramTypeText, parseVisitKey, previousRecords, visitDiagramCallouts, visitLinkLabel, visitSummary,
+  PREVIOUS_LIMIT, diagramTypeText, isOutsideRecent, parseVisitKey, previousRecords, visitDiagramCallouts, visitLinkLabel, visitSummary,
 } from './visitDetailFlow'
 
 // S-11 방문 상세 (P1-보완 03-3, chagok-docs#314): 주소 형식, 링크 접근 이름, 요약, 항목별 지난 기록(11 첫 쪽 안에서), 도면 재활용 표시 줄.
@@ -72,6 +72,16 @@ describe('항목별 지난 기록 (#314 ③, 11 첫 쪽 안에서)', () => {
   it('이 방문이 받은 첫 쪽 밖이면 방문일이 더 이른 방문만 본다', () => {
     const outside = visit('kx', '2026-06-01', [rec(99, 1)])
     expect(previousRecords(history, outside, 1).map((r) => r.recordId)).toEqual([20, 10, 5])
+  })
+
+  it('첫 쪽 밖 판정: 쪽이 더 있는데 첫 쪽에 이 방문이 없을 때만(그때는 지난 기록을 알 수 없다, #192 PM 사후 리뷰)', () => {
+    const older = visit('k-old', '2024-01-01', [rec(1, 1)])
+    expect(isOutsideRecent(history, older, 2)).toBe(true)
+    // 첫 쪽에 있으면 쪽이 더 있어도 밖이 아니다
+    expect(isOutsideRecent(history, v0, 2)).toBe(false)
+    // 쪽이 하나뿐이면 다 받았으므로 밖이 아니다(없으면 방문일 비교로 처리)
+    expect(isOutsideRecent(history, older, 1)).toBe(false)
+    expect(isOutsideRecent([], older, 0)).toBe(false)
   })
 })
 

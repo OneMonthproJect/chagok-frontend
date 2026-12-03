@@ -20,7 +20,7 @@ import { useItemOptions } from '@/features/maintenance/useItemOptions'
 import { useServiceItems } from '@/features/maintenance/useServiceItems'
 import { useVisitDetail } from '@/features/maintenance/useVisitDetail'
 import { useVisitHistory } from '@/features/maintenance/useVisitHistory'
-import { VISIT_DETAIL_TEXT, parseVisitKey, previousRecords, visitSummary } from '@/features/maintenance/visitDetailFlow'
+import { VISIT_DETAIL_TEXT, isOutsideRecent, parseVisitKey, previousRecords, visitSummary } from '@/features/maintenance/visitDetailFlow'
 import { useAssignees } from '@/features/reservation/useAssignees'
 import './VisitDetailPage.css'
 
@@ -79,7 +79,8 @@ export default function VisitDetailPage() {
       {editId != null && (
         <RecordEditDialog
           record={editTarget}
-          missing={editTarget == null && visit.status === 'ready'}
+          // 409 뒤 55가 404(그사이 방문이 없어짐)여도 「기록이 없어짐」으로 막는다 — 열린 모달에서 옛 version으로 저장하지 않게(#192 PM 사후 리뷰 minor)
+          missing={editTarget == null && (visit.status === 'ready' || visit.status === 'notFound')}
           reloadFailed={visit.status === 'error'}
           vehicleLabel={vehicle.data?.plateNumber ?? ''}
           today={today}
@@ -157,6 +158,8 @@ function VisitDetailBody({ visit, history, items, recordActions }) {
 
   const data = visit.data
   const previousStatus = history.status === 'ready' ? 'ready' : history.status === 'loading' ? 'loading' : 'error'
+  const totalPages = history.last?.totalPages ?? 0
+  const outside = previousStatus === 'ready' && isOutsideRecent(history.visits, data, totalPages)
   return (
     <div className={`s11__body${visit.status === 'loading' ? ' s11__body--refreshing' : ''}`}>
       <VisitSummary visit={data} />
@@ -171,9 +174,11 @@ function VisitDetailBody({ visit, history, items, recordActions }) {
               record={record}
               previous={{
                 status: previousStatus,
-                items: previousStatus === 'ready' ? previousRecords(history.visits, data, record.itemId) : [],
+                items: previousStatus === 'ready' && !outside ? previousRecords(history.visits, data, record.itemId) : [],
                 // 11 첫 쪽(10회)만 본다(#314 ③). 쪽이 더 있으면 「없다」고 단정하지 않고 범위를 밝힌다
-                partial: previousStatus === 'ready' && (history.last?.totalPages ?? 0) > 1,
+                partial: previousStatus === 'ready' && totalPages > 1,
+                // 이 방문이 첫 쪽 밖이면 지난 기록을 알 수 없으므로 정비 이력으로 안내한다(chagok-frontend#192 PM 사후 리뷰)
+                outside,
               }}
               actions={recordActions}
             />
