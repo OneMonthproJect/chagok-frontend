@@ -265,7 +265,7 @@ a.sidebar-brand:focus-visible { outline: 3px solid var(--ck-brand-ring, #1f2bff5
 /* 로고·[+ 예약 등록]·[로그아웃]은 줄바꿈하지 않는다. 줄어드는 것은 정비소·이름 요약뿐(한 줄 말줄임, 전체는 title) */
 .top-bar .sidebar-brand,
 .top-bar__cta,
-.app-logout { flex: none; white-space: nowrap; }
+.top-bar .app-logout { flex: none; white-space: nowrap; } /* 위쪽 줄 안에서만(사이드바·다른 곳에 번지지 않게, #194 PM 사후 리뷰) */
 .top-bar__right { flex: 1 1 auto; justify-content: flex-end; }
 .top-bar__account { min-width: 0; }
 .top-bar__account > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
