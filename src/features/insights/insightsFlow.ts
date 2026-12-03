@@ -107,6 +107,12 @@ export function rateText(rate: number | null): string {
   return `${Math.round(rate * 1000) / 10}%`
 }
 
+/** 담당별 「방문 완료 / 배정건 (퍼센트%)」 — 예: 「5 / 6건 (83%)」. 배정이 0이면 퍼센트 대신 「—」(0%가 아님) */
+export function assigneeProgressText(completed: number, reservations: number): string {
+  const percent = reservations > 0 ? `${Math.round((completed / reservations) * 100)}%` : '—'
+  return `${completed} / ${reservations}건 (${percent})`
+}
+
 /** 하루 평균 → 「1.5건」, null(그 요일 날짜 없음) → 「—」 */
 export function averageText(average: number | null): string {
   return average == null ? '—' : `${average}건`

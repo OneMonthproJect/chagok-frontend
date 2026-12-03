@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { dateDotText } from '@/shared/lib/date'
 import {
   CONTACT_RESULT_LABELS, LEAD_TIME_LABELS, PERIOD_PRESETS, RECORD_TYPE_WORDS, REPORT_TABS, REPORT_TEXT, SERIES, STATUS_LABELS, WEEKDAY_LABELS,
-  alternativesOf, averageText, bandItemsText, compareText, deltaText, mileageBandText, noTimeNote, periodText, presetLabel, rateText, recoverySub,
+  alternativesOf, assigneeProgressText, averageText, bandItemsText, compareText, deltaText, mileageBandText, noTimeNote, periodText, presetLabel, rateText, recoverySub,
   sampleNote, summaryFor, yearBandText,
 } from '../insightsFlow'
 import { BarChart, DonutChart, Heatmap, LineChart } from './charts.jsx'
@@ -18,7 +18,7 @@ import './insights.css'
 // - P2-E2 1단계(chagok-frontend#221): 차트마다 서버가 만든 요약 1~2문장(summaries)을 그래프 아래에, 주요 지표에 직전 기간 비교(comparison).
 //   문장·비교 판단은 서버 값 그대로 — 화면에서 문구를 만들거나 증감을 계산하지 않는다.
 // props: report(58 data), tab, onChangeTab(key), presetDays, onChangePreset(n), suggestionTarget(s) → { tab } | { to, note? } | null,
-//        vehicleLink(id) → 주소, loading
+//        vehicleLink(id) → 주소, targetLink, header(제목 줄 — 넓은 화면에서 「지금 확인할 것」이 그 오른쪽에 놓이도록 화면이 넘김), loading
 // - P2-E2 2단계: 예약 탭에 노쇼(취소와 따로)·취소·노쇼 히트맵·노쇼 미회복 목록, 취소 시점에 30일 방문 회복·반복 취소, 연락 결과에 부재 뒤 재연락.
 //   회복 지표는 관찰 기간이 끝난 것만 분모(서버 observed), 관찰 중(pending)은 따로 적는다. 제안 아래 대안 2개(서버 evidence).
 // - P2-E3(chagok-frontend#222): 정비·담당 탭에 정비 결과 비교·반복 교체·거절 뒤 교체·담당 부하(평가 아님), 새 「차량」 탭(차종·연식·주행거리 구간·
@@ -80,10 +80,10 @@ function withSample(note, base) {
   return sample ? `${note} · ${sample}` : note
 }
 
-function Section({ title, note, children }) {
+function Section({ title, note, className = '', children }) {
   const id = useId()
   return (
-    <section className="report-section" aria-labelledby={id}>
+    <section className={`report-section${className ? ` ${className}` : ''}`} aria-labelledby={id}>
       <h2 id={id} className="report-section__title">{title}</h2>
       {note && <p className="report-section__note">{note}</p>}
       {children}
@@ -127,31 +127,36 @@ function NextTabs({ current, onChangeTab }) {
   )
 }
 
-function SummaryTab({ report, onChangeTab, suggestionTarget }) {
+/** 「지금 확인할 것」 — 요약 탭에서 제목·기간 줄 오른쪽 위에 놓인다(넓은 화면). 좁으면 탭 아래로 쌓인다 */
+function Suggestions({ report, onChangeTab, suggestionTarget }) {
+  return (
+    <Section title="지금 확인할 것" className="report-section--suggestions">
+      {report.suggestions.length === 0 ? (
+        <p className="report-empty">{REPORT_TEXT.NO_SUGGESTION}</p>
+      ) : (
+        <ul className="report-suggestions">
+          {report.suggestions.map((s) => (
+            <li key={s.id}>
+              <span className="report-suggestions__message">
+                {s.message}
+                {alternativesOf(s).length > 0 && <span className="report-suggestions__alt">대안: {alternativesOf(s).join(' · ')}</span>}
+              </span>
+              {/* 안내 → 확인하기 순서로 한 묶음: 안내가 있든 없든 「확인하기 →」가 줄 오른쪽 끝에 선다(#216) */}
+              <SuggestionAction suggestion={s} suggestionTarget={suggestionTarget} onChangeTab={onChangeTab} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </Section>
+  )
+}
+
+function SummaryTab({ report, onChangeTab }) {
   const { reservations, visits, contacts } = report
   return (
     <>
-      <Section title="지금 확인할 것">
-        {report.suggestions.length === 0 ? (
-          <p className="report-empty">{REPORT_TEXT.NO_SUGGESTION}</p>
-        ) : (
-          <ul className="report-suggestions">
-            {report.suggestions.map((s) => (
-              <li key={s.id}>
-                <span className="report-suggestions__message">
-                  {s.message}
-                  {alternativesOf(s).length > 0 && <span className="report-suggestions__alt">대안: {alternativesOf(s).join(' · ')}</span>}
-                </span>
-                {/* 안내 → 확인하기 순서로 한 묶음: 안내가 있든 없든 「확인하기 →」가 줄 오른쪽 끝에 선다(#216) */}
-                <SuggestionAction suggestion={s} suggestionTarget={suggestionTarget} onChangeTab={onChangeTab} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </Section>
-
       <Section title="주요 지표">
-        <dl className="report-metrics">
+        <dl className="report-metrics report-metrics--summary">
           <Metric label="예약" value={`${reservations.total}건`} sub={`이전 기간 대비 ${deltaText(reservations.totalChange)}`} />
           <Metric label="취소율" value={rateText(reservations.cancelRate)} sample={sampleNote(reservations.total)}
             sub={`예약 시각 기준 · 취소 ${reservations.byStatus.CANCELED}건 / 예약 ${reservations.total}건`} compare={compareOf(report, 'CANCEL_RATE')} />
@@ -207,18 +212,18 @@ function ReservationsTab({ report, vehicleLink, suggestionTarget, onChangeTab })
         {cols.length === 0 ? <p className="report-empty">기간 안 예약이 없습니다.</p> : (
           <Heatmap
             ariaLabel="요일과 시간대별 예약 수 히트맵"
-            rows={WEEKDAYS.map((w) => ({ key: w, label: WEEKDAY_LABELS[w] }))}
-            cols={cols}
-            value={(w, h) => cell.get(`${w}-${h}`) ?? 0}
+            rows={cols.map((h) => ({ key: h, label: `${h}시` }))}
+            cols={WEEKDAYS.map((w) => ({ key: w, label: WEEKDAY_LABELS[w] }))}
+            value={(h, w) => cell.get(`${w}-${h}`) ?? 0}
           />
         )}
         <TableView>
           <SimpleTable caption="요일별 예약 수와 하루 평균" head={['요일', '예약', '하루 평균']}
             rows={report.byWeekday.map((w) => [WEEKDAY_LABELS[w.weekday], `${w.count}건`, `${averageText(w.average)} (${w.days}일)`])} />
-          {/* 히트맵 칸 값은 role="img" 안이라 화면 읽기에 안 읽힌다 — 같은 값을 요일×시간 표로 함께 둔다(PM 리뷰 FE#201) */}
+          {/* 히트맵 칸 값은 role="img" 안이라 화면 읽기에 안 읽힌다 — 같은 값을 시간×요일 표로 함께 둔다(PM 리뷰 FE#201) — 시간이 행, 요일이 열 */}
           {cols.length > 0 && (
-            <SimpleTable caption="요일과 시간대별 예약 수" head={['요일', ...cols.map((h) => `${h}시`)]}
-              rows={WEEKDAYS.map((w) => [WEEKDAY_LABELS[w], ...cols.map((h) => `${cell.get(`${w}-${h}`) ?? 0}건`)])} />
+            <SimpleTable caption="시간대와 요일별 예약 수" head={['시간', ...WEEKDAYS.map((w) => WEEKDAY_LABELS[w])]}
+              rows={cols.map((h) => [`${h}시`, ...WEEKDAYS.map((w) => `${cell.get(`${w}-${h}`) ?? 0}건`)])} />
           )}
         </TableView>
         <ChartNote report={report} chart="WEEKDAY_HOUR" />
@@ -319,7 +324,7 @@ function CustomersTab({ report, vehicleLink, suggestionTarget, onChangeTab }) {
     <>
       <div className="report-grid report-grid--two">
         <Section title="방문" note={REPORT_TEXT.RETURNING_NOTE}>
-          <dl className="report-metrics">
+          <dl className="report-metrics report-metrics--three">
             <Metric label="방문 고객" value={`${visits.visitedCustomers}명`} sub={`방문 ${visits.visits}회 · 차량 ${visits.visitedVehicles}대`} />
             <Metric label="재방문 고객" value={rateText(visits.returningRate)} sample={sampleNote(visits.visitedCustomers)} sub={`${visits.returningCustomers}명`} />
             <Metric label="연락 결과 예약함" value={rateText(contacts.byResultRate.RESERVED)} sample={sampleNote(contacts.total)}
@@ -384,9 +389,10 @@ function WorkTab({ report, vehicleLink, targetLink }) {
       <Section title="담당별 배정" note={REPORT_TEXT.ASSIGNEE_NOTE}>
         {report.byAssignee.length === 0 ? <p className="report-empty">기간 안 예약이 없습니다.</p> : (
           <BarChart
-            ariaLabel="담당별 배정과 방문 완료 묶음 막대"
+            overlay
+            ariaLabel="담당별 배정과 방문 완료 겹친 막대"
             series={[{ label: '배정(취소 제외)', color: SERIES[0] }, { label: '방문 완료', color: SERIES[2] }]}
-            rows={report.byAssignee.map((a) => ({ label: a.name, values: [a.reservations, a.completed] }))}
+            rows={report.byAssignee.map((a) => ({ label: a.name, detail: assigneeProgressText(a.completed, a.reservations), values: [a.reservations, a.completed] }))}
           />
         )}
         <TableView>
@@ -501,10 +507,11 @@ function VehiclesTab({ report, vehicleLink }) {
 }
 
 export default function ReportView({
-  report, tab, onChangeTab, presetDays, onChangePreset, suggestionTarget, vehicleLink, targetLink = null, loading = false,
+  report, tab, onChangeTab, presetDays, onChangePreset, suggestionTarget, vehicleLink, targetLink = null, header = null, loading = false,
 }) {
   const tabId = useId()
   const tabRefs = useRef({})
+  const showSuggestions = tab === 'summary'
 
   // 탭 키보드(S-09 설정 탭과 같은 방식): 좌우 화살표·Home·End로 바로 바꾸고 초점을 옮긴다. Tab 키로는 선택된 탭 하나만 들어온다(roving tabindex).
   const onTabKeyDown = (event) => {
@@ -521,7 +528,8 @@ export default function ReportView({
     tabRefs.current[target.key]?.focus()
   }
   return (
-    <div className={`report${loading ? ' is-loading' : ''}`} aria-busy={loading}>
+    <div className={`report${showSuggestions ? ' report--with-suggestions' : ''}${loading ? ' is-loading' : ''}`} aria-busy={loading}>
+      {header}
       <div className="report-period">
         <div className="report-period__presets" role="group" aria-label="기간">
           {PERIOD_PRESETS.map((days) => (
@@ -543,8 +551,13 @@ export default function ReportView({
           </button>
         ))}
       </div>
+      {showSuggestions && (
+        <div className="report-suggestions-slot">
+          <Suggestions report={report} onChangeTab={onChangeTab} suggestionTarget={suggestionTarget} />
+        </div>
+      )}
       <div className="report-panel" role="tabpanel" id={`${tabId}-panel`} aria-labelledby={`${tabId}-${tab}`}>
-        {tab === 'summary' && <SummaryTab report={report} onChangeTab={onChangeTab} suggestionTarget={suggestionTarget} />}
+        {tab === 'summary' && <SummaryTab report={report} onChangeTab={onChangeTab} />}
         {tab === 'reservations' && <ReservationsTab report={report} vehicleLink={vehicleLink} suggestionTarget={suggestionTarget} onChangeTab={onChangeTab} />}
         {tab === 'customers' && <CustomersTab report={report} vehicleLink={vehicleLink} suggestionTarget={suggestionTarget} onChangeTab={onChangeTab} />}
         {tab === 'work' && <WorkTab report={report} vehicleLink={vehicleLink} targetLink={targetLink} />}
