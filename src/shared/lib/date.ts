@@ -34,3 +34,54 @@ export function isValidDate(value: unknown): value is string {
   const date = new Date(Date.UTC(y, m - 1, d))
   return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d
 }
+
+// ---- 달력 계산 (S-02 월 캘린더 #30, 공용 기간 팝업 #225). 날짜 문자열만 다룬다 — 시각(Date)으로 칸을 정하지 않는다(08 0.1) ----
+
+/** 요일 글자 (일요일 시작) */
+export const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토']
+
+/** 날짜에 일수를 더한다 (달·해 넘김 포함, 시간대 영향 없음) */
+export function addDays(date: string, days: number): string {
+  const [y, m, d] = date.split('-').map(Number)
+  const next = new Date(Date.UTC(y, m - 1, d + days))
+  return next.toISOString().slice(0, 10)
+}
+
+/** 일요일 0 ~ 토요일 6 */
+export function weekdayIndex(date: string): number {
+  const [y, m, d] = date.split('-').map(Number)
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay()
+}
+
+/** 달력 한 장의 칸 수: 6주 × 7일 = 42 (08 15·42의 최대 조회 기간과 같다) */
+export const MONTH_GRID_DAYS = 42
+
+/** 그 날짜가 속한 달의 1일 "YYYY-MM-01" */
+export function monthStart(date: string): string {
+  return `${date.slice(0, 7)}-01`
+}
+
+/** 그 날짜가 속한 달에서 months 달 옮긴 달의 1일 (해 넘김 포함) */
+export function shiftMonth(date: string, months: number): string {
+  const [y, m] = date.split('-').map(Number)
+  const index = y * 12 + (m - 1) + months
+  const year = Math.floor(index / 12)
+  const month = (index % 12) + 1
+  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-01`
+}
+
+/**
+ * 그 날짜가 속한 달의 달력 칸 42개(일요일 시작, 앞뒤 달 날짜 포함)와 조회 기간.
+ * from = 첫 칸, to = 마지막 칸 — 15·42의 최대 42일을 넘지 않는다.
+ */
+export function monthGrid(date: string): { month: string; days: string[]; from: string; to: string } {
+  const first = monthStart(date)
+  const from = addDays(first, -weekdayIndex(first))
+  const days = Array.from({ length: MONTH_GRID_DAYS }, (_, i) => addDays(from, i))
+  return { month: date.slice(0, 7), days, from, to: days[days.length - 1] }
+}
+
+/** "2026년 11월" */
+export function formatMonthLabel(date: string): string {
+  return `${Number(date.slice(0, 4))}년 ${Number(date.slice(5, 7))}월`
+}
