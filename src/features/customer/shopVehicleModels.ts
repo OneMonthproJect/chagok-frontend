@@ -12,6 +12,9 @@ import { toChosung, toJamo, toKey, toLoose } from './vehicleModelSearch'
 /** 각 영역에 보이는 최대 개수 (계약 화면 규칙) */
 export const SHOP_SECTION_MAX = 5
 
+// LIMIT: 로그아웃 순간 바로 비우지 않고 다음 호출 때 토큰을 비교해 버린다(로그아웃은 features/auth라 여기서 부를 수 없음).
+//        화면은 D-90(UnauthorizedRedirect)의 S-01 이동·새로 불러오기로 차종 칸이 사라진다는 전제다 /
+//        토큰이 바뀌어도 차종 칸이 남는 화면이 생기면 컴포넌트도 토큰을 비교해 다시 부르게 바꾼다
 let cache: { token: string; result: Promise<VehicleModelListResponse | null> } | null = null
 
 export function loadShopVehicleModels(load: () => Promise<VehicleModelListResponse> = getVehicleModels): Promise<VehicleModelListResponse | null> {

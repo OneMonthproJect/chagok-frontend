@@ -54,6 +54,18 @@ describe('loadShopVehicleModels — 세션 메모리', () => {
     expect(b?.items.map((i) => i.model)).toEqual(['B정비소차'])
   })
 
+  it('토큰 A 요청이 끝나기 전에 B로 바뀌면 B는 새로 부르고 A 값을 받지 않는다', async () => {
+    token.value = 'token-a'
+    let releaseA = () => {}
+    const a = loadShopVehicleModels(() => new Promise((resolve) => (releaseA = () => resolve(response([item('A정비소차', 1, 1)])))))
+    token.value = 'token-b'
+    const b = loadShopVehicleModels(() => Promise.resolve(response([item('B정비소차', 1, 2)])))
+    releaseA()
+    expect((await a)?.items[0].model).toBe('A정비소차')
+    expect((await b)?.items[0].model).toBe('B정비소차')
+    expect((await loadShopVehicleModels(() => Promise.reject(new Error('다시 부르면 안 됨'))))?.items[0].model).toBe('B정비소차')
+  })
+
   it('실패하면 null이고, 같은 토큰 동안 자동으로 다시 부르지 않는다 (POL-125)', async () => {
     token.value = 'token-a'
     const load = vi.fn(() => Promise.reject(new Error('500')))

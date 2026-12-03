@@ -38,6 +38,7 @@ export default function VehicleModelInput({ value, onChange, onBlur, placeholder
   const inputRef = useRef(null)
 
   function ensureLoaded() {
+    // LIMIT: 한 번 받은 shop은 칸이 사라질 때까지 둔다(로그아웃·계정 전환은 S-01 이동·새로 불러오기로 칸이 사라짐, shopVehicleModels 주석)
     if (!shop) {
       loadShopVehicleModels().then((loaded) => {
         if (loaded) setShop(loaded)
@@ -192,7 +193,10 @@ export default function VehicleModelInput({ value, onChange, onBlur, placeholder
           aria-label="차종 지우기"
           onClick={() => {
             onChange('')
-            close()
+            // 빈 칸이 되면 우리 정비소 최근·자주 등록한 모델을 바로 보인다(없으면 목록 없음). 검색어도 바로 비워 이전 결과가 잠깐 뜨지 않게
+            setQuery('')
+            setActive(-1)
+            setOpen(true)
             inputRef.current?.focus()
           }}
         >
@@ -210,7 +214,8 @@ export default function VehicleModelInput({ value, onChange, onBlur, placeholder
               {rows.map((row, i) => (
                 <Fragment key={rowKey(row, i)}>
                   {headingAt(i) && (
-                    <li role="presentation" className="vm-combo__heading">
+                    // 눈으로 보는 영역 제목. 화면 읽기는 option 안의 숨김 글자로 영역 이름을 듣는다(listbox 안에는 option만 읽히게)
+                    <li aria-hidden="true" className="vm-combo__heading">
                       {SECTION_LABEL[row.section]}
                     </li>
                   )}
@@ -257,6 +262,7 @@ function RowContent({ row, query }) {
   if (row.kind === 'shop') {
     return (
       <>
+        <span className="vm-combo__sr">{SECTION_LABEL[row.section]}: </span>
         <span className="vm-combo__name">
           <Highlighted text={row.entry.model} query={query} />
         </span>

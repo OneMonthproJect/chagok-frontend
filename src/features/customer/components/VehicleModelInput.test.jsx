@@ -321,6 +321,46 @@ describe('우리 정비소 등록 차종 (08 61)', () => {
     expect(document.body.textContent).not.toContain('차종 자료: 한국에너지공단')
   })
 
+  it('모달 안: 빈 칸 초점으로 연 우리 정비소 목록도 Esc는 목록만 닫고, 다음 Esc가 모달을 닫는다', async () => {
+    shopLoader.value = SHOP
+    render(<Harness inModal />)
+    await focusEmpty()
+    key('Escape')
+    expect(options()).toHaveLength(0)
+    expect(modalClose).not.toHaveBeenCalled()
+    key('Escape')
+    expect(modalClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('×로 지우면 바로 최근·자주 등록한 모델이 열린다', async () => {
+    shopLoader.value = SHOP
+    render(<Harness initial="K5" />)
+    act(() => input().focus())
+    await wait(50)
+    click(document.querySelector('button[aria-label="차종 지우기"]'))
+    await until(() => options().length > 0)
+    expect(valueText()).toBe('')
+    expect(headings()).toEqual(['최근 등록한 모델', '자주 등록한 모델'])
+  })
+
+  it('화면 읽기: 영역 제목 줄은 숨기고, 같은 차종이 두 영역에 있어도 option 이름에 영역 이름이 들어가 구분된다', async () => {
+    shopLoader.value = SHOP
+    render(<Harness />)
+    await focusEmpty()
+    expect(Array.from(document.querySelectorAll('.vm-combo__heading')).every((h) => h.getAttribute('aria-hidden') === 'true')).toBe(true)
+    const avante = options().filter((o) => o.querySelector('.vm-combo__name')?.textContent === '아반떼')
+    expect(avante.map((o) => o.querySelector('.vm-combo__sr').textContent)).toEqual(['최근 등록한 모델: ', '자주 등록한 모델: '])
+  })
+
+  it('브라우저 저장소에 추천·검색어를 쓰지 않는다 (POL-148)', async () => {
+    shopLoader.value = SHOP
+    const before = [Object.keys(localStorage), Object.keys(sessionStorage)]
+    render(<Harness />)
+    await focusEmpty()
+    click(options()[0])
+    expect([Object.keys(localStorage), Object.keys(sessionStorage)]).toEqual(before)
+  })
+
   it('totalModels가 받은 개수(300)보다 많으면 「오래된 차종부터 빠짐」 안내', async () => {
     shopLoader.value = { ...SHOP, totalModels: 301 }
     render(<Harness />)

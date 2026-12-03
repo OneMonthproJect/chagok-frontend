@@ -67,3 +67,12 @@
   font-weight: var(--ck-fw-semibold);
 }
 .vm-combo__heading:not(:first-child) { margin-top: var(--ck-space-1); border-top: 1px solid var(--ck-border-soft); }
+/* 화면 읽기에만 읽히는 영역 이름(option 안) */
+.vm-combo__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
