@@ -1,3 +1,4 @@
+import { dayOff, offMessage, reservationOff } from '../businessHours'
 import { useId, useRef, useState } from 'react'
 import Modal from '@/shared/ui/Modal.jsx'
 import FormField from '@/shared/ui/FormField.jsx'
@@ -49,6 +50,7 @@ export default function ReservationFormModal({
   onSaved,
   onClose,
   onOpenExisting,
+  hours = null, // P2-E1 69(선택) — 영업시간 밖·휴게·휴무면 미리 알리고 저장 전에 막는다(서버 16·19 400 OUTSIDE_BUSINESS_HOURS와 같은 기준)
 }) {
   const idPrefix = useId()
   const formId = `${idPrefix}-form`
@@ -87,10 +89,20 @@ export default function ReservationFormModal({
     })
   }
 
+  // P2-E1 미리 알림: 날짜만 골랐으면 그날 휴무, 시각까지 골랐으면 그 시각(변경에서 원래 일시 그대로면 알리지 않음)
+  const pickedValue = values.date && values.time ? `${values.date}T${values.time}` : ''
+  const pickedOff = pickedValue
+    ? (isEdit && editTarget?.reservedAt?.startsWith(pickedValue) ? null : reservationOff(pickedValue, hours))
+    : (values.date ? dayOff(values.date, hours) : null)
+
   async function submit(event) {
     event?.preventDefault()
     if (lockRef.current) return
     const found = validateForm(current, today, nowTime, mode, { reasonRequired, originalReservedAt: editTarget?.reservedAt })
+    // P2-E1: 고른 일시가 쉬는 시간이면 시각 칸 오류. 변경은 날짜·시각을 바꿨을 때만(담당만 바꾸는 수정은 막지 않음)
+    const picked = current.date && current.time ? `${current.date}T${current.time}` : ''
+    const off = !found.time && picked && (!isEdit || !editTarget?.reservedAt?.startsWith(picked)) ? reservationOff(picked, hours) : null
+    if (off) found.time = offMessage(off)
     setErrors(found)
     if (Object.keys(found).length > 0) return
     if (isEdit && !changes) return
@@ -265,6 +277,7 @@ export default function ReservationFormModal({
               describedBy={errors.time ? `${idPrefix}-time-error` : undefined}
             />
             {errors.time && <p id={`${idPrefix}-time-error`} className="rsv-form__error">⚠ {errors.time}</p>}
+            {!errors.time && pickedOff && <p className="rsv-form__hint" role="status">{offMessage(pickedOff)}</p>}
           </div>
         </div>
 

@@ -24,6 +24,11 @@ export interface Me {
   termsAgreementRequired: boolean
   /** (P1) termsAgreementRequired가 true일 때 동의할 버전(표시·52 요청 값). 아니면 null */
   termsVersion: string | null
+  /**
+   * (P2-E1) 사장이고 사업장 필수정보가 미완료면 true(08 0.6 새 5번, chagok-docs#335 issuecomment-7382745373). 정비사는 항상 false.
+   * 이 필드를 아직 보내지 않는 서버(chagok-backend#232 전)에서는 없음 → 단계 없음(지금 동작 그대로)
+   */
+  shopProfileRequired?: boolean
 }
 
 /** 08 24 요청 (P1). 새 비밀번호 확인 칸은 화면에만 있다(서버로 보내지 않음) */

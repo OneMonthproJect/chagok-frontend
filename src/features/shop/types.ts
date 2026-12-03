@@ -1,0 +1,121 @@
+// P2-E1 사업장정보·운영시간 (chagok-docs#335 issuecomment-7382745373 — 08 반영 전 계약, API 67~73). 08에 옮길 때 글자까지 같게 맞춘다.
+
+export type Weekday = 'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY'
+
+/** 67 today — 서버가 오늘(서울) 요일·임시 휴무로 판정한 값(화면 계산 없음). 운영시간 미설정이면 ShopProfile.today = null */
+export interface ShopToday {
+  date: string
+  closed: boolean
+  closedReason: string | null
+  openTime: string | null
+  closeTime: string | null
+  breakStart: string | null
+  breakEnd: string | null
+}
+
+/** 68 응답의 사업자 상태조회 결과 — BRN을 바꿨을 때만. UNCHECKED = 조회하지 못함(❓2, 추천 가: 저장은 됨) */
+export interface BrnCheck {
+  status: 'ACTIVE' | 'UNCHECKED'
+  checkedAt: string | null
+}
+
+/** 필수 칸 이름(67 missingFields) */
+export type ProfileField = 'ownerName' | 'ownerPhone' | 'brn' | 'shopAddress' | 'businessHours'
+
+/** 67·68 응답. 정비사에게는 ownerName·ownerPhone·brn·shopAddress·missingFields가 null */
+export interface ShopProfile {
+  shopId: number
+  name: string
+  phone: string
+  ownerName: string | null
+  ownerPhone: string | null
+  brn: string | null
+  shopAddress: string | null
+  profileCompleted: boolean
+  missingFields: ProfileField[] | null
+  version: number
+  today: ShopToday | null
+  /** 68 응답에만(BRN을 바꿨을 때) */
+  brnCheck?: BrnCheck | null
+}
+
+/** 68 요청 — 여섯 칸 모두 필수, 앞뒤 공백 제거·BRN 하이픈 제거는 서버 */
+export interface ShopProfileRequest {
+  name: string
+  phone: string
+  ownerName: string
+  ownerPhone: string
+  brn: string
+  shopAddress: string
+  version: number
+}
+
+/** 시각 "HH:mm"(30분 단위). closed면 모두 null, 휴게 없음이면 breakStart·breakEnd null */
+export interface WeekdayHours {
+  weekday: Weekday
+  closed: boolean
+  openTime: string | null
+  closeTime: string | null
+  breakStart: string | null
+  breakEnd: string | null
+}
+
+export interface Closure {
+  date: string
+  reason: string | null
+}
+
+export type ConflictReason = 'OUTSIDE_HOURS' | 'CLOSED_DAY' | 'BREAK' | 'CLOSURE'
+
+/** 운영시간·임시 휴무 저장 뒤 새 기준에 걸린 오늘 이후 「예약」 상태 예약 — 자동 취소·변경 없음(안내만) */
+export interface HoursConflict {
+  reservationId: number
+  reservedAt: string
+  vehicleId: number
+  plateNumber: string
+  customerName: string
+  assigneeName: string
+  reason: ConflictReason
+}
+
+/** 69·70 응답 */
+export interface BusinessHours {
+  configured: boolean
+  weekdays: WeekdayHours[]
+  closures: Closure[]
+  version: number
+  effectiveFrom: string | null
+  /** 70 응답에만 — 최대 50건, 전체 수는 conflictCount */
+  conflicts?: HoursConflict[]
+  conflictCount?: number
+}
+
+/** 70 요청 — 7개 요일 모두 */
+export interface BusinessHoursRequest {
+  weekdays: WeekdayHours[]
+  version: number
+}
+
+/** 71 요청 */
+export interface ClosureRequest {
+  date: string
+  reason?: string
+}
+
+/** 71 응답 */
+export interface ClosureResponse {
+  date: string
+  reason: string | null
+  conflicts: HoursConflict[]
+  conflictCount: number
+}
+
+/** 73 주소 검색 (59와 같은 모양) */
+export interface AddressSearchResponse {
+  status: 'OK' | 'UNAVAILABLE'
+  items: Array<{ roadAddress: string; jibunAddress: string | null; zipCode: string }>
+  page: number
+  size: number
+  totalElements: number
+  totalPages: number
+}

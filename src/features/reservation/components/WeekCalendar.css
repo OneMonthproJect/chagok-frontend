@@ -124,3 +124,10 @@
 .wcal.is-dragging .wcal__cell.is-drop-ok { outline: 1px dashed var(--ck-select-border); outline-offset: -3px; }
 .wcal.is-dragging .wcal__cell.is-drop-blocked { background: var(--ck-surface-muted); cursor: not-allowed; }
 .wcal.is-dragging .wcal__cell.is-drop-over { outline: 2px solid var(--ck-brand); outline-offset: -3px; background: var(--ck-brand-tint); }
+
+/* P2-E1 영업시간 밖·휴게·휴무 칸 — 빗금 음영 + 칸 제목·화면 읽기 글자(색만으로 알리지 않음). 막는 것은 서버 16·19 */
+.wcal__cell.is-off {
+  background-color: var(--ck-surface-muted);
+  background-image: repeating-linear-gradient(135deg, transparent 0 6px, var(--ck-border-soft) 6px 7px);
+}
+.wcal__off { display: block; color: var(--ck-text-3); font-size: var(--ck-fs-caption); }

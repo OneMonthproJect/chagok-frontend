@@ -1,0 +1,32 @@
+/* P2-E1 사업장정보·운영시간 — 기존 설정 탭·카드 토큰만 쓴다(새 색 없음) */
+.shop-tab { display: grid; gap: var(--ck-space-4); }
+.shop-section { display: grid; gap: var(--ck-space-3); padding: var(--ck-space-4); border: 1px solid var(--ck-border); border-radius: var(--ck-radius-md); background: var(--ck-surface); }
+.shop-section__title { margin: 0; font-size: var(--ck-fs-body); font-weight: var(--ck-fw-bold); }
+.shop-form { display: grid; gap: var(--ck-space-3); }
+.shop-form__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ck-space-3); }
+.shop-form__row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--ck-space-2); }
+.shop-form__actions { display: flex; justify-content: flex-end; }
+.shop-hint, .shop-muted { margin: 0; color: var(--ck-text-3); font-size: var(--ck-fs-meta); }
+.shop-notice { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ck-space-2); margin: 0; padding: var(--ck-space-2) var(--ck-space-3); border-radius: var(--ck-radius-sm); border: 1px solid var(--ck-border); }
+.shop-notice--ok { color: var(--ck-text-1); }
+.shop-notice--warn { color: var(--ck-tone-warn-fg); background: var(--ck-tone-warn-bg); border-left: 4px solid var(--ck-tone-warn-fg); }
+.shop-check { display: inline-flex; align-items: center; gap: var(--ck-space-1); white-space: nowrap; }
+.shop-hours { width: 100%; border-collapse: collapse; }
+.shop-hours th, .shop-hours td { padding: var(--ck-space-2); border-bottom: 1px solid var(--ck-border-soft); text-align: left; vertical-align: top; }
+.shop-hours tr.is-closed th { color: var(--ck-text-3); }
+.shop-hours__range { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--ck-space-1); }
+.shop-hours__time select { min-height: 36px; }
+.shop-conflicts { display: grid; gap: var(--ck-space-2); padding: var(--ck-space-3); border: 1px solid var(--ck-border); border-left: 4px solid var(--ck-tone-warn-fg); border-radius: var(--ck-radius-sm); }
+.shop-conflicts h3 { margin: 0; font-size: var(--ck-fs-body); }
+.shop-conflicts ul, .shop-closures { display: grid; gap: var(--ck-space-1); margin: 0; padding: 0; list-style: none; }
+.shop-conflicts li, .shop-closures li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--ck-space-2); }
+.shop-onboarding { display: grid; gap: var(--ck-space-3); max-width: 760px; }
+.shop-onboarding__title { margin: 0; font-size: var(--ck-fs-section); }
+.shop-today { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--ck-space-2); margin-left: var(--ck-space-2); color: var(--ck-text-2); font-size: var(--ck-fs-meta); font-weight: normal; }
+.shop-today__item.is-closed { color: var(--ck-text-1); font-weight: var(--ck-fw-semibold); }
+@media (max-width: 640px) {
+  .shop-form__grid { grid-template-columns: 1fr; }
+  .shop-hours thead { display: none; }
+  .shop-hours tr { display: grid; grid-template-columns: 3em 1fr; }
+  .shop-hours td { border-bottom: none; }
+}

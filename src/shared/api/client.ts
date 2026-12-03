@@ -79,7 +79,8 @@ type UnauthorizedListener = (reason: AuthRedirectReason) => void
 const unauthorizedListeners = new Set<UnauthorizedListener>()
 
 /** 08 0.6 계정 상태 확인에서 남은 단계를 알리는 403 코드 */
-const ONBOARDING_CODES: ReadonlySet<string> = new Set(['PASSWORD_CHANGE_REQUIRED', 'TERMS_AGREEMENT_REQUIRED'])
+// (P2-E1) SHOP_PROFILE_REQUIRED = 08 0.6 새 5번(사장 사업장 필수정보 미완료, chagok-docs#335 issuecomment-7382745373) — 같은 방식으로 S-01 단계로
+const ONBOARDING_CODES: ReadonlySet<string> = new Set(['PASSWORD_CHANGE_REQUIRED', 'TERMS_AGREEMENT_REQUIRED', 'SHOP_PROFILE_REQUIRED'])
 
 /** S-01로 보낼 응답이면 그 이유, 아니면 null. LOGIN_FAILED(401)·FORBIDDEN(403)은 화면이 직접 보여 준다 (08 0.3) */
 function authRedirectReason(status: number, code: ErrorCode): AuthRedirectReason | null {

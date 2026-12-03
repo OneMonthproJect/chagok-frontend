@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import ShopProfileTab from '@/features/shop/components/ShopProfileTab.jsx'
 import StaffAccountsTab from '@/features/staff/components/StaffAccountsTab.jsx'
 import ItemCycleSettings from '@/features/maintenance/components/ItemCycleSettings.jsx'
 import MorningAlertSettings from '@/features/home/components/MorningAlertSettings.jsx'
@@ -19,11 +20,13 @@ import './SettingsPage.css'
 // 정비사 비활성화가 담당 예약 때문에 막히면(409 HAS_ACTIVE_RESERVATION) 홈(S-02)의 예약 상세 패널을 연다(08 8.1 50, #134 34-5-c)
 const reservationHref = (reservationId) => `${PATHS.HOME}?${new URLSearchParams({ [QUERY.RESERVATION]: String(reservationId) })}`
 
+// 순서(P2-E1, 명령서 05장): 사업장정보(첫 탭 — 정비사 계정 앞) / 정비사 계정 / 보관기간 경과 고객 / 기타 기존 설정
 const TABS = [
+  { id: 'profile', label: '사업장정보', render: () => <ShopProfileTab /> }, // P2-E1 chagok-frontend#220 (67~72)
   { id: 'staff', label: '정비사 계정', render: () => <StaffAccountsTab reservationHref={reservationHref} /> },
+  { id: 'retention', label: RETENTION_TAB_LABEL, render: () => <RetentionDueTab /> }, // #134 34-5-b (F-CUS-11)
   { id: 'items', label: '항목 기준표', render: () => <ItemCycleSettings /> },
   { id: 'alert', label: '아침 알림', render: () => <MorningAlertSettings /> },
-  { id: 'retention', label: RETENTION_TAB_LABEL, render: () => <RetentionDueTab /> }, // #134 34-5-b (F-CUS-11)
 ]
 
 const TAB_QUERY = QUERY.TAB
