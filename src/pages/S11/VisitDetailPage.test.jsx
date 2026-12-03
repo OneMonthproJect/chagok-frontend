@@ -331,4 +331,30 @@ describe('S-11 기록 수정·수정 이력 (S-07과 같은 규칙, 08 37·38)',
     expect(Array.from(dialog().querySelectorAll('textarea'))[0].value).toBe('바꾼 메모')
     expect(dialog().textContent).toContain('최신 내용을 불러오지 못했습니다.')
   })
+
+  it('409 뒤 55가 404(그사이 방문이 없어짐)면 모달·입력은 그대로 두되 「기록을 찾지 못했습니다」로 옛 version 저장을 막는다 (#192 PM 사후 리뷰 minor)', async () => {
+    routes['PATCH /api/records/16'] = fail(409, 'CONCURRENT_MODIFICATION', '다른 사용자가 먼저 수정했습니다.')
+    renderPage()
+    await settle()
+    click(cards()[0].querySelector('.visit-record__edit'))
+    await settle()
+    const memo = Array.from(dialog().querySelectorAll('textarea'))[0]
+    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set
+    act(() => {
+      setter.call(memo, '바꾼 메모')
+      memo.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    routes[`/api/vehicles/10/visits/${KEY}`] = fail(404, 'NOT_FOUND', '대상을 찾을 수 없습니다.')
+    click(buttonIn(dialog(), '저장'))
+    await settle()
+    await settle()
+    expect(dialog()).not.toBeNull()
+    expect(Array.from(dialog().querySelectorAll('textarea'))[0].value).toBe('바꾼 메모')
+    expect(dialog().textContent).toContain('최신 이력에서 이 기록을 찾지 못했습니다.')
+    const patches = () => fetchMock.mock.calls.filter(([, init]) => init?.method === 'PATCH').length
+    expect(patches()).toBe(1)
+    click(buttonIn(dialog(), '저장'))
+    await settle()
+    expect(patches()).toBe(1) // 옛 version으로 다시 보내지 않는다
+  })
 })

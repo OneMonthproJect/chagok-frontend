@@ -79,7 +79,8 @@ export default function VisitDetailPage() {
       {editId != null && (
         <RecordEditDialog
           record={editTarget}
-          missing={editTarget == null && visit.status === 'ready'}
+          // 409 뒤 55가 404(그사이 방문이 없어짐)여도 「기록이 없어짐」으로 막는다 — 열린 모달에서 옛 version으로 저장하지 않게(#192 PM 사후 리뷰 minor)
+          missing={editTarget == null && (visit.status === 'ready' || visit.status === 'notFound')}
           reloadFailed={visit.status === 'error'}
           vehicleLabel={vehicle.data?.plateNumber ?? ''}
           today={today}
