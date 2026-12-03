@@ -67,7 +67,7 @@ export default function VehicleResultList({ list, rowLink }) {
                 </td>
                 <td>{dash(vehicle.model)}</td>
                 <td>{dash(vehicle.modelYear)}</td>
-                <td>{vehicle.latestMileage === null ? '-' : `${vehicle.latestMileage.toLocaleString('ko-KR')}km`}</td>
+                <td>{vehicle.latestMileage == null ? '-' : `${vehicle.latestMileage.toLocaleString('ko-KR')}km`}</td>
                 <td>{vehicle.customerName}</td>
                 <td>{vehicle.phone}</td>
                 <td>{dash(vehicle.lastVisitDate)}</td>
