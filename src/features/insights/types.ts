@@ -190,6 +190,38 @@ export interface ReportResponse {
   byAssignee: AssigneeCount[]
   byItem: ItemCount[]
   suggestions: Suggestion[]
+  /** P2-E2 1단계(계약 chagok-docs#335 issuecomment-7372537183): 기간 끝이 오늘(서울)이면 true — 진행 중 안내 */
+  includesToday: boolean
+  /** 직전 같은 길이 기간과 비교 — 판단(comparable·direction)은 서버 값 그대로 */
+  comparison: Comparison[]
+  /** 차트별 요약 1~2문장 — 서버가 규칙·문장 틀로 만든 문장을 그대로 보여 준다(화면에서 문구를 만들지 않음) */
+  summaries: ChartSummary[]
+}
+
+export type ComparisonKey =
+  | 'RESERVATIONS' | 'CANCEL_RATE' | 'NO_SHOW_RATE' | 'VISITS' | 'RETURNING_RATE' | 'CONTACTS' | 'RESERVED_RESULT_RATE'
+
+/** 58 comparison — RATE는 0~1, 분모 0이면 값 null. comparable = RATE 두 분모 모두 5 이상(COUNT는 항상 true) */
+export interface Comparison {
+  key: ComparisonKey
+  unit: 'COUNT' | 'RATE'
+  current: number | null
+  previous: number | null
+  currentBase: number
+  previousBase: number
+  change: number | null
+  comparable: boolean
+  direction: 'UP' | 'DOWN' | 'SAME' | null
+}
+
+export type SummaryChart =
+  | 'TREND' | 'STATUS' | 'WEEKDAY_HOUR' | 'VISITS' | 'CONTACTS' | 'CANCELED_NOT_REBOOKED' | 'CANCELLATIONS' | 'ITEMS' | 'ASSIGNEES'
+
+/** 58 summaries — sentences 1~2개, suggestionIds는 관련 제안(R2·R3)의 「확인하기」로 잇는다 */
+export interface ChartSummary {
+  chart: SummaryChart
+  sentences: string[]
+  suggestionIds: Array<Suggestion['id']>
 }
 
 /** 58 쿼리 — 생략하면 서버가 오늘까지 30일 */

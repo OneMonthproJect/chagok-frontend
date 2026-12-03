@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { parseResponse } from '@/shared/api/client'
 import { getBriefing, getReport, reportQuery } from './api'
-import { LEAD_TIME_LABELS, averageText, deltaText, noTimeNote, presetQuery, rateText, sampleNote, taskCountText } from './insightsFlow'
+import {
+  LEAD_TIME_LABELS, PERIOD_PRESETS, averageText, compareText, deltaText, noTimeNote, presetLabel, presetQuery, rateText, sampleNote, taskCountText,
+} from './insightsFlow'
 import { mockGetBriefing, mockGetReport } from './mocks'
 import type { BriefingResponse, ReportResponse } from './types'
 
@@ -80,11 +82,41 @@ describe('Mock (서버와 같은 검사 순서)', () => {
     expect(data.slots.days).toHaveLength(7)
   })
 
-  it('58: 형식 400(그 쿼리) → from > to 400(from) → 92일 초과 400(from), 정상이면 기간 일수', () => {
+  it('58: 형식 400(그 쿼리) → from > to 400(from) → 366일 초과 400(from, P2-E2), 정상이면 기간 일수', () => {
     expect(parseError(mockGetReport({ from: '20261101' })).fieldErrors[0].field).toBe('from')
     expect(parseError(mockGetReport({ from: '2026-12-03', to: '2026-12-01' })).fieldErrors[0].field).toBe('from')
-    expect(parseError(mockGetReport({ from: '2026-09-01', to: '2026-12-03' })).code).toBe('INVALID_INPUT')
+    expect(parseError(mockGetReport({ from: '2025-12-02', to: '2026-12-03' })).code).toBe('INVALID_INPUT') // 367일
+    const year = mockGetReport({ from: '2025-12-03', to: '2026-12-03' }) // 366일
+    expect(parseResponse<ReportResponse>(year.status, year.body).period.days).toBe(366)
     const ok = mockGetReport({ from: '2026-11-27', to: '2026-12-03' })
     expect(parseResponse<ReportResponse>(ok.status, ok.body).period).toEqual({ from: '2026-11-27', to: '2026-12-03', days: 7 })
+  })
+})
+
+describe('P2-E2 1단계 — 기간 1년·직전 기간 비교(서버 값 그대로)', () => {
+  it('기간 버튼은 7·30·90일·1년, 365일은 「최근 1년」', () => {
+    expect([...PERIOD_PRESETS]).toEqual([7, 30, 90, 365])
+    expect(presetLabel(365)).toBe('최근 1년')
+    expect(presetLabel(7)).toBe('최근 7일')
+    expect(presetQuery(365, '2026-12-03')).toEqual({ from: '2025-12-04', to: '2026-12-03' })
+  })
+
+  it('비교 글자: 건수는 차이, 비율은 「직전 a → b」, 서버가 비교 불가로 보낸 비율은 증감 없이 안내, 없으면 null', () => {
+    const base = { currentBase: 10, previousBase: 10, comparable: true, direction: 'SAME' as const }
+    expect(compareText({ ...base, key: 'VISITS', unit: 'COUNT', current: 16, previous: 15, change: 1 })).toBe('직전 기간 대비 +1')
+    expect(compareText({ ...base, key: 'CANCEL_RATE', unit: 'RATE', current: 0.125, previous: 0.1, change: 0.025 })).toBe('직전 10% → 12.5%')
+    expect(compareText({ ...base, key: 'RETURNING_RATE', unit: 'RATE', current: 0.4, previous: 0.5, change: -0.1, comparable: false, direction: null }))
+      .toBe('직전 기간과 비교하지 않음(분모 5건 미만)')
+    expect(compareText(undefined)).toBeNull()
+  })
+
+  it('Mock 58은 비교 7개·요약 9개를 싣는다(서버 계약과 같은 키)', () => {
+    const res = mockGetReport({})
+    const data = parseResponse<ReportResponse>(res.status, res.body)
+    expect(data.comparison.map((c) => c.key)).toEqual(
+      ['RESERVATIONS', 'CANCEL_RATE', 'NO_SHOW_RATE', 'VISITS', 'RETURNING_RATE', 'CONTACTS', 'RESERVED_RESULT_RATE'])
+    expect(data.summaries.map((s) => s.chart)).toEqual(
+      ['TREND', 'STATUS', 'WEEKDAY_HOUR', 'VISITS', 'CONTACTS', 'CANCELED_NOT_REBOOKED', 'CANCELLATIONS', 'ITEMS', 'ASSIGNEES'])
+    expect(data.includesToday).toBe(true)
   })
 })

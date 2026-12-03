@@ -2,7 +2,9 @@
 // (건수·비율을 다시 세지 않는다, CONVENTIONS 7장). 비율 null은 「—」(계산할 수 없음)이고 0%와 다르다.
 
 import { dateDotText } from '@/shared/lib/date'
-import type { BriefingTaskKey, BriefingUnit, ContactResultKey, RecordTypeKey, ReservationStatusKey, Weekday } from './types'
+import type {
+  BriefingTaskKey, BriefingUnit, ChartSummary, Comparison, ContactResultKey, RecordTypeKey, ReportResponse, ReservationStatusKey, SummaryChart, Weekday,
+} from './types'
 
 export const BRIEFING_TEXT = {
   TITLE: '오늘 운영 브리핑',
@@ -55,7 +57,13 @@ export const REPORT_TEXT = {
 /** 그래프 범주색 고정 순서(insights.css --viz-1~6, 검증된 팔레트). 계열은 이 순서대로만 쓰고 돌려 쓰지 않는다 */
 export const SERIES = ['var(--viz-1)', 'var(--viz-2)', 'var(--viz-3)', 'var(--viz-4)', 'var(--viz-5)', 'var(--viz-6)']
 
-export const PERIOD_PRESETS = [7, 30, 90] as const
+/** 기간 버튼(P2-E2: 1년 추가, 서버 상한 366일). 「직접 선택」은 공통 기간 팝업(chagok-frontend#225) 뒤 */
+export const PERIOD_PRESETS = [7, 30, 90, 365] as const
+
+/** 기간 버튼 글자 — 365일은 「최근 1년」 */
+export function presetLabel(days: number): string {
+  return days === 365 ? '최근 1년' : `최근 ${days}일`
+}
 
 /** 운영 분석 탭 — 중요도 순(사용자 결정 2026-12-03: 한 화면에 몰지 않고 탭으로 나눔). 첫 탭(요약)은 주소에 넣지 않는다 */
 export const REPORT_TABS = [
@@ -106,6 +114,22 @@ export function averageText(average: number | null): string {
 export function deltaText(change: number): string {
   if (change === 0) return '변화 없음'
   return change > 0 ? `+${change}` : `−${Math.abs(change)}`
+}
+
+/**
+ * 직전 기간 비교 한 줄(서버 comparison 그대로, 계산 없음). 건수는 차이, 비율은 「직전 a → 이번 b」,
+ * 서버가 비교 불가(분모 5건 미만·값 없음)로 보낸 비율은 증감을 쓰지 않는다
+ */
+export function compareText(c: Comparison | undefined): string | null {
+  if (!c) return null
+  if (c.unit === 'COUNT') return `직전 기간 대비 ${deltaText(c.change ?? 0)}`
+  if (!c.comparable) return '직전 기간과 비교하지 않음(분모 5건 미만)'
+  return `직전 ${rateText(c.previous)} → ${rateText(c.current)}`
+}
+
+/** 차트 키로 서버 요약을 찾는다(없으면 undefined — 예전 응답) */
+export function summaryFor(report: ReportResponse, chart: SummaryChart): ChartSummary | undefined {
+  return report.summaries?.find((s) => s.chart === chart)
 }
 
 export function periodText(from: string, to: string): string {

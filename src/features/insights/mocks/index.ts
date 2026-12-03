@@ -74,7 +74,7 @@ export function mockGetBriefing(): MockResponse {
   return ok(data)
 }
 
-/** 58 — 서버와 같은 순서: 형식(400 그 쿼리) → from > to(400 from) → 92일 초과(400 from). 값은 고정 예시 */
+/** 58 — 서버와 같은 순서: 형식(400 그 쿼리) → from > to(400 from) → 366일 초과(400 from, P2-E2). 값은 고정 예시 */
 export function mockGetReport(query: ReportQuery = {}): MockResponse {
   if (query.from && !isValidDate(query.from)) return invalid('from', '형식이 올바르지 않습니다.')
   if (query.to && !isValidDate(query.to)) return invalid('to', '형식이 올바르지 않습니다.')
@@ -82,7 +82,7 @@ export function mockGetReport(query: ReportQuery = {}): MockResponse {
   const from = query.from ?? plusDays(to, -29)
   if (from > to) return invalid('from', '시작일은 종료일보다 늦을 수 없습니다.')
   const days = Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000) + 1
-  if (days > 92) return invalid('from', '기간은 92일 이내로 골라 주세요.')
+  if (days > 366) return invalid('from', '기간은 366일 이내로 골라 주세요.')
   const data: ReportResponse = {
     period: { from, to, days },
     previousPeriod: { from: plusDays(from, -days), to: plusDays(from, -1), days },
@@ -134,6 +134,28 @@ export function mockGetReport(query: ReportQuery = {}): MockResponse {
     suggestions: [
       { id: 'R2', message: '취소 뒤 예약·방문이 확인되지 않은 차량 1대가 있습니다. 방문 일정을 확인해 보세요.', evidence: { vehicles: 1 }, link: 'CANCELED_LIST' },
       { id: 'R3', message: '최근 30일 안 마지막 연락이 부재·연락함인데 그 뒤 예약이 확인되지 않은 고객 2명이 있습니다.', evidence: { customers: 2 }, link: 'CONTACTED_LIST' },
+    ],
+    includesToday: to === todaySeoul(),
+    // 위 값과 맞춘 예시 — 문장은 서버 ReportNarrator 틀 그대로(화면은 받은 문장만 보여 준다)
+    comparison: [
+      { key: 'RESERVATIONS', unit: 'COUNT', current: 24, previous: 20, currentBase: 24, previousBase: 20, change: 4, comparable: true, direction: 'UP' },
+      { key: 'CANCEL_RATE', unit: 'RATE', current: 0.125, previous: 0.1, currentBase: 24, previousBase: 20, change: 0.025, comparable: true, direction: 'SAME' },
+      { key: 'NO_SHOW_RATE', unit: 'RATE', current: 0.0625, previous: 0, currentBase: 16, previousBase: 18, change: 0.0625, comparable: true, direction: 'UP' },
+      { key: 'VISITS', unit: 'COUNT', current: 16, previous: 15, currentBase: 16, previousBase: 15, change: 1, comparable: true, direction: 'SAME' },
+      { key: 'RETURNING_RATE', unit: 'RATE', current: 0.4, previous: 0.5, currentBase: 10, previousBase: 4, change: -0.1, comparable: false, direction: null },
+      { key: 'CONTACTS', unit: 'COUNT', current: 9, previous: 6, currentBase: 9, previousBase: 6, change: 3, comparable: true, direction: 'UP' },
+      { key: 'RESERVED_RESULT_RATE', unit: 'RATE', current: 0.3333, previous: 0.3333, currentBase: 9, previousBase: 6, change: 0, comparable: true, direction: 'SAME' },
+    ],
+    summaries: [
+      { chart: 'TREND', sentences: ['이 기간 예약은 24건이고, 취소를 뺀 예약이 가장 많았던 날은 11월 6일(2건)입니다.', '직전 30일보다 예약이 4건 늘었습니다.'], suggestionIds: [] },
+      { chart: 'STATUS', sentences: ['가장 많은 상태는 「방문 완료」 15건(62.5%)입니다.', '아직 결과가 나지 않은 예약 5건이 있어 상태 구성은 기간이 지나면 바뀔 수 있습니다.'], suggestionIds: [] },
+      { chart: 'WEEKDAY_HOUR', sentences: ['예약이 가장 많은 시간대는 월요일 10시(3건)입니다.', '요일로는 월요일이 6건으로 가장 많습니다.'], suggestionIds: [] },
+      { chart: 'VISITS', sentences: ['방문 고객 10명 중 4명은 이전에도 방문한 고객입니다.', '비교할 이전 기록이 적어 재방문 고객 비율 변화는 판단하지 않습니다.'], suggestionIds: [] },
+      { chart: 'CONTACTS', sentences: ['연락 결과 중 가장 많은 것은 「예약함」 3건입니다.', '부재·연락함 뒤 예약이 확인되지 않은 고객이 있어 다시 연락할지 확인해 보세요.'], suggestionIds: ['R3'] },
+      { chart: 'CANCELED_NOT_REBOOKED', sentences: ['취소 뒤 예약·방문이 확인되지 않은 차량이 1대 있습니다.', '같은 정비 목적의 재예약인지는 기록만으로 알 수 없어 차량별로 방문 일정을 확인해 보세요.'], suggestionIds: ['R2'] },
+      { chart: 'CANCELLATIONS', sentences: ['취소 시각이 기록된 2건 중 예약 당일(또는 지난 뒤) 취소가 1건으로 가장 많습니다.', '취소가 2건뿐이라 14일 안 재예약 비율은 참고만 해 주세요.'], suggestionIds: [] },
+      { chart: 'ITEMS', sentences: ['기록이 가장 많은 항목은 엔진오일(9건)입니다.', '고객이 거절한 기록이 1건 있어 다음 방문 때 다시 안내할지 확인해 보세요.'], suggestionIds: [] },
+      { chart: 'ASSIGNEES', sentences: ['배정이 가장 많은 담당은 김정비(15건, 71.4%)입니다.', '배정 건수는 소요 시간·난이도를 반영하지 않아 업무 평가에는 쓰지 않습니다.'], suggestionIds: [] },
     ],
   }
   return ok(data)
