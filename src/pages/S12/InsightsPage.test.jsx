@@ -177,6 +177,9 @@ describe('운영 분석 (P1-보완 04)', () => {
     const [r2, r3] = Array.from(document.querySelectorAll('.report-suggestions li'))
     expect(r3.querySelector('a').getAttribute('href')).toBe('/briefing')
     expect(r2.textContent).not.toContain('최근 30일')
+    // 「확인하기 →」는 묶음의 마지막(안내 뒤) — 안내가 있어도 줄 오른쪽 끝에 선다(#216)
+    expect(r3.querySelector('.report-suggestions__actions').lastElementChild.tagName).toBe('A')
+    expect(r2.querySelector('.report-suggestions__actions').lastElementChild.tagName).toBe('BUTTON')
     click(r2.querySelector('button'))
     expect(location.search).toBe('?tab=customers')
 
