@@ -40,6 +40,8 @@ const REPORT = (over = {}) => ({
     contactedCustomers: 2,
   },
   canceledNotRebooked: { count: 1, items: [{ vehicleId: 3, plateNumber: '56다0003', customerId: 3, customerName: '박지성', canceledReservationDate: '2026-11-27' }] },
+  // byStatus.CANCELED(3)와 같은 집합(계약 #317 c.7371208653)
+  cancellations: { withTime: 3, withoutTime: 0, rebookedWithin14Days: 1, rebookedWithin14DaysRate: 0.3333, leadTime: { SAME_DAY: 1, D1_2: 1, D3_7: 1, D8_PLUS: 0 } },
   byAssignee: [{ staffId: 2, name: '김정비', reservations: 15, completed: 10 }],
   byItem: [{ itemId: 1, name: '엔진오일', total: 9, byType: { REPLACE: 7, INSPECT: 0, EXTERNAL: 1, DECLINE: 1 } }],
   suggestions: [
@@ -107,7 +109,7 @@ describe('운영 분석 (P1-보완 04)', () => {
     await renderPage()
     click(tabButton('예약'))
     expect(location.search).toBe('?tab=reservations')
-    expect(sectionTitles()).toEqual(['예약 상태 구성', '요일·시간대별 예약'])
+    expect(sectionTitles()).toEqual(['예약 상태 구성', '요일·시간대별 예약', '취소 시점과 재예약'])
     click(tabButton('요약'))
     expect(location.search).toBe('')
     cleanup()
@@ -152,6 +154,31 @@ describe('운영 분석 (P1-보완 04)', () => {
     expect(Array.from(grid.querySelectorAll('thead th')).map((th) => th.textContent)).toEqual(['요일', '9시', '10시', '11시'])
     expect(Array.from(grid.querySelectorAll('tbody tr')[0].children).map((c) => c.textContent)).toEqual(['월', '2건', '0건', '4건'])
     expect(grid.querySelectorAll('tbody tr')).toHaveLength(7)
+  })
+
+  it('㉑ 예약 탭 「취소 시점과 재예약」: 14일 안 재예약은 서버 비율 그대로, 취소 시점 4구간 막대·표, 기록 전 취소 n건 안내·표본 적음', async () => {
+    await renderPage('/insights?tab=reservations')
+    expect(metric('취소 뒤 14일 안 재예약').querySelector('strong').textContent).toBe('33.3%')   // 서버 비율 그대로
+    expect(metric('취소 뒤 14일 안 재예약').textContent).toContain('1건 / 취소 3건')
+    expect(metric('취소 뒤 14일 안 재예약').querySelector('.report-metric__sample').textContent).toBe('표본 적음(3건)')
+    expect(document.body.textContent).not.toContain('기록되기 전 취소')
+    const table = Array.from(document.querySelectorAll('.report-table')).find((t) => t.querySelector('caption').textContent === '예약 날짜 기준 취소 시점별 취소 수')
+    expect(Array.from(table.querySelectorAll('tbody tr')).map((tr) => Array.from(tr.children).map((c) => c.textContent)))
+      .toEqual([['당일·지난 뒤', '1건'], ['1~2일 전', '1건'], ['3~7일 전', '1건'], ['8일 이상 전', '0건']])
+    cleanup()
+    respond = () => ok(REPORT({
+      reservations: { ...REPORT().reservations, byStatus: { ...REPORT().reservations.byStatus, CANCELED: 8 } },
+      cancellations: { withTime: 5, withoutTime: 3, rebookedWithin14Days: 0, rebookedWithin14DaysRate: 0, leadTime: { SAME_DAY: 5, D1_2: 0, D3_7: 0, D8_PLUS: 0 } },
+    }))
+    await renderPage('/insights?tab=reservations')
+    expect(metric('취소 뒤 14일 안 재예약').querySelector('.report-metric__sample')).toBeNull()   // 5건부터는 표본 적음 아님
+    expect(metric('취소 뒤 14일 안 재예약').querySelector('strong').textContent).toBe('0%')
+    expect(document.body.textContent).toContain('취소 시각이 기록되기 전 취소 3건은 이 두 지표에서 뺐습니다.')
+    cleanup()
+    respond = () => ok(REPORT({ cancellations: { withTime: 0, withoutTime: 2, rebookedWithin14Days: 0, rebookedWithin14DaysRate: null, leadTime: { SAME_DAY: 0, D1_2: 0, D3_7: 0, D8_PLUS: 0 } } }))
+    await renderPage('/insights?tab=reservations')
+    expect(metric('취소 뒤 14일 안 재예약').querySelector('strong').textContent).toBe('—')
+    expect(document.body.textContent).toContain('취소 시각이 기록된 취소가 없습니다.')
   })
 
   it('고객·연락 탭: 연락 결과 도넛·취소 후 미재예약 → S-07 / 정비·담당 탭: 누적 막대(구분 4색)·묶음 막대', async () => {

@@ -48,6 +48,7 @@ export const REPORT_TEXT = {
   ITEM_NOTE: '기록일이 기간 안인 정비 기록 수입니다(방문 횟수가 아님).',
   CANCEL_NOTE: '취소한 예약을 등록한 뒤 새로 등록된 예약(취소·노쇼 제외)도, 취소된 예약 날짜 이후 방문도 없는 차량입니다. 같은 정비 목적의 재예약인지는 알 수 없습니다.',
   RESERVED_RATE_NOTE: '연락 결과를 「예약함」으로 남긴 비율입니다. 연락과 실제 예약의 연결 근거가 없어 전환율은 계산하지 않습니다.',
+  CANCELLATION_NOTE: '취소 시각이 기록된 취소만 셉니다. 「14일 안 재예약」은 취소한 때부터 14일 안에 같은 차량에 새로 등록된 예약(취소·노쇼 제외)이 있는 비율이고, 취소 전에 이미 잡아 둔 예약은 치지 않습니다.',
   RETURNING_NOTE: '기간 안 방문 고객 중 그 전에도 방문한 고객의 비율입니다(고객 집계와 같은 기준, 장기 유지율이 아님).',
 } as const
 
@@ -117,4 +118,17 @@ export function presetQuery(days: number, today: string): { from?: string; to?: 
   const [y, m, d] = today.split('-').map(Number)
   const from = new Date(Date.UTC(y, m - 1, d - (days - 1))).toISOString().slice(0, 10)
   return { from, to: today }
+}
+
+/** 취소 시점 구간 순서·이름 (58 cancellations.leadTime) */
+export const LEAD_TIME_LABELS = [
+  { key: 'SAME_DAY', label: '당일·지난 뒤' },
+  { key: 'D1_2', label: '1~2일 전' },
+  { key: 'D3_7', label: '3~7일 전' },
+  { key: 'D8_PLUS', label: '8일 이상 전' },
+] as const
+
+/** 취소 시각이 기록되기 전 취소가 있으면 두 지표에서 뺐다는 한 줄 — 없으면 null */
+export function noTimeNote(withoutTime: number): string | null {
+  return withoutTime > 0 ? `취소 시각이 기록되기 전 취소 ${withoutTime}건은 이 두 지표에서 뺐습니다.` : null
 }
