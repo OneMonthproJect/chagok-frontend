@@ -21,7 +21,7 @@ export function reportQuery(query: ReportQuery = {}): string {
   return text ? `?${text}` : ''
 }
 
-/** 58 운영 분석. from > to·92일 초과는 400(field from) */
+/** 58 운영 분석. from > to·366일 초과는 400(field from) */
 export function getReport(query: ReportQuery = {}): Promise<ReportResponse> {
   return request<ReportResponse>('GET', `/api/insights/report${reportQuery(query)}`, {
     mock: MOCK_ENABLED ? () => import('./mocks').then((m) => m.mockGetReport(query)) : undefined,
