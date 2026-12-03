@@ -42,13 +42,12 @@ export const REPORT_TEXT = {
   TITLE: '운영 분석',
   DESC: '정비소에 쌓인 예약·방문·연락·정비 기록으로 센 숫자입니다. 추정값은 없고, 계산할 수 없는 비율은 「—」로 보입니다.',
   LOAD_FAILED: '운영 분석을 불러오지 못했습니다.',
-  SAMPLE_LOW: '기간 안 예약(취소 제외)이 10건 미만이라 요일·담당 경향은 보여 주지 않습니다.',
   NO_SUGGESTION: '지금 조건에 맞는 제안이 없습니다.',
   WEEKDAY_NOTE: '하루 평균 = 그 요일 예약 수 ÷ 기간 안 그 요일 날짜 수(휴무일도 포함 — 영업일 정보 없음).',
   ASSIGNEE_NOTE: '담당별 배정 건수입니다. 소요 시간·난이도 정보가 없어 업무 평가에 쓰지 않습니다.',
   ITEM_NOTE: '기록일이 기간 안인 정비 기록 수입니다(방문 횟수가 아님).',
-  CANCEL_NOTE: '취소 처리 시각이 아직 기록되지 않아 취소된 예약의 예약 날짜를 기준으로 합니다. 같은 정비 목적의 재예약인지는 알 수 없습니다.',
-  CONVERSION_NOTE: '기간 안 연락한 고객 중, 연락 뒤 14일 안 그 고객 차량에 예약이 새로 등록된 고객의 비율입니다.',
+  CANCEL_NOTE: '취소한 예약을 등록한 뒤 새로 등록된 예약(취소·노쇼 제외)도, 취소된 예약 날짜 이후 방문도 없는 차량입니다. 같은 정비 목적의 재예약인지는 알 수 없습니다.',
+  RESERVED_RATE_NOTE: '연락 결과를 「예약함」으로 남긴 비율입니다. 연락과 실제 예약의 연결 근거가 없어 전환율은 계산하지 않습니다.',
   RETURNING_NOTE: '기간 안 방문 고객 중 그 전에도 방문한 고객의 비율입니다(고객 집계와 같은 기준, 장기 유지율이 아님).',
 } as const
 
@@ -81,6 +80,14 @@ export const CONTACT_RESULT_LABELS: Record<ContactResultKey, string> = {
 export const RECORD_TYPE_WORDS: Record<RecordTypeKey, string> = { REPLACE: '교체', INSPECT: '점검', EXTERNAL: '외부', DECLINE: '거절' }
 export const WEEKDAY_LABELS: Record<Weekday, string> = {
   MONDAY: '월', TUESDAY: '화', WEDNESDAY: '수', THURSDAY: '목', FRIDAY: '금', SATURDAY: '토', SUNDAY: '일',
+}
+
+/** 표본 적음 기준 — 분모가 이 값 미만이면 비율 옆에 「표본 적음(n건)」(PM 결정 5장 ①, chagok-docs#315 issuecomment-7343928641). 분모 0은 비율 null → 「—」 */
+export const SMALL_SAMPLE = 5
+
+/** 분모 n이 1~4면 「표본 적음(n건)」, 그 밖(0 포함)이면 null. 0은 비율이 「—」(산정 불가)라 따로 붙이지 않는다 */
+export function sampleNote(base: number): string | null {
+  return base > 0 && base < SMALL_SAMPLE ? `표본 적음(${base}건)` : null
 }
 
 /** 비율(0~1) → 「12.5%」, null(분모 0) → 「—」 */

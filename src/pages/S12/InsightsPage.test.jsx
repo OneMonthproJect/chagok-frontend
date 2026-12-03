@@ -23,12 +23,11 @@ const fail = (status, code, message) =>
 const REPORT = (over = {}) => ({
   period: { from: '2026-11-04', to: '2026-12-03', days: 30 },
   previousPeriod: { from: '2026-10-05', to: '2026-11-03', days: 30 },
-  sampleSufficient: true,
   // 비율·차이는 서버 값 — 화면이 다시 세면 달라지도록 일부러 건수와 어긋난 값(COMPLETED 0.6, totalChange 5)을 둔다
   reservations: {
     total: 24, byStatus: { RESERVED: 4, IN_PROGRESS: 1, COMPLETED: 15, CANCELED: 3, NO_SHOW: 1 },
     byStatusRate: { RESERVED: 0.1667, IN_PROGRESS: 0.0417, COMPLETED: 0.6, CANCELED: 0.125, NO_SHOW: 0.0417 },
-    cancelRate: 0.125, noShowRate: null, previousTotal: 20, previousCanceled: 2, totalChange: 5,
+    cancelRate: 0.125, noShowRate: null, pastReservations: 0, previousTotal: 20, previousCanceled: 2, totalChange: 5,
   },
   byDay: [{ date: '2026-12-02', reservations: 2, canceled: 1 }, { date: '2026-12-03', reservations: 1, canceled: 0 }],
   byWeekday: [{ weekday: 'MONDAY', count: 6, days: 4, average: 1.5 }, { weekday: 'SUNDAY', count: 0, days: 0, average: null }],
@@ -38,14 +37,14 @@ const REPORT = (over = {}) => ({
   contacts: {
     total: 3, byResult: { RESERVED: 1, ABSENT: 2, ALREADY_DONE: 0, CONTACTED: 0, WRONG_NUMBER: 0, REFUSED: 0 },
     byResultRate: { RESERVED: 0.3333, ABSENT: 0.6667, ALREADY_DONE: 0, CONTACTED: 0, WRONG_NUMBER: 0, REFUSED: 0 },
-    contactedCustomers: 0, convertedCustomers: 0, conversionRate: null, activeNotConvertedCustomers: 0,
+    contactedCustomers: 2,
   },
   canceledNotRebooked: { count: 1, items: [{ vehicleId: 3, plateNumber: '56다0003', customerId: 3, customerName: '박지성', canceledReservationDate: '2026-11-27' }] },
   byAssignee: [{ staffId: 2, name: '김정비', reservations: 15, completed: 10 }],
   byItem: [{ itemId: 1, name: '엔진오일', total: 9, byType: { REPLACE: 7, INSPECT: 0, EXTERNAL: 1, DECLINE: 1 } }],
   suggestions: [
     { id: 'R2', message: '취소 뒤 예약·방문이 확인되지 않은 차량 1대가 있습니다.', evidence: {}, link: 'CANCELED_LIST' },
-    { id: 'R3', message: '연락했지만 아직 예약이 확인되지 않은 고객 4명이 있습니다.', evidence: {}, link: 'CONTACTED_LIST' },
+    { id: 'R3', message: '최근 30일 안 마지막 연락이 부재·연락함인데 그 뒤 예약이 확인되지 않은 고객 4명이 있습니다.', evidence: {}, link: 'CONTACTED_LIST' },
   ],
   ...over,
 })
@@ -157,7 +156,10 @@ describe('운영 분석 (P1-보완 04)', () => {
 
   it('고객·연락 탭: 연락 결과 도넛·취소 후 미재예약 → S-07 / 정비·담당 탭: 누적 막대(구분 4색)·묶음 막대', async () => {
     await renderPage('/insights?tab=customers')
-    expect(metric('연락 후 예약').querySelector('strong').textContent).toBe('—')
+    // 전환율은 없고(PM 결정 5장 ④) 연락 결과 예약함 비율만 — 서버 비율 그대로, 분모 3건이라 표본 적음
+    expect(document.body.textContent).not.toContain('연락 후 예약')
+    expect(metric('연락 결과 예약함').querySelector('strong').textContent).toBe('33.3%')
+    expect(metric('연락 결과 예약함').querySelector('.report-metric__sample').textContent).toBe('표본 적음(3건)')
     expect(document.querySelector('.report-list a').getAttribute('href')).toBe('/vehicles/3')
     click(tabButton('정비·담당'))
     const legends = Array.from(document.querySelectorAll('.viz-legend')).map((l) => l.textContent)
@@ -174,7 +176,6 @@ describe('운영 분석 (P1-보완 04)', () => {
     await renderPage()
     const [r2, r3] = Array.from(document.querySelectorAll('.report-suggestions li'))
     expect(r3.querySelector('a').getAttribute('href')).toBe('/briefing')
-    expect(r3.textContent).toContain('브리핑은 최근 30일 연락 기준')
     expect(r2.textContent).not.toContain('최근 30일')
     click(r2.querySelector('button'))
     expect(location.search).toBe('?tab=customers')
@@ -186,10 +187,18 @@ describe('운영 분석 (P1-보완 04)', () => {
     expect(seven.getAttribute('aria-pressed')).toBe('true')
   })
 
-  it('표본 부족 안내·제안 없음, 실패 → 다시 불러오기(자동 재요청 없음)', async () => {
-    respond = () => ok(REPORT({ sampleSufficient: false, suggestions: [] }))
+  it('표본 적음(분모 5건 미만)·제안 없음, 실패 → 다시 불러오기(자동 재요청 없음)', async () => {
+    respond = () => ok(REPORT({
+      suggestions: [],
+      reservations: { ...REPORT().reservations, total: 4, noShowRate: 0.25, pastReservations: 4 },
+      visits: { ...REPORT().visits, visitedCustomers: 5, returningRate: 0.4 },
+    }))
     await renderPage()
-    expect(document.body.textContent).toContain('10건 미만이라 요일·담당 경향은 보여 주지 않습니다')
+    expect(metric('취소율').querySelector('.report-metric__sample').textContent).toBe('표본 적음(4건)')
+    expect(metric('노쇼율').querySelector('.report-metric__sample').textContent).toBe('표본 적음(4건)')
+    expect(metric('노쇼율').querySelector('strong').textContent).toBe('25%')   // 비율은 숨기지 않는다
+    expect(metric('재방문 고객').querySelector('.report-metric__sample')).toBeNull()   // 5건은 표본 적음 아님
+    expect(document.body.textContent).not.toContain('10건 미만')
     expect(document.body.textContent).toContain('지금 조건에 맞는 제안이 없습니다.')
     cleanup()
     fetchMock.mockClear()

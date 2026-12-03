@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { parseResponse } from '@/shared/api/client'
 import { getBriefing, getReport, reportQuery } from './api'
-import { averageText, deltaText, presetQuery, rateText, taskCountText } from './insightsFlow'
+import { averageText, deltaText, presetQuery, rateText, sampleNote, taskCountText } from './insightsFlow'
 import { mockGetBriefing, mockGetReport } from './mocks'
 import type { BriefingResponse, ReportResponse } from './types'
 
@@ -15,6 +15,13 @@ describe('표시 규칙', () => {
     expect(rateText(0.3333)).toBe('33.3%')
     expect(averageText(null)).toBe('—')
     expect(averageText(1.5)).toBe('1.5건')
+  })
+
+  it('표본 적음(PM 결정 5장 ①): 분모 1~4건만 「표본 적음(n건)」, 5건부터는 없음, 0건은 비율 「—」라 붙이지 않음', () => {
+    expect(sampleNote(4)).toBe('표본 적음(4건)')
+    expect(sampleNote(1)).toBe('표본 적음(1건)')
+    expect(sampleNote(5)).toBeNull()
+    expect(sampleNote(0)).toBeNull()
   })
 
   it('이전 기간 대비·막대 길이·업무 건수 글자', () => {

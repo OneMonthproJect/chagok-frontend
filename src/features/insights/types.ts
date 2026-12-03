@@ -76,6 +76,8 @@ export interface ReportReservations {
   byStatusRate: Record<ReservationStatusKey, number | null>
   cancelRate: number | null
   noShowRate: number | null
+  /** 노쇼율 분모 — 예약 시각이 지난 예약 중 취소 아닌 것(「표본 적음(n건)」 표시용) */
+  pastReservations: number
   previousTotal: number
   previousCanceled: number
   /** total − previousTotal (이전 기간 대비 차이) */
@@ -123,11 +125,8 @@ export interface ReportContacts {
   byResult: Record<ContactResultKey, number>
   /** 결과 → 건수 / total(0~1). total 0이면 값이 null */
   byResultRate: Record<ContactResultKey, number | null>
+  /** 기간 안 연락한 고객 수. 연락 → 예약 전환율은 서버가 산정하지 않는다(PM 결정 5장 ④ — 예약함 비율 byResultRate.RESERVED만) */
   contactedCustomers: number
-  convertedCustomers: number
-  conversionRate: number | null
-  /** 연락했지만 아직 예약이 확인되지 않은 활성 고객 수(제안 R3, 익명화·비활성 제외) */
-  activeNotConvertedCustomers: number
 }
 
 export interface CanceledItem {
@@ -152,10 +151,11 @@ export interface ItemCount {
   byType: Record<RecordTypeKey, number>
 }
 
-export type SuggestionLink = 'CANCELED_LIST' | 'CONTACTED_LIST' | 'CALENDAR' | 'HOME'
+/** 사실 기반 제안만(PM 결정 5장 ⑥): R2 취소 후 미재예약 → 목록, R3 연락 후 미예약(57 목록과 같은 수) → 브리핑 */
+export type SuggestionLink = 'CANCELED_LIST' | 'CONTACTED_LIST'
 
 export interface Suggestion {
-  id: 'R2' | 'R3' | 'R4' | 'R5'
+  id: 'R2' | 'R3'
   message: string
   evidence: Record<string, unknown>
   link: SuggestionLink
@@ -165,7 +165,6 @@ export interface Suggestion {
 export interface ReportResponse {
   period: ReportPeriod
   previousPeriod: ReportPeriod
-  sampleSufficient: boolean
   reservations: ReportReservations
   byDay: DayCount[]
   byWeekday: WeekdayCount[]
