@@ -27,7 +27,7 @@ describe('위쪽 줄 좁은 폭', () => {
   })
 
   it('정비소·이름 요약만 한 줄 말줄임', () => {
-    const r = rule('.top-bar__account > span {')
+    const r = rule('.top-bar__account > span,\n.top-bar__summary {')
     expect(r).toMatch(/text-overflow:\s*ellipsis/)
     expect(r).toMatch(/white-space:\s*nowrap/)
     expect(rule('.top-bar__account {')).toMatch(/min-width:\s*0/)
