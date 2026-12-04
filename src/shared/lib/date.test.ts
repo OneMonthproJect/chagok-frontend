@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dateDotText, todaySeoul } from './date'
+import { dateDotText, isOutsideQueryDateRange, todaySeoul } from './date'
 
 // #133 R14: maintenance·reservation·customer가 직접 import해 쓰는 한 함수(R14-b에서 feature별 별칭을 걷어냄).
 describe('dateDotText', () => {
@@ -33,5 +33,16 @@ describe('todaySeoul', () => {
 
   it('YYYY-MM-DD 형식(한 자리 월·일도 0을 채움)', () => {
     expect(todaySeoul(new Date('2026-03-04T00:00:00Z'))).toBe('2026-03-04')
+  })
+})
+
+describe('isOutsideQueryDateRange (08 0.1 기간 쿼리 날짜, 백엔드 QueryDateRange)', () => {
+  it('1000-01-01 ~ 9999-12-30만 범위 안, 생략·빈 값은 보지 않는다', () => {
+    expect(isOutsideQueryDateRange('1000-01-01')).toBe(false)
+    expect(isOutsideQueryDateRange('9999-12-30')).toBe(false)
+    expect(isOutsideQueryDateRange('0999-12-31')).toBe(true)
+    expect(isOutsideQueryDateRange('9999-12-31')).toBe(true)
+    expect(isOutsideQueryDateRange(undefined)).toBe(false)
+    expect(isOutsideQueryDateRange('')).toBe(false)
   })
 })

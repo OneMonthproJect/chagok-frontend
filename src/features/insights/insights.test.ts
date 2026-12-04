@@ -91,6 +91,25 @@ describe('Mock (서버와 같은 검사 순서)', () => {
     const ok = mockGetReport({ from: '2026-11-27', to: '2026-12-03' })
     expect(parseResponse<ReportResponse>(ok.status, ok.body).period).toEqual({ from: '2026-11-27', to: '2026-12-03', days: 7 })
   })
+
+  it('58: DB 날짜 범위(1000-01-01 ~ 9999-12-30, 백엔드 QueryDateRange) 밖이면 400 그 쿼리 — from > to 검사보다 먼저', () => {
+    const toOut = parseError(mockGetReport({ from: '9999-12-01', to: '9999-12-31' }))
+    expect(toOut.code).toBe('INVALID_INPUT')
+    expect(toOut.fieldErrors[0]).toEqual({ field: 'to', reason: '날짜를 확인해 주세요.' })
+    expect(parseError(mockGetReport({ from: '0999-12-31', to: '1000-01-01' })).fieldErrors[0]).toEqual({ field: 'from', reason: '날짜를 확인해 주세요.' })
+    expect(mockGetReport({ from: '1000-01-01', to: '1000-01-05' }).status).toBe(200)
+    expect(parseError(mockGetReport({ from: '9999-12-31', to: '2026-12-03' })).fieldErrors[0]).toEqual({ field: 'from', reason: '날짜를 확인해 주세요.' })
+    const edge = mockGetReport({ from: '9999-12-01', to: '9999-12-30' })
+    expect(edge.status).toBe(200)
+  })
+
+  it('58 R3 수 = 57 「연락 후 미예약」 건수 (PM 결정 chagok-docs#315 ③, 같은 판정)', () => {
+    const briefing = parseResponse<BriefingResponse>(mockGetBriefing().status, mockGetBriefing().body)
+    const report = parseResponse<ReportResponse>(mockGetReport().status, mockGetReport().body)
+    const contacted = briefing.tasks.find((t) => t.key === 'CONTACTED_NO_RESERVATION')
+    const r3 = report.suggestions.find((s) => s.id === 'R3')
+    expect(r3?.evidence).toEqual({ customers: contacted?.count })
+  })
 })
 
 describe('P2-E2 1단계 — 기간 1년·직전 기간 비교(서버 값 그대로)', () => {
