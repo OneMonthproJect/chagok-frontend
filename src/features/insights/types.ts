@@ -158,7 +158,7 @@ export type SuggestionLink = 'CANCELED_LIST' | 'CONTACTED_LIST' | 'NO_SHOW_LIST'
 
 export interface Suggestion {
   /** P2-E2 2단계: R6 노쇼 미회복·R7 반복 노쇼 앞으로 예약·R8 칸 집중·R9 직전 취소 증가·R13 담당 집중(평가 아님). 우선순위 순으로 온다 */
-  id: 'R2' | 'R3' | 'R6' | 'R7' | 'R8' | 'R9' | 'R13'
+  id: 'R2' | 'R3' | 'R6' | 'R7' | 'R8' | 'R9' | 'R13' | 'R10'
   message: string
   evidence: Record<string, unknown>
   link: SuggestionLink
@@ -247,6 +247,26 @@ export interface ReportResponse {
   maintenance: Maintenance
   assigneeLoads: AssigneeLoad[]
   vehicles: VehicleStats
+  /** P2-E2 3단계(계약 chagok-docs#335 issuecomment-7401267187, 08 8.10) */
+  cancelReasons: CancelReasons
+  contactReservations: ContactReservations
+}
+
+/** 취소 사유 구성(#28). 사유는 직원이 고른 분류(선택값), 고르지 않았거나 기능 전 취소는 notRecorded */
+export interface CancelReasons {
+  canceled: number
+  recorded: number
+  notRecorded: number
+  byReason: Record<'CUSTOMER_SCHEDULE' | 'DONE_ELSEWHERE' | 'NOT_NEEDED' | 'SHOP_SCHEDULE' | 'OTHER', number>
+}
+
+/** 연락 → 예약 연결(#37·#38) — 「예약함」 연락에서 바로 등록한 예약만 센다. 전환율이 아니다 */
+export interface ContactReservations {
+  reservedContacts: number
+  linked: number
+  linkedRate: number | null
+  visited: number
+  pending: number
 }
 
 /** #40~#42 — 기록 수(방문 수 아님) */

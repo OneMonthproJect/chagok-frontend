@@ -213,6 +213,10 @@ export function mockGetReport(query: ReportQuery = {}): MockResponse {
       top: [{ vehicleId: 1, plateNumber: '12가3456', model: '아반떼', visits: 5, records: 9, lastVisit: plusDays(to, -3) }],
       makerFuel: 'NOT_AVAILABLE',
     },
+    // P2-E2 3단계(계약 chagok-docs#335 issuecomment-7401267187): 취소 3건 중 사유 2건, 「예약함」 연락 3건 중 연결 1건(대기)
+    cancelReasons: { canceled: 3, recorded: 2, notRecorded: 1,
+      byReason: { CUSTOMER_SCHEDULE: 1, DONE_ELSEWHERE: 1, NOT_NEEDED: 0, SHOP_SCHEDULE: 0, OTHER: 0 } },
+    contactReservations: { reservedContacts: 3, linked: 1, linkedRate: 0.3333, visited: 0, pending: 1 },
   }
   return ok(data)
 }

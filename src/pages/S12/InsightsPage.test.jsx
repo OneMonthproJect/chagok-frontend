@@ -150,23 +150,24 @@ describe('운영 분석 (P1-보완 04)', () => {
     expect(document.activeElement).toBe(tabButton('요약'))
   })
 
-  it('예약 탭: 상태 도넛(조각 = 0 아닌 상태, 범례에 건수·비율), 요일×시간 히트맵(칸 글자, 9~11시)', async () => {
+  it('예약 탭: 상태 도넛(조각 = 0 아닌 상태, 범례에 건수·비율), 시간×요일 히트맵(칸 글자, 행 9~11시·열 월~일)', async () => {
     await renderPage('/insights?tab=reservations')
     expect(document.querySelectorAll('.viz-arc')).toHaveLength(5)
     expect(document.querySelector('.viz-center-value').textContent).toBe('24건')
     // %는 서버 byStatusRate(0.6) 그대로 — 15/24로 다시 세지 않는다
     expect(Array.from(document.querySelectorAll('.viz-legend li'))[0].textContent).toBe('방문 완료15건 · 60%')
     expect(document.querySelector('.viz-arc title').textContent).toBe('방문 완료 15건 (60%)')
-    expect(Array.from(document.querySelectorAll('.viz-heatmap__col')).map((c) => c.textContent)).toEqual(['9시', '10시', '11시'])
+    expect(Array.from(document.querySelectorAll('.viz-heatmap__col')).map((c) => c.textContent)).toEqual(['월', '화', '수', '목', '금', '토', '일'])
+    expect(Array.from(document.querySelectorAll('.viz-heatmap__label')).map((c) => c.textContent)).toEqual(['9시', '10시', '11시'])
     const cells = Array.from(document.querySelectorAll('.viz-heatmap__cell'))
     expect(cells).toHaveLength(21)
     expect(cells[0].textContent).toBe('2')
     expect(cells[0].title).toBe('월요일 9시 2건')
-    // 화면 읽기 대안: 「표로 보기」 안에 요일×시간 표(히트맵과 같은 값, 0건 칸도 「0건」)
-    const grid = Array.from(document.querySelectorAll('.report-table')).find((t) => t.querySelector('caption').textContent === '요일과 시간대별 예약 수')
-    expect(Array.from(grid.querySelectorAll('thead th')).map((th) => th.textContent)).toEqual(['요일', '9시', '10시', '11시'])
-    expect(Array.from(grid.querySelectorAll('tbody tr')[0].children).map((c) => c.textContent)).toEqual(['월', '2건', '0건', '4건'])
-    expect(grid.querySelectorAll('tbody tr')).toHaveLength(7)
+    // 화면 읽기 대안: 「표로 보기」 안에 시간×요일 표(히트맵과 같은 값, 0건 칸도 「0건」)
+    const grid = Array.from(document.querySelectorAll('.report-table')).find((t) => t.querySelector('caption').textContent === '시간대와 요일별 예약 수')
+    expect(Array.from(grid.querySelectorAll('thead th')).map((th) => th.textContent)).toEqual(['시간', '월', '화', '수', '목', '금', '토', '일'])
+    expect(Array.from(grid.querySelectorAll('tbody tr')[0].children).map((c) => c.textContent).slice(0, 4)).toEqual(['9시', '2건', '0건', '0건'])
+    expect(grid.querySelectorAll('tbody tr')).toHaveLength(3)
   })
 
   it('㉑ 예약 탭 「취소 시점과 재예약」: 14일 안 재예약은 서버 비율 그대로, 취소 시점 4구간 막대·표, 기록 전 취소 n건 안내·표본 적음', async () => {
@@ -349,5 +350,37 @@ describe('운영 분석 (P1-보완 04)', () => {
     click(Array.from(document.querySelectorAll('button')).find((b) => b.textContent.includes('다시 불러오기')))
     await settle()
     expect(metric('예약')).toBeDefined()
+  })
+})
+
+describe('P2-E2 3단계 — 취소 사유 구성·연락 → 예약 연결 (계약 chagok-docs#335 issuecomment-7401267187)', () => {
+  const phase3 = {
+    cancelReasons: { canceled: 3, recorded: 2, notRecorded: 1, byReason: { CUSTOMER_SCHEDULE: 1, DONE_ELSEWHERE: 1, NOT_NEEDED: 0, SHOP_SCHEDULE: 0, OTHER: 0 } },
+    contactReservations: { reservedContacts: 3, linked: 1, linkedRate: 0.3333, visited: 0, pending: 1 },
+  }
+
+  it('예약 탭: 사유를 고른 취소·미입력 건수와 사유별 표(원인 단정 안 함), 서버 값 그대로', async () => {
+    respond = () => ok(REPORT(phase3))
+    await renderPage('/insights?tab=reservations')
+    await settle()
+    const block = document.querySelector('.report-subblock')
+    expect(block.textContent).toContain('사유를 고른 취소 2건 · 미입력 1건')
+    expect(block.textContent).toContain('원인을 단정하지 않습니다')
+    expect(block.textContent).toContain('다른 곳에서 정비')
+  })
+
+  it('고객·연락 탭: 「예약함」 연락에 연결된 예약 — 비율은 서버 값, 연결·방문·대기 건수(전환율 아님)', async () => {
+    respond = () => ok(REPORT(phase3))
+    await renderPage('/insights?tab=customers')
+    await settle()
+    const m = metric('「예약함」 연락에 연결된 예약')
+    expect(m.textContent).toContain('33.3%')
+    expect(m.textContent).toContain('1건 / 「예약함」 연락 3건 · 방문 완료 0건 · 대기 1건')
+  })
+
+  it('예전 응답(3단계 필드 없음)이면 두 묶음을 그리지 않는다', async () => {
+    await renderPage('/insights?tab=reservations')
+    await settle()
+    expect(document.querySelector('.report-subblock')).toBeNull()
   })
 })

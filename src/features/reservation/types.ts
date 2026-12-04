@@ -71,6 +71,8 @@ export interface ReservationCreateRequest {
   reservedAt: string
   purpose?: ReservationPurposeRequest
   assigneeId: number // P0-나머지 필수(R19, X13). 백엔드 develop이 P0-나머지 규칙이라 항상 보낸다 (D-51, #37)
+  /** (P2-E2 3단계, 선택) 「예약함」 연락에서 바로 등록하면 그 연락 기록 id. 아니면 보내지 않는다(chagok-docs#335 issuecomment-7401267187) */
+  contactLogId?: number
 }
 
 export interface ReservationSaved {
@@ -196,8 +198,13 @@ export interface ReservationCompleted {
 // ---- 20 POST /api/reservations/{id}/cancel · 21 POST /api/reservations/{id}/no-show (P0-나머지) ----
 // 요청·응답 모양은 18과 같다(08 20·21: "요청·서버 처리·실패 처리·화면 처리는 18과 같다").
 
+/** 취소 사유 (P2-E2 3단계, 20 선택값 — POL-100 개정). 고르지 않으면 보내지 않는다(「미입력」) */
+export type CancelReason = 'CUSTOMER_SCHEDULE' | 'DONE_ELSEWHERE' | 'NOT_NEEDED' | 'SHOP_SCHEDULE' | 'OTHER'
+
 export interface ReservationStatusChangeRequest {
   version: number
+  /** 20 취소만(선택) */
+  cancelReason?: CancelReason
 }
 
 export interface ReservationStatusChanged {

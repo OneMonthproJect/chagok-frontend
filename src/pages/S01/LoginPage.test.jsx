@@ -343,13 +343,15 @@ describe('S-01 P1 단계 (09 S-01)', () => {
     expect(passwordStepShown()).toBe(true)
   })
 
-  it('가드의 03이 403 단계 코드면 화면을 그대로 그리고(500과 같음), 업무 API 403으로 S-01에 한 번 온 뒤 멈춘다', async () => {
+  it('가드의 03이 403 단계 코드면 500과 같이 오류 안내(07-1 B안, 반복 이동 없음), 업무 API 403으로 S-01에 한 번 온 뒤 멈춘다', async () => {
     setToken('step-token')
     server.me = () => fail(403, 'TERMS_AGREEMENT_REQUIRED', '약관 동의가 필요합니다.')
     const router = renderAt('/customers')
     await settle()
     expect(calls('/api/me')).toHaveLength(1)
-    expect($('[data-testid="page"]').textContent).toBe('/customers') // 막는 것은 서버 (08 0.6)
+    expect($('[data-testid="page"]')).toBeNull() // 보호 화면 대신 가드의 오류 안내 (막는 것은 서버, 08 0.6)
+    expect($('h1').textContent).toBe('계정 정보를 불러오지 못했습니다.')
+    expect(router.state.location.pathname).toBe('/customers') // client onboardingAllowed — S-01로 보내지 않음
 
     fetchMock.mockImplementationOnce(() => Promise.resolve(fail(403, 'TERMS_AGREEMENT_REQUIRED')))
     await act(async () => { await request('GET', '/api/customers').catch(() => {}) })

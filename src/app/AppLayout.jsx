@@ -38,7 +38,8 @@ function AppShell() {
   const width = useViewportWidth()
   const [userExpanded, setUserExpanded] = useState(null)
   const mode = menuMode(width, userExpanded)
-  // 역할별 메뉴(S-09는 사장만, #115). 03은 MeProvider가 한 번 불러 머리·메뉴·화면이 같이 쓴다(#133 R8)
+  // 역할별 메뉴(S-09는 사장만, #115). 03은 로그인 가드(RequireAuth)가 한 번 불러 MeProvider로 넘기고 머리·메뉴·화면이 같이 쓴다
+  // (#133 R8, 07-1 B안 — 새로 고침당 1회). 가드 밖에서 이 틀만 그리면(화면 단독 시험) MeProvider가 직접 부른다.
   const { me } = useMe()
   const items = menuForRole(menu, me?.role)
   const location = useLocation()
