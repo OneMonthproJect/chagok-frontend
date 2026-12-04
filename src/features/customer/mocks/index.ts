@@ -10,6 +10,7 @@ import type { FieldError, MockResponse } from '@/shared/api/client'
 import { maskPhone } from '@/shared/lib/phoneMask'
 import { MAX_MILEAGE, MIN_MODEL_YEAR, REGISTER_MESSAGES, modelYearRangeMessage } from '../registerFlow'
 import type {
+  ConsentHistoryEntry,
   CustomerCreateRequest,
   CustomerDetail,
   CustomerDetailVehicle,
@@ -337,4 +338,24 @@ export function mockGetVehicleModels(): MockResponse {
   const items = [...groups.values()].sort((a, b) =>
     a.lastRegisteredAt === b.lastRegisteredAt ? (a.model < b.model ? -1 : 1) : a.lastRegisteredAt < b.lastRegisteredAt ? 1 : -1)
   return ok({ items, totalModels: items.length })
+}
+
+/**
+ * (P2-B5) API 66 — 최신순. 남의 고객·없는 고객은 404. 고객 1은 여러 건, 고객 2는 이력 없음(기록 시작 전), 그 밖은 동의 중이면 등록 1건.
+ * 응답 함수는 상태를 쌓지 않는다(22로 바꿔도 이력이 늘지 않음).
+ */
+export function mockGetConsentHistory(customerId: number): MockResponse {
+  const customer = CUSTOMERS.find((c) => c.customerId === customerId)
+  if (!customer) return notFound()
+  const entries: ConsentHistoryEntry[] =
+    customerId === 1
+      ? [
+          { consent: true, changedAt: '2026-11-20T15:20:00', source: 'UPDATE', changedByStaffId: 2, changedByName: '김정비' },
+          { consent: false, changedAt: '2026-11-12T09:05:00', source: 'UPDATE', changedByStaffId: 1, changedByName: '박사장' },
+          { consent: true, changedAt: '2026-11-01T10:00:00', source: 'REGISTER', changedByStaffId: 1, changedByName: '박사장' },
+        ]
+      : customerId === 2 || !customer.consent
+        ? []
+        : [{ consent: true, changedAt: '2026-11-05T11:30:00', source: 'REGISTER', changedByStaffId: 1, changedByName: '박사장' }]
+  return ok(entries)
 }

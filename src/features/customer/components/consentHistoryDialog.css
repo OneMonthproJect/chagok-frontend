@@ -1,0 +1,40 @@
+/* (P2-B5) S-06 동의 이력 대화상자 */
+.consent-history {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.consent-history__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.consent-history__row {
+  display: grid;
+  grid-template-columns: 48px 1fr auto auto;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--ck-border);
+}
+
+.consent-history__change {
+  font-weight: 600;
+  color: var(--ck-text-2);
+}
+
+.consent-history__change--yes {
+  color: var(--ck-brand);
+}
+
+.consent-history__source {
+  color: var(--ck-text-3);
+}
+
+.consent-history__note {
+  margin: 0;
+  font-size: var(--ck-fs-meta);
+  color: var(--ck-text-3);
+}

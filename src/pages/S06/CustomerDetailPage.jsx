@@ -5,6 +5,7 @@ import Button from '@/shared/ui/Button.jsx'
 import EmptyState from '@/shared/ui/EmptyState.jsx'
 import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
 import AddVehicleInline from '@/features/customer/components/AddVehicleInline.jsx'
+import ConsentHistoryDialog from '@/features/customer/components/ConsentHistoryDialog.jsx'
 import CustomerEditForm from '@/features/customer/components/CustomerEditForm.jsx'
 import CustomerInfoCard from '@/features/customer/components/CustomerInfoCard.jsx'
 import CustomerVehicleList from '@/features/customer/components/CustomerVehicleList.jsx'
@@ -18,6 +19,7 @@ import {
   parseCustomerId,
 } from '@/features/customer/detailFlow'
 import LifecycleActions from '@/features/customer/components/LifecycleActions.jsx'
+import { CONSENT_HISTORY_TEXT } from '@/features/customer/consentHistoryFlow'
 import { EDIT_LABEL } from '@/features/customer/editFlow'
 import { LIFECYCLE_TEXT, customerActions } from '@/features/customer/lifecycleFlow'
 import { LOAD_FAILED_MESSAGE, RELOAD_LABEL } from '@/features/customer/searchFlow'
@@ -45,6 +47,7 @@ import Skeleton from '@/shared/ui/Skeleton.jsx'
 //   409(HAS_HISTORY·HAS_ACTIVE_RESERVATION·INVALID_STATUS_TRANSITION)·404는 서버 문구를 보이고 07을 다시 불러온다.
 //   비활성 고객은 「차량 추가」를 막는다(서버도 409). 03을 아직 받지 못했거나 실패하면 버튼을 보이지 않는다(정비사에게 보이면 안 됨).
 //   익명화 고객은 「수정」·「차량 추가」도 없다(서버 22·08 409, 09 S-06 💡 chagok-docs#310).
+// - (P2-B5, API 66) 「동의 이력」: 카드 옆 버튼 → 읽기 전용 대화상자. 열 때마다 새로 불러와 동의 변경 직후에도 최신이다. 익명화 고객도 본다(이력은 보존).
 
 export default function CustomerDetailPage() {
   const { customerId: rawId } = useParams()
@@ -83,6 +86,7 @@ function CustomerDetailBody({ detail, vehicleLink, customerId, isOwner, backTo, 
   // P1-보완 03(chagok-docs#317): 차량 카드 「점검 이력 상세보기」 → 공통 「정비 이력」 대화상자. 닫으면 그리지 않는다(다른 차량을 열어도 이전 데이터 없음)
   const [historyVehicle, setHistoryVehicle] = useState(null)
   const [editing, setEditing] = useState(openEdit)
+  const [consentHistoryOpen, setConsentHistoryOpen] = useState(false)
   const { status, data, error, reload } = detail
   const lifecycle = useLifecycleAction({
     onSuccess: (action) => {
@@ -134,6 +138,9 @@ function CustomerDetailBody({ detail, vehicleLink, customerId, isOwner, backTo, 
         <div className="s06__info-row">
           <CustomerInfoCard customer={data} />
           <div className="s06__info-actions">
+            <Button variant="secondary" size="sm" onClick={() => setConsentHistoryOpen(true)}>
+              {CONSENT_HISTORY_TEXT.OPEN}
+            </Button>
             {!editing && !anonymized && (
               <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
                 {EDIT_LABEL}
@@ -188,6 +195,7 @@ function CustomerDetailBody({ detail, vehicleLink, customerId, isOwner, backTo, 
           }
         />
       </section>
+      {consentHistoryOpen && <ConsentHistoryDialog customerId={data.customerId} onClose={() => setConsentHistoryOpen(false)} />}
       {historyVehicle && (
         <VisitHistoryDialog
           key={`history-${historyVehicle.vehicleId}`}
