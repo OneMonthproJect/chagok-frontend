@@ -4,15 +4,18 @@ import { createSubmitGuard } from '@/shared/lib/submitGuard'
 import Button from '@/shared/ui/Button.jsx'
 import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
 import FormField from '@/shared/ui/FormField.jsx'
-import { createShop } from '../api'
+import { createShop, listShops } from '../api'
 import {
-  EMPTY_SHOP_FORM,
+  CREATE_UNKNOWN_TEXT as U,
+  EMPTY_SHOP_CREATE_FORM,
   LOGIN_ID_HINT,
   TEMP_PASSWORD_HINT,
   TEMP_PASSWORD_NOTICE,
+  errorFieldOf,
+  hasShopNamed,
   shopCreateBody,
-  shopFieldError,
   shopFormErrors,
+  shopFormFieldError,
   shopSubmitFailure,
 } from '../shopFlow'
 import ShopInfoFields from './ShopInfoFields.jsx'
@@ -33,11 +36,15 @@ const OWNER_FIELDS = [
 ]
 const PASSWORD_FIELD = 'owner.temporaryPassword'
 
-// onUnknownResult(): 32가 응답 없이 끝났을 때(만들어졌는지 모름) — 화면이 31을 다시 불러 목록에서 확인하게 한다
-export default function ShopCreateForm({ onCreated, onCancel, onUnknownResult }) {
+// - 응답 없음(NETWORK_ERROR, 만들어졌는지 모름): [다시 시도]를 보이지 않고 31을 한 번 불러 같은 이름이 있는지 이 화면에서 알린다.
+//   입력은 그대로 두고, 다시 개설할지는 사람이 [개설]로 정한다(POL-121·125 — 32 자동 재전송 없음). 31 실패면 사람이 누르는 [다시 확인].
+// onCreated(응답, 이름), onCancel()(목록으로 — 같은 이름이 있을 때 「목록에서 보기」도 이것)
+export default function ShopCreateForm({ onCreated, onCancel }) {
   const guardRef = useRef(null)
   if (guardRef.current === null) guardRef.current = createSubmitGuard()
-  const [values, setValues] = useState(EMPTY_SHOP_FORM)
+  const checkSeq = useRef(0) // 늦게 온 31 응답이 새 개설 결과를 덮지 않게
+  const [unknown, setUnknown] = useState(null) // { name, status: checking|found|notFound|error }
+  const [values, setValues] = useState(EMPTY_SHOP_CREATE_FORM)
   const [errors, setErrors] = useState({}) // 화면 검사(blur) 오류
   const [serverErrors, setServerErrors] = useState({}) // 32 fieldErrors·409 — 그 칸 값을 바꿀 때만 지운다
   const [notice, setNotice] = useState(null)
@@ -45,13 +52,18 @@ export default function ShopCreateForm({ onCreated, onCancel, onUnknownResult })
   const [showPassword, setShowPassword] = useState(false)
 
   const change = (field) => (event) => setField(field, event.target.value)
+  // 상세주소는 주소 칸과 합쳐 검사하고 오류도 주소 칸에 보인다(errorFieldOf)
   const setField = (field, value) => {
     const next = { ...values, [field]: value }
+    const target = errorFieldOf(field)
     setValues(next)
-    if (serverErrors[field]) setServerErrors((prev) => ({ ...prev, [field]: undefined }))
-    if (errors[field] !== undefined) setErrors((prev) => ({ ...prev, [field]: shopFieldError(field, next[field]) }))
+    if (serverErrors[target]) setServerErrors((prev) => ({ ...prev, [target]: undefined }))
+    if (errors[target] !== undefined) setErrors((prev) => ({ ...prev, [target]: shopFormFieldError(target, next) }))
   }
-  const blur = (field) => () => setErrors((prev) => ({ ...prev, [field]: shopFieldError(field, values[field]) }))
+  const blur = (field) => () => {
+    const target = errorFieldOf(field)
+    setErrors((prev) => ({ ...prev, [target]: shopFormFieldError(target, values) }))
+  }
 
   const submit = (event) => {
     event.preventDefault()
@@ -63,24 +75,50 @@ export default function ShopCreateForm({ onCreated, onCancel, onUnknownResult })
     }
     setPending(true)
     setNotice(null)
+    checkSeq.current += 1
+    setUnknown(null)
     guardRef.current
       .run(() => createShop(shopCreateBody(values)))
       .then((data) => {
         const name = values.name.trim()
-        setValues(EMPTY_SHOP_FORM)
+        setValues(EMPTY_SHOP_CREATE_FORM)
         setErrors({})
         setServerErrors({})
         onCreated?.(data, name)
       })
       .catch((e) => {
+        // 응답 없음: 만들어졌는지 모르므로 다시 보내지 않고, 31로 같은 이름이 있는지만 확인해 알린다(POL-125)
+        if (e?.code === NETWORK_ERROR) {
+          checkCreated(values.name.trim())
+          return
+        }
         const failure = shopSubmitFailure(e)
         setServerErrors(failure.fieldErrors)
         setNotice(failure.notice)
-        // 응답 없음: 만들어졌는지 모르므로 다시 보내지 않고, 화면이 목록을 한 번 다시 불러 사람이 확인하게 한다(POL-125)
-        if (e?.code === NETWORK_ERROR) onUnknownResult?.()
       })
       .finally(() => setPending(false))
   }
+
+  // 31을 한 번 부른다(조회라 자동 재전송 금지 대상 아님). [다시 확인]도 사람이 누를 때만
+  const checkCreated = (name) => {
+    const seq = ++checkSeq.current
+    setUnknown({ name, status: 'checking' })
+    listShops().then(
+      (shops) => {
+        if (seq === checkSeq.current) setUnknown({ name, status: hasShopNamed(shops, name) ? 'found' : 'notFound' })
+      },
+      () => {
+        if (seq === checkSeq.current) setUnknown({ name, status: 'error' })
+      },
+    )
+  }
+
+  const unknownNotice = unknown && {
+    checking: { body: U.checking },
+    found: { body: U.found(unknown.name), onRetry: onCancel, retryLabel: U.toList },
+    notFound: { body: U.notFound(unknown.name) },
+    error: { body: U.listError, onRetry: () => checkCreated(unknown.name), retryLabel: U.recheck },
+  }[unknown.status]
 
   const field = ({ field: key, label, hint, ...inputProps }) => (
     <FormField key={key} id={`shop-${key}`} label={label} required hint={hint} error={serverErrors[key] ?? errors[key]}>
@@ -89,9 +127,10 @@ export default function ShopCreateForm({ onCreated, onCancel, onUnknownResult })
   )
 
   return (
-    <form className="shop-form" onSubmit={submit} noValidate aria-busy={pending} aria-labelledby="shop-form-title">
-      <h2 id="shop-form-title" className="shop-form__title">정비소 개설</h2>
+    // 제목(「정비소 개설」)은 화면 머리(S-10 개설 화면 h1)가 단다
+    <form className="shop-form" onSubmit={submit} noValidate aria-busy={pending} aria-label="정비소 개설">
       {notice && <ErrorNotice error={notice} onRetry={() => submit({ preventDefault() {} })} />}
+      {unknownNotice && <ErrorNotice tone="warn" title={U.title} {...unknownNotice} />}
       <fieldset className="shop-form__group">
         <legend>정비소 정보</legend>
         <ShopInfoFields

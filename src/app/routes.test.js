@@ -9,8 +9,8 @@ describe('app/routes 불러오기', () => {
     const { adminRoutes, appRoutes, publicRoutes, menu } = await import('@/app/routes')
     expect(publicRoutes.map((r) => r.path)).toContain('/login')
     expect(appRoutes.map((r) => r.path)).toContain('/')
-    // (P1) S-10은 서비스 관리자 라우트로만(업무 라우트·메뉴에 없음, #128 31-b)
-    expect(adminRoutes.map((r) => r.path)).toEqual(['/admin'])
+    // (P1) S-10은 서비스 관리자 라우트로만(업무 라우트·메뉴에 없음, #128 31-b). 목록·개설 두 화면을 한 라우트 아래에(#187)
+    expect(adminRoutes.map((r) => r.path)).toEqual(['/admin/*'])
     expect(appRoutes.map((r) => r.path)).not.toContain('/admin')
     expect(menu.map((m) => m.path)).not.toContain('/admin')
     expect(menu.map((m) => [m.group, m.label])).toEqual([

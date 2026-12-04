@@ -9,7 +9,8 @@ export const PATHS = {
   VEHICLE_DETAIL: '/vehicles/:vehicleId', // S-07
   VISIT_NEW: '/visits/new', // S-08 (?vehicleId ?reservationId)
   SETTINGS: '/settings', // S-09 (P1, 사장. 09에 주소가 없어 #115에서 정함 ❓)
-  ADMIN: '/admin', // S-10 (P1, 서비스 관리자. 09에 주소가 없어 FRONTEND_STRUCTURE Q12 제안대로, #128)
+  ADMIN: '/admin', // S-10 (P1, 서비스 관리자. 09에 주소가 없어 FRONTEND_STRUCTURE Q12 제안대로, #128) — 정비소 목록
+  ADMIN_SHOP_NEW: '/admin/shops/new', // S-10 정비소 개설 화면 (목록과 나눔, chagok-frontend#187 2026-12-04 사용자 결정)
   // S-11 방문 상세 (P1-보완 03-3, chagok-docs#317·#314). 방문 식별자가 P2-B1에서 바뀌면 이 줄과 visitPath만 고친다
   VISIT_DETAIL: '/vehicles/:vehicleId/visits/:visitKey',
   // 운영 분석 (P1-보완 04, 사장 전용, chagok-docs#317). 09 화면 ID는 문서 일괄 때 부여(❓, 가안 S-12)

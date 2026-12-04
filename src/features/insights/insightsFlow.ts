@@ -2,7 +2,10 @@
 // (건수·비율을 다시 세지 않는다, CONVENTIONS 7장). 비율 null은 「—」(계산할 수 없음)이고 0%와 다르다.
 
 import { dateDotText } from '@/shared/lib/date'
-import type { BriefingTaskKey, BriefingUnit, ContactResultKey, RecordTypeKey, ReservationStatusKey, Weekday } from './types'
+import type {
+  Band, BriefingTaskKey, BriefingUnit, ChartSummary, Comparison, ContactResultKey, RecordTypeKey, Recovery, ReportResponse, ReservationStatusKey,
+  Suggestion, SummaryChart, Weekday,
+} from './types'
 
 export const BRIEFING_TEXT = {
   TITLE: '오늘 운영 브리핑',
@@ -55,7 +58,13 @@ export const REPORT_TEXT = {
 /** 그래프 범주색 고정 순서(insights.css --viz-1~6, 검증된 팔레트). 계열은 이 순서대로만 쓰고 돌려 쓰지 않는다 */
 export const SERIES = ['var(--viz-1)', 'var(--viz-2)', 'var(--viz-3)', 'var(--viz-4)', 'var(--viz-5)', 'var(--viz-6)']
 
-export const PERIOD_PRESETS = [7, 30, 90] as const
+/** 기간 버튼(P2-E2: 1년 추가, 서버 상한 366일). 「직접 선택」은 공통 기간 팝업(chagok-frontend#225) 뒤 */
+export const PERIOD_PRESETS = [7, 30, 90, 365] as const
+
+/** 기간 버튼 글자 — 365일은 「최근 1년」 */
+export function presetLabel(days: number): string {
+  return days === 365 ? '최근 1년' : `최근 ${days}일`
+}
 
 /** 운영 분석 탭 — 중요도 순(사용자 결정 2026-12-03: 한 화면에 몰지 않고 탭으로 나눔). 첫 탭(요약)은 주소에 넣지 않는다 */
 export const REPORT_TABS = [
@@ -63,6 +72,7 @@ export const REPORT_TABS = [
   { key: 'reservations', label: '예약' },
   { key: 'customers', label: '고객·연락' },
   { key: 'work', label: '정비·담당' },
+  { key: 'vehicles', label: '차량' }, // P2-E3 — 같은 화면 안 탭(새 화면·메뉴 아님)
 ] as const
 export type ReportTab = (typeof REPORT_TABS)[number]['key']
 export const DEFAULT_REPORT_TAB: ReportTab = 'summary'
@@ -106,6 +116,51 @@ export function averageText(average: number | null): string {
 export function deltaText(change: number): string {
   if (change === 0) return '변화 없음'
   return change > 0 ? `+${change}` : `−${Math.abs(change)}`
+}
+
+/**
+ * 직전 기간 비교 한 줄(서버 comparison 그대로, 계산 없음). 건수는 차이, 비율은 「직전 a → 이번 b」,
+ * 서버가 비교 불가(분모 5건 미만·값 없음)로 보낸 비율은 증감을 쓰지 않는다
+ */
+export function compareText(c: Comparison | undefined): string | null {
+  if (!c) return null
+  // COUNT 증감이 없으면(null) 0으로 바꾸지 않고 문장을 내지 않는다
+  if (c.unit === 'COUNT') return c.change == null ? null : `직전 기간 대비 ${deltaText(c.change)}`
+  if (!c.comparable) return '직전 기간과 비교하지 않음(분모 5건 미만)'
+  return `직전 ${rateText(c.previous)} → ${rateText(c.current)}`
+}
+
+/** 회복 지표 아래 줄: 「n건 / 관찰 m건」 + 관찰 중이면 「· 관찰 중 k건」 (서버 값 그대로) */
+export function recoverySub(rec: Recovery | undefined): string {
+  if (!rec) return ''
+  const base = `${rec.count}건 / 관찰 ${rec.observed}건`
+  return rec.pending > 0 ? `${base} · 관찰 중 ${rec.pending}건` : base
+}
+
+/** 제안의 대안 2개(서버 evidence.alternatives) — 없으면 빈 배열 */
+export function alternativesOf(s: Suggestion): string[] {
+  const alt = s.evidence?.alternatives
+  return Array.isArray(alt) ? alt.filter((a): a is string => typeof a === 'string') : []
+}
+
+/** 연식 구간 → 「2015~2019년식」 */
+export function yearBandText(b: Band): string {
+  return `${b.from}~${b.to}년식`
+}
+
+/** 주행거리 구간 → 「0~5만 km」(구간 끝 + 1을 만 km로) */
+export function mileageBandText(b: Band): string {
+  return `${b.from / 10000}~${(b.to + 1) / 10000}만 km`
+}
+
+/** 구간 안 교체 항목 상위 3개 → 「엔진오일 5건 · 브레이크 2건」 */
+export function bandItemsText(b: Band): string {
+  return b.items.slice(0, 3).map((i) => `${i.name || '(이름 없음)'} ${i.count}건`).join(' · ')
+}
+
+/** 차트 키로 서버 요약을 찾는다(없으면 undefined — 예전 응답) */
+export function summaryFor(report: ReportResponse, chart: SummaryChart): ChartSummary | undefined {
+  return report.summaries?.find((s) => s.chart === chart)
 }
 
 export function periodText(from: string, to: string): string {

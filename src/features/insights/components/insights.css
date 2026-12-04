@@ -603,3 +603,40 @@
   max-width: 100%;
   height: 220px;
 }
+
+/* P2-E2 1단계 — 직전 기간 비교(서버 comparison 그대로) */
+.report-metric__compare {
+  color: var(--ck-text-3);
+  font-size: var(--ck-fs-meta);
+}
+
+/* P2-E2 1단계 — 차트 아래 서버 요약 1~2문장. 그래프와 구분되게 위 구분선, 관련 제안은 오른쪽 「확인하기 →」 */
+.report-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--ck-space-2);
+  margin-top: var(--ck-space-3);
+  padding-top: var(--ck-space-3);
+  border-top: 1px solid var(--ck-border);
+}
+.report-summary p {
+  flex: 1 1 24rem;
+  margin: 0;
+  color: var(--ck-text-2);
+  line-height: 1.6;
+}
+
+/* P2-E2 2단계 — 제안의 대안 2개(서버 evidence), 노쇼 미회복 목록 소제목 */
+.report-suggestions__alt {
+  display: block;
+  margin-top: var(--ck-space-1);
+  color: var(--ck-text-3);
+  font-size: var(--ck-fs-meta);
+}
+.report-subtitle {
+  margin: var(--ck-space-3) 0 var(--ck-space-2);
+  font-size: var(--ck-fs-body, 1rem);
+  font-weight: var(--ck-fw-bold);
+}
