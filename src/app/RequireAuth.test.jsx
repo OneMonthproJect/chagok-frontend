@@ -155,6 +155,27 @@ describe('RequireAuth', () => {
     expect(errorHeading()).toBeNull()
   })
 
+  it('(07-1 B안) [다시 불러오기] 응답을 기다리는 동안 빈 화면이 아니라 안내를 두고 버튼만 막는다, 또 실패하면 버튼이 돌아오고 제목으로 초점', async () => {
+    setToken('valid-token')
+    fetchMock.mockImplementation(internalError)
+    renderAt('/customers')
+    await settle()
+
+    let answer
+    fetchMock.mockImplementation(() => new Promise((resolve) => { answer = resolve }))
+    await act(async () => buttonByText('다시 불러오기').click())
+
+    expect(errorHeading().textContent).toBe('계정 정보를 불러오지 못했습니다.')
+    expect(buttonByText('불러오는 중…').disabled).toBe(true)
+    expect(buttonByText('로그아웃').disabled).toBe(false)
+
+    await act(async () => answer(await internalError()))
+    await settle()
+    expect(buttonByText('다시 불러오기').disabled).toBe(false)
+    expect(document.activeElement).toBe(errorHeading())
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
   it('(07-1 B안) [로그아웃]은 머리의 로그아웃과 같다 — 토큰을 지우고 S-01로(replace, reason logout)', async () => {
     setToken('valid-token')
     fetchMock.mockImplementation(internalError)

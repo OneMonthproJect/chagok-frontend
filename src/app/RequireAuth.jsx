@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { logout } from '@/features/auth/api'
 import MeProvider from '@/features/auth/MeProvider.jsx'
@@ -23,13 +23,20 @@ export default function RequireAuth() {
   const location = useLocation()
   const kind = getAccountKind()
   const { status, data, reload } = useOnboardingStep(kind === 'staff')
+  // 사람이 [다시 불러오기]를 누른 뒤 응답을 기다리는 동안은 빈 화면 대신 오류 안내를 그대로 두고 버튼만 막는다(멈춘 것처럼 보이지 않게).
+  // 03을 다시 부르는 것은 이 버튼뿐이라(가드는 sessionKey를 쓰지 않음) 한 번 누른 뒤의 loading은 늘 다시 불러오는 중이다.
+  const [retrying, setRetrying] = useState(false)
+  const handleReload = useCallback(() => {
+    setRetrying(true)
+    reload()
+  }, [reload])
 
   if (kind === null) {
     return <Navigate to={PATHS.LOGIN} replace state={{ from: location.pathname + location.search }} />
   }
   if (kind === 'admin') return <Navigate to={PATHS.ADMIN} replace />
-  if (status === 'loading') return null
-  if (status === 'error') return <MeLoadError onReload={reload} />
+  if (status === 'loading') return retrying ? <MeLoadError onReload={handleReload} reloading /> : null
+  if (status === 'error') return <MeLoadError onReload={handleReload} />
   if (nextOnboardingStep(data) !== null) return <Navigate to={PATHS.LOGIN} replace />
   return (
     <MeProvider me={data}>
@@ -40,13 +47,14 @@ export default function RequireAuth() {
 
 // 03 실패 화면. 모양·초점은 RouteErrorPage(메뉴 없는 공통 오류, AppLayout.css의 .not-found)와 같다.
 // 문구는 09 S-01 「단계 가드」. client의 네트워크 기본 문구(「저장됐는지…」)는 조회에 맞지 않아 쓰지 않는다. 오류 내용은 보이지 않는다.
-function MeLoadError({ onReload }) {
+function MeLoadError({ onReload, reloading = false }) {
   const navigate = useNavigate()
   const headingRef = useRef(null)
 
+  // 처음 그릴 때와 다시 불러오기가 또 실패했을 때 제목으로 초점(누른 버튼이 막히며 초점을 잃으므로)
   useEffect(() => {
-    headingRef.current?.focus()
-  }, [])
+    if (!reloading) headingRef.current?.focus()
+  }, [reloading])
 
   const handleLogout = () => {
     logout()
@@ -60,8 +68,8 @@ function MeLoadError({ onReload }) {
       </h1>
       <p>다시 불러오거나, 로그아웃한 뒤 다시 로그인해 주세요.</p>
       <div className="route-error__actions">
-        <button type="button" className="not-found__link" onClick={onReload}>
-          다시 불러오기
+        <button type="button" className="not-found__link" onClick={onReload} disabled={reloading}>
+          {reloading ? '불러오는 중…' : '다시 불러오기'}
         </button>
         <button type="button" className="not-found__link not-found__link--subtle" onClick={handleLogout}>
           로그아웃
