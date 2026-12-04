@@ -1241,8 +1241,9 @@ describe('S-02 주 캘린더 (F-RSV-05, #36) — 기본 보기', () => {
 })
 
 // "내 담당만" 토글 (04 F-RSV-05, 09 S-02 「보기 옵션」, chagok-docs#146 (c)안, chagok-frontend#36):
-// 주 보기에서만 보이고 기본 전체. 켜면 ?mine=1 + 주 15에 03 staffId(테스트 계정 김정비 = 2)를 assigneeId로. 월 보기는 토글 없음·42·15 전체.
-describe('S-02 "내 담당만" 토글 (F-RSV-05, #36) — 주 보기만', () => {
+// 기본 전체. 켜면 ?mine=1 + 15에 03 staffId(테스트 계정 김정비 = 2)를 assigneeId로. 월 보기도 같은 토글(P2-E6 #225):
+// 42에 담당 필터가 없어 15(assigneeId)를 달력 42칸으로 받아 세고, 그날 목록(오늘 포함)도 내 담당만.
+describe('S-02 "내 담당만" 토글 (F-RSV-05, #36, 월 보기 P2-E6 #225)', () => {
   const WEEK_ALL = '/api/reservations?from=2030-03-11&to=2030-03-17'
   const WEEK_MINE = `${WEEK_ALL}&assigneeId=2`
   const mineSwitch = () => document.querySelector('[role="switch"]')
@@ -1317,18 +1318,111 @@ describe('S-02 "내 담당만" 토글 (F-RSV-05, #36) — 주 보기만', () => 
     expect(listUrls()).toEqual([WEEK_MINE, '/api/reservations?from=2030-03-18&to=2030-03-24&assigneeId=2'])
   })
 
-  it('월 보기에는 토글이 없고 42·15 모두 전체, [주]로 돌아오면 켠 상태 그대로', async () => {
+  // 월 보기 확장 (P2-E6 #225): 같은 자리·이름·동작. 42에는 담당 필터가 없어 15(assigneeId, 달력 42칸)로 받아 날짜별로 센다
+  const MONTH_MINE = '/api/reservations?from=2030-02-24&to=2030-04-06&assigneeId=2'
+
+  it('월 보기에도 같은 토글: ?mine=1이면 42 대신 15(달력 42칸·assigneeId)로 받아 날짜별 건수를 센다, [주]로 가도 켠 상태 그대로', async () => {
+    handlers.list = () => ok({ from: '2030-02-24', to: '2030-04-06', items: [
+      { ...LIST_ITEM, reservationId: 4, reservedAt: '2030-03-14T10:00:00', status: 'RESERVED' },
+      { ...LIST_ITEM, reservationId: 5, reservedAt: '2030-03-14T11:00:00', status: 'CANCELED' },
+    ] })
     renderHome('/?date=2030-03-13&view=month&mine=1')
     await settle()
-    expect(mineSwitch()).toBeNull()
-    expect(summaryCalls().every(([url]) => !url.includes('assigneeId'))).toBe(true)
-    expect(listUrls()).toEqual([]) // 월 보기는 날짜를 골라 목록 패널을 열기 전까지 15를 부르지 않는다(#144 후속)
+    expect(mineSwitch().getAttribute('aria-checked')).toBe('true')
+    expect(mineSwitch().closest('label').textContent.trim()).toBe('내 담당만')
+    expect(summaryCalls()).toHaveLength(0)
+    expect(listUrls()).toEqual([MONTH_MINE])
+    const day = document.querySelector('.mcal-day[data-date="2030-03-14"]')
+    expect(day.querySelector('.mcal-day__total').textContent).toBe('1건') // total은 취소 제외(08 42 규칙)
 
     click(button('주', document.querySelector('.home-view-switch')))
     await settle()
     expect(location.search).toBe('?date=2030-03-13&mine=1')
     expect(mineSwitch().getAttribute('aria-checked')).toBe('true')
     expect(listUrls().at(-1)).toBe(WEEK_MINE)
+
+    click(button('월', document.querySelector('.home-view-switch')))
+    await settle()
+    expect(location.search).toBe('?date=2030-03-13&mine=1&view=month')
+    expect(listUrls().at(-1)).toBe(MONTH_MINE)
+  })
+
+  it('월 보기에서 끄면 42(전체)로, 다시 켜면 15(assigneeId) — 달 이동에도 유지', async () => {
+    renderHome('/?date=2030-03-13&view=month')
+    await settle()
+    expect(mineSwitch().getAttribute('aria-checked')).toBe('false')
+    expect(summaryCalls()).toHaveLength(1)
+    expect(summaryCalls().every(([url]) => !url.includes('assigneeId'))).toBe(true)
+    expect(listUrls()).toEqual([])
+
+    click(mineSwitch())
+    await settle()
+    expect(location.search).toBe('?date=2030-03-13&view=month&mine=1')
+    expect(listUrls()).toEqual([MONTH_MINE])
+    expect(summaryCalls()).toHaveLength(1)
+
+    click(document.querySelector('.mcal [aria-label="다음 달"]'))
+    await settle()
+    expect(new URLSearchParams(location.search).get('mine')).toBe('1')
+    expect(listUrls().at(-1)).toMatch(/^\/api\/reservations\?from=2030-03-31&to=2030-05-11&assigneeId=2$/)
+  })
+
+  it('월 보기 그날 목록 패널도 내 담당만', async () => {
+    renderHome('/?date=2030-03-14&view=month&mine=1&list=day')
+    await settle()
+    expect(listUrls()).toContain('/api/reservations?from=2030-03-14&to=2030-03-14&assigneeId=2')
+  })
+
+  it('월 보기 「내 담당」에서 오늘 칸을 누르면 「오늘 예약」(정비소 전체)이 아니라 오늘의 내 담당 목록(15)', async () => {
+    const today = todaySeoul()
+    renderHome('/?view=month&mine=1')
+    await settle()
+    click(document.querySelector(`.mcal-day[data-date="${today}"]`))
+    await settle()
+    expect(new URLSearchParams(location.search).get('list')).toBe('day')
+    expect(listUrls()).toContain(`/api/reservations?from=${today}&to=${today}&assigneeId=2`)
+  })
+
+  it('월 보기에서 오늘 목록 패널을 연 채 토글하면 패널을 바꾼다: 켜면 「오늘 예약」 → 오늘의 내 담당 목록, 끄면 그 반대(selectMonthDate와 같은 규칙)', async () => {
+    const today = todaySeoul()
+    renderHome('/?view=month&list=today')
+    await settle()
+    click(mineSwitch())
+    await settle()
+    let params = new URLSearchParams(location.search)
+    expect(params.get('mine')).toBe('1')
+    expect(params.get('list')).toBe('day')
+    expect(listUrls()).toContain(`/api/reservations?from=${today}&to=${today}&assigneeId=2`)
+    expect(panel()).not.toBeNull()
+
+    click(mineSwitch())
+    await settle()
+    params = new URLSearchParams(location.search)
+    expect(params.get('mine')).toBeNull()
+    expect(params.get('list')).toBe('today')
+    expect(panel()).not.toBeNull() // 닫히지 않고 「오늘 예약」으로
+  })
+
+  it('월 보기 「내 담당」에서도 [오늘 예약] 카드는 카드 숫자와 같은 정비소 전체 목록(04)을 연다 — 오늘 15(assigneeId)를 부르지 않는다 (#228 리뷰, 의도)', async () => {
+    const today = todaySeoul()
+    renderHome('/?view=month&mine=1&list=today') // [오늘 예약] 카드로 연 상태(openTodayList는 list=today만 둔다)
+    await settle()
+    expect(document.querySelector('#rsv-list-panel-title').textContent).toBe('오늘 예약')
+    expect(listUrls()).not.toContain(`/api/reservations?from=${today}&to=${today}&assigneeId=2`)
+  })
+
+  it('오늘이 아닌 날의 목록 패널·주 보기의 「오늘 예약」은 토글해도 패널 쿼리를 바꾸지 않는다', async () => {
+    renderHome('/?date=2030-03-14&view=month&list=day')
+    await settle()
+    click(mineSwitch())
+    await settle()
+    expect(new URLSearchParams(location.search).get('list')).toBe('day')
+    cleanup()
+    renderHome('/?date=2030-03-13&list=today')
+    await settle()
+    click(mineSwitch())
+    await settle()
+    expect(new URLSearchParams(location.search).get('list')).toBe('today')
   })
 
   it('카드 → 패널, 예약이 바뀐 뒤 다시 부를 때도 내 담당만', async () => {
