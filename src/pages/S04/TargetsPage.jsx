@@ -48,7 +48,7 @@ export default function TargetsPage() {
     navigate(`${PATHS.HOME}?${new URLSearchParams({ [QUERY.DATE]: q.date, [QUERY.RESERVATION]: q.reservation })}`)
   }
 
-  function afterContact(target, result) {
+  function afterContact(target, result, contactId) {
     const step = nextStepOf(result)
     if (step === 'visit') {
       navigate(`${PATHS.VISIT_NEW}?${new URLSearchParams({ [QUERY.VEHICLE_ID]: String(target.vehicleId) })}`)
@@ -56,7 +56,8 @@ export default function TargetsPage() {
     }
     setContactNotice(contactSavedText(target.customerName, result))
     reload() // 「연락함(날짜)」 꼬리표는 서버 값(14 contactedAt)
-    if (step === 'reservation') setReserveTarget(target)
+    // P2-E2 3단계: 「예약함」 연락 id를 M-02 등록에 실어 연락 → 예약을 잇는다(16 contactLogId)
+    if (step === 'reservation') setReserveTarget({ ...target, contactLogId: contactId ?? null })
     else if (step === 'consent') setConsentTarget(target)
   }
 
@@ -65,7 +66,7 @@ export default function TargetsPage() {
       <ContactActions
         customerId={target.customerId}
         customerName={target.customerName}
-        onRecorded={(result) => afterContact(target, result)}
+        onRecorded={(result, contactId) => afterContact(target, result, contactId)}
         onDraftUnavailable={reload}
       />
     )
@@ -132,6 +133,7 @@ export default function TargetsPage() {
           initialVehicle={vehicleOf(reserveTarget)}
           targetItems={itemRows(reserveTarget.targetItems)}
           targetItemIds={reserveTarget.targetItems.map((i) => i.itemId)}
+          contactLogId={reserveTarget.contactLogId}
           items={items}
           login={me}
           onSaved={() => {

@@ -14,6 +14,7 @@ import { cancelReservation, completeReservation, correctReservation, getReservat
 import { CONFIRM_TEXT, CORRECT_TEXT, START_TEXT, reloadsOnConflict } from './panelFlow'
 import type { ConfirmAction } from './panelFlow'
 import type {
+  CancelReason,
   ReservationCompleted,
   ReservationCorrectRequest,
   ReservationPanel,
@@ -64,7 +65,8 @@ export interface ReservationPanelState {
   /** [방문 완료]. Promise가 끝날 때까지 버튼이 잠긴다(Button, POL-120) */
   complete: () => Promise<CompleteResult>
   /** [취소]·[노쇼] (확인 대화상자에서 확인한 뒤). 성공·409 모두 패널을 다시 읽는다 */
-  changeStatus: (action: ConfirmAction) => Promise<StatusChangeResult>
+  /** cancelReason: 취소일 때만(선택, P2-E2 3단계) */
+  changeStatus: (action: ConfirmAction, cancelReason?: CancelReason | null) => Promise<StatusChangeResult>
   /** [방문 접수] (08 39). body의 version은 패널이 읽은 값으로 바꿔 보낸다. 성공·409 모두 패널을 다시 읽는다 */
   start: (body: Omit<ReservationStartRequest, 'version'>, options?: SendOptions) => Promise<PanelChangeResult>
   /** [정정] (08 40). 성공·409 모두 패널을 다시 읽는다 */
@@ -173,9 +175,10 @@ export function useReservationPanel(reservationId: number | null): ReservationPa
   }, [send])
 
   const changeStatus = useCallback(
-    async (action: ConfirmAction): Promise<StatusChangeResult> => {
-      const call = action === 'cancel' ? cancelReservation : markNoShow
-      const result = await send((id, version) => call(id, { version }))
+    async (action: ConfirmAction, cancelReason?: CancelReason | null): Promise<StatusChangeResult> => {
+      const result = await send((id, version) => (action === 'cancel'
+        ? cancelReservation(id, cancelReason ? { version, cancelReason } : { version })
+        : markNoShow(id, { version })))
       if (result.kind !== 'ok') return result
       if (result.live) {
         setNotice({ tone: 'info', message: CONFIRM_TEXT[action].done })

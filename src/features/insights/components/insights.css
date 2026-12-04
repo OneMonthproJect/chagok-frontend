@@ -575,3 +575,7 @@
   font-size: var(--ck-fs-body, 1rem);
   font-weight: var(--ck-fw-bold);
 }
+
+/* P2-E2 3단계: 섹션 안 작은 묶음(취소 사유) */
+.report-subblock { display: grid; gap: var(--ck-space-2); margin-top: var(--ck-space-3); }
+.report-subblock__title { margin: 0; font-size: var(--ck-fs-body); }

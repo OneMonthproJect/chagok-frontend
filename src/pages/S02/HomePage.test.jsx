@@ -569,6 +569,27 @@ describe('S-02 예약 취소·노쇼', () => {
     expect(button('취소', panel())).toBeUndefined() // 끝난 예약은 버튼 없음
   })
 
+  it('취소 사유를 고르면 20 요청 본문이 { version, cancelReason } — 패널 → 대화상자 → 요청까지 이어진다 (P2-E2 3단계, 08 20)', async () => {
+    handlers.panel = () => ok(panelExample({ reservation: { status: 'RESERVED', version: 3, needsAction: false } }))
+    handlers.cancel = () => ok({ reservationId: 4, status: 'CANCELED', vehicleId: 10, version: 4 })
+    renderHome('/?reservation=4')
+    await settle()
+    click(button('취소', panel()))
+    await settle()
+
+    const select = dialog().querySelector('select')
+    act(() => {
+      select.value = 'DONE_ELSEWHERE'
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    click(button('예약 취소', dialog()))
+    await settle()
+    await settle()
+
+    expect(cancelCalls()).toHaveLength(1)
+    expect(JSON.parse(cancelCalls()[0][1].body)).toEqual({ version: 3, cancelReason: 'DONE_ELSEWHERE' })
+  })
+
   it('[돌아가기]는 보내지 않고 닫는다', async () => {
     renderHome('/?reservation=4')
     await settle()

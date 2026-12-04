@@ -83,6 +83,16 @@ export function canNoShow(status: ReservationStatus, needsAction: boolean): bool
 export type ConfirmAction = 'cancel' | 'noShow'
 
 /** 확인 대화상자 문구 (디자인 v3.0 Home-Confirm-Cancel·NoShow) */
+/** 취소 사유 고르기 (P2-E2 3단계, 선택) — 값은 서버 20 cancelReason 그대로, 글자는 화면 */
+export const CANCEL_REASON_OPTIONS: { value: string; label: string }[] = [
+  { value: '', label: '고르지 않음' },
+  { value: 'CUSTOMER_SCHEDULE', label: '고객 일정 변경' },
+  { value: 'DONE_ELSEWHERE', label: '다른 곳에서 정비' },
+  { value: 'NOT_NEEDED', label: '정비가 필요 없어짐' },
+  { value: 'SHOP_SCHEDULE', label: '정비소 사정' },
+  { value: 'OTHER', label: '기타' },
+]
+
 export const CONFIRM_TEXT: Record<ConfirmAction, { title: string; description: string; confirmLabel: string; done: string }> = {
   cancel: {
     title: '예약을 취소할까요?',

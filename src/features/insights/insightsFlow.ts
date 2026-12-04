@@ -78,7 +78,7 @@ export const REPORT_TEXT = {
   ASSIGNEE_NOTE: '담당별 배정 건수입니다. 소요 시간·난이도 정보가 없어 업무 평가에 쓰지 않습니다.',
   ITEM_NOTE: '기록일이 기간 안인 정비 기록 수입니다(방문 횟수가 아님).',
   CANCEL_NOTE: '취소한 예약을 등록한 뒤 새로 등록된 예약(취소·노쇼 제외)도, 취소된 예약 날짜 이후 방문도 없는 차량입니다. 같은 정비 목적의 재예약인지는 알 수 없습니다.',
-  RESERVED_RATE_NOTE: '연락 결과를 「예약함」으로 남긴 비율입니다. 연락과 실제 예약의 연결 근거가 없어 전환율은 계산하지 않습니다.',
+  RESERVED_RATE_NOTE: '연락 결과를 「예약함」으로 남긴 비율입니다. 「예약함」 연락에서 바로 등록한 예약만 연결로 세고, 연결 기능 전 기록·따로 등록한 예약은 세지 않아 전환율이 아닙니다.',
   CANCELLATION_NOTE: '취소 시각이 기록된 취소만 셉니다. 「14일 안 재예약」은 취소한 때부터 14일 안에 같은 차량에 새로 등록된 예약(취소·노쇼 제외)이 있는 비율이고, 취소 전에 이미 잡아 둔 예약은 치지 않습니다.',
   RETURNING_NOTE: '기간 안 방문 고객 중 그 전에도 방문한 고객의 비율입니다(고객 집계와 같은 기준, 장기 유지율이 아님).',
 } as const
@@ -221,3 +221,12 @@ export const LEAD_TIME_LABELS = [
 export function noTimeNote(withoutTime: number): string | null {
   return withoutTime > 0 ? `취소 시각이 기록되기 전 취소 ${withoutTime}건은 이 두 지표에서 뺐습니다.` : null
 }
+
+/** 취소 사유 글자 (P2-E2 3단계, 서버 cancelReasons.byReason 키 순서 그대로) */
+export const CANCEL_REASON_LABELS: { key: 'CUSTOMER_SCHEDULE' | 'DONE_ELSEWHERE' | 'NOT_NEEDED' | 'SHOP_SCHEDULE' | 'OTHER'; label: string }[] = [
+  { key: 'CUSTOMER_SCHEDULE', label: '고객 일정 변경' },
+  { key: 'DONE_ELSEWHERE', label: '다른 곳에서 정비' },
+  { key: 'NOT_NEEDED', label: '정비가 필요 없어짐' },
+  { key: 'SHOP_SCHEDULE', label: '정비소 사정' },
+  { key: 'OTHER', label: '기타' },
+]

@@ -352,3 +352,35 @@ describe('운영 분석 (P1-보완 04)', () => {
     expect(metric('예약')).toBeDefined()
   })
 })
+
+describe('P2-E2 3단계 — 취소 사유 구성·연락 → 예약 연결 (계약 chagok-docs#335 issuecomment-7401267187)', () => {
+  const phase3 = {
+    cancelReasons: { canceled: 3, recorded: 2, notRecorded: 1, byReason: { CUSTOMER_SCHEDULE: 1, DONE_ELSEWHERE: 1, NOT_NEEDED: 0, SHOP_SCHEDULE: 0, OTHER: 0 } },
+    contactReservations: { reservedContacts: 3, linked: 1, linkedRate: 0.3333, visited: 0, pending: 1 },
+  }
+
+  it('예약 탭: 사유를 고른 취소·미입력 건수와 사유별 표(원인 단정 안 함), 서버 값 그대로', async () => {
+    respond = () => ok(REPORT(phase3))
+    await renderPage('/insights?tab=reservations')
+    await settle()
+    const block = document.querySelector('.report-subblock')
+    expect(block.textContent).toContain('사유를 고른 취소 2건 · 미입력 1건')
+    expect(block.textContent).toContain('원인을 단정하지 않습니다')
+    expect(block.textContent).toContain('다른 곳에서 정비')
+  })
+
+  it('고객·연락 탭: 「예약함」 연락에 연결된 예약 — 비율은 서버 값, 연결·방문·대기 건수(전환율 아님)', async () => {
+    respond = () => ok(REPORT(phase3))
+    await renderPage('/insights?tab=customers')
+    await settle()
+    const m = metric('「예약함」 연락에 연결된 예약')
+    expect(m.textContent).toContain('33.3%')
+    expect(m.textContent).toContain('1건 / 「예약함」 연락 3건 · 방문 완료 0건 · 대기 1건')
+  })
+
+  it('예전 응답(3단계 필드 없음)이면 두 묶음을 그리지 않는다', async () => {
+    await renderPage('/insights?tab=reservations')
+    await settle()
+    expect(document.querySelector('.report-subblock')).toBeNull()
+  })
+})
