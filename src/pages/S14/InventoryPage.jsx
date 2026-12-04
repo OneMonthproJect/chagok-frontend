@@ -78,6 +78,8 @@ export default function InventoryPage() {
   // 주소의 쪽이 범위를 넘으면(직접 입력한 ?page=9, 마지막 쪽의 마지막 부품을 사용 안 함으로 돌림 등) 마지막 쪽으로 옮긴다(replace).
   // S-05·보관 기간 탭과 같은 방식(2차 통합 안정화 F6)
   const data = list.data
+  // LIMIT: 서버가 범위 밖 쪽을 마지막 쪽으로 바로잡아 돌려주는 방식(P2-E5, 75 적용 여부는 #335 ❓)이면 S-05처럼 요청한 쪽을 함께 들고 비교해야 한다
+  //   (불러오는 중 남은 이전 쪽 응답과 구분하려고). 75 계약이 정해지면 BE#235 연결 때 맞춘다
   useEffect(() => {
     if (!data || data.page !== page || page === 0) return
     const last = Math.max(data.totalPages - 1, 0)

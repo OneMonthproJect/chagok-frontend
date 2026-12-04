@@ -4,7 +4,7 @@ import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
 import FormField from '@/shared/ui/FormField.jsx'
 import Modal from '@/shared/ui/Modal.jsx'
 import { createMovement } from '../api'
-import { MANUAL_TYPES, MOVEMENT_LABEL, TEXT_LIMITS, formatQuantity, inventoryFailure, isStaleFailure, optionalText, parseQuantity } from '../inventoryRules'
+import { MANUAL_TYPES, MOVEMENT_LABEL, formatQuantity, inventoryFailure, isStaleFailure, optionalText, parseQuantity, textError } from '../inventoryRules'
 
 // 입출고 대화상자 (81, S-14, 계약 chagok-docs#335 issuecomment-7396500191 2장 Movement).
 // - 유형: 구매 입고·반품 입고(늘림), 폐기·공급업체 반품(줄임), 실사 조정(센 수량으로 맞춤 — 차이는 서버가 계산).
@@ -27,13 +27,14 @@ export default function MovementModal({ part, refreshing = false, onConflict, on
   const [notice, setNotice] = useState(null)
   const [pending, setPending] = useState(false)
 
+  // 열린 채 다시 읽어 사용 안 함으로 바뀌면 고른 유형이 목록에서 빠질 수 있다 — 화면에 보이는 유형(kind)을 그대로 보낸다
   const kind = types.find((t) => t.value === type) ?? types[0]
   const parsed = parseQuantity(quantity, part.unit, { positive: kind.sign !== 0 })
   const preview = parsed.value === undefined
     ? null
     : kind.sign === 0 ? parsed.value : Math.round((part.currentQuantity + kind.sign * parsed.value) * 100) / 100
 
-  const memoError = memo.trim().length > TEXT_LIMITS.memo ? `${TEXT_LIMITS.memo}자 이하로 입력해 주세요.` : undefined
+  const memoError = textError('memo', memo)
 
   const save = () => {
     if (pending || refreshing) return
@@ -42,13 +43,14 @@ export default function MovementModal({ part, refreshing = false, onConflict, on
     if (next.quantity || next.memo) return
     setNotice(null)
     setPending(true)
-    createMovement(part.partId, { type, quantity: parsed.value, memo: optionalText(memo), version: part.version })
+    createMovement(part.partId, { type: kind.value, quantity: parsed.value, memo: optionalText(memo), version: part.version })
       .then((result) => onSaved(result))
       .catch((e) => {
         const failure = inventoryFailure(e, FIELDS, part.unit)
         setErrors(failure.fieldErrors)
         setNotice(failure.notice)
-        if (isStaleFailure(e)) onConflict?.()
+        // 재고 부족도 다시 읽는다 — 정비 차감은 version을 올리지 않아(확정값 4) 부제의 현재고가 옛 값일 수 있다. 입력값은 그대로
+        if (isStaleFailure(e) || e?.code === 'INSUFFICIENT_STOCK') onConflict?.()
       })
       .finally(() => setPending(false))
   }
@@ -77,7 +79,7 @@ export default function MovementModal({ part, refreshing = false, onConflict, on
                 type="radio"
                 name="movement-type"
                 value={t.value}
-                checked={type === t.value}
+                checked={kind.value === t.value}
                 onChange={() => { setType(t.value); setErrors((prev) => ({ ...prev, quantity: undefined })) }}
               />
               {MOVEMENT_LABEL[t.value]}

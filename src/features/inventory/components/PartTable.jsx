@@ -27,7 +27,7 @@ export default function PartTable({ parts, onOpen }) {
                 <span className="part-table__no">{part.partNo}{part.manufacturer ? ` · ${part.manufacturer}` : ''}</span>
                 {!part.active && <span className="part-tag">사용 안 함</span>}
               </td>
-              <td>{CATEGORY_LABEL[part.category] ?? part.category}</td>
+              <td className="part-table__category">{CATEGORY_LABEL[part.category] ?? part.category}</td>
               <td className="num">{formatQuantity(part.currentQuantity, part.unit)}</td>
               <td className="num">{formatQuantity(part.safetyQuantity, part.unit)}</td>
               <td><StockBadge status={part.stockStatus} /></td>

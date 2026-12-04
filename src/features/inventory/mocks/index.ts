@@ -208,6 +208,10 @@ const notFound = () => error(404, 'NOT_FOUND', '찾을 수 없습니다.')
 const invalid = (fieldErrors: unknown[]) => error(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', fieldErrors)
 // 문구는 백엔드 ErrorCode와 같게(화면이 message를 그대로 보인다)
 const conflictVersion = () => error(409, 'CONCURRENT_MODIFICATION', '다른 직원이 먼저 수정했습니다. 최신 내용을 다시 불러와 주세요.')
+/** 08 0.2: version이 없거나 정수가 아니면 400 INVALID_INPUT(fieldErrors 빈 배열) — 형식이라 404 소유 확인보다 먼저 */
+const badVersion = (version: unknown) => !Number.isInteger(version)
+/** 부품을 모를 때(없는·다른 정비소 partId)는 단위와 무관한 수량 검사만 404보다 먼저 한다(L 규칙 = 소수 허용, 숫자·음수·상한) */
+const unitOrAny = (part: Part | undefined): Part['unit'] => part?.unit ?? 'L'
 
 /** 08 0.1 쪽 나누기: page < 0·size ≤ 0은 400, size > 50은 50으로 줄인다. 범위를 넘은 쪽은 빈 items(화면이 마지막 쪽으로 옮긴다) */
 function pageCheck(pageNo = 0, size = 20): MockResponse | null {
@@ -346,11 +350,11 @@ export function mockUpdatePart(partId: number, body: PartUpdateRequest): MockRes
   const fieldErrors = textErrors(raw, UPDATE_TEXT, true)
   if ('category' in raw && !isCategory(raw.category)) fieldErrors.push({ field: 'category', reason: MSG_CATEGORY })
   const part0 = find(partId)
-  if (body.safetyQuantity !== undefined && part0) {
-    const safetyError = quantityValueError(body.safetyQuantity, part0.unit)
+  if (body.safetyQuantity !== undefined) {
+    const safetyError = quantityValueError(body.safetyQuantity, unitOrAny(part0))
     if (safetyError) fieldErrors.push({ field: 'safetyQuantity', reason: safetyError })
   }
-  if (fieldErrors.length > 0) return invalid(fieldErrors)
+  if (fieldErrors.length > 0 || badVersion(raw.version)) return invalid(fieldErrors)
   const part = part0
   if (!part) return notFound()
   if (body.version !== part.version) return conflictVersion()
@@ -370,6 +374,7 @@ export function mockUpdatePart(partId: number, body: PartUpdateRequest): MockRes
 
 /** 79·80 */
 export function mockSetPartActive(partId: number, active: boolean, body: PartVersionRequest): MockResponse {
+  if (badVersion(body.version)) return invalid([])
   const part = find(partId)
   if (!part) return notFound()
   if (body.version !== part.version) return conflictVersion()
@@ -383,14 +388,14 @@ export function mockCreateMovement(partId: number, body: MovementCreateRequest):
   const part0 = find(partId)
   const fieldErrors: Array<{ field: string; reason: string }> = []
   if (!kind) fieldErrors.push({ field: 'type', reason: '입출고 유형을 골라 주세요.' })
-  if (part0 && kind) {
-    const qtyError = quantityValueError(body.quantity, part0.unit, { positive: kind.sign !== 0 })
+  if (kind) {
+    const qtyError = quantityValueError(body.quantity, unitOrAny(part0), { positive: kind.sign !== 0 })
     if (qtyError) fieldErrors.push({ field: 'quantity', reason: qtyError })
   }
   if (typeof body.memo === 'string' && body.memo.trim().length > TEXT_LIMITS.memo) {
     fieldErrors.push({ field: 'memo', reason: `${TEXT_LIMITS.memo}자 이하로 입력해 주세요.` })
   }
-  if (fieldErrors.length > 0) return invalid(fieldErrors)
+  if (fieldErrors.length > 0 || badVersion(body.version)) return invalid(fieldErrors)
   const part = part0
   if (!part || !kind) return notFound()
   if (body.version !== part.version) return conflictVersion()

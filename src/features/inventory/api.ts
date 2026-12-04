@@ -27,7 +27,8 @@ export function partListQuery(params: PartListParams): string {
   if (params.category) query.set('category', params.category)
   if (params.stock) query.set('stock', params.stock)
   if (params.active === false) query.set('active', 'false')
-  if (params.page !== undefined && params.page > 0) query.set('page', String(params.page))
+  // 0쪽만 뺀다. 음수는 그대로 보내 서버가 400(08 0.1)으로 답하게 한다(Mock과 같게)
+  if (params.page !== undefined && params.page !== 0) query.set('page', String(params.page))
   if (params.size !== undefined) query.set('size', String(params.size))
   const text = query.toString()
   return text ? `?${text}` : ''
@@ -84,7 +85,7 @@ export function getMovements(partId: number, params: MovementListParams = {}): P
   const query = new URLSearchParams()
   if (params.from) query.set('from', params.from)
   if (params.to) query.set('to', params.to)
-  if (params.page !== undefined && params.page > 0) query.set('page', String(params.page))
+  if (params.page !== undefined && params.page !== 0) query.set('page', String(params.page))
   if (params.size !== undefined) query.set('size', String(params.size))
   const text = query.toString()
   return request<MovementListResponse>('GET', `/api/parts/${partId}/movements${text ? `?${text}` : ''}`, {

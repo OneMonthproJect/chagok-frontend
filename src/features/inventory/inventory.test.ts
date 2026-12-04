@@ -65,6 +65,8 @@ describe('칸 규칙·표시', () => {
     expect(partListQuery({ q: '  필터 ', stock: 'LOW', active: true, page: 0, size: 10 })).toBe('?q=%ED%95%84%ED%84%B0&stock=LOW&size=10')
     expect(partListQuery({ active: false, page: 2 })).toBe('?active=false&page=2')
     expect(partListQuery({ category: 'FILTER', stock: 'OUT' })).toBe('?category=FILTER&stock=OUT')
+    // 음수 쪽은 빼지 않고 보내 서버가 400으로 답한다(08 0.1, Mock과 같은 동작)
+    expect(partListQuery({ page: -1 })).toBe('?page=-1')
   })
 })
 
@@ -141,6 +143,19 @@ describe('Mock 75~82 (계약대로)', () => {
     expect(mockSetPartActive(900, false, { version: 0 }).status).toBe(404)
     expect(mockCreateMovement(900, { type: 'PURCHASE_IN', quantity: 1, version: 0 }).status).toBe(404)
     expect(mockListMovements(900).status).toBe(404)
+  })
+
+  it('08 0.1 순서: 형식(400)이 소유(404)보다 먼저 — version이 숫자가 아니거나, 단위와 무관한 수량 오류(음수·상한)면 없는 partId여도 400', () => {
+    const noVersion = { version: 'x' } as never
+    expect(mockSetPartActive(900, false, noVersion).status).toBe(400)
+    expect(mockSetPartActive(1, false, noVersion).status).toBe(400)
+    expect(body(mockSetPartActive(1, false, noVersion)).error?.fieldErrors).toEqual([])
+    expect(mockUpdatePart(900, { name: 'x', version: 'x' } as never).status).toBe(400)
+    expect(mockCreateMovement(900, { type: 'PURCHASE_IN', quantity: 1, version: 'x' } as never).status).toBe(400)
+    expect(mockUpdatePart(900, { safetyQuantity: -1, version: 0 }).status).toBe(400)
+    expect(mockCreateMovement(900, { type: 'PURCHASE_IN', quantity: 100_000, version: 0 }).status).toBe(400)
+    // 정수 여부는 단위를 알아야 하므로 없는 부품이면 404
+    expect(mockCreateMovement(900, { type: 'PURCHASE_IN', quantity: 1.5, version: 0 }).status).toBe(404)
   })
 
   it('77: 품번 중복(대소문자 무시) 409 CONFLICT, 성공하면 최초 재고 이력 하나', () => {

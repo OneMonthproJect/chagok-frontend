@@ -7,7 +7,7 @@ import Modal from '@/shared/ui/Modal.jsx'
 import Pagination from '@/shared/ui/Pagination.jsx'
 import { PAGE_SIZE } from '@/shared/lib/paging'
 import { setPartActive } from '../api'
-import { CATEGORY_LABEL, MOVEMENT_LABEL, formatDelta, formatQuantity } from '../inventoryRules'
+import { CATEGORY_LABEL, MOVEMENT_LABEL, formatDelta, formatQuantity, isStaleFailure } from '../inventoryRules'
 import { useMovements, usePart } from '../useInventory'
 import MovementModal from './MovementModal.jsx'
 import PartFormModal from './PartFormModal.jsx'
@@ -170,13 +170,13 @@ function ActiveDialog({ part, onClose, onDone, onStale }) {
   const next = !part.active
   // 성공하면 onDone이 대화상자를 닫는다(false로 ConfirmDialog의 onClose를 건너뜀). 실패는 대화상자 안에 안내, 다시 보내지 않는다(POL-125).
   // 409(이미 바뀜·다른 곳에서 먼저 바뀜)·404는 같은 요청이 다시 성공할 수 없어 확인 버튼을 숨기고 상세를 다시 읽는다.
-  const stale = ['CONCURRENT_MODIFICATION', 'INVALID_STATUS_TRANSITION', 'NOT_FOUND'].includes(error?.code)
+  const stale = isStaleFailure(error)
   const confirm = () =>
     setPartActive(part.partId, next, { version: part.version })
       .then((saved) => { onDone(saved); return false })
       .catch((e) => {
         setError(e)
-        if (['CONCURRENT_MODIFICATION', 'INVALID_STATUS_TRANSITION', 'NOT_FOUND'].includes(e?.code)) onStale()
+        if (isStaleFailure(e)) onStale()
         return false
       })
   return (

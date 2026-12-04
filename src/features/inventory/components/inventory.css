@@ -128,6 +128,13 @@
   font-size: var(--ck-fs-meta);
   color: var(--ck-text-2);
 }
+/* 좁은 화면에서 분류 이름이 한 글자씩 줄바꿈되지 않게(넘치면 표가 가로로 스크롤) */
+.part-table__category {
+  white-space: nowrap;
+}
+.part-table td:first-child {
+  min-width: 9rem;
+}
 .part-table__row--inactive td {
   background: var(--ck-surface-muted);
 }
