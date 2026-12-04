@@ -105,6 +105,7 @@ describe('P2-E2 1단계 — 기간 1년·직전 기간 비교(서버 값 그대�
   it('비교 글자: 건수는 차이, 비율은 「직전 a → b」, 서버가 비교 불가로 보낸 비율은 증감 없이 안내, 없으면 null', () => {
     const base = { currentBase: 10, previousBase: 10, comparable: true, direction: 'SAME' as const }
     expect(compareText({ ...base, key: 'VISITS', unit: 'COUNT', current: 16, previous: 15, change: 1 })).toBe('직전 기간 대비 +1')
+    expect(compareText({ ...base, key: 'VISITS', unit: 'COUNT', current: 16, previous: null, change: null })).toBeNull() // 0으로 바꾸지 않음
     expect(compareText({ ...base, key: 'CANCEL_RATE', unit: 'RATE', current: 0.125, previous: 0.1, change: 0.025 })).toBe('직전 10% → 12.5%')
     expect(compareText({ ...base, key: 'RETURNING_RATE', unit: 'RATE', current: 0.4, previous: 0.5, change: -0.1, comparable: false, direction: null }))
       .toBe('직전 기간과 비교하지 않음(분모 5건 미만)')

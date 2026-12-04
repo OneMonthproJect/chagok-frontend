@@ -56,6 +56,8 @@ function SuggestionAction({ suggestion, suggestionTarget, onChangeTab }) {
 }
 
 /** 차트 아래 서버 요약(1~2문장) — 관련 제안이 있으면 「확인하기」로 잇는다. 요약이 없으면(예전 응답) 그리지 않는다 */
+// suggestionTarget을 넘긴 차트만 「확인하기 →」를 단다 — 09 S-12는 R2·R3·R6(CONTACTS·CANCELED_NOT_REBOOKED·NO_SHOWS)만 그래프 아래에서 이동한다.
+// 다른 차트에 suggestionIds가 와도 제안은 요약 탭 「지금 확인할 것」에 있으므로 여기서는 싣지 않는다(계약이 바뀌면 그 차트에도 넘긴다).
 function ChartNote({ report, chart, suggestionTarget, onChangeTab }) {
   const summary = summaryFor(report, chart)
   if (!summary) return null
