@@ -1,10 +1,10 @@
-// 개발용 Mock (CONVENTIONS 7장 「Mock」) — P2-E1 67~73의 사본이며 계약 기준은 chagok-docs#335 issuecomment-7382745373.
-// BE(chagok-backend#232) 전이라 저장 흐름을 손으로 확인할 수 있게 개발 서버 메모리에만 값을 둔다(새로 고침하면 처음으로).
+// 개발용 Mock (CONVENTIONS 7장 「Mock」) — 08 8.14(API 67~73)의 사본이며 계약의 기준은 08이다.
+// 서버 없이 저장 흐름을 손으로 확인할 수 있게 개발 서버 메모리에만 값을 둔다(새로 고침하면 처음으로).
 // 시작값은 07 시드 A 정비소 모양에 관리자 개설 값만 있고 대표자·운영시간이 비어 있는 「최초 입력 전」 상태다(값을 지어내지 않음).
 // 시험용 BRN: 9999999999 = 다른 정비소와 중복(❓1 가안 409), 1111111111 = 폐업(400), 2222222222 = 상태조회 불가(❓2 가안 UNCHECKED).
 // LIMIT: Mock은 역할·정비소를 가리지 않는다(정비사에게도 대표자 칸이 가고 68·70·71·72에 403이 없으며 owner_b도 A 정비소 값을 본다).
 //   auth Mock의 03 shopProfileRequired는 늘 false이고 403 SHOP_PROFILE_REQUIRED도 없다(S-01 단계 확인은 auth/mocks의 값을 고쳐서).
-//   권한별 표시·403·격리·S-01 진입은 BE(chagok-backend#232) 연결 때 확인한다.
+//   권한별 표시·403·격리·S-01 진입은 실서버로 확인한다.
 
 import type { MockResponse } from '@/shared/api/client'
 import { setMockBusinessHours } from '@/shared/lib/mockBusinessHours'
@@ -203,6 +203,7 @@ export function mockAddClosure(body: ClosureRequest): MockResponse {
   const fieldErrors: Array<{ field: string; reason: string }> = []
   if (!body.date) fieldErrors.push({ field: 'date', reason: '필수 입력입니다.' })
   else if (body.date < t) fieldErrors.push({ field: 'date', reason: '오늘 이후 날짜를 골라 주세요.' })
+  else if (body.date >= '9999-12-31') fieldErrors.push({ field: 'date', reason: '날짜를 확인해 주세요.' }) // 08 8.14 71(그날 끝이 DATETIME 범위 밖)
   if ((body.reason ?? '').trim().length > 50) fieldErrors.push({ field: 'reason', reason: '50자 이하로 입력해 주세요.' })
   if (fieldErrors.length > 0) return fail(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', fieldErrors)
   if (state.closures.some((c) => c.date === body.date)) return fail(409, 'CONFLICT', '이미 사용 중인 값입니다.')

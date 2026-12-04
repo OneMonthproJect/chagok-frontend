@@ -146,6 +146,9 @@ describe('Mock 71·72 — 서버와 같은 칸 오류·지난 날짜 (chagok-bac
     const errors = (res.body as { error: { fieldErrors: { field: string; reason: string }[] } }).error.fieldErrors
     expect(errors).toEqual([{ field: 'date', reason: '필수 입력입니다.' }, { field: 'reason', reason: '50자 이하로 입력해 주세요.' }])
   })
+  it('71: 9999-12-31은 「날짜를 확인해 주세요.」(08 8.14)', () => {
+    expect(errorOf(mockAddClosure({ date: '9999-12-31' })).fieldErrors).toEqual([{ field: 'date', reason: '날짜를 확인해 주세요.' }])
+  })
   it('72: 지난 날짜는 404', () => {
     expect(mockDeleteClosure('2000-01-01').status).toBe(404)
   })
