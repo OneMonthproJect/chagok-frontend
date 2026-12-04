@@ -110,10 +110,10 @@ export interface ClosureResponse {
   conflictCount: number
 }
 
-/** 73 주소 검색 (59와 같은 모양) */
+/** 73 주소 검색 (59와 같은 모양 — items의 세 값은 문자열, 없으면 빈 문자열) */
 export interface AddressSearchResponse {
   status: 'OK' | 'UNAVAILABLE'
-  items: Array<{ roadAddress: string; jibunAddress: string | null; zipCode: string }>
+  items: Array<{ roadAddress: string; jibunAddress: string; zipCode: string }>
   page: number
   size: number
   totalElements: number

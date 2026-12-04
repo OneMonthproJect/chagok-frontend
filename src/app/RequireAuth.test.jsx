@@ -93,6 +93,7 @@ describe('RequireAuth', () => {
   it.each([
     ['비밀번호 변경', { passwordChangeRequired: true, termsAgreementRequired: true, termsVersion: '2026-11-23' }],
     ['약관 동의', { termsAgreementRequired: true, termsVersion: '2026-11-23' }],
+    ['(P2-E1) 사업장정보 확인', { shopProfileRequired: true }],
   ])('(P1) 03에 %s 단계가 남았으면 주소를 직접 열어도 S-01로(replace, from 없음) — 업무 화면은 잠깐도 그리지 않는다', async (_, p1) => {
     setToken('step-token')
     fetchMock.mockImplementation(() => Promise.resolve(meResponse(p1)))

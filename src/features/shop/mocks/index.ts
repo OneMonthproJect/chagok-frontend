@@ -2,15 +2,18 @@
 // BE(chagok-backend#232) 전이라 저장 흐름을 손으로 확인할 수 있게 개발 서버 메모리에만 값을 둔다(새로 고침하면 처음으로).
 // 시작값은 07 시드 A 정비소 모양에 관리자 개설 값만 있고 대표자·운영시간이 비어 있는 「최초 입력 전」 상태다(값을 지어내지 않음).
 // 시험용 BRN: 9999999999 = 다른 정비소와 중복(❓1 가안 409), 1111111111 = 폐업(400), 2222222222 = 상태조회 불가(❓2 가안 UNCHECKED).
+// LIMIT: Mock은 역할·정비소를 가리지 않는다(정비사에게도 대표자 칸이 가고 68·70·71·72에 403이 없으며 owner_b도 A 정비소 값을 본다).
+//   auth Mock은 03 shopProfileRequired·403 SHOP_PROFILE_REQUIRED를 돌려주지 않는다(S-01 단계 확인은 auth/mocks/me.json을 고쳐서).
+//   권한별 표시·403·격리·S-01 진입은 BE(chagok-backend#232) 연결 때 확인한다.
 
 import type { MockResponse } from '@/shared/api/client'
 import { WEEKDAYS, hoursErrors, profileFormErrors } from '../shopProfileFlow'
-
-/** 서버 정규화와 같게 하이픈을 뺀 BRN */
-const brnFromInput = (value: string): string => value.trim().replaceAll('-', '')
 import type {
   BusinessHours, BusinessHoursRequest, ClosureRequest, HoursConflict, ShopProfile, ShopProfileRequest, ShopToday, WeekdayHours,
 } from '../types'
+
+/** 서버 정규화와 같게 하이픈을 뺀 BRN */
+const brnFromInput = (value: string): string => value.trim().replaceAll('-', '')
 
 function todaySeoul(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
@@ -41,7 +44,7 @@ interface State {
 
 function initial(): State {
   return {
-    profile: { shopId: 1, name: '차곡카센터', phone: '02-555-0101', ownerName: null, ownerPhone: null, brn: '1234567890', shopAddress: '', version: 0 },
+    profile: { shopId: 1, name: '차곡카센터', phone: '02-0000-0001', ownerName: null, ownerPhone: null, brn: '0000000001', shopAddress: '', version: 0 },
     hours: null,
     hoursVersion: 0,
     effectiveFrom: null,
@@ -82,11 +85,6 @@ function profileView(): ShopProfile {
   return { ...state.profile, profileCompleted: m!.length === 0, missingFields: m, today: today() }
 }
 
-/** 03 shopProfileRequired의 Mock 판정 재료 (auth Mock은 이 값을 쓰지 않는다 — 화면 확인은 me.json을 바꿔서) */
-export function mockProfileCompleted(): boolean {
-  return missing()!.length === 0
-}
-
 export function mockGetShopProfile(): MockResponse {
   return ok(profileView())
 }
@@ -98,11 +96,11 @@ export function mockSaveShopProfile(body: ShopProfileRequest): MockResponse {
   })
   const fieldErrors = Object.entries(errors).map(([field, reason]) => ({ field, reason: reason as string }))
   if (fieldErrors.length > 0) return fail(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', fieldErrors)
-  if (body.version !== state.profile.version) return fail(409, 'CONCURRENT_MODIFICATION', '다른 곳에서 먼저 바뀌었습니다. 다시 불러와 확인해 주세요.')
+  if (body.version !== state.profile.version) return fail(409, 'CONCURRENT_MODIFICATION', '다른 직원이 먼저 수정했습니다. 최신 내용을 다시 불러와 주세요.')
   const brn = brnFromInput(body.brn)
   let brnCheck: ShopProfile['brnCheck'] = null
   if (brn !== state.profile.brn) {
-    if (brn === '9999999999') return fail(409, 'CONFLICT', '이미 다른 정비소가 쓰는 사업자등록번호입니다.')
+    if (brn === '9999999999') return fail(409, 'CONFLICT', '이미 사용 중인 값입니다.')
     if (brn === '1111111111') {
       return fail(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', [{ field: 'brn', reason: '휴업·폐업했거나 등록되지 않은 사업자입니다.' }])
     }
@@ -128,12 +126,13 @@ function hoursView(conflicts?: HoursConflict[]): BusinessHours {
 }
 
 /** 오늘 이후 「예약」 상태 예시 예약 — 새 운영시간에 걸리면 충돌로 돌려준다(자동 취소 없음) */
-function sampleReservations(): Array<{ id: number; at: string; plate: string; customer: string; assignee: string }> {
+/** 충돌 확인용 예약 — 07 시드 A 정비소 고객·차량·직원 값(reservation Mock seed.json과 같은 값, feature 간 import 없이 사본) */
+function sampleReservations(): Array<{ id: number; at: string; vehicleId: number; plate: string; customer: string; assignee: string }> {
   const t = todaySeoul()
   return [
-    { id: 101, at: `${plusDays(t, 1)}T08:30:00`, plate: '12가3456', customer: '김민수', assignee: '김정비' },
-    { id: 102, at: `${plusDays(t, 2)}T12:00:00`, plate: '34나5678', customer: '이서연', assignee: '박사장' },
-    { id: 103, at: `${plusDays(t, 3)}T17:30:00`, plate: '56다0003', customer: '박지성', assignee: '김정비' },
+    { id: 101, at: `${plusDays(t, 1)}T08:30:00`, vehicleId: 1, plate: '12가0001', customer: '김민수', assignee: '김정비' },
+    { id: 102, at: `${plusDays(t, 2)}T12:00:00`, vehicleId: 2, plate: '34나0002', customer: '이영희', assignee: '박사장' },
+    { id: 103, at: `${plusDays(t, 3)}T17:30:00`, vehicleId: 3, plate: '56다0003', customer: '박철수', assignee: '김정비' },
   ]
 }
 
@@ -149,7 +148,7 @@ function conflictsFor(hours: WeekdayHours[], closures: Array<{ date: string }>):
     else if (day.openTime && day.closeTime && (time < day.openTime || time >= day.closeTime)) reason = 'OUTSIDE_HOURS'
     else if (day.breakStart && day.breakEnd && time >= day.breakStart && time < day.breakEnd) reason = 'BREAK'
     if (reason) {
-      result.push({ reservationId: r.id, reservedAt: r.at, vehicleId: r.id, plateNumber: r.plate, customerName: r.customer, assigneeName: r.assignee, reason })
+      result.push({ reservationId: r.id, reservedAt: r.at, vehicleId: r.vehicleId, plateNumber: r.plate, customerName: r.customer, assigneeName: r.assignee, reason })
     }
   }
   return result
@@ -169,7 +168,7 @@ export function mockSaveBusinessHours(body: BusinessHoursRequest): MockResponse 
     field: `weekdays[${WEEKDAYS.indexOf(weekday as (typeof WEEKDAYS)[number])}].${key}`, reason: reason as string,
   })))
   if (fieldErrors.length > 0) return fail(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', fieldErrors)
-  if (body.version !== state.hoursVersion) return fail(409, 'CONCURRENT_MODIFICATION', '다른 곳에서 먼저 바뀌었습니다. 다시 불러와 확인해 주세요.')
+  if (body.version !== state.hoursVersion) return fail(409, 'CONCURRENT_MODIFICATION', '다른 직원이 먼저 수정했습니다. 최신 내용을 다시 불러와 주세요.')
   state.hours = days.map((d) => (d.closed ? { ...d, openTime: null, closeTime: null, breakStart: null, breakEnd: null } : d))
   state.hoursVersion += 1
   state.effectiveFrom = state.effectiveFrom ?? todaySeoul()
@@ -179,8 +178,8 @@ export function mockSaveBusinessHours(body: BusinessHoursRequest): MockResponse 
 export function mockAddClosure(body: ClosureRequest): MockResponse {
   const t = todaySeoul()
   if (!body.date || body.date < t) return fail(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', [{ field: 'date', reason: '오늘 이후 날짜를 골라 주세요.' }])
-  if ((body.reason ?? '').length > 50) return fail(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', [{ field: 'reason', reason: '50자 이하로 입력해 주세요.' }])
-  if (state.closures.some((c) => c.date === body.date)) return fail(409, 'CONFLICT', '이미 임시 휴무로 정한 날짜입니다.')
+  if ((body.reason ?? '').trim().length > 50) return fail(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', [{ field: 'reason', reason: '50자 이하로 입력해 주세요.' }])
+  if (state.closures.some((c) => c.date === body.date)) return fail(409, 'CONFLICT', '이미 사용 중인 값입니다.')
   const closure = { date: body.date, reason: body.reason?.trim() || null }
   state.closures = [...state.closures, closure]
   const conflicts = state.hours ? conflictsFor(state.hours, [closure]) : []
@@ -188,7 +187,7 @@ export function mockAddClosure(body: ClosureRequest): MockResponse {
 }
 
 export function mockDeleteClosure(date: string): MockResponse {
-  if (!state.closures.some((c) => c.date === date)) return fail(404, 'NOT_FOUND', '임시 휴무를 찾을 수 없습니다.')
+  if (!state.closures.some((c) => c.date === date)) return fail(404, 'NOT_FOUND', '찾을 수 없습니다.')
   state.closures = state.closures.filter((c) => c.date !== date)
   return ok({ date })
 }
@@ -201,7 +200,7 @@ export function mockSearchShopAddress(keyword: string, page: number): MockRespon
   if (trimmed.includes('장애')) return ok({ status: 'UNAVAILABLE', items: [], page, size: 10, totalElements: 0, totalPages: 0 })
   const items = [
     { roadAddress: '서울특별시 중구 세종대로 110', jibunAddress: '서울특별시 중구 태평로1가 31', zipCode: '04524' },
-    { roadAddress: '서울특별시 강남구 테헤란로 152', jibunAddress: null, zipCode: '06236' },
+    { roadAddress: '서울특별시 강남구 테헤란로 152', jibunAddress: '', zipCode: '06236' },
   ]
   return ok({ status: 'OK', items, page, size: 10, totalElements: items.length, totalPages: 1 })
 }

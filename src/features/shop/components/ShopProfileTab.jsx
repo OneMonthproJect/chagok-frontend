@@ -17,9 +17,10 @@ export default function ShopProfileTab({ onChanged }) {
   const profile = useShopProfile()
   const hours = useBusinessHours()
   const changed = () => onChanged?.()
-  // 운영시간·임시 휴무가 바뀌면 67(missingFields·today)과 69 목록만 조용히 다시 읽는다 — 입력 중인 폼은 내리지 않는다
-  const refreshToday = () => getShopProfile().then(profile.replace, () => {})
-  const refreshClosures = () => getBusinessHours().then(hours.replace, () => {})
+  // 운영시간·임시 휴무가 바뀌면 67(missingFields·today)과 69 목록만 조용히 다시 읽는다 — 입력 중인 폼은 내리지 않는다.
+  // 실패하면 숨기지 않고 reload로 넘겨 오류 안내·「다시 불러오기」를 보인다(POL-125, 자동 재전송 없음)
+  const refreshToday = () => getShopProfile().then(profile.replace, () => profile.reload())
+  const refreshClosures = () => getBusinessHours().then(hours.replace, () => hours.reload())
 
   return (
     <div className="shop-tab">

@@ -83,7 +83,7 @@ describe('S-09 사업장정보 탭 (P2-E1)', () => {
       name: '차곡카센터', phone: '02-555-0101', ownerName: '박사장', ownerPhone: '010-1111-2222', brn: '1234567890',
       shopAddress: '서울특별시 중구 세종대로 110', version: 0,
     })
-    expect(byText('p', '국세청 사업자 상태를 지금 확인하지 못했습니다')).toBeTruthy()
+    expect(byText('p', '국세청 사업자 상태를 확인하지 못했습니다')).toBeTruthy()
   })
 
   it('필수 칸이 비면 보내지 않는다 / 400 fieldErrors는 그 칸에', async () => {

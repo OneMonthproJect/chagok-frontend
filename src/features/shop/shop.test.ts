@@ -33,8 +33,8 @@ describe('칸 규칙(관리자 32와 같음 + 대표자)', () => {
 
   it('관리자가 넣은 값은 그대로, 없는 값은 빈 칸(지어내지 않음), 요청은 앞뒤 공백만 빼고 version을 싣는다', () => {
     const values = profileFormValues(profile(mockGetShopProfile()))
-    expect(values).toEqual({ name: '차곡카센터', phone: '02-555-0101', ownerName: '', ownerPhone: '', brn: '1234567890', shopAddress: '' })
-    expect(profileRequest({ ...values, ownerName: ' 박사장 ' }, 3)).toMatchObject({ ownerName: '박사장', brn: '1234567890', version: 3 })
+    expect(values).toEqual({ name: '차곡카센터', phone: '02-0000-0001', ownerName: '', ownerPhone: '', brn: '0000000001', shopAddress: '' })
+    expect(profileRequest({ ...values, ownerName: ' 박사장 ' }, 3)).toMatchObject({ ownerName: '박사장', brn: '0000000001', version: 3 })
   })
 
   it('누락 안내는 서버 missingFields 그대로', () => {

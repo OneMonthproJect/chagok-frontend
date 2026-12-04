@@ -29,4 +29,9 @@
   .shop-hours thead { display: none; }
   .shop-hours tr { display: grid; grid-template-columns: 3em 1fr; }
   .shop-hours td { border-bottom: none; }
+  /* 영업시간·휴게시간은 한 줄 전체로 — 표 머리가 숨으므로 칸 이름을 앞에(화면 읽기 프로그램은 각 select의 숨은 이름을 읽음) */
+  .shop-hours td[data-label] { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--ck-space-2); padding-top: 0; }
+  .shop-hours td[data-label]::before { content: attr(data-label); min-width: 4.5em; color: var(--ck-text-2); font-size: var(--ck-fs-meta); }
+  .shop-hours tr { border-bottom: 1px solid var(--ck-border-soft); padding-bottom: var(--ck-space-2); }
+  .shop-hours th { border-bottom: none; }
 }

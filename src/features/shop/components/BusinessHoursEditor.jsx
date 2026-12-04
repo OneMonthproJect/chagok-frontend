@@ -46,7 +46,7 @@ export default function BusinessHoursEditor({ hours, onSaved, onReload }) {
     setFailure(null)
     try {
       const saved = await saveBusinessHours({ weekdays: days, version: hours.version })
-      setConflicts({ items: saved.conflicts ?? [], count: saved.conflictCount ?? 0 })
+      setConflicts({ items: saved.conflicts ?? [], count: saved.conflictCount ?? saved.conflicts?.length ?? 0 })
       setNotice({ tone: 'ok', text: T.saved })
       onSaved(saved)
     } catch (error) {
@@ -102,21 +102,21 @@ export default function BusinessHoursEditor({ hours, onSaved, onReload }) {
                       onChange={(e) => update(day.weekday, e.target.checked
                         ? { closed: true, openTime: null, closeTime: null, breakStart: null, breakEnd: null }
                         : { closed: false })} />
-                    {T.closed}
+                    <span className="visually-hidden">{`${WEEKDAY_LABEL[day.weekday]}요일 `}</span>{T.closed}
                   </label>
                 </td>
-                <td>
+                <td data-label="영업시간">
                   {day.closed ? <span className="shop-muted">{T.closed}</span> : (
                     <span className="shop-hours__range">{timeSelect(day, 'openTime', '시작', false)} ~ {timeSelect(day, 'closeTime', '종료', false)}</span>
                   )}
                 </td>
-                <td>
+                <td data-label="휴게시간">
                   {day.closed ? <span className="shop-muted">—</span> : (
                     <span className="shop-hours__range">
                       <label className="shop-check">
                         <input type="checkbox" checked={noBreak}
                           onChange={(e) => update(day.weekday, e.target.checked ? { breakStart: null, breakEnd: null } : { breakStart: '12:00', breakEnd: '13:00' })} />
-                        {T.noBreak}
+                        <span className="visually-hidden">{`${WEEKDAY_LABEL[day.weekday]}요일 `}</span>{T.noBreak}
                       </label>
                       {!noBreak && <>{timeSelect(day, 'breakStart', '휴게 시작', false)} ~ {timeSelect(day, 'breakEnd', '휴게 종료', false)}</>}
                     </span>

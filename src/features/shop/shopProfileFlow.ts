@@ -12,7 +12,6 @@ export const WEEKDAY_LABEL: Record<Weekday, string> = {
 }
 
 export const PROFILE_TEXT = {
-  tab: '사업장정보',
   profileTitle: '사업장 기본 정보',
   hoursTitle: '운영시간',
   closuresTitle: '임시 휴무',
@@ -20,10 +19,10 @@ export const PROFILE_TEXT = {
   saved: '저장했습니다.',
   conflictReload: '다른 곳에서 먼저 바뀌었습니다. 다시 불러와 확인해 주세요.',
   reload: '다시 불러오기',
-  brnUnchecked: '국세청 사업자 상태를 지금 확인하지 못했습니다. 저장은 되었고, 나중에 다시 확인됩니다.',
+  // ❓2 가안(가) — 상태조회를 못 해도 저장하고 UNCHECKED로 남긴다(chagok-docs#335 issuecomment-7382745373, 미정)
+  brnUnchecked: '국세청 사업자 상태를 확인하지 못했습니다. 저장은 되었습니다.',
   missing: '아직 입력하지 않은 필수 정보가 있습니다',
   adminValueNote: '서비스 관리자가 개설 때 입력한 값이 기본으로 들어 있습니다. 비어 있는 칸만 새로 입력하면 됩니다.',
-  ownerOnly: '사업장정보는 사장만 수정할 수 있습니다.',
   conflictsTitle: '새 운영시간에 걸리는 예약',
   conflictsNote: '예약은 자동으로 취소·변경되지 않습니다. 고객과 일정을 확인한 뒤 예약 현황에서 직접 바꿔 주세요.',
   closed: '휴무',
@@ -164,14 +163,6 @@ export function todayText(today: ShopToday | null | undefined): string | null {
   if (today.closed) return `오늘 휴무${today.closedReason ? `(${today.closedReason})` : ''}`
   const base = `오늘 ${today.openTime}~${today.closeTime}`
   return today.breakStart && today.breakEnd ? `${base} · 휴게 ${today.breakStart}~${today.breakEnd}` : base
-}
-
-/** 요일 한 줄 글자(표·확인용) */
-export function weekdayText(day: WeekdayHours): string {
-  if (day.closed) return PROFILE_TEXT.closed
-  if (!day.openTime || !day.closeTime) return '미설정'
-  const base = `${day.openTime}~${day.closeTime}`
-  return day.breakStart && day.breakEnd ? `${base} (휴게 ${day.breakStart}~${day.breakEnd})` : `${base} (${PROFILE_TEXT.noBreak})`
 }
 
 /** 누락 안내 한 줄 — 서버 missingFields 그대로 */

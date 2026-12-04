@@ -51,6 +51,7 @@ export default function ReservationFormModal({
   onClose,
   onOpenExisting,
   hours = null, // P2-E1 69(선택) — 영업시간 밖·휴게·휴무면 미리 알리고 저장 전에 막는다(서버 16·19 400 OUTSIDE_BUSINESS_HOURS와 같은 기준)
+  // LIMIT: hours는 홈이 연 때 읽은 69다. 다른 탭에서 운영시간을 바꾸면 홈을 다시 열기 전까지 옛 기준으로 막을 수 있다(최종 판정은 서버 16·19).
 }) {
   const idPrefix = useId()
   const formId = `${idPrefix}-form`

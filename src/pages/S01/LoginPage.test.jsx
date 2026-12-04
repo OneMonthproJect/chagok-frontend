@@ -188,6 +188,23 @@ describe('S-01 P1 단계 (09 S-01)', () => {
     expect(again.state.location.pathname).toBe(PATHS.HOME)
   })
 
+  it('(P2-E1) 약관과 사업장정보가 둘 다 남은 사장: 약관 단계가 먼저(0.6 순서 4 → 5), 52 성공 뒤 업무 화면이 아니라 사업장정보 단계', async () => {
+    account = { ...OWNER, passwordChangeRequired: false, termsAgreementRequired: true, termsVersion: VERSION, shopProfileRequired: true }
+    server.shopProfile = () => ok({ shopId: 1, name: '차곡카센터', phone: '02-0000-0001', ownerName: null, ownerPhone: null, brn: '0000000001', shopAddress: '',
+      profileCompleted: false, missingFields: ['ownerName', 'ownerPhone', 'shopAddress', 'businessHours'], version: 0, today: null })
+    server.businessHours = () => ok({ configured: false, weekdays: [], closures: [], version: 0, effectiveFrom: null })
+    const router = renderAt(PATHS.LOGIN)
+    await login('owner_a')
+    expect(termsStepShown()).toBe(true)
+    expect(byText('h1', '사업장정보 확인')).toBeFalsy()
+    expect(calls('/api/shop/profile')).toHaveLength(0) // 약관 전에는 사업장 API를 부르지 않는다
+    await agreeTerms()
+    await settle()
+    expect(router.state.location.pathname).toBe(PATHS.LOGIN)
+    expect(byText('h1', '사업장정보 확인')).toBeTruthy()
+    expect($('[data-testid="page"]')).toBeNull() // 업무 화면은 잠깐도 그리지 않는다
+  })
+
   it('L9: 정비사는 비밀번호 단계만, 약관 단계 없이 S-02 — 단계를 거쳤으면 from이 아니라 S-02', async () => {
     account = { ...MECHANIC, passwordChangeRequired: true, termsAgreementRequired: false, termsVersion: null }
     const router = renderAt('/customers?q=kim') // 토큰 없음 → S-01, from = /customers?q=kim

@@ -16,7 +16,7 @@ export default function ShopTodayInfo({ profile }) {
   ].filter(Boolean)
   if (parts.length === 0) return null
   return (
-    <span className="shop-today" aria-label="오늘 운영 정보">
+    <span className="shop-today" role="group" aria-label="오늘 운영 정보">
       {parts.map((p) => (
         <span key={p.key} className={`shop-today__item${p.closed ? ' is-closed' : ''}`}>{p.text}</span>
       ))}
