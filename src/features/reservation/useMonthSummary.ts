@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { getReservationSummary } from './api'
+import { getReservationSummary, getReservations } from './api'
+import { countByDate } from './monthCount'
 import { monthGrid } from './dates'
 import type { ReservationDaySummary } from './types'
 
@@ -12,7 +13,8 @@ export type MonthSummaryState =
 // 늦게 온 이전 달 응답은 버린다. 실패해도 자동으로 다시 부르지 않는다(05 POL-125). reload()로 사람이 다시 시도한다.
 // 응답에 없는 날은 화면이 빈 칸으로 그린다(byDate에 없음).
 // enabled가 false면 부르지 않는다(주 보기일 때, #36). 월 보기로 바뀌면 그때 부른다.
-export function useMonthSummary(date: string, enabled = true): { state: MonthSummaryState; reload: () => void } {
+// assigneeId가 있으면(「내 담당」, P2-E6 #225) 42 대신 15(assigneeId)를 같은 42칸 기간으로 불러 날짜별로 센다(countByDate, 화면 필터일 뿐 권한이 아님).
+export function useMonthSummary(date: string, enabled = true, assigneeId?: number): { state: MonthSummaryState; reload: () => void } {
   const { from, to } = monthGrid(date)
   const [state, setState] = useState<MonthSummaryState>({ kind: 'loading' })
   const requestRef = useRef(0)
@@ -21,15 +23,18 @@ export function useMonthSummary(date: string, enabled = true): { state: MonthSum
     if (!enabled) return
     const requestId = ++requestRef.current
     setState({ kind: 'loading' })
-    getReservationSummary({ from, to })
-      .then(({ items }) => {
-        if (requestRef.current !== requestId) return
-        const byDate: Record<string, ReservationDaySummary> = {}
-        for (const day of items) byDate[day.date] = day
-        setState({ kind: 'ok', byDate })
-      })
+    const request: Promise<Record<string, ReservationDaySummary>> =
+      assigneeId === undefined
+        ? getReservationSummary({ from, to }).then(({ items }) => {
+            const byDate: Record<string, ReservationDaySummary> = {}
+            for (const day of items) byDate[day.date] = day
+            return byDate
+          })
+        : getReservations({ from, to, assigneeId }).then(({ items }) => countByDate(items))
+    request
+      .then((byDate) => { if (requestRef.current === requestId) setState({ kind: 'ok', byDate }) })
       .catch((error) => { if (requestRef.current === requestId) setState({ kind: 'error', error }) })
-  }, [from, to, enabled])
+  }, [from, to, enabled, assigneeId])
 
   useEffect(() => {
     const ref = requestRef

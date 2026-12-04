@@ -30,7 +30,7 @@ export function useDebouncedValue<T>(value: T, delay: number): T {
 
 /**
  * delay: 검색어가 이미 멈춘 값(예: URL에 반영된 검색어)이면 0. includeInactive(P1, S-05 토글)·sort(P2-E5, `필드,방향`)는 08 05 쿼리 그대로.
- * sort를 주지 않으면 보내지 않는다(서버 기본 최근 등록순).
+ * sort를 주지 않으면 보내지 않는다(서버 기본 최근 등록순). enabled가 false면(S-05 「차량」 보기, P2-E5) 부르지 않는다.
  */
 export function useCustomerSearch(
   query: string,
@@ -39,6 +39,7 @@ export function useCustomerSearch(
   delay = SEARCH_DELAY_MS,
   includeInactive = false,
   sort?: string,
+  enabled = true,
 ): CustomerSearchState {
   const debouncedQuery = useDebouncedValue(query.trim(), delay)
   const [reloadKey, setReloadKey] = useState(0)
@@ -50,6 +51,7 @@ export function useCustomerSearch(
   })
 
   useEffect(() => {
+    if (!enabled) return undefined
     let current = true
     setResult((prev) => ({ ...prev, status: 'loading', error: null }))
     searchCustomers({ q: debouncedQuery, page, size, includeInactive, ...(sort ? { sort } : {}) }).then(
@@ -63,7 +65,7 @@ export function useCustomerSearch(
     return () => {
       current = false
     }
-  }, [debouncedQuery, page, size, includeInactive, sort, reloadKey])
+  }, [enabled, debouncedQuery, page, size, includeInactive, sort, reloadKey])
 
   return { ...result, reload: () => setReloadKey((key) => key + 1) }
 }

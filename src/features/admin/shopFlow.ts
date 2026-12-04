@@ -34,12 +34,101 @@ export const SHOP_STATUS_LABEL: Record<ShopStatus, string> = { ACTIVE: '이용 �
 export const SHOP_COLUMNS = { name: '정비소', status: '상태', createdAt: '생성일', action: '관리' } as const
 /** 💡 빈 상태 (09 5장에 S-10 줄이 없음) */
 export const NO_SHOPS = '정비소가 없습니다.'
+/** 분류·검색에 맞는 정비소가 없을 때 */
+export const NO_MATCHING_SHOPS = '조건에 맞는 정비소가 없습니다.'
+
+/**
+ * 32가 응답 없이 끝났을 때(만들어졌는지 모름, POL-125) 개설 화면에서 31을 한 번 불러 같은 이름이 있는지 알려 준다.
+ * 입력값은 그대로 두고, 다시 개설할지는 사람이 정한다(자동 재전송 없음). 정비소 이름은 겹칠 수 있어 「있을 수 있음」으로만 알린다.
+ */
+export const CREATE_UNKNOWN_TEXT = {
+  title: '정비소가 만들어졌는지 확인하지 못했습니다.',
+  checking: '목록에서 확인하는 중입니다…',
+  found: (name: string) => `목록에 「${name}」이(가) 있습니다. 이미 만들어졌을 수 있으니 다시 개설하기 전에 목록에서 확인해 주세요.`,
+  notFound: (name: string) => `목록에 「${name}」이(가) 없습니다. 입력한 내용은 그대로 있으니 확인한 뒤 [개설]을 다시 눌러 주세요.`,
+  listError: '목록도 불러오지 못했습니다. 입력한 내용은 그대로 있으니 [다시 확인]을 눌러 주세요.',
+  toList: '목록에서 보기',
+  recheck: '다시 확인',
+} as const
+
+/** 31 목록에 이 이름(앞뒤 공백 제외, 서버가 저장하는 값)의 정비소가 있는지 */
+export function hasShopNamed(shops: readonly { name: string }[], name: string): boolean {
+  const target = name.trim()
+  return shops.some((shop) => shop.name.trim() === target)
+}
+
+// ── 31 목록 분류·검색·정렬 (2026-12-04 사용자 결정, chagok-frontend#187) ──
+// 31은 쪽 나누기 없이 전부 주므로(08) 화면에서 나눈다. 상태는 서버 값(status) 그대로 보고 계산하지 않는다.
+
+export type ShopStatusFilter = 'ALL' | ShopStatus
+export const SHOP_STATUS_FILTERS: { value: ShopStatusFilter; label: string }[] = [
+  { value: 'ALL', label: '전체' },
+  { value: 'ACTIVE', label: SHOP_STATUS_LABEL.ACTIVE },
+  { value: 'SUSPENDED', label: SHOP_STATUS_LABEL.SUSPENDED },
+]
+
+export type ShopSort = 'createdDesc' | 'createdAsc' | 'name'
+/** 첫 값이 기본 */
+export const SHOP_SORT_OPTIONS: { value: ShopSort; label: string }[] = [
+  { value: 'createdDesc', label: '최근 개설순' },
+  { value: 'createdAsc', label: '오래된 개설순' },
+  { value: 'name', label: '이름순' },
+]
+
+export const SHOP_SEARCH_TEXT = { label: '정비소 이름 검색', placeholder: '정비소 이름 검색' } as const
+
+type ShopRow = { shopId: number; name: string; status: ShopStatus; createdAt: string }
+
+/** 분류 버튼 옆 개수 */
+export function shopStatusCounts(shops: ShopRow[]): Record<ShopStatusFilter, number> {
+  return {
+    ALL: shops.length,
+    ACTIVE: shops.filter((s) => s.status === 'ACTIVE').length,
+    SUSPENDED: shops.filter((s) => s.status === 'SUSPENDED').length,
+  }
+}
+
+// 검색 비교: 대소문자·띄어쓰기 무시
+const searchKey = (text: string) => text.replace(/\s+/g, '').toLowerCase()
+
+/**
+ * 분류(상태) → 이름 검색(일부만 입력해도, 대소문자·띄어쓰기 무시) → 정렬.
+ * 같은 생성일·이름이면 shopId로 순서를 고정한다(최근 개설순은 큰 id 먼저, 나머지는 작은 id 먼저).
+ */
+export function filterShops<T extends ShopRow>(shops: T[], { status, query, sort }: { status: ShopStatusFilter; query: string; sort: ShopSort }): T[] {
+  const q = searchKey(query)
+  const picked = shops.filter((s) => (status === 'ALL' || s.status === status) && (!q || searchKey(s.name).includes(q)))
+  const byCreated = (a: T, b: T) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0) || a.shopId - b.shopId
+  switch (sort) {
+    case 'createdAsc':
+      return picked.sort(byCreated)
+    case 'name':
+      return picked.sort((a, b) => a.name.localeCompare(b.name, 'ko') || a.shopId - b.shopId)
+    case 'createdDesc':
+    default:
+      return picked.sort((a, b) => byCreated(b, a))
+  }
+}
+
+/**
+ * 상세주소 칸 (화면 전용, 2026-12-04 사용자 결정 — chagok-frontend#187). 08 32·54의 `shopAddress` 한 칸은 그대로 두고,
+ * 저장할 때 「주소 + 공백 + 상세주소」로 합쳐 보낸다(joinShopAddress). 서버 fieldErrors에는 없는 키라 오류는 주소 칸에 보인다.
+ */
+export const ADDRESS_DETAIL_FIELD = 'shopAddressDetail'
+export const ADDRESS_DETAIL_TEXT = {
+  label: '상세주소',
+  placeholder: '예) 3층 302호',
+  hint: '동·층·호수 등. 저장할 때 주소 뒤에 붙습니다',
+} as const
 
 /** 개설 폼 칸 (08 32 요청 필드 경로 그대로 — 서버 fieldErrors[].field와 같은 키) */
 export type ShopFormField = 'name' | 'phone' | 'brn' | 'shopAddress' | 'owner.loginId' | 'owner.name' | 'owner.temporaryPassword'
-export type ShopFormValues = Record<ShopFormField, string>
+/** 화면 칸 = 서버 칸 + 상세주소 */
+export type ShopFormInput = ShopFormField | typeof ADDRESS_DETAIL_FIELD
+export type ShopFormValues = Record<ShopFormField, string> & { shopAddressDetail?: string }
 
-export const EMPTY_SHOP_FORM: ShopFormValues = {
+/** 서버 칸만 (32 fieldErrors 키 판정·Mock 검사에 쓴다) */
+export const EMPTY_SHOP_FORM: Record<ShopFormField, string> = {
   name: '',
   phone: '',
   brn: '',
@@ -47,6 +136,30 @@ export const EMPTY_SHOP_FORM: ShopFormValues = {
   'owner.loginId': '',
   'owner.name': '',
   'owner.temporaryPassword': '',
+}
+/** 개설 화면의 처음 값 (서버 칸 + 상세주소) */
+export const EMPTY_SHOP_CREATE_FORM: ShopFormValues = { ...EMPTY_SHOP_FORM, shopAddressDetail: '' }
+
+/** 저장할 주소: 주소·상세주소의 앞뒤 공백을 빼고 공백 하나로 잇는다. 상세주소가 비면 주소만 */
+export function joinShopAddress(address: string, detail = ''): string {
+  return [address.trim(), detail.trim()].filter(Boolean).join(' ')
+}
+
+/** 주소 칸 검사: 주소는 필수, 길이(1~200자, 08 8.1 32)는 합친 값으로 본다 */
+export function shopAddressError(address: string, detail = ''): string | undefined {
+  if (!address.trim()) return REQUIRED
+  return joinShopAddress(address, detail).length > 200 ? ADDRESS_MAX_ERROR : undefined
+}
+
+/** 상세주소를 바꾸거나 벗어나면 주소 칸 오류를 다시 본다 — 오류를 보일 칸 */
+export function errorFieldOf(field: ShopFormInput): ShopFormField {
+  return field === ADDRESS_DETAIL_FIELD ? 'shopAddress' : field
+}
+
+/** 폼 값 전체로 한 칸 검사 (주소는 상세주소와 합쳐 본다). 통과면 undefined */
+export function shopFormFieldError(field: ShopFormField, values: ShopFormValues): string | undefined {
+  if (field === 'shopAddress') return shopAddressError(values.shopAddress, values.shopAddressDetail ?? '')
+  return shopFieldError(field, values[field])
 }
 
 /** 한 칸 검사 — blur 때 보이고, 보인 뒤에는 입력마다 다시 검사한다(09 S-01 오류 표시 규칙). 통과면 undefined */
@@ -64,7 +177,7 @@ export function shopFieldError(field: ShopFormField, value: string): string | un
     case 'brn': // 08 8.1 32: 앞뒤 공백을 뺀 뒤 숫자·하이픈만, 하이픈을 뺀 숫자 10자리. 체크섬 없음
       if (!trimmed) return REQUIRED
       return /^[0-9-]+$/.test(trimmed) && trimmed.replaceAll('-', '').length === 10 ? undefined : BRN_ERROR
-    case 'shopAddress': // 08 8.1 32: 앞뒤 공백을 뺀 뒤 1~200자
+    case 'shopAddress': // 08 8.1 32: 앞뒤 공백을 뺀 뒤 1~200자 (상세주소와 합친 검사는 shopAddressError)
       if (!trimmed) return REQUIRED
       return trimmed.length > 200 ? ADDRESS_MAX_ERROR : undefined
     case 'owner.loginId': // 신규 아이디 규칙(공백을 자르지 않고 검사 — 공백이 있으면 형식 오류)
@@ -79,20 +192,20 @@ export function shopFieldError(field: ShopFormField, value: string): string | un
 /** 모든 칸 검사 결과 (오류 있는 칸만) */
 export function shopFormErrors(values: ShopFormValues): Partial<Record<ShopFormField, string>> {
   const errors: Partial<Record<ShopFormField, string>> = {}
-  for (const field of Object.keys(values) as ShopFormField[]) {
-    const message = shopFieldError(field, values[field])
+  for (const field of Object.keys(EMPTY_SHOP_FORM) as ShopFormField[]) {
+    const message = shopFormFieldError(field, values)
     if (message) errors[field] = message
   }
   return errors
 }
 
-/** 08 32 요청 본문. 이름·연락처·주소는 앞뒤 공백만 빼고, 사업자등록번호는 입력한 그대로(정규화는 서버), 아이디·비밀번호는 그대로 */
+/** 08 32 요청 본문. 이름·연락처·주소는 앞뒤 공백만 빼고(주소는 상세주소와 합침), 사업자등록번호는 입력한 그대로(정규화는 서버), 아이디·비밀번호는 그대로 */
 export function shopCreateBody(values: ShopFormValues): ShopCreateRequest {
   return {
     name: values.name.trim(),
     phone: values.phone.trim(),
     brn: values.brn.trim(),
-    shopAddress: values.shopAddress.trim(),
+    shopAddress: joinShopAddress(values.shopAddress, values.shopAddressDetail ?? ''),
     owner: {
       loginId: values['owner.loginId'],
       name: values['owner.name'].trim(),
@@ -148,31 +261,47 @@ export function shopActionLabel(action: ShopRowAction): string {
 /** 수정하는 칸 — 54 요청 필드 이름 그대로(서버 fieldErrors[].field와 같은 키) */
 export const SHOP_INFO_FIELDS = ['name', 'phone', 'brn', 'shopAddress'] as const
 export type ShopInfoField = (typeof SHOP_INFO_FIELDS)[number]
-export type ShopInfoValues = Record<ShopInfoField, string>
+/** 네 칸 + 화면 전용 상세주소(저장할 때 주소에 합침) */
+export type ShopInfoValues = Record<ShopInfoField, string> & { shopAddressDetail?: string }
 
-/** 53 응답 → 칸 값 */
+/** 53 응답 → 칸 값. 저장된 주소는 도로명·상세를 나눌 수 없어 전부 주소 칸에 넣고 상세주소 칸은 비운다 */
 export function shopInfoForm(info: ShopInfo): ShopInfoValues {
-  return { name: info.name, phone: info.phone, brn: info.brn, shopAddress: info.shopAddress }
+  return { name: info.name, phone: info.phone, brn: info.brn, shopAddress: info.shopAddress, shopAddressDetail: '' }
 }
 
-/** 네 칸 검사 (개설과 같은 규칙·문구). 통과한 칸은 undefined */
+/** 네 칸 검사 (개설과 같은 규칙·문구, 주소는 상세주소와 합쳐 본다). 통과한 칸은 undefined */
 export function validateShopInfo(values: ShopInfoValues): Partial<Record<ShopInfoField, string>> {
-  return Object.fromEntries(SHOP_INFO_FIELDS.map((field) => [field, shopFieldError(field, values[field])]))
+  return Object.fromEntries(
+    SHOP_INFO_FIELDS.map((field) => [
+      field,
+      field === 'shopAddress' ? shopAddressError(values.shopAddress, values.shopAddressDetail ?? '') : shopFieldError(field, values[field]),
+    ]),
+  )
 }
 
-// 비교용: 사업자등록번호는 하이픈을 빼고 본다(서버가 하이픈을 뺀 숫자로 저장하므로 "123-45-67890"과 "1234567890"은 같은 값)
-const comparable = (field: ShopInfoField, value: string) => (field === 'brn' ? value.trim().replaceAll('-', '') : value.trim())
+// 비교용: 사업자등록번호는 하이픈을 빼고 본다(서버가 하이픈을 뺀 숫자로 저장하므로 "123-45-67890"과 "1234567890"은 같은 값),
+// 주소는 상세주소와 합친 값으로 본다(보낼 값과 같게)
+function comparable(field: ShopInfoField, values: ShopInfoValues): string {
+  if (field === 'brn') return values.brn.trim().replaceAll('-', '')
+  if (field === 'shopAddress') return joinShopAddress(values.shopAddress, values.shopAddressDetail ?? '')
+  return values[field].trim()
+}
 
 /** 53에서 읽은 값과 다른 칸이 있는가 — 없으면 [저장]을 잠근다 */
 export function isShopInfoChanged(values: ShopInfoValues, info: ShopInfo): boolean {
   const original = shopInfoForm(info)
-  return SHOP_INFO_FIELDS.some((field) => comparable(field, values[field]) !== comparable(field, original[field]))
+  return SHOP_INFO_FIELDS.some((field) => comparable(field, values) !== comparable(field, original))
 }
 
-/** 54 요청 본문. 바뀐 칸이 없으면 null(보내지 않음). 네 칸 모두 보내고 앞뒤 공백만 뺀다 — 사업자등록번호는 입력한 그대로(정규화는 서버) */
+/** 54 요청 본문. 바뀐 칸이 없으면 null(보내지 않음). 네 칸 모두 보내고 앞뒤 공백만 뺀다(주소는 상세주소와 합침) — 사업자등록번호는 입력한 그대로(정규화는 서버) */
 export function toShopInfoUpdate(values: ShopInfoValues, info: ShopInfo): ShopInfoUpdateRequest | null {
   if (!isShopInfoChanged(values, info)) return null
-  return { name: values.name.trim(), phone: values.phone.trim(), brn: values.brn.trim(), shopAddress: values.shopAddress.trim() }
+  return {
+    name: values.name.trim(),
+    phone: values.phone.trim(),
+    brn: values.brn.trim(),
+    shopAddress: joinShopAddress(values.shopAddress, values.shopAddressDetail ?? ''),
+  }
 }
 
 /** 💡 수정 모달 문구 (09 S-10에 원문 없음 — chagok-docs#301 「09 S-10 한 줄」로 P1 종료 뒤 반영) */
@@ -253,7 +382,7 @@ export function addressKeywordError(keyword: string): string | undefined {
 export const ADDRESS_SEARCH_TEXT = {
   open: '주소 검색',
   title: '주소 검색',
-  subtitle: '도로명주소를 고르면 정비소 주소 칸에 들어갑니다. 상세주소는 칸에 이어서 입력해 주세요.',
+  subtitle: '도로명주소를 고르면 정비소 주소 칸에 들어갑니다. 동·층·호수는 상세주소 칸에 입력해 주세요.',
   keyword: '검색어',
   keywordHint: '도로명·건물명·지번 (예: 세종대로 110)',
   search: '검색',

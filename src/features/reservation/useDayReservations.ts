@@ -37,8 +37,3 @@ export function usePeriodReservations(
 
   return { state, reload: load }
 }
-
-/** 하루 예약 목록 (08 15, from = to = date) */
-export function useDayReservations(date: string, enabled = true): { state: LoadState; reload: () => void } {
-  return usePeriodReservations(date, date, enabled)
-}

@@ -1,8 +1,7 @@
-import { useId, useState } from 'react'
-import Button from '@/shared/ui/Button.jsx'
+import { useId, useRef, useState } from 'react'
+import DateRangePopover from '@/shared/ui/DateRangePopover.jsx'
 import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
-import FormField from '@/shared/ui/FormField.jsx'
-import { STATS_BASIS, formatStatsDate, presetRange, validateCustomRange } from '../statsPeriod'
+import { STATS_BASIS, formatStatsDate, presetRange, quickRanges } from '../statsPeriod'
 import { useCustomerStats } from '../useCustomerStats'
 import './CustomerStatsCard.css'
 
@@ -11,7 +10,9 @@ import './CustomerStatsCard.css'
 // - P1-보완(chagok-docs#317 04 통계 신뢰): 30 newCustomers는 `customer.created_at`(차곡에 등록한 날) 기준이라 「신규 등록 고객」으로 쓴다
 //   (처음 방문한 고객과 같은 뜻으로 보이지 않게). 계산식은 바꾸지 않는다. 「집계 기준」을 펼치면 정의와
 //   「조회할 때 지금 기록으로 다시 센다(지난 기간도 바뀔 수 있음)」를 보인다.
-// - 기간: 이번 달(기본)·지난달은 그 달 1일~말일. 직접 선택은 시작일·종료일을 고르고 [조회]를 눌러야 요청한다(입력 중에는 부르지 않음).
+// - 기간: 이번 달(기본)·지난달은 그 달 1일~말일. [직접 선택]은 기간 팝업(shared/ui/DateRangePopover, P2-E6 #225)을 연다.
+//   팝업은 body에 뜨는 독립 레이어라 카드 높이·위치가 바뀌지 않고(옆 [오늘 예약]·[오늘 연락할 고객] 카드도 그대로),
+//   [적용하기] 때만 기간을 바꿔 다시 부른다. [취소]·Esc·바깥 누름이면 기간·숫자 그대로. 검사는 팝업 기본(08 30과 같은 칸).
 // - 실패하면 공통 안내 + [다시 시도](자동 재요청 없음, POL-125). 숫자 칸 누르기(드릴다운)는 09에 없어 두지 않는다.
 // - compact: 홈 위쪽 요약 줄에서 [오늘 예약]·[오늘 연락할 고객] 카드 옆에 같은 높이로 둘 때(#144 후속). 내용·동작은 같고 모양만 작다.
 // 사용: <CustomerStatsCard today={todaySeoul()} compact />
@@ -25,28 +26,29 @@ export default function CustomerStatsCard({ today, compact = false }) {
   const titleId = useId()
   const [preset, setPreset] = useState('thisMonth')
   const [period, setPeriod] = useState(() => presetRange('thisMonth', today))
-  const [draft, setDraft] = useState(period)
-  const [errors, setErrors] = useState({})
+  const [picking, setPicking] = useState(false) // 기간 팝업이 열려 있는지
+  const customRef = useRef(null)
   const stats = useCustomerStats(period)
 
   const choose = (key) => {
+    if (key === 'custom') {
+      setPicking((open) => !open) // [직접 선택]을 다시 누르면 닫는다(적용 전이면 아무것도 바뀌지 않음)
+      return
+    }
+    setPicking(false)
     setPreset(key)
-    setErrors({})
-    if (key === 'custom') setDraft(period) // 지금 보는 기간에서 시작한다. [조회] 전에는 요청하지 않는다
-    else setPeriod(presetRange(key, today))
+    setPeriod(presetRange(key, today))
   }
 
-  const apply = (event) => {
-    event.preventDefault()
-    const next = validateCustomRange(draft.from, draft.to)
-    setErrors(next)
-    if (Object.keys(next).length === 0) setPeriod({ from: draft.from, to: draft.to })
-  }
-
-  const edit = (field) => (event) => {
-    const value = event.target.value
-    setDraft((d) => ({ ...d, [field]: value }))
-    if (errors[field]) setErrors((e) => ({ ...e, [field]: undefined })) // 입력하면 그 칸 오류를 지운다
+  const apply = (range) => {
+    setPicking(false)
+    // 팝업에서 이번 달·지난달을 적용했으면 그 탭을 누른 것으로 보인다
+    const same = ['thisMonth', 'lastMonth'].find((key) => {
+      const r = presetRange(key, today)
+      return r.from === range.from && r.to === range.to
+    })
+    setPreset(same ?? 'custom')
+    setPeriod(range)
   }
 
   const data = stats.status === 'ready' ? stats.data : null
@@ -63,7 +65,15 @@ export default function CustomerStatsCard({ today, compact = false }) {
         </div>
         <div className="stats-card__presets" role="group" aria-label="집계 기간">
           {PRESETS.map((p) => (
-            <button key={p.key} type="button" aria-pressed={preset === p.key} onClick={() => choose(p.key)}>
+            <button
+              key={p.key}
+              ref={p.key === 'custom' ? customRef : undefined}
+              type="button"
+              aria-pressed={preset === p.key}
+              aria-haspopup={p.key === 'custom' ? 'dialog' : undefined}
+              aria-expanded={p.key === 'custom' ? picking : undefined}
+              onClick={() => choose(p.key)}
+            >
               {p.label}
             </button>
           ))}
@@ -71,18 +81,6 @@ export default function CustomerStatsCard({ today, compact = false }) {
       </div>
 
       <div className="stats-card__body">
-        {preset === 'custom' && (
-          <form className="stats-card__range" onSubmit={apply} noValidate>
-            <FormField label="시작일" required error={errors.from}>
-              <input type="date" value={draft.from} onChange={edit('from')} />
-            </FormField>
-            <FormField label="종료일" required error={errors.to}>
-              <input type="date" value={draft.to} onChange={edit('to')} />
-            </FormField>
-            <Button type="submit" variant="secondary" size="sm">조회</Button>
-          </form>
-        )}
-
         {stats.status === 'error' ? (
           <ErrorNotice title="고객 집계를 불러오지 못했습니다." error={stats.error} onRetry={stats.reload} />
         ) : (
@@ -106,6 +104,17 @@ export default function CustomerStatsCard({ today, compact = false }) {
           </ul>
         </details>
       </div>
+      {picking && (
+        <DateRangePopover
+          title="집계 기간 선택"
+          value={period}
+          today={today}
+          anchorRef={customRef}
+          presets={quickRanges(today)}
+          onApply={apply}
+          onClose={() => setPicking(false)}
+        />
+      )}
     </section>
   )
 }

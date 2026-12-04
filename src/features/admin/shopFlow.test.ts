@@ -9,7 +9,14 @@ import {
   PHONE_LENGTH_ERROR,
   PHONE_PATTERN_ERROR,
   REQUIRED,
+  SHOP_SORT_OPTIONS,
+  errorFieldOf,
+  filterShops,
+  hasShopNamed,
   isShopInfoChanged,
+  joinShopAddress,
+  shopAddressError,
+  shopStatusCounts,
   shopActionErrorNotice,
   shopActionLabel,
   shopActions,
@@ -29,6 +36,7 @@ const VALID = {
   phone: '02-0000-0003',
   brn: '123-45-67890',
   shopAddress: '서울시 새길구 새길로 1',
+  shopAddressDetail: '',
   'owner.loginId': 'owner_new01',
   'owner.name': '정사장',
   'owner.temporaryPassword': 'Temp1234!',
@@ -97,7 +105,7 @@ describe('shopFlow', () => {
 
     it('53 값으로 칸을 채우고, 검사·문구는 개설과 같다', () => {
       const form = shopInfoForm(INFO)
-      expect(form).toEqual({ name: '새길카센터', phone: '02-0000-0003', brn: '1234567890', shopAddress: '서울시 새길구 새길로 1' })
+      expect(form).toEqual({ name: '새길카센터', phone: '02-0000-0003', brn: '1234567890', shopAddress: '서울시 새길구 새길로 1', shopAddressDetail: '' })
       expect(Object.values(validateShopInfo(form)).filter(Boolean)).toEqual([])
       expect(validateShopInfo({ ...form, brn: '123', shopAddress: ' ', name: '' })).toEqual({
         name: REQUIRED,
@@ -137,6 +145,67 @@ describe('shopFlow', () => {
     })
   })
 
+  describe('상세주소 (화면 전용, #187 2026-12-04) — 저장은 shopAddress 한 칸', () => {
+    it('합치기: 앞뒤 공백을 빼고 공백 하나로 잇고, 상세주소가 비면 주소만', () => {
+      expect(joinShopAddress(' 서울특별시 강남구 테헤란로 428 ', ' 3층 302호 ')).toBe('서울특별시 강남구 테헤란로 428 3층 302호')
+      expect(joinShopAddress('서울특별시 강남구 테헤란로 428', '  ')).toBe('서울특별시 강남구 테헤란로 428')
+      expect(joinShopAddress(' ', '')).toBe('')
+    })
+
+    it('검사: 주소는 필수(상세주소만 있어도 필수 문구), 200자는 합친 값 기준', () => {
+      expect(shopAddressError(' ', '3층')).toBe(REQUIRED)
+      expect(shopAddressError('가'.repeat(100), '나'.repeat(99))).toBeUndefined() // 100 + 공백 + 99 = 200
+      expect(shopAddressError('가'.repeat(100), '나'.repeat(100))).toBe(ADDRESS_MAX_ERROR)
+      expect(shopFormErrors({ ...VALID, shopAddress: '가'.repeat(150), shopAddressDetail: '나'.repeat(60) })).toEqual({ shopAddress: ADDRESS_MAX_ERROR })
+      expect(errorFieldOf('shopAddressDetail')).toBe('shopAddress')
+      expect(errorFieldOf('brn')).toBe('brn')
+    })
+
+    it('32 요청: 주소 + 상세주소를 합쳐 shopAddress 하나로 보내고 shopAddressDetail은 보내지 않는다', () => {
+      const body = shopCreateBody({ ...VALID, shopAddress: '서울특별시 강남구 테헤란로 428', shopAddressDetail: ' 3층 ' })
+      expect(body.shopAddress).toBe('서울특별시 강남구 테헤란로 428 3층')
+      expect(body).not.toHaveProperty('shopAddressDetail')
+    })
+
+    it('54: 상세주소만 채워도 바뀐 것이고 합쳐 보낸다, 합친 값이 원래 주소와 같으면 바뀐 것이 아니다', () => {
+      const INFO: ShopInfo = { shopId: 3, name: '새길카센터', phone: '02-0000-0003', brn: '1234567890', shopAddress: '서울시 새길구 새길로 1' }
+      const form = shopInfoForm(INFO)
+      expect(toShopInfoUpdate({ ...form, shopAddressDetail: '2층' }, INFO)?.shopAddress).toBe('서울시 새길구 새길로 1 2층')
+      expect(isShopInfoChanged({ ...form, shopAddress: '서울시 새길구', shopAddressDetail: '새길로 1' }, INFO)).toBe(false)
+      expect(validateShopInfo({ ...form, shopAddressDetail: '가'.repeat(200) }).shopAddress).toBe(ADDRESS_MAX_ERROR)
+    })
+  })
+
+  describe('31 목록 분류·검색·정렬 (#187 2026-12-04)', () => {
+    const LIST = [
+      { shopId: 1, name: '차곡카센터', status: 'ACTIVE' as const, createdAt: '2026-11-01T09:00:00' },
+      { shopId: 2, name: '바른카센터', status: 'ACTIVE' as const, createdAt: '2026-11-01T09:00:00' },
+      { shopId: 3, name: '새길 카센터', status: 'SUSPENDED' as const, createdAt: '2026-11-24T10:00:00' },
+      { shopId: 4, name: 'ABC모터스', status: 'ACTIVE' as const, createdAt: '2026-11-20T10:00:00' },
+    ]
+    const ids = (rows: { shopId: number }[]) => rows.map((r) => r.shopId)
+
+    it('개수는 상태 값 그대로 센다', () => {
+      expect(shopStatusCounts(LIST)).toEqual({ ALL: 4, ACTIVE: 3, SUSPENDED: 1 })
+    })
+
+    it('정렬: 최근 개설순(기본, 같은 시각은 큰 id 먼저) · 오래된 개설순(같은 시각은 작은 id 먼저) · 이름순(한국어 순서)', () => {
+      expect(SHOP_SORT_OPTIONS[0].value).toBe('createdDesc')
+      expect(ids(filterShops(LIST, { status: 'ALL', query: '', sort: 'createdDesc' }))).toEqual([3, 4, 2, 1])
+      expect(ids(filterShops(LIST, { status: 'ALL', query: '', sort: 'createdAsc' }))).toEqual([1, 2, 4, 3])
+      expect(ids(filterShops(LIST, { status: 'ALL', query: '', sort: 'name' }))).toEqual([2, 3, 1, 4]) // 한국어 순서: 한글(가나다) 다음 영문
+    })
+
+    it('분류·검색: 상태로 고르고, 이름 일부(대소문자·띄어쓰기 무시)로 찾는다. 원래 배열은 바꾸지 않는다', () => {
+      const before = ids(LIST)
+      expect(ids(filterShops(LIST, { status: 'SUSPENDED', query: '', sort: 'createdDesc' }))).toEqual([3])
+      expect(ids(filterShops(LIST, { status: 'ALL', query: '새길카', sort: 'createdDesc' }))).toEqual([3])
+      expect(ids(filterShops(LIST, { status: 'ALL', query: ' abc ', sort: 'createdDesc' }))).toEqual([4])
+      expect(ids(filterShops(LIST, { status: 'SUSPENDED', query: '차곡', sort: 'createdDesc' }))).toEqual([])
+      expect(ids(LIST)).toEqual(before)
+    })
+  })
+
   it('33~35 실패: 409·404는 목록 다시 불러오기, 응답 없음은 다시 부르지 않음 (POL-125)', () => {
     expect(shopActionErrorNotice('INVALID_STATUS_TRANSITION').reload).toBe(true)
     expect(shopActionErrorNotice('NOT_FOUND').reload).toBe(true)
@@ -148,5 +217,14 @@ describe('shopFlow', () => {
     expect(shopFieldError('phone', '02)0000')).toBe(PHONE_PATTERN_ERROR)
     expect(shopFieldError('phone', '02-000')).toBe(PHONE_LENGTH_ERROR)
     expect(shopFieldError('owner.name', '가'.repeat(51))).not.toBeUndefined()
+  })
+})
+
+describe('32 응답 없음 뒤 31로 같은 이름 확인 (#187, POL-125)', () => {
+  const shops = [{ name: '차곡카센터' }, { name: '새길카센터' }]
+  it('앞뒤 공백을 뺀 이름이 같으면 있음, 중간 공백·다른 이름은 없음', () => {
+    expect(hasShopNamed(shops, ' 새길카센터 ')).toBe(true)
+    expect(hasShopNamed(shops, '새길 카센터')).toBe(false)
+    expect(hasShopNamed([], '새길카센터')).toBe(false)
   })
 })
