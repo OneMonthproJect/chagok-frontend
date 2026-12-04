@@ -12,6 +12,7 @@
 // api.ts만 동적 import()로 부른다. 화면·pages는 import하지 않는다.
 
 import type { MockResponse } from '@/shared/api/client'
+import { isOutsideQueryDateRange } from '@/shared/lib/date'
 import { maskPhone } from '@/shared/lib/phoneMask'
 import { addDays, nowSeoul, todaySeoul } from '../dates'
 import type {
@@ -148,12 +149,17 @@ function pastDate(value: string): MockResponse | null {
   return null
 }
 
-/** 15·42 기간 위반의 fieldErrors 필드 (08 15·7.1 42): 누락은 그 파라미터, from > to는 from, 42일 초과는 to. 위반이 없으면 null */
+/** 15·42 기간 위반의 fieldErrors 필드 (08 15·7.1 42): 누락은 그 파라미터, DB 날짜 범위 밖(08 0.1, 1000-01-01 ~ 9999-12-30)은 그 파라미터,
+ *  from > to는 from, 42일 초과는 to. 순서는 서버(ReservationService#validatePeriod: 범위 from → 범위 to → from > to → 기간)와 같다. 위반이 없으면 null */
 function periodErrorField(from: string, to: string): 'from' | 'to' | null {
   if (!from) return 'from'
   if (!to) return 'to'
+  if (isOutsideQueryDateRange(from)) return 'from'
+  if (isOutsideQueryDateRange(to)) return 'to'
   if (from > to) return 'from'
-  return addDays(from, MAX_DAYS - 1) < to ? 'to' : null
+  // 날짜 수는 숫자로 센다 — addDays 결과를 글자로 비교하면 9999년 끝에서 「10000-…」이 되어 뒤집힌다(범위 상한 시험에서 발견)
+  const days = (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000 + 1
+  return days > MAX_DAYS ? 'to' : null
 }
 
 /** X13: 없음·그 정비소의 사장·정비사가 아님 → 400 assigneeId (R19·R20) */
