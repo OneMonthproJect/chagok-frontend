@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { parseResponse } from '@/shared/api/client'
 import { getBriefing, getReport, reportQuery } from './api'
 import {
-  LEAD_TIME_LABELS, PERIOD_PRESETS, alternativesOf, averageText, compareText, deltaText, noTimeNote, presetLabel, presetQuery, rateText, recoverySub,
+  LEAD_TIME_LABELS, PERIOD_PRESETS, alternativesOf, bandItemsText, mileageBandText, yearBandText, averageText, compareText, deltaText, noTimeNote, presetLabel, presetQuery, rateText, recoverySub,
   sampleNote, taskCountText,
 } from './insightsFlow'
 import { mockGetBriefing, mockGetReport } from './mocks'
@@ -137,7 +137,13 @@ describe('P2-E2 1단계 — 기간 1년·직전 기간 비교(서버 값 그대�
     expect(data.comparison.map((c) => c.key)).toEqual(
       ['RESERVATIONS', 'CANCEL_RATE', 'NO_SHOW_RATE', 'VISITS', 'RETURNING_RATE', 'CONTACTS', 'RESERVED_RESULT_RATE'])
     expect(data.summaries.map((s) => s.chart)).toEqual(
-      ['TREND', 'STATUS', 'WEEKDAY_HOUR', 'VISITS', 'CONTACTS', 'CANCELED_NOT_REBOOKED', 'CANCELLATIONS', 'ITEMS', 'ASSIGNEES', 'NO_SHOWS'])
+      ['TREND', 'STATUS', 'WEEKDAY_HOUR', 'VISITS', 'CONTACTS', 'CANCELED_NOT_REBOOKED', 'CANCELLATIONS', 'ITEMS', 'ASSIGNEES', 'NO_SHOWS',
+        'MAINTENANCE', 'VEHICLE_MODELS', 'VEHICLE_BANDS'])
+    expect(data.vehicles.makerFuel).toBe('NOT_AVAILABLE')
+    // 정비 결과 이번 기간 = 항목별 기록 구분 합(엔진오일 9·타이어 6)
+    const fromItems = { REPLACE: 0, INSPECT: 0, EXTERNAL: 0, DECLINE: 0 }
+    data.byItem.forEach((i) => Object.entries(i.byType).forEach(([k, v]) => { fromItems[k as keyof typeof fromItems] += v }))
+    expect(data.maintenance.byType).toEqual(fromItems)
     expect(data.noShows.notRecovered.count).toBe(data.noShows.notRecovered.items.length)
     expect(data.reservations.byStatus.NO_SHOW).toBe(data.noShows.count) // 노쇼 블록 = 상태별 노쇼(같은 집합)
     // 계약 점검: 칸 합 = 전체 예약·취소·노쇼, 회복 관찰 + 관찰 중 = 노쇼 수
@@ -163,5 +169,16 @@ describe('P2-E2 2단계 — 회복·대안 표시(서버 값 그대로)', () => 
       .toEqual(['일정 확인 연락', '메모만'])
     expect(alternativesOf({ id: 'R2', message: '', link: 'CANCELED_LIST', evidence: { vehicles: 1 } })).toEqual([])
     expect(alternativesOf({ id: 'R8', message: '', link: 'RESERVATIONS_TAB', evidence: { alternatives: 'x' } })).toEqual([])
+  })
+})
+
+describe('P2-E3 — 차량 구간 글자(서버 값 그대로)', () => {
+  it('연식 「2015~2019년식」, 주행거리 「0~5만 km」·「5~10만 km」, 항목 상위 3개', () => {
+    const band = { from: 2015, to: 2019, sample: 6, items: [{ itemId: 1, name: '엔진오일', count: 3 }, { itemId: 2, name: '', count: 2 },
+      { itemId: 3, name: '와이퍼', count: 1 }, { itemId: 4, name: '배터리', count: 1 }] }
+    expect(yearBandText(band)).toBe('2015~2019년식')
+    expect(mileageBandText({ ...band, from: 0, to: 49999 })).toBe('0~5만 km')
+    expect(mileageBandText({ ...band, from: 50000, to: 99999 })).toBe('5~10만 km')
+    expect(bandItemsText(band)).toBe('엔진오일 3건 · (이름 없음) 2건 · 와이퍼 1건')
   })
 })

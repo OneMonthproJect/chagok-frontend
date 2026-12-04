@@ -103,7 +103,7 @@ describe('운영 분석 (P1-보완 04)', () => {
   it('첫 화면은 요약 탭: 제안 → 주요 지표 → 예약 추이 순, 비율 null은 「—」', async () => {
     await renderPage()
     expect(urls()).toEqual(['/api/insights/report'])
-    expect(Array.from(document.querySelectorAll('[role="tab"]')).map((b) => b.textContent)).toEqual(['요약', '예약', '고객·연락', '정비·담당'])
+    expect(Array.from(document.querySelectorAll('[role="tab"]')).map((b) => b.textContent)).toEqual(['요약', '예약', '고객·연락', '정비·담당', '차량'])
     expect(tabButton('요약').getAttribute('aria-selected')).toBe('true')
     expect(sectionTitles()).toEqual(['지금 확인할 것', '주요 지표', '예약 추이'])
     expect(metric('취소율').querySelector('strong').textContent).toBe('12.5%')
@@ -133,18 +133,18 @@ describe('운영 분석 (P1-보완 04)', () => {
   it('탭 키보드(S-09와 같은 방식): Tab으로는 선택된 탭 하나만, 좌우 화살표·Home·End로 바꾸고 초점 이동', async () => {
     await renderPage()
     const tabs = () => Array.from(document.querySelectorAll('[role="tab"]'))
-    expect(tabs().map((t) => t.tabIndex)).toEqual([0, -1, -1, -1])
+    expect(tabs().map((t) => t.tabIndex)).toEqual([0, -1, -1, -1, -1])
     tabs()[0].focus()
     keyDown('ArrowRight')
     expect(location.search).toBe('?tab=reservations')
     expect(document.activeElement).toBe(tabButton('예약'))
-    expect(tabs().map((t) => t.tabIndex)).toEqual([-1, 0, -1, -1])
+    expect(tabs().map((t) => t.tabIndex)).toEqual([-1, 0, -1, -1, -1])
     keyDown('End')
-    expect(location.search).toBe('?tab=work')
+    expect(location.search).toBe('?tab=vehicles') // P2-E3 차량 탭이 끝
     keyDown('ArrowRight')
     expect(location.search).toBe('')
     keyDown('ArrowLeft')
-    expect(location.search).toBe('?tab=work')
+    expect(location.search).toBe('?tab=vehicles')
     keyDown('Home')
     expect(location.search).toBe('')
     expect(document.activeElement).toBe(tabButton('요약'))
@@ -290,6 +290,40 @@ describe('운영 분석 (P1-보완 04)', () => {
     expect(metric('반복 취소 차량').querySelector('strong').textContent).toBe('1대')
     const link = Array.from(document.querySelectorAll('.report-list a')).find((a) => a.textContent === '최지은 · 78라0005')
     expect(link).toBeTruthy()
+  })
+
+  it('P2-E3: 정비·담당 탭(결과 비교·반복 교체 → S-07·거절 뒤 교체·재점검은 대상 목록·담당 부하), 차량 탭(모델명 그대로·제조사·연료 정보 없음·구간·누적 상위)', async () => {
+    respond = () => ok(REPORT({
+      maintenance: {
+        byType: { REPLACE: 7, INSPECT: 0, EXTERNAL: 1, DECLINE: 1 }, previousByType: { REPLACE: 3, INSPECT: 0, EXTERNAL: 0, DECLINE: 2 },
+        repeatReplacements: { count: 1, vehicles: 1, items: [{ vehicleId: 9, plateNumber: '99하9999', itemName: '엔진오일', previousDate: '2026-06-01', date: '2026-11-20' }] },
+        declineFollowUp: { observed: 2, count: 1, rate: 0.5, pending: 3 },
+      },
+      assigneeLoads: [{ staffId: 2, name: '김정비', reserved: 3, inProgress: 1, completed: 10, noShow: 1, peakDate: '2026-12-01', peakCount: 3,
+        byWeekday: { MONDAY: 4, TUESDAY: 2, WEDNESDAY: 2, THURSDAY: 3, FRIDAY: 2, SATURDAY: 2, SUNDAY: 1 } }],
+      vehicles: {
+        byModel: [{ model: '아반떼', vehicles: 2, visits: 3, records: 4 }, { model: null, vehicles: 1, visits: 1, records: 1 }], otherVisits: 0,
+        yearBands: [{ from: 2015, to: 2019, sample: 5, items: [{ itemId: 1, name: '엔진오일', count: 5 }] }], hiddenYearBands: 1, unknownYear: 2,
+        mileageBands: [], hiddenMileageBands: 0, unknownMileage: 0,
+        top: [{ vehicleId: 7, plateNumber: '77가7777', model: '아반떼', visits: 5, records: 9, lastVisit: '2026-11-28' }], makerFuel: 'NOT_AVAILABLE',
+      },
+    }))
+    await renderPage('/insights?tab=work')
+    expect(sectionTitles()).toEqual(expect.arrayContaining(['정비 결과와 후속', '담당별 예약 부하']))
+    expect(metric('거절 뒤 90일 안 교체').textContent).toContain('관찰 중 3건')
+    expect(Array.from(document.querySelectorAll('.report-list a')).find((a) => a.textContent === '99하9999 · 엔진오일').getAttribute('href'))
+      .toBe('/vehicles/9')
+    expect(Array.from(document.querySelectorAll('a')).find((a) => a.textContent === '대상 목록').getAttribute('href')).toBe('/targets')
+    expect(document.body.textContent).toContain('업무 평가 아님')
+
+    click(tabButton('차량'))
+    await settle()
+    expect(location.search).toBe('?tab=vehicles')
+    expect(document.body.textContent).toContain('제조사·연료: 정보 없음')
+    expect(Array.from(document.querySelectorAll('.viz-legend li, .viz-bars [aria-label], .report-table th')).some((n) => n.textContent === '모델명 미입력')).toBe(true)
+    expect(document.body.textContent).toContain('2015~2019년식')
+    expect(document.body.textContent).toContain('연식 미기록 교체 2건')
+    expect(Array.from(document.querySelectorAll('.report-list a')).find((a) => a.textContent === '77가7777 · 아반떼')).toBeTruthy()
   })
 
   it('표본 적음(분모 5건 미만)·제안 없음, 실패 → 다시 불러오기(자동 재요청 없음)', async () => {

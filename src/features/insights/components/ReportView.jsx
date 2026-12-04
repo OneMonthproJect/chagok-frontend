@@ -3,13 +3,14 @@ import { Link } from 'react-router-dom'
 import { dateDotText } from '@/shared/lib/date'
 import {
   CONTACT_RESULT_LABELS, LEAD_TIME_LABELS, PERIOD_PRESETS, RECORD_TYPE_WORDS, REPORT_TABS, REPORT_TEXT, SERIES, STATUS_LABELS, WEEKDAY_LABELS,
-  alternativesOf, averageText, compareText, deltaText, noTimeNote, periodText, presetLabel, rateText, recoverySub, sampleNote, summaryFor,
+  alternativesOf, averageText, bandItemsText, compareText, deltaText, mileageBandText, noTimeNote, periodText, presetLabel, rateText, recoverySub,
+  sampleNote, summaryFor, yearBandText,
 } from '../insightsFlow'
 import { BarChart, DonutChart, Heatmap, LineChart } from './charts.jsx'
 import './insights.css'
 
 // 「운영 분석」 본문 (P1-보완 04, API 58, 사장 전용 — 계약 chagok-docs#317 issuecomment-7344348004).
-// - 사용자 결정(2026-12-03): 한 화면에 다 넣지 않고 탭 4개로 나누고 중요도 순으로 둔다.
+// - 사용자 결정(2026-12-03): 한 화면에 다 넣지 않고 탭으로 나누고 중요도 순으로 둔다(P2-E3에서 「차량」을 더해 5개).
 //   요약(제안 → 주요 지표 → 예약 추이) · 예약(상태 구성 도넛·요일×시간 히트맵) · 고객·연락(방문·연락 결과 도넛·취소 후 미재예약) ·
 //   정비·담당(항목별 누적 막대·담당별 묶음 막대). 각 탭 아래 「표로 보기」(그래프 대신 읽을 수 있는 표, 접근성).
 // - 그래프는 정보에 맞는 형태와 구분되는 색(charts.jsx). 숫자·비율·제안은 서버 값 그대로 — 비율 null은 「—」(0%가 아님).
@@ -20,6 +21,8 @@ import './insights.css'
 //        vehicleLink(id) → 주소, loading
 // - P2-E2 2단계: 예약 탭에 노쇼(취소와 따로)·취소·노쇼 히트맵·노쇼 미회복 목록, 취소 시점에 30일 방문 회복·반복 취소, 연락 결과에 부재 뒤 재연락.
 //   회복 지표는 관찰 기간이 끝난 것만 분모(서버 observed), 관찰 중(pending)은 따로 적는다. 제안 아래 대안 2개(서버 evidence).
+// - P2-E3(chagok-frontend#222): 정비·담당 탭에 정비 결과 비교·반복 교체·거절 뒤 교체·담당 부하(평가 아님), 새 「차량」 탭(차종·연식·주행거리 구간·
+//   누적 상위). 제조사·연료는 차량 기록에 없어 「정보 없음」, 재점검 예정·경과는 새로 세지 않고 대상 목록(S-04, targetLink)으로 잇는다.
 
 const STATUS_ORDER = ['COMPLETED', 'RESERVED', 'IN_PROGRESS', 'CANCELED', 'NO_SHOW']
 const CONTACT_ORDER = ['RESERVED', 'ABSENT', 'CONTACTED', 'ALREADY_DONE', 'WRONG_NUMBER', 'REFUSED']
@@ -359,7 +362,7 @@ function CustomersTab({ report, vehicleLink, suggestionTarget, onChangeTab }) {
   )
 }
 
-function WorkTab({ report }) {
+function WorkTab({ report, vehicleLink, targetLink }) {
   const typeKeys = Object.keys(RECORD_TYPE_WORDS)
   return (
     <div className="report-grid report-grid--two">
@@ -392,11 +395,114 @@ function WorkTab({ report }) {
         </TableView>
         <ChartNote report={report} chart="ASSIGNEES" />
       </Section>
+      {report.maintenance && <MaintenanceSection report={report} vehicleLink={vehicleLink} targetLink={targetLink} />}
+      {report.assigneeLoads && <AssigneeLoadSection loads={report.assigneeLoads} />}
     </div>
   )
 }
 
-export default function ReportView({ report, tab, onChangeTab, presetDays, onChangePreset, suggestionTarget, vehicleLink, loading = false }) {
+/** #40~#42 정비 결과 비교·반복 교체·거절 뒤 교체. 재점검 예정·경과는 대상 목록으로 잇는다(판정은 서버 cycle) */
+function MaintenanceSection({ report, vehicleLink, targetLink }) {
+  const m = report.maintenance
+  const typeKeys = Object.keys(RECORD_TYPE_WORDS)
+  return (
+    <Section title="정비 결과와 후속" note="기록 수입니다(방문 수가 아님). 고객의 선택을 평가하지 않습니다.">
+      <SimpleTable caption="구분별 정비 기록 수 — 이번 기간과 직전 기간" head={['구분', '이번 기간', '직전 기간']}
+        rows={typeKeys.map((t) => [RECORD_TYPE_WORDS[t], `${m.byType[t]}건`, `${m.previousByType[t]}건`])} />
+      <dl className="report-metrics">
+        <Metric label="180일 안 다시 교체" value={`${m.repeatReplacements.count}건`} sub={`차량 ${m.repeatReplacements.vehicles}대`} />
+        <Metric label="거절 뒤 90일 안 교체" value={rateText(m.declineFollowUp.rate)} sample={sampleNote(m.declineFollowUp.observed)}
+          sub={recoverySub(m.declineFollowUp)} />
+      </dl>
+      {m.repeatReplacements.items.length > 0 && (
+        <ul className="report-list">
+          {m.repeatReplacements.items.map((i) => (
+            <li key={`${i.vehicleId}-${i.itemName}-${i.date}`}>
+              <Link to={vehicleLink(i.vehicleId)}>{`${i.plateNumber} · ${i.itemName}`}</Link>
+              <span className="report-muted">{`${dateDotText(i.previousDate)} → ${dateDotText(i.date)}`}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {targetLink && <p className="report-section__note">재점검 예정·경과 차량은 <Link to={targetLink}>대상 목록</Link>에서 확인합니다.</p>}
+      <ChartNote report={report} chart="MAINTENANCE" />
+    </Section>
+  )
+}
+
+/** #43 담당 부하 — 평가·순위가 아니다. 소요 시간이 없어 일정 겹침은 판단하지 않는다 */
+function AssigneeLoadSection({ loads }) {
+  return (
+    <Section title="담당별 예약 부하" note="배정 일정 조정 참고용입니다(업무 평가 아님). 소요 시간 정보가 없어 일정 겹침은 판단하지 않습니다.">
+      {loads.length === 0 ? <p className="report-empty">기간 안 예약이 없습니다.</p> : (
+        <>
+          <SimpleTable caption="담당별 상태와 가장 많은 날" head={['담당', '예약', '진행중', '방문 완료', '노쇼', '가장 많은 날']}
+            rows={loads.map((a) => [a.name || '(이름 없음)', `${a.reserved}건`, `${a.inProgress}건`, `${a.completed}건`, `${a.noShow}건`,
+              a.peakDate ? `${dateDotText(a.peakDate)} (${a.peakCount}건)` : '—'])} />
+          <TableView>
+            <SimpleTable caption="담당별 요일 예약 수" head={['담당', ...WEEKDAYS.map((w) => WEEKDAY_LABELS[w])]}
+              rows={loads.map((a) => [a.name || '(이름 없음)', ...WEEKDAYS.map((w) => `${a.byWeekday[w] ?? 0}건`)])} />
+          </TableView>
+        </>
+      )}
+    </Section>
+  )
+}
+
+/** P2-E3 차량 탭 — 차종(모델명 그대로)·연식·주행거리 구간(5건 미만 숨김)·누적 상위. 정비소 사례일 뿐 공식 주기·고장률이 아니다 */
+function VehiclesTab({ report, vehicleLink }) {
+  const v = report.vehicles
+  if (!v) return <p className="report-empty">차량 분석 정보가 없습니다.</p>
+  const bandRows = (bands, label) => bands.map((b) => [label(b), `${b.sample}건`, bandItemsText(b)])
+  return (
+    <div className="report-grid report-grid--two">
+      <Section title="차종별 방문" note="입력한 모델명 그대로 묶었습니다. 제조사·연료: 정보 없음(차량 기록에 없음).">
+        {v.byModel.length === 0 ? <p className="report-empty">기간 안 방문이 없습니다.</p> : (
+          <BarChart ariaLabel="차종별 방문 수 가로 막대" unit="회" series={[{ label: '방문', color: SERIES[0] }]}
+            rows={v.byModel.map((m) => ({ label: m.model ?? '모델명 미입력', values: [m.visits] }))} />
+        )}
+        {v.otherVisits > 0 && <p className="report-section__note">{`그 밖의 차종 방문 ${v.otherVisits}회`}</p>}
+        <TableView>
+          <SimpleTable caption="차종별 차량·방문·기록 수" head={['차종', '차량', '방문', '기록']}
+            rows={v.byModel.map((m) => [m.model ?? '모델명 미입력', `${m.vehicles}대`, `${m.visits}회`, `${m.records}건`])} />
+        </TableView>
+        <ChartNote report={report} chart="VEHICLE_MODELS" />
+      </Section>
+      <Section title="연식·주행거리별 교체 사례" note="교체 기록이 5건 미만인 구간은 보이지 않습니다. 제조사 권장 주기나 고장률이 아닙니다.">
+        {v.yearBands.length === 0 && v.mileageBands.length === 0 ? <p className="report-empty">보여 줄 구간이 없습니다.</p> : (
+          <>
+            {v.yearBands.length > 0 && (
+              <SimpleTable caption="연식 구간별 교체" head={['연식', '교체', '많은 항목']} rows={bandRows(v.yearBands, yearBandText)} />
+            )}
+            {v.mileageBands.length > 0 && (
+              <SimpleTable caption="주행거리 구간별 교체(기록 당시)" head={['주행거리', '교체', '많은 항목']} rows={bandRows(v.mileageBands, mileageBandText)} />
+            )}
+          </>
+        )}
+        <p className="report-section__note">
+          {`숨긴 구간: 연식 ${v.hiddenYearBands}·주행거리 ${v.hiddenMileageBands} · 연식 미기록 교체 ${v.unknownYear}건 · 주행거리 미기록 교체 ${v.unknownMileage}건`}
+        </p>
+        <ChartNote report={report} chart="VEHICLE_BANDS" />
+      </Section>
+      <Section title="누적 방문이 많은 차량" note="전체 기간 누적(방문은 외부 기록만 있는 날 제외). 비활성·익명화 고객 차량은 빠집니다.">
+        {v.top.length === 0 ? <p className="report-empty">해당 차량이 없습니다.</p> : (
+          <ul className="report-list">
+            {v.top.map((t) => (
+              <li key={t.vehicleId}>
+                <Link to={vehicleLink(t.vehicleId)}>{`${t.plateNumber}${t.model ? ` · ${t.model}` : ''}`}</Link>
+                <span className="report-muted">{`방문 ${t.visits}회 · 기록 ${t.records}건${t.lastVisit ? ` · 최근 ${dateDotText(t.lastVisit)}` : ''}`}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+    </div>
+  )
+}
+
+export default function ReportView({
+  report, tab, onChangeTab, presetDays, onChangePreset, suggestionTarget, vehicleLink, targetLink = null, loading = false,
+}) {
   const tabId = useId()
   const tabRefs = useRef({})
 
@@ -441,7 +547,8 @@ export default function ReportView({ report, tab, onChangeTab, presetDays, onCha
         {tab === 'summary' && <SummaryTab report={report} onChangeTab={onChangeTab} suggestionTarget={suggestionTarget} />}
         {tab === 'reservations' && <ReservationsTab report={report} vehicleLink={vehicleLink} suggestionTarget={suggestionTarget} onChangeTab={onChangeTab} />}
         {tab === 'customers' && <CustomersTab report={report} vehicleLink={vehicleLink} suggestionTarget={suggestionTarget} onChangeTab={onChangeTab} />}
-        {tab === 'work' && <WorkTab report={report} />}
+        {tab === 'work' && <WorkTab report={report} vehicleLink={vehicleLink} targetLink={targetLink} />}
+        {tab === 'vehicles' && <VehiclesTab report={report} vehicleLink={vehicleLink} />}
       </div>
     </div>
   )
