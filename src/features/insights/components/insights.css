@@ -1,174 +1,23 @@
-/* 04 운영 지원(사장 전용) — 홈 「오늘 운영 브리핑」 카드와 「운영 분석」 본문. 색·크기는 theme 토큰만 */
-.briefing {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ck-space-3);
-  padding: var(--ck-space-5);
-  border: 1px solid var(--ck-border-soft);
-  border-radius: var(--ck-radius-xl);
-  background: var(--ck-surface);
-}
-.briefing__header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--ck-space-2);
-}
-.briefing__title {
-  margin: 0;
-  color: var(--ck-text-1);
-  font-size: var(--ck-fs-section);
-  font-weight: var(--ck-fw-bold);
-}
-.briefing__summary {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--ck-space-2);
-  align-items: baseline;
-  margin: var(--ck-space-1) 0 0;
-  color: var(--ck-text-1);
-}
-.briefing__note {
-  margin: 0;
-  color: var(--ck-text-3);
-  font-size: var(--ck-fs-meta);
-}
-.briefing__report,
+/* 04 운영 지원(사장 전용) — 「운영 분석」 본문. 브리핑(S-13)은 briefing.css. 색·크기는 theme 토큰만 */
 .report-suggestions a,
-.report-list a,
-.briefing-task__items a {
+.report-list a {
   color: var(--ck-text-2);
   font-weight: var(--ck-fw-semibold);
   text-decoration: none;
 }
-.briefing__report:hover,
 .report-suggestions a:hover,
-.report-list a:hover,
-.briefing-task__items a:hover {
+.report-list a:hover {
   color: var(--ck-text-1);
   text-decoration: underline;
 }
-.briefing a:focus-visible,
 .report a:focus-visible,
 .report button:focus-visible {
   outline: 2px solid var(--ck-brand);
   outline-offset: 2px;
 }
-.briefing__body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--ck-space-4);
-}
-@media (min-width: 1100px) {
-  .briefing__body {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  }
-}
-.briefing__body.is-loading,
 .report.is-loading {
   opacity: 0.6;
   transition: opacity 0.15s;
-}
-.briefing__tasks {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: var(--ck-space-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.briefing-task {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: var(--ck-space-3);
-  border: 1px solid var(--ck-border-soft);
-  border-radius: var(--ck-radius-lg);
-}
-.briefing-task.is-empty {
-  background: var(--ck-surface-muted);
-}
-.briefing-task__head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: var(--ck-space-2);
-}
-.briefing-task__label {
-  color: var(--ck-text-2);
-  font-size: var(--ck-fs-small);
-  font-weight: var(--ck-fw-semibold);
-}
-.briefing-task__count {
-  color: var(--ck-text-1);
-  font-size: var(--ck-fs-body);
-  white-space: nowrap;
-}
-.briefing-task.is-empty .briefing-task__count {
-  color: var(--ck-text-3);
-  font-weight: var(--ck-fw-medium);
-}
-.briefing-task__reason {
-  margin: 0;
-  color: var(--ck-text-3);
-  font-size: var(--ck-fs-meta);
-}
-.briefing-task__items {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: var(--ck-space-1) 0 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--ck-fs-small);
-}
-.briefing-slots {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ck-space-2);
-}
-.briefing-slots__title {
-  margin: 0;
-  color: var(--ck-text-1);
-  font-size: var(--ck-fs-body);
-  font-weight: var(--ck-fw-bold);
-}
-.briefing-slots__days {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-  gap: var(--ck-space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.briefing-slots__days li {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: var(--ck-space-2);
-  border: 1px solid var(--ck-border-soft);
-  border-radius: var(--ck-radius-md);
-  font-size: var(--ck-fs-small);
-}
-.briefing-slots__days li.is-low {
-  border-color: var(--ck-text-2);
-}
-.briefing-slots__date {
-  color: var(--ck-text-3);
-}
-.briefing-slots__tag {
-  align-self: flex-start;
-  padding: 0 6px;
-  border: 1px solid var(--ck-text-2);
-  border-radius: var(--ck-radius-pill);
-  color: var(--ck-text-2);
-  font-size: var(--ck-fs-caption);
-}
-.briefing-slots__hint {
-  margin: 0;
-  color: var(--ck-text-1);
-  font-size: var(--ck-fs-small);
 }
 
 /* 운영 분석 */
