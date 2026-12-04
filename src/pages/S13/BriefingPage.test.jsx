@@ -6,8 +6,8 @@ import { cleanup, click, render } from '@/shared/lib/domTest'
 import BriefingPage from './BriefingPage.jsx'
 
 // 「오늘 운영 브리핑」 (P1-보완 04, API 57, 사장 전용 — 사용자 결정 2026-12-03: 예약 현황에서 빼고 별도 메뉴).
-// 업무 6종을 서버 순서·건수 그대로(급한 것 위), 0건은 「해당 없음」, 대상 줄 이동(처리 필요 → 그 예약 패널, 재점검·취소 → S-07,
-// 연락 후 미예약 → S-06, 외 n건 → S-04), 예약 적은 날 「적음」 글자, 실패 → 다시 불러오기.
+// 배치 #226(2×2·쪽넘김·요약 바·7일 막대), 업무는 서버 순서·건수 그대로, 0건은 「해당 없음」, 대상 줄 이동(처리 필요 → 그 예약 패널,
+// 재점검·취소 → S-07, 연락 후 미예약 → S-06, 외 n건 → S-04), 예약 적은 날 「적음」 글자, 실패 → 다시 불러오기.
 
 let fetchMock
 let location
@@ -73,35 +73,77 @@ async function renderPage() {
 
 const taskEl = (key) => document.querySelector(`.briefing-task[data-key="${key}"]`)
 
-describe('오늘 운영 브리핑 (P1-보완 04)', () => {
-  it('57을 한 번 부르고 업무 6종을 서버 순서·건수 그대로, 0건은 「해당 없음」, 고객 합집합 수, 운영 분석 링크', async () => {
+describe('오늘 운영 브리핑 (P1-보완 04, 배치 #226)', () => {
+  it('57을 한 번 부르고 머리에 고객 합집합 수·(i) 안내, 업무는 서버 순서·건수 그대로, 운영 분석 링크', async () => {
     await renderPage()
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(['/api/insights/briefing'])
     expect(document.querySelector('h1').textContent).toBe('오늘 운영 브리핑')
-    expect(Array.from(document.querySelectorAll('.briefing-task')).map((el) => el.dataset.key)).toEqual(BRIEFING.tasks.map((t) => t.key))
-    expect(document.body.textContent).toContain('오늘 확인할 고객 6명')
-    expect(taskEl('DUE_NOT_CONTACTED').querySelector('.briefing-task__count').textContent).toBe('차량 5대 · 고객 4명')
+    expect(document.querySelector('.briefing-page__summary').textContent).toContain('지금 바로 확인해야 할 고객이 6명 있습니다. (중복 제외)')
+    expect(document.querySelector('.briefing-page__summary [role="tooltip"]').textContent).toContain('오늘 먼저 확인할 업무를 급한 순서대로')
+    expect(document.querySelector('.briefing__total').textContent).toBe('전체 8건')
+    // 도래 미연락이 1건 이상이면 2×2 위 전체 폭 카드, 나머지 4종은 서버 순서 그대로 2×2
+    expect(Array.from(document.querySelectorAll('.briefing-task')).map((el) => el.dataset.key)).toEqual([
+      'DUE_NOT_CONTACTED', 'PAST_DUE_RESERVATION', 'SOON_NOT_CONTACTED', 'CONTACTED_NO_RESERVATION', 'CANCELED_NOT_REBOOKED',
+    ])
+    expect(taskEl('DUE_NOT_CONTACTED').classList.contains('is-wide')).toBe(true)
+    expect(taskEl('DUE_NOT_CONTACTED').querySelector('.briefing-task__count').textContent).toBe('5대 · 4명')
     expect(taskEl('SOON_NOT_CONTACTED').textContent).toContain('해당 없음')
-    expect(document.querySelector('.briefing__report').getAttribute('href')).toBe('/insights')
+    expect(taskEl('PAST_DUE_RESERVATION').querySelector('h3').textContent).toBe('미처리 예약 (방문/노쇼 확인)')
+    // 판정 문구는 (?) 설명 안
+    expect(taskEl('PAST_DUE_RESERVATION').querySelector('[role="tooltip"]').textContent).toBe('PAST_DUE_RESERVATION 이유')
+    expect(document.querySelector('.briefing-page__report').getAttribute('href')).toBe('/insights')
+    // 오늘 예약은 요약 바에 건수 + 자세히 보기(S-02)
+    expect(document.querySelector('.briefing-bar__today').textContent).toContain('오늘 정상 예약: 2건')
+    expect(document.querySelector('.briefing-bar__more').getAttribute('href')).toBe('/')
   })
 
-  it('대상 줄은 3건까지 + 「외 n건」(재점검은 S-04), 이동 주소는 업무마다 다르다', async () => {
+  it('카드 한 쪽 3건, 4건 이상이면 쪽넘김(1/2 → 2/2), 이동 주소는 업무마다 다르다, 상대 기한 글자', async () => {
     await renderPage()
-    const links = Array.from(taskEl('DUE_NOT_CONTACTED').querySelectorAll('.briefing-task__items a'))
-    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/vehicles/1', '/vehicles/2', '/vehicles/3', '/targets'])
-    expect(links[3].textContent).toBe('외 2건')
+    const due = taskEl('DUE_NOT_CONTACTED')
+    const hrefs = () => Array.from(due.querySelectorAll('.briefing-row a')).map((a) => a.getAttribute('href'))
+    expect(hrefs()).toEqual(['/vehicles/1', '/vehicles/2', '/vehicles/3'])
+    expect(due.querySelector('.briefing-pager span').textContent).toBe('1/2')
+    click(due.querySelector('button[aria-label="다음 쪽"]'))
+    expect(hrefs()).toEqual(['/vehicles/4', '/vehicles/5'])
+    expect(due.querySelector('.briefing-pager span').textContent).toBe('2/2')
+    expect(due.querySelector('button[aria-label="다음 쪽"]').disabled).toBe(true)
+    expect(due.querySelector('.briefing-badge').textContent).toBe('D+3 경과')
+    // 3건 이하는 쪽넘김 없음
+    expect(taskEl('PAST_DUE_RESERVATION').querySelector('.briefing-pager')).toBeNull()
     expect(taskEl('PAST_DUE_RESERVATION').querySelector('a').getAttribute('href')).toBe('/?date=2026-11-22&reservation=77')
+    expect(taskEl('PAST_DUE_RESERVATION').querySelector('.briefing-badge').textContent).toBe('D+1 경과')
+    expect(taskEl('CONTACTED_NO_RESERVATION').querySelector('.briefing-badge').textContent).toBe('3일 전')
     expect(taskEl('CANCELED_NOT_REBOOKED').querySelector('a').getAttribute('href')).toBe('/vehicles/7')
     click(taskEl('CONTACTED_NO_RESERVATION').querySelector('a'))
     expect(location.pathname).toBe('/customers/6')
   })
 
-  it('예약 적은 날: 「적음」 글자(색만으로 구분하지 않음)와 「예약 가능」이 아니라는 안내·제안 문구', async () => {
+  it('서버가 준 줄보다 건수가 많으면 「외 n건」(재점검은 S-04), 도래 미연락 0건이면 요약 바에 「해당 없음」', async () => {
+    briefing = () => ok({
+      ...BRIEFING,
+      tasks: BRIEFING.tasks.map((t) => {
+        if (t.key === 'DUE_NOT_CONTACTED') return task('DUE_NOT_CONTACTED', 0)
+        if (t.key === 'SOON_NOT_CONTACTED') return task('SOON_NOT_CONTACTED', 22, [item(1), item(2)], { targetCount: 20 })
+        return t
+      }),
+    })
     await renderPage()
+    expect(taskEl('DUE_NOT_CONTACTED')).toBeNull()
+    expect(document.querySelector('.briefing-bar').textContent).toContain('재점검 도래·미연락: 해당 없음 (0건)')
+    const more = taskEl('SOON_NOT_CONTACTED').querySelector('.briefing-task__more a')
+    expect(more.textContent).toBe('외 20건')
+    expect(more.getAttribute('href')).toBe('/targets')
+  })
+
+  it('향후 7일: 건수·막대, 가장 적은 날 「적음」 글자(색만으로 구분하지 않음), 「예약 가능」이 아니라는 안내·제안 문구', async () => {
+    await renderPage()
+    expect(document.querySelectorAll('.briefing-slots__days li')).toHaveLength(7)
+    expect(document.querySelectorAll('.briefing-slots__bar')).toHaveLength(7)
     const low = Array.from(document.querySelectorAll('.briefing-slots__days li.is-low'))
     expect(low).toHaveLength(1)
     expect(low[0].textContent).toContain('11.25')
     expect(low[0].textContent).toContain('적음')
+    expect(document.body.textContent).not.toContain('여유')
     expect(document.body.textContent).toContain('「예약 가능」이 아니라')
     expect(document.querySelector('.briefing-slots__hint').textContent).toContain('재점검 방문')
   })
@@ -114,6 +156,6 @@ describe('오늘 운영 브리핑 (P1-보완 04)', () => {
     briefing = () => ok(BRIEFING)
     click(Array.from(document.querySelectorAll('button')).find((b) => b.textContent.includes('다시 불러오기')))
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
-    expect(document.querySelectorAll('.briefing-task')).toHaveLength(6)
+    expect(document.querySelectorAll('.briefing-task')).toHaveLength(5)
   })
 })

@@ -5,6 +5,7 @@ import {
   LEAD_TIME_LABELS, PERIOD_PRESETS, alternativesOf, bandItemsText, mileageBandText, yearBandText, averageText, compareText, deltaText, noTimeNote, presetLabel, presetQuery, rateText, recoverySub,
   sampleNote, taskCountText,
 } from './insightsFlow'
+import { relativeDay } from './insightsFlow' // 브리핑 상대 기한(#226) — 위 목록과 따로 두어 다른 #226 PR과 겹치지 않게
 import { mockGetBriefing, mockGetReport } from './mocks'
 import type { BriefingResponse, ReportResponse } from './types'
 
@@ -37,9 +38,18 @@ describe('표시 규칙', () => {
     expect(deltaText(4)).toBe('+4')
     expect(deltaText(-2)).toBe('−2')
     expect(deltaText(0)).toBe('변화 없음')
-    expect(taskCountText('DUE_NOT_CONTACTED', 3, 2, 'CUSTOMER')).toBe('차량 3대 · 고객 2명')
+    expect(taskCountText('DUE_NOT_CONTACTED', 3, 2, 'CUSTOMER')).toBe('3대 · 2명')
     expect(taskCountText('CANCELED_NOT_REBOOKED', 2, 2, 'VEHICLE')).toBe('2대')
     expect(taskCountText('PAST_DUE_RESERVATION', 1, 1, 'RESERVATION')).toBe('1건')
+  })
+
+  it('브리핑 상대 기한: 서버 오늘과 기준 날짜 차이를 글자로(오늘·D-n·D+n 경과·어제·n일 전)', () => {
+    expect(relativeDay('PAST_DUE_RESERVATION', '2026-12-02', '2026-12-04')).toEqual({ text: 'D+2 경과', tone: 'danger' })
+    expect(relativeDay('PAST_DUE_RESERVATION', '2026-12-04', '2026-12-04')).toEqual({ text: '오늘', tone: 'today' })
+    expect(relativeDay('SOON_NOT_CONTACTED', '2026-12-23', '2026-12-04')).toEqual({ text: 'D-19', tone: 'warn' })
+    expect(relativeDay('CONTACTED_NO_RESERVATION', '2026-11-30', '2026-12-04')).toEqual({ text: '4일 전', tone: 'caution' })
+    expect(relativeDay('CANCELED_NOT_REBOOKED', '2026-12-03', '2026-12-04')).toEqual({ text: '어제', tone: 'muted' })
+    expect(relativeDay('DUE_NOT_CONTACTED', '2026-02-28', '2026-03-01')).toEqual({ text: 'D+1 경과', tone: 'danger' })
   })
 
   it('기간 버튼: 30일은 서버 기본값이라 쿼리 없음, 7·90일은 오늘까지', () => {
