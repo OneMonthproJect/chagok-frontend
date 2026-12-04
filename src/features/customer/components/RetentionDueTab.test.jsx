@@ -173,3 +173,67 @@ describe('RetentionDueTab — 익명화 (49)', () => {
     await settle()
   })
 })
+
+describe('RetentionDueTab — 검색·정렬·선정 기준 (P2-E5, chagok-frontend#224)', () => {
+  const CRITERIA = { retentionYears: 5, basis: 'LAST_VISIT_OR_REGISTERED' }
+  const typeSearch = (value) => {
+    const input = document.querySelector('input[type="search"]')
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
+    act(() => {
+      setter.call(input, value)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+  }
+  const wait = (ms) => act(() => new Promise((r) => setTimeout(r, ms)))
+  const chooseSort = (value) => {
+    const select = document.querySelector('select')
+    act(() => {
+      select.value = value
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+  }
+
+  it('목록 위에 선정 기준(서버 criteria 그대로)·건수, criteria가 없으면 설명하지 않는다', async () => {
+    await renderTab(pageOf([A, B], { criteria: CRITERIA, totalAll: 2 }))
+    expect($('[aria-label="선정 기준"]').textContent).toContain('기준일 = 마지막 방문일(방문이 없으면 등록일). 기준일부터 5년이 지난 고객')
+    expect(document.body.textContent).toContain('보관 기간이 지난 고객 2명')
+    cleanup()
+    await renderTab(pageOf([A]))
+    expect($('[aria-label="선정 기준"]')).toBeNull()
+  })
+
+  it('검색어는 0.3초 멈춘 뒤 q로, 1쪽부터. 결과 없음은 「검색 결과가 없습니다.」(데이터 없음과 다름), 건수는 전체 중 검색 결과', async () => {
+    await renderTab(pageOf([A, B], { totalAll: 2 }))
+    queue.push(pageOf([], { totalAll: 2 }))
+    typeSearch('없는')
+    await wait(400)
+    await settle()
+    expect(calls().at(-1)).toBe(`GET /api/customers/retention-due?page=0&size=10&q=${encodeURIComponent('없는')}`)
+    expect(document.body.textContent).toContain('검색 결과가 없습니다.')
+    expect(document.body.textContent).not.toContain(RETENTION_EMPTY)
+    expect(document.body.textContent).toContain('전체 2명 중 검색 결과 0명')
+  })
+
+  it('정렬을 바꾸면 sort로 다시 부르고, 기본(오래 지난 순)은 보내지 않는다', async () => {
+    await renderTab(pageOf([A, B]))
+    chooseSort('name,asc')
+    await settle()
+    expect(calls().at(-1)).toBe('GET /api/customers/retention-due?page=0&size=10&sort=name%2Casc')
+    chooseSort('baseDate,asc')
+    await settle()
+    expect(calls().at(-1)).toBe(LIST_URL(0))
+  })
+
+  it('서버가 범위 밖 쪽을 마지막 쪽으로 맞춰 주면 그 쪽으로 보이고 쪽 번호도 맞는다', async () => {
+    const many = Array.from({ length: 10 }, (_, i) => ({ ...A, customerId: 100 + i, name: `고객${i}` }))
+    await renderTab(ok({ items: many, page: 0, size: 10, totalElements: 15, totalPages: 2 }))
+    const shrunk = ok({ items: [B], page: 0, size: 10, totalElements: 1, totalPages: 1 })
+    queue.push(shrunk, ok({ items: [B], page: 0, size: 10, totalElements: 1, totalPages: 1 })) // 2쪽 요청 → 줄어 1쪽으로 맞춤, 그 쪽을 다시 읽음
+    click(btn('2'))
+    await settle()
+    expect(calls().slice(-2)).toEqual([LIST_URL(1), LIST_URL(0)])
+    expect(document.body.textContent).toContain('정예시')
+    expect(btn('2')).toBeUndefined() // 한 쪽만 남아 2쪽 번호가 없다
+  })
+})
+

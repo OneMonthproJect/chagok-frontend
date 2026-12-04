@@ -98,3 +98,28 @@
 .retention-tab__pager { margin-top: var(--ck-space-3); }
 .retention-confirm__result { display: grid; gap: var(--ck-space-2); margin-top: var(--ck-space-3); }
 .retention-confirm__reloaded { margin: 0; color: var(--ck-text-2); font-size: var(--ck-fs-small); }
+
+/* (P2-E5) 선정 기준 설명·검색·정렬·건수 */
+.retention-tab__criteria {
+  margin: 0 0 var(--ck-space-3);
+  padding: var(--ck-space-3) var(--ck-space-4) var(--ck-space-3) calc(var(--ck-space-4) + 16px);
+  border-radius: var(--ck-radius-md);
+  background: var(--ck-surface-muted);
+  color: var(--ck-text-2);
+  font-size: var(--ck-fs-meta);
+  line-height: 1.6;
+}
+.retention-tab__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--ck-space-3);
+  margin-bottom: var(--ck-space-2);
+}
+.retention-tab__toolbar .customer-search { flex: 1 1 260px; min-width: 0; }
+.retention-tab__count {
+  margin: 0 0 var(--ck-space-2);
+  color: var(--ck-text-3);
+  font-size: var(--ck-fs-meta);
+}

@@ -39,6 +39,12 @@ describe('mockGetCustomerStats (08 30 JSON 예시)', () => {
     expect(bad.status).toBe(400)
     expect(JSON.stringify(bad.body)).toContain('"field":"to"')
   })
+  it('DB 날짜 범위 밖(1000-01-01 ~ 9999-12-30)은 그 필드 「날짜를 확인해 주세요.」 — from > to보다 먼저(서버 순서)', () => {
+    const fieldOf = (r: { body: unknown }) => (r.body as { error: { fieldErrors: { field: string; reason: string }[] } }).error.fieldErrors
+    expect(fieldOf(mockGetCustomerStats({ from: '9999-12-01', to: '9999-12-31' }))).toEqual([{ field: 'to', reason: '날짜를 확인해 주세요.' }])
+    expect(fieldOf(mockGetCustomerStats({ from: '9999-12-31', to: '2026-11-30' }))).toEqual([{ field: 'from', reason: '날짜를 확인해 주세요.' }])
+    expect(mockGetCustomerStats({ from: '9999-12-01', to: '9999-12-30' }).status).toBe(200)
+  })
 })
 
 describe('statsPeriod', () => {

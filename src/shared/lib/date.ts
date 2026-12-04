@@ -28,6 +28,15 @@ export function dateDotText(date: string | null): string | null {
 }
 
 /** 'YYYY-MM-DD' 이고 실제 있는 날짜인지 (2026-02-30 거부) */
+/** 기간 조회 쿼리 날짜(15·30·42·58 `from`·`to`)의 DB 범위 — 08 0.1, 백엔드 QueryDateRange(1000-01-01 ~ 9999-12-30, 2차 통합 안정화 D5).
+ *  화면은 쓰지 않고 Mock이 서버와 같은 400(그 쿼리 「날짜를 확인해 주세요.」)을 내는 데만 쓴다. YYYY-MM-DD라 문자열 비교로 충분하다 */
+export const QUERY_DATE_MIN = '1000-01-01'
+export const QUERY_DATE_MAX = '9999-12-30'
+export const QUERY_DATE_RANGE_ERROR = '날짜를 확인해 주세요.'
+export function isOutsideQueryDateRange(date: string | undefined): boolean {
+  return date !== undefined && date !== '' && (date < QUERY_DATE_MIN || date > QUERY_DATE_MAX)
+}
+
 export function isValidDate(value: unknown): value is string {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
   const [y, m, d] = value.split('-').map(Number)
