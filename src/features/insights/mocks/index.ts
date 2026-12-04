@@ -147,7 +147,7 @@ export function mockGetReport(query: ReportQuery = {}): MockResponse {
       { key: 'RESERVED_RESULT_RATE', unit: 'RATE', current: 0.3333, previous: 0.3333, currentBase: 9, previousBase: 6, change: 0, comparable: true, direction: 'SAME' },
     ],
     summaries: [
-      { chart: 'TREND', sentences: ['이 기간 예약은 24건이고, 취소를 뺀 예약이 가장 많았던 날은 11월 6일(2건)입니다.', '직전 30일보다 예약이 4건 늘었습니다.'], suggestionIds: [] },
+      { chart: 'TREND', sentences: ['이 기간 예약은 24건이고, 취소를 뺀 예약이 가장 많았던 날은 11월 6일(2건)입니다.', `직전 ${days}일보다 예약이 4건 늘었습니다.`], suggestionIds: [] },
       { chart: 'STATUS', sentences: ['가장 많은 상태는 「방문 완료」 15건(62.5%)입니다.', '아직 결과가 나지 않은 예약 5건이 있어 상태 구성은 기간이 지나면 바뀔 수 있습니다.'], suggestionIds: [] },
       { chart: 'WEEKDAY_HOUR', sentences: ['예약이 가장 많은 시간대는 월요일 10시(3건)입니다.', '요일로는 월요일이 6건으로 가장 많습니다.'], suggestionIds: [] },
       { chart: 'VISITS', sentences: ['방문 고객 10명 중 4명은 이전에도 방문한 고객입니다.', '비교할 기록이 적어 재방문 고객 비율 변화는 판단하지 않습니다.'], suggestionIds: [] },
