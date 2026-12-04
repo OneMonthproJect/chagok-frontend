@@ -59,6 +59,8 @@ let nextId = 100
 let vehicleFills = new Map<number, { modelYear?: number; latestMileage?: number }>()
 /** 40 정정·19 재배정 이력 (reservationId → 오래된 것부터, 08 41) */
 let revisions = new Map<number, ReservationRevision[]>()
+/** P2-E2 3단계: 이미 예약과 연결된 연락 기록 id (연락 하나에 예약 하나) */
+const linkedContacts = new Set<number>()
 
 function reservations(): MockReservation[] {
   if (store === null) {
@@ -84,6 +86,7 @@ export function resetReservationMocks(): void {
   nextId = 100
   vehicleFills = new Map()
   revisions = new Map()
+  linkedContacts.clear()
 }
 
 const ok = (data: unknown, status = 200): MockResponse => ({ status, body: { success: true, data, error: null } })
@@ -239,7 +242,6 @@ function invalidCreateFormat(body: ReservationCreateRequest): MockResponse | nul
   return { status: 400, body: { success: false, data: null, error: { code: 'INVALID_INPUT', message: '입력값을 확인해 주세요.', fieldErrors, details: null } } }
 }
 
-const linkedContacts = new Set<number>()
 
 /** 08 16 (P0-나머지): 형식(400) → 소유(404) → 30분 단위 → assigneeId(400) → 날짜(400) → 같은 차량 유효 예약(409) → 담당 중복(409) */
 export function mockCreateReservation(body: ReservationCreateRequest): MockResponse {
