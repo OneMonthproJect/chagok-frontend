@@ -155,7 +155,7 @@ const MOCK_VEHICLE_SORTS: Record<string, boolean> = {
   lastVisitDate: true,
   modelYear: true,
   latestMileage: true,
-  maintenanceCount: true,
+  visitCount: true,
   nextDueDate: false,
   plateNumber: false,
 }
@@ -174,9 +174,10 @@ function vehicleRows(includeInactive: boolean): VehicleListItem[] {
         active: true,
         customerId: c.customerId,
         customerName: c.name,
+        customerStatus: c.status,
         phone: c.phone,
         lastVisitDate: i === 0 ? (c.lastVisitDate ?? null) : null,
-        maintenanceCount: i === 0 ? (c.visitCount ?? 0) : 0,
+        visitCount: i === 0 ? (c.visitCount ?? 0) : 0,
         nextDueDate: null,
       }
     }),
@@ -190,7 +191,7 @@ function vehicleSortKey(v: VehicleListItem, field: string): string | number | nu
     case 'modelYear': return v.modelYear
     case 'latestMileage': return v.latestMileage
     case 'lastVisitDate': return v.lastVisitDate
-    case 'maintenanceCount': return v.maintenanceCount
+    case 'visitCount': return v.visitCount
     default: return v.nextDueDate
   }
 }

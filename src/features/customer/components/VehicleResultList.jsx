@@ -4,16 +4,20 @@ import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
 import Skeleton from '@/shared/ui/Skeleton.jsx'
 import mascotClipboard from '@/shared/ui/assets/mascot-clipboard.png'
 import { INACTIVE_TAG } from '../lifecycleFlow'
+import { NO_VISIT_SR_TEXT, NO_VISIT_TEXT, visitCountText } from '../metricsFlow'
 import { LOAD_FAILED_MESSAGE, RELOAD_LABEL, vehicleEmptyTitle } from '../searchFlow'
 import './customer.css'
 
 // (P2-E5) S-05 「차량」 보기 결과 영역 (chagok-docs#335 규약 3장). 모양은 CustomerResultList와 같다:
 // 처음 불러올 때만 자리 표시, 다시 부르는 동안에는 이전 목록을 흐리게 둔다. 실패는 사람이 누르는 「다시 불러오기」.
-// 값은 서버가 준 그대로 보인다(연락처는 서버가 가림, 다음 정비일은 서버 계산). 값이 없으면 「-」.
+// 값은 서버가 준 그대로 보인다(연락처는 서버가 가림, 다음 정비일은 서버 계산). 값이 없으면 「-」, 방문이 없으면 고객 표와 같은
+// 「—」 + 읽기용 「방문 기록 없음」(09 S-05). 「비활성」 꼬리표는 차량이 비활성이거나 고객이 비활성일 때(04 F-CUS-10).
 // rowLink(차량) → { to, state }: 차량번호를 눌러 갈 곳(S-07). pages가 정한다.
 
 const SKELETON_ROWS = 5
 const dash = (value) => (value === null || value === undefined || value === '' ? '-' : value)
+/** 차량 자신이 비활성이거나 고객이 비활성이면 비활성으로 보인다(04 F-CUS-10, 08 07 vehicles[].active) */
+const isVehicleInactive = (vehicle) => !vehicle.active || vehicle.customerStatus !== 'ACTIVE'
 
 export default function VehicleResultList({ list, rowLink }) {
   const { status, data, error, query, reload } = list
@@ -63,15 +67,22 @@ export default function VehicleResultList({ list, rowLink }) {
                   ) : (
                     vehicle.plateNumber
                   )}
-                  {!vehicle.active && <span className="customer-inactive">{INACTIVE_TAG}</span>}
+                  {isVehicleInactive(vehicle) && <span className="customer-inactive">{INACTIVE_TAG}</span>}
                 </td>
                 <td>{dash(vehicle.model)}</td>
                 <td>{dash(vehicle.modelYear)}</td>
                 <td>{vehicle.latestMileage == null ? '-' : `${vehicle.latestMileage.toLocaleString('ko-KR')}km`}</td>
                 <td>{vehicle.customerName}</td>
                 <td>{vehicle.phone}</td>
-                <td>{dash(vehicle.lastVisitDate)}</td>
-                <td>{vehicle.maintenanceCount}회</td>
+                <td>
+                  {vehicle.lastVisitDate ?? (
+                    <>
+                      <span aria-hidden="true">{NO_VISIT_TEXT}</span>
+                      <span className="visually-hidden">{NO_VISIT_SR_TEXT}</span>
+                    </>
+                  )}
+                </td>
+                <td>{visitCountText(vehicle.visitCount)}</td>
                 <td>{dash(vehicle.nextDueDate)}</td>
               </tr>
             )

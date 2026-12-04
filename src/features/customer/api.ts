@@ -47,7 +47,7 @@ export function searchCustomers(params: CustomerSearchParams = {}): Promise<Cust
   })
 }
 
-/** (P2-E5) 차량 목록 — S-05 「차량」 보기 (chagok-docs#335 규약 3장, API 번호 ❓). 쿼리는 05와 같은 이름 */
+/** (P2-E5) 차량 목록 — S-05 「차량」 보기 (API 74, chagok-docs#335 규약 3장). 쿼리는 05와 같은 이름 */
 export function listVehicles(params: VehicleListParams = {}): Promise<VehicleListResponse> {
   return request<VehicleListResponse>('GET', `/api/vehicles${customerSearchQuery(params)}`, {
     mock: MOCK_ENABLED ? () => import('./mocks').then((m) => m.mockListVehicles(params)) : undefined,

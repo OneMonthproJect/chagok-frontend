@@ -1,4 +1,4 @@
-// (P2-E5) S-05 「차량」 보기의 차량 목록 훅 (chagok-docs#335 규약 3장, API 번호 ❓). 모양은 useCustomerSearch와 같다:
+// (P2-E5) S-05 「차량」 보기의 차량 목록 훅 (API 74, chagok-docs#335 규약 3장). 모양은 useCustomerSearch와 같다:
 // 늦게 온 이전 응답은 버리고, 실패해도 자동으로 다시 부르지 않는다(reload는 사람이 누를 때만, POL-125).
 // enabled가 false면(고객 보기) 부르지 않는다.
 

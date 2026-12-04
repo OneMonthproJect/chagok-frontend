@@ -90,7 +90,7 @@ export const VEHICLE_SORT_OPTIONS = [
   { value: 'createdAt,desc', label: '최근 등록순' },
   { value: 'createdAt,asc', label: '오래된 등록순' },
   { value: 'lastVisitDate,desc', label: '최근 방문순' },
-  { value: 'maintenanceCount,desc', label: '정비 많은 순' },
+  { value: 'visitCount,desc', label: '정비 많은 순' },
   { value: 'nextDueDate,asc', label: '다음 정비일 빠른 순' },
   { value: 'modelYear,desc', label: '연식 최신순' },
   { value: 'latestMileage,desc', label: '주행거리 많은 순' },

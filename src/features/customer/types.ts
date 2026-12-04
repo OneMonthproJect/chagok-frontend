@@ -53,7 +53,7 @@ export interface CustomerSearchResponse {
 }
 
 /**
- * (P2-E5) 차량 목록 `GET /api/vehicles` 요청 — S-05 「차량」 보기 (chagok-docs#335 규약 3장, API 번호 ❓).
+ * (P2-E5) 차량 목록 `GET /api/vehicles` 요청 — S-05 「차량」 보기 (API 74, chagok-docs#335 규약 3장).
  * q는 차량번호·차종·고객 이름. includeInactive면 비활성 차량·비활성 고객의 차량도. sort 없으면 서버 기본(최근 등록순)
  */
 export type VehicleListParams = CustomerSearchParams
@@ -65,15 +65,17 @@ export interface VehicleListItem {
   model: string | null
   modelYear: number | null
   latestMileage: number | null
-  /** 차량 자신의 활성 여부(04 F-CUS-10) */
+  /** 차량 자신의 활성 여부(08 07·09 active와 같은 뜻) */
   active: boolean
   customerId: number
   customerName: string
+  /** 고객 상태. INACTIVE면 화면은 차량도 비활성으로 보인다(04 F-CUS-10, 08 07 vehicles[].active) */
+  customerStatus: Exclude<CustomerStatus, 'ANONYMIZED'>
   phone: string
   /** 방문이 없으면 null (05 lastVisitDate와 같은 판정) */
   lastVisitDate: string | null
   /** 그 차량의 방문 수 (05 visitCount와 같은 판정을 차량 하나로) */
-  maintenanceCount: number
+  visitCount: number
   /** 사용 항목 중 가장 이른 다음 정비일(서버 계산, API 10과 같음). 없으면 null */
   nextDueDate: string | null
 }

@@ -389,7 +389,7 @@ describe('S-05 고객·차량 목록', () => {
 
   const SONATA = {
     vehicleId: 10, plateNumber: '55차0010', model: '쏘나타', modelYear: 2018, latestMileage: 97000, active: false,
-    customerId: 10, customerName: '오세훈', phone: '010-****-0010', lastVisitDate: '2026-05-01', maintenanceCount: 3, nextDueDate: null,
+    customerId: 10, customerName: '오세훈', customerStatus: 'ACTIVE', phone: '010-****-0010', lastVisitDate: '2026-05-01', visitCount: 3, nextDueDate: null,
   }
   const vehicleBody = (items, totalElements = items.length, page = 0, totalAll = totalElements) => ({
     success: true,
@@ -436,6 +436,36 @@ describe('S-05 고객·차량 목록', () => {
     await settle()
     expect(location.pathname).toBe('/vehicles/10')
     expect(location.state.listSearch).toBe('?view=vehicles&sort=nextDueDate%2Casc')
+  })
+
+  it('(P2-E5) 「차량」 보기 「비활성」 꼬리표: 차량이 비활성이거나 고객이 비활성(04 F-CUS-10)이면 붙고, 방문이 없으면 「—」 + 읽기용 「방문 기록 없음」', async () => {
+    const ofInactiveCustomer = { ...SONATA, vehicleId: 11, plateNumber: '66카0011', active: true, customerStatus: 'INACTIVE' }
+    const activeNoVisit = { ...SONATA, vehicleId: 12, plateNumber: '77타0012', active: true, lastVisitDate: null, visitCount: 0 }
+    fetchMock.mockImplementation(() => Promise.resolve(jsonResponse(200, vehicleBody([SONATA, ofInactiveCustomer, activeNoVisit]))))
+    renderPage('/customers?view=vehicles&includeInactive=true')
+    await waitSearch()
+    const rows = [...document.querySelectorAll('.vehicle-table tbody tr')]
+    expect(rows.map((r) => r.querySelector('.customer-inactive')?.textContent ?? null)).toEqual(['비활성', '비활성', null])
+    const visitCell = rows[2].children[6]
+    expect(visitCell.querySelector('[aria-hidden="true"]').textContent).toBe('—')
+    expect(visitCell.querySelector('.visually-hidden').textContent).toBe('방문 기록 없음')
+    expect(rows[2].children[7].textContent).toBe('0회')
+  })
+
+  it('(P2-E5) 「차량」 보기 조회 실패: 「불러오지 못했습니다.」 — 자동으로 다시 부르지 않고 「다시 불러오기」를 누를 때만(POL-125)', async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    fetchMock.mockImplementation(() => Promise.resolve(jsonResponse(200, vehicleBody([SONATA]))))
+    renderPage('/customers?view=vehicles')
+    await waitSearch()
+    expect(document.body.textContent).toContain('불러오지 못했습니다.')
+    await waitSearch()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    click(button('다시 불러오기'))
+    await waitSearch()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(fetchMock.mock.calls.at(-1)[0]).toBe('/api/vehicles?page=0&size=10')
+    expect(document.querySelectorAll('.vehicle-table tbody tr')).toHaveLength(1)
   })
 
   it('(P2-E5) 「차량」 보기에서 「고객」을 누르면 view·sort가 빠지고 05를 다시 부른다, 차량이 없으면 「등록된 차량이 없습니다.」', async () => {
