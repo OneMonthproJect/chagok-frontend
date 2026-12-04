@@ -47,28 +47,27 @@ interface SeedPart {
 }
 
 const OWNER = '박사장'
-const MECHANIC = '김정비'
 
 const SEED: SeedPart[] = [
   { partNo: 'OIL-5W30', name: '엔진오일 5W-30', category: 'OIL', manufacturer: '지크', spec: '합성유 API SP', unit: 'L', safety: 20, location: 'A-1', supplier: '한빛부품', moves: [
     { type: 'INITIAL', delta: 40, daysAgo: 40 },
-    { type: 'MAINTENANCE_OUT', delta: -4.5, daysAgo: 20, plate: '12가0001' },
+    { type: 'DISPOSE', delta: -4.5, daysAgo: 20, memo: '불량·파손 폐기' },
     { type: 'PURCHASE_IN', delta: 20, daysAgo: 10 },
-    { type: 'MAINTENANCE_OUT', delta: -5, daysAgo: 3, plate: '34나0002' },
+    { type: 'DISPOSE', delta: -5, daysAgo: 3, memo: '불량·파손 폐기' },
   ] },
   { partNo: 'FLT-OIL-01', name: '오일필터', category: 'FILTER', manufacturer: '보쉬', spec: null, unit: 'EA', safety: 10, location: 'A-2', supplier: '한빛부품', moves: [
     { type: 'INITIAL', delta: 15, daysAgo: 40 },
-    { type: 'MAINTENANCE_OUT', delta: -1, daysAgo: 20, plate: '12가0001' },
-    { type: 'MAINTENANCE_OUT', delta: -1, daysAgo: 3, plate: '34나0002' },
+    { type: 'DISPOSE', delta: -1, daysAgo: 20, memo: '불량·파손 폐기' },
+    { type: 'DISPOSE', delta: -1, daysAgo: 3, memo: '불량·파손 폐기' },
   ] },
   { partNo: 'FLT-AIR-01', name: '에어필터', category: 'FILTER', manufacturer: '보쉬', spec: null, unit: 'EA', safety: 5, location: 'A-2', supplier: '한빛부품', moves: [
     { type: 'INITIAL', delta: 6, daysAgo: 40 },
-    { type: 'MAINTENANCE_OUT', delta: -2, daysAgo: 12, plate: '56다0003' },
-    { type: 'MAINTENANCE_OUT', delta: -1, daysAgo: 2, plate: '12가0001' },
+    { type: 'DISPOSE', delta: -2, daysAgo: 12, memo: '불량·파손 폐기' },
+    { type: 'DISPOSE', delta: -1, daysAgo: 2, memo: '불량·파손 폐기' },
   ] },
   { partNo: 'FLT-CAB-01', name: '에어컨 필터', category: 'FILTER', manufacturer: '불스원', spec: '활성탄', unit: 'EA', safety: 4, location: 'A-3', supplier: '한빛부품', moves: [
     { type: 'INITIAL', delta: 3, daysAgo: 40 },
-    { type: 'MAINTENANCE_OUT', delta: -2, daysAgo: 15, plate: '34나0002' },
+    { type: 'DISPOSE', delta: -2, daysAgo: 15, memo: '불량·파손 폐기' },
     { type: 'DISPOSE', delta: -1, daysAgo: 5, memo: '포장 파손' },
   ] },
   { partNo: 'BRK-PAD-F', name: '브레이크 패드(앞)', category: 'BRAKE', manufacturer: '상신', spec: null, unit: 'EA', safety: 4, location: 'B-1', supplier: '대성상사', moves: [
@@ -76,11 +75,11 @@ const SEED: SeedPart[] = [
   ] },
   { partNo: 'BRK-PAD-R', name: '브레이크 패드(뒤)', category: 'BRAKE', manufacturer: '상신', spec: null, unit: 'EA', safety: 4, location: 'B-1', supplier: '대성상사', moves: [
     { type: 'INITIAL', delta: 6, daysAgo: 40 },
-    { type: 'MAINTENANCE_OUT', delta: -2, daysAgo: 8, plate: '56다0003' },
+    { type: 'DISPOSE', delta: -2, daysAgo: 8, memo: '불량·파손 폐기' },
   ] },
   { partNo: 'BRK-FLD-D4', name: '브레이크액 DOT4', category: 'OIL', manufacturer: '보쉬', spec: 'DOT4', unit: 'L', safety: 2, location: 'A-1', supplier: '한빛부품', moves: [
     { type: 'INITIAL', delta: 3, daysAgo: 40 },
-    { type: 'MAINTENANCE_OUT', delta: -1.5, daysAgo: 6, plate: '12가0001' },
+    { type: 'DISPOSE', delta: -1.5, daysAgo: 6, memo: '불량·파손 폐기' },
   ] },
   { partNo: 'WPR-600', name: '와이퍼 블레이드 600mm', category: 'CONSUMABLE', manufacturer: '보쉬', spec: '600mm', unit: 'EA', safety: 6, location: 'C-1', supplier: '대성상사', moves: [
     { type: 'INITIAL', delta: 12, daysAgo: 40 },
@@ -88,15 +87,15 @@ const SEED: SeedPart[] = [
   ] },
   { partNo: 'BAT-60AH', name: '배터리 60Ah', category: 'ELECTRIC', manufacturer: '로케트', spec: '60Ah', unit: 'EA', safety: 2, location: 'D-1', supplier: '대성상사', moves: [
     { type: 'INITIAL', delta: 3, daysAgo: 40 },
-    { type: 'MAINTENANCE_OUT', delta: -1, daysAgo: 9, plate: '34나0002' },
+    { type: 'DISPOSE', delta: -1, daysAgo: 9, memo: '불량·파손 폐기' },
   ] },
   { partNo: 'CLT-LL', name: '부동액(냉각수)', category: 'OIL', manufacturer: '불스원', spec: '장수명', unit: 'L', safety: 8, location: 'A-1', supplier: '한빛부품', moves: [
     { type: 'INITIAL', delta: 18, daysAgo: 40 },
-    { type: 'MAINTENANCE_OUT', delta: -3, daysAgo: 11, plate: '56다0003' },
+    { type: 'DISPOSE', delta: -3, daysAgo: 11, memo: '불량·파손 폐기' },
   ] },
   { partNo: 'SPK-IR', name: '점화플러그', category: 'IGNITION', manufacturer: 'NGK', spec: '이리듐', unit: 'EA', safety: 8, location: 'C-2', supplier: '대성상사', moves: [
     { type: 'INITIAL', delta: 24, daysAgo: 40 },
-    { type: 'MAINTENANCE_OUT', delta: -4, daysAgo: 4, plate: '12가0001' },
+    { type: 'DISPOSE', delta: -4, daysAgo: 4, memo: '불량·파손 폐기' },
     { type: 'SUPPLIER_RETURN', delta: -4, daysAgo: 2, memo: '규격 착오' },
   ] },
   { partNo: 'ATF-SP4', name: '미션오일 ATF SP-IV', category: 'OIL', manufacturer: '현대모비스', spec: 'SP-IV', unit: 'L', safety: 6, location: 'A-1', supplier: '한빛부품', moves: [
@@ -151,21 +150,21 @@ function build(): State {
     let quantity = 0
     const list: Movement[] = []
     let lastInAt: string | null = null
-    let lastUsedAt: string | null = null
+    const lastUsedAt: string | null = null
     for (const m of seed.moves) {
       const before = quantity
       quantity = round2(quantity + m.delta)
       const createdAt = daysAgoIso(m.daysAgo)
       // 확정 10: 마지막 입고 = 최초 재고(0보다 클 때)·구매 입고·반품 입고만
       if (m.delta > 0 && (m.type === 'INITIAL' || m.type === 'PURCHASE_IN' || m.type === 'RETURN_IN')) lastInAt = createdAt
-      if (m.type === 'MAINTENANCE_OUT') lastUsedAt = createdAt
+      // 1단계에는 정비 사용 이동(MAINTENANCE_*)이 없어 마지막 사용은 늘 null(08 8.13 — 2단계에서 채움)
       list.push({
         movementId: moveId++,
         type: m.type,
         delta: m.delta,
         beforeQuantity: before,
         afterQuantity: quantity,
-        staffName: m.type === 'MAINTENANCE_OUT' ? MECHANIC : OWNER,
+        staffName: OWNER,
         vehicleId: m.plate ? vehicleIdOf(m.plate) : null,
         plateNumber: m.plate ?? null,
         visitKey: m.plate ? `mock-visit-${moveId}` : null,
@@ -301,13 +300,14 @@ export function mockCreatePart(body: PartCreateRequest): MockResponse {
   const raw = body as unknown as Record<string, unknown>
   const fieldErrors = textErrors(raw, CREATE_TEXT, false)
   if (!isCategory(body.category)) fieldErrors.push({ field: 'category', reason: MSG_CATEGORY })
-  if (body.unit !== 'EA' && body.unit !== 'L') fieldErrors.push({ field: 'unit', reason: MSG_UNIT })
-  else {
-    const initialError = quantityValueError(body.initialQuantity, body.unit)
-    if (initialError) fieldErrors.push({ field: 'initialQuantity', reason: initialError })
-    const safetyError = quantityValueError(body.safetyQuantity, body.unit)
-    if (safetyError) fieldErrors.push({ field: 'safetyQuantity', reason: safetyError })
-  }
+  const unitOk = body.unit === 'EA' || body.unit === 'L'
+  if (!unitOk) fieldErrors.push({ field: 'unit', reason: MSG_UNIT })
+  // 단위를 모르면 서버처럼 L 규칙(단위와 무관한 검사: 필수·음수·상한·소수 둘째 자리)으로 본다
+  const checkUnit = unitOk ? body.unit : 'L'
+  const initialError = quantityValueError(body.initialQuantity, checkUnit)
+  if (initialError) fieldErrors.push({ field: 'initialQuantity', reason: initialError })
+  const safetyError = quantityValueError(body.safetyQuantity, checkUnit)
+  if (safetyError) fieldErrors.push({ field: 'safetyQuantity', reason: safetyError })
   if (fieldErrors.length > 0) return invalid(fieldErrors)
   if (partNoTaken(body.partNo)) return error(409, 'CONFLICT', '이미 사용 중인 값입니다.')
 
@@ -348,6 +348,7 @@ export function mockCreatePart(body: PartCreateRequest): MockResponse {
   return ok(part)
 }
 const MSG_UNIT = '단위를 골라 주세요.'
+const MSG_FIXED = '바꿀 수 없는 칸입니다.'
 const MSG_CATEGORY = '분류를 골라 주세요.'
 
 const UPDATE_TEXT: readonly TextField[] = ['partNo', 'name', 'manufacturer', 'spec', 'location', 'supplierName']
@@ -362,8 +363,11 @@ export function mockUpdatePart(partId: number, body: PartUpdateRequest): MockRes
   const raw = body as unknown as Record<string, unknown>
   const versionBad = versionCheck(raw.version)
   if (versionBad) return versionBad
-  if ('unit' in raw || 'initialQuantity' in raw) return invalid([{ field: 'unit' in raw ? 'unit' : 'initialQuantity', reason: '바꿀 수 없는 칸입니다.' }])
-  const fieldErrors = textErrors(raw, UPDATE_TEXT, true)
+  const fieldErrors: Array<{ field: string; reason: string }> = []
+  // 단위·최초 재고는 바꿀 수 없다. null은 보내지 않은 것으로 본다(서버와 같음, 08 8.13 78)
+  if (raw.unit != null) fieldErrors.push({ field: 'unit', reason: MSG_FIXED })
+  if (raw.initialQuantity != null) fieldErrors.push({ field: 'initialQuantity', reason: MSG_FIXED })
+  fieldErrors.push(...textErrors(raw, UPDATE_TEXT, true))
   if ('category' in raw && !isCategory(raw.category)) fieldErrors.push({ field: 'category', reason: MSG_CATEGORY })
   const part0 = find(partId)
   if (body.safetyQuantity !== undefined) {
@@ -384,8 +388,12 @@ export function mockUpdatePart(partId: number, body: PartUpdateRequest): MockRes
     // "" = 비움, null·보내지 않음 = 그대로 (확정 8)
     if (field in raw && raw[field] !== null) next[field] = trimOrNull(raw[field])
   }
-  if (body.safetyQuantity !== undefined) next.safetyQuantity = body.safetyQuantity
+  if (body.safetyQuantity !== undefined && body.safetyQuantity !== null) next.safetyQuantity = body.safetyQuantity
   next.stockStatus = judge(next.currentQuantity, next.safetyQuantity)
+  // 바뀐 값이 없으면 서버는 UPDATE를 하지 않아 version도 그대로다(08 8.13 78)
+  const changed = (['partNo', 'name', 'category', 'manufacturer', 'spec', 'location', 'supplierName', 'safetyQuantity'] as const)
+    .some((field) => next[field] !== part[field])
+  if (!changed) return ok(part)
   return ok(replace(next))
 }
 

@@ -174,6 +174,34 @@ describe('Mock 75~82 (계약대로)', () => {
     expect(body(r).error?.fieldErrors).toEqual([{ field: 'initialQuantity', reason: MSG.EA_FORMAT }])
   })
 
+  it('(08 8.13) 1단계 Mock에는 정비 사용 이동이 없다 — 이동 유형에 MAINTENANCE_* 없음, lastUsedAt·차량·방문 값은 늘 null', () => {
+    const parts = body<PartListResponse>(mockListParts({ size: 50 })).data.items
+    expect(parts.every((p) => p.lastUsedAt === null)).toBe(true)
+    for (const p of parts) {
+      const moves = body<{ items: Movement[] }>(mockListMovements(p.partId, {})).data.items
+      expect(moves.every((m) => !m.type.startsWith('MAINTENANCE') && m.vehicleId === null && m.plateNumber === null && m.visitKey === null)).toBe(true)
+    }
+  })
+
+  it('77: 단위가 틀려도 수량 칸은 서버처럼 단위와 무관한 규칙으로 함께 검사한다(칸 오류를 모아 한 번에)', () => {
+    const r = mockCreatePart({ partNo: 'X', name: 'x', category: 'ETC', unit: 'BOX' as never, initialQuantity: -1, safetyQuantity: 0 })
+    expect(body(r).error?.fieldErrors.map((e) => e.field)).toEqual(['unit', 'initialQuantity'])
+  })
+
+  it('78: 단위·최초 재고는 다른 칸 오류와 함께 모아 400, null은 보내지 않은 것', () => {
+    const r = mockUpdatePart(1, { version: 0, unit: 'EA', initialQuantity: 3, name: ' ' } as never)
+    expect(body(r).error?.fieldErrors.map((e) => e.field)).toEqual(['unit', 'initialQuantity', 'name'])
+    const nulls = mockUpdatePart(1, { version: 0, unit: null, initialQuantity: null, name: '새 이름' } as never)
+    expect(body<Part>(nulls).data.name).toBe('새 이름')
+  })
+
+  it('78: 바뀐 값이 없으면(version만·같은 값) 200이고 version이 오르지 않는다', () => {
+    const before = body<Part>(mockGetPart(1)).data
+    expect(body<Part>(mockUpdatePart(1, { version: before.version })).data.version).toBe(before.version)
+    expect(body<Part>(mockUpdatePart(1, { name: before.name, version: before.version })).data.version).toBe(before.version)
+    expect(body<Part>(mockUpdatePart(1, { name: '바뀐 이름', version: before.version })).data.version).toBe(before.version + 1)
+  })
+
   it('78: version이 다르면 409 CONCURRENT_MODIFICATION, 단위는 바꿀 수 없다', () => {
     expect(body(mockUpdatePart(1, { name: '새 이름', version: 5 })).error?.code).toBe('CONCURRENT_MODIFICATION')
     const unit = mockUpdatePart(1, { version: 0, unit: 'EA' } as never)

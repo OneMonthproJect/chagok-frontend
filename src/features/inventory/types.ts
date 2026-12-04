@@ -1,5 +1,5 @@
-// features/inventory의 API 타입 — P2-E4 재고 1단계 계약(chagok-docs#335 issuecomment-7396500191) 75~82 그대로 (chagok-frontend#223).
-// 08 본문 반영은 #335 문서 일괄(❓ 08 번호·절 미정) 때. 그때 이 파일을 08 표·JSON 예시와 글자까지 맞춘다.
+// features/inventory의 API 타입 — 08 8.13 P2-E4 재고 1단계 75~82 표·JSON 예시와 글자까지 같게 (chagok-docs#352, chagok-frontend#223).
+// 정비 사용 이동(MAINTENANCE_*)·lastUsedAt·차량·방문 값은 2단계(83·84)에서 채워진다 — 1단계 응답에서는 늘 null.
 // 금액 필드(매입 단가·자산금액·금액 회전율)는 없다(#315 ② 제외, D-98).
 
 /** 부품 분류 — 정해진 목록에서 고른다(사용자 확정 2026-12-04, 목록에서 분류로 골라 보기). 화면 글자는 inventoryRules CATEGORY_LABEL */
