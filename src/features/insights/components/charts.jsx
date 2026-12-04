@@ -145,25 +145,25 @@ export function DonutChart({ slices, centerLabel, ariaLabel, unit = '건' }) {
 }
 
 /**
- * 히트맵 (요일×시간 예약 수). rows: [{ key, label }], cols: 시(時) 배열, value(rowKey, hour) → 건수.
+ * 히트맵 (시간×요일 예약 수). rows: [{ key, label }] (시간, 위→아래), cols: [{ key, label }] (요일, 왼→오), value(rowKey, colKey) → 건수.
  * 색은 한 색의 농도(많을수록 진함), 0은 거의 바탕색. 칸 안에 건수 글자를 함께 쓴다(색만으로 읽지 않게).
  */
 export function Heatmap({ rows, cols, value, ariaLabel }) {
-  const max = Math.max(0, ...rows.flatMap((row) => cols.map((h) => value(row.key, h))))
+  const max = Math.max(0, ...rows.flatMap((row) => cols.map((col) => value(row.key, col.key))))
   const shade = (v) => (v === 0 || max === 0 ? 'var(--viz-seq-0)' : SEQUENTIAL[Math.min(SEQUENTIAL.length - 1, Math.floor(((v - 1) / Math.max(max, 1)) * SEQUENTIAL.length))])
   const dark = (v) => max > 0 && v / max > 0.5
   return (
     <figure className="viz">
-      <div className="viz-heatmap" role="img" aria-label={ariaLabel} style={{ gridTemplateColumns: `2.5em repeat(${cols.length}, minmax(28px, 1fr))` }}>
+      <div className="viz-heatmap" role="img" aria-label={ariaLabel} style={{ gridTemplateColumns: `3em repeat(${cols.length}, minmax(36px, 1fr))` }}>
         <span />
-        {cols.map((h) => <span key={h} className="viz-heatmap__col">{h}시</span>)}
+        {cols.map((col) => <span key={col.key} className="viz-heatmap__col">{col.label}</span>)}
         {rows.map((row) => (
           <div key={row.key} className="viz-heatmap__row">
             <span className="viz-heatmap__label">{row.label}</span>
-            {cols.map((h) => {
-              const v = value(row.key, h)
+            {cols.map((col) => {
+              const v = value(row.key, col.key)
               return (
-                <span key={h} className={`viz-heatmap__cell${dark(v) ? ' is-dark' : ''}`} style={{ background: shade(v) }} title={`${row.label}요일 ${h}시 ${v}건`}>
+                <span key={col.key} className={`viz-heatmap__cell${dark(v) ? ' is-dark' : ''}`} style={{ background: shade(v) }} title={`${col.label}요일 ${row.label} ${v}건`}>
                   {v > 0 ? v : ''}
                 </span>
               )
@@ -181,19 +181,29 @@ export function Heatmap({ rows, cols, value, ariaLabel }) {
 }
 
 /**
- * 가로 막대 (항목 비교). rows: [{ label, values: number[] }], series: [{ label, color }].
+ * 가로 막대 (항목 비교). rows: [{ label, detail?, values: number[] }], series: [{ label, color }].
  * stacked면 한 막대 안에 구분별로 쌓고(합계가 길이), 아니면 계열마다 막대를 나란히 둔다. 값 글자를 막대 끝에 쓴다.
+ * overlay면 계열을 한 줄에 겹친다: 첫 계열(긴 막대)을 뒤에, 다음 계열을 앞에 깐다. 값 글자는 이름 옆 detail에 쓴다.
  */
-export function BarChart({ rows, series, stacked = false, unit = '건', ariaLabel }) {
+export function BarChart({ rows, series, stacked = false, overlay = false, unit = '건', ariaLabel }) {
   const max = Math.max(1, ...rows.map((row) => (stacked ? row.values.reduce((a, b) => a + b, 0) : Math.max(0, ...row.values))))
   return (
     <figure className="viz">
-      <div className="viz-bars" role="img" aria-label={ariaLabel}>
+      <div className={`viz-bars${overlay ? ' viz-bars--overlay' : ''}`} role="img" aria-label={ariaLabel}>
         {rows.map((row) => (
           <div key={row.label} className="viz-bars__row">
-            <span className="viz-bars__label">{row.label}</span>
+            <span className="viz-bars__label">
+              {row.label}
+              {row.detail && <span className="viz-bars__detail">{row.detail}</span>}
+            </span>
             <div className="viz-bars__tracks">
-              {stacked ? (
+              {overlay ? (
+                <div className="viz-bars__track viz-bars__track--overlay">
+                  {row.values.map((v, i) => (
+                    <span key={i} className="viz-bars__fill viz-bars__fill--layer" style={{ width: `${(v / max) * 100}%`, background: series[i].color }} title={`${row.label} ${series[i].label} ${v}${unit}`} />
+                  ))}
+                </div>
+              ) : stacked ? (
                 <div className="viz-bars__track">
                   {row.values.map((v, i) => v > 0 && (
                     <span key={i} className="viz-bars__fill" style={{ width: `${(v / max) * 100}%`, background: series[i].color }} title={`${row.label} ${series[i].label} ${v}${unit}`} />
