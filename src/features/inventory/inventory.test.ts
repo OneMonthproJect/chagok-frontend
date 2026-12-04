@@ -195,9 +195,12 @@ describe('Mock 75~82 (계약대로)', () => {
     expect(body<Part>(nulls).data.name).toBe('새 이름')
   })
 
-  it('78: 바뀐 값이 없으면(version만·같은 값) 200이고 version이 오르지 않는다', () => {
+  it('78: 바꿀 칸이 없으면(version만) 400 body, 같은 값이면 200이고 version이 오르지 않는다 (chagok-docs#352 ❓1)', () => {
     const before = body<Part>(mockGetPart(1)).data
-    expect(body<Part>(mockUpdatePart(1, { version: before.version })).data.version).toBe(before.version)
+    const empty = mockUpdatePart(1, { version: before.version })
+    expect(empty.status).toBe(400)
+    expect(body(empty).error?.fieldErrors).toEqual([{ field: 'body', reason: '바꿀 값을 하나 이상 보내야 합니다.' }])
+    expect(body(mockUpdatePart(1, { name: null, version: before.version } as never)).error?.fieldErrors?.[0]?.field).toBe('body')
     expect(body<Part>(mockUpdatePart(1, { name: before.name, version: before.version })).data.version).toBe(before.version)
     expect(body<Part>(mockUpdatePart(1, { name: '바뀐 이름', version: before.version })).data.version).toBe(before.version + 1)
   })

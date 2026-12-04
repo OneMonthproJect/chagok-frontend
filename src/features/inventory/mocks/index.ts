@@ -351,7 +351,13 @@ const MSG_UNIT = '단위를 골라 주세요.'
 const MSG_FIXED = '바꿀 수 없는 칸입니다.'
 const MSG_CATEGORY = '분류를 골라 주세요.'
 
+const MSG_NOTHING = '바꿀 값을 하나 이상 보내야 합니다.'
+
 const UPDATE_TEXT: readonly TextField[] = ['partNo', 'name', 'manufacturer', 'spec', 'location', 'supplierName']
+/** 78 본문에서 「바꿀 칸」으로 세는 것 — 고칠 수 있는 8칸 + 바꿀 수 없는 2칸(오면 400 그 칸) */
+const UPDATE_FIELDS = [
+  'partNo', 'name', 'category', 'manufacturer', 'spec', 'safetyQuantity', 'location', 'supplierName', 'unit', 'initialQuantity',
+] as const
 
 function replace(next: Part): Part {
   state.parts = state.parts.map((p) => (p.partId === next.partId ? next : p))
@@ -363,6 +369,8 @@ export function mockUpdatePart(partId: number, body: PartUpdateRequest): MockRes
   const raw = body as unknown as Record<string, unknown>
   const versionBad = versionCheck(raw.version)
   if (versionBad) return versionBad
+  // 바꿀 칸이 하나도 없으면(version만) 400 body — 27과 같은 문구(chagok-docs#352 ❓1 결정, 08 8.13 78)
+  if (UPDATE_FIELDS.every((field) => raw[field] == null)) return invalid([{ field: 'body', reason: MSG_NOTHING }])
   const fieldErrors: Array<{ field: string; reason: string }> = []
   // 단위·최초 재고는 바꿀 수 없다. null은 보내지 않은 것으로 본다(서버와 같음, 08 8.13 78)
   if (raw.unit != null) fieldErrors.push({ field: 'unit', reason: MSG_FIXED })
