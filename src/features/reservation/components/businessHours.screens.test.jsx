@@ -60,8 +60,9 @@ describe('주 보기 쉬는 칸 (P2-E1)', () => {
     act(() => { element.dispatchEvent(event) })
   }
   function cellAt(date, slot) {
-    const row = document.querySelector(`th[data-date="${date}"]`).closest('tr')
-    const index = Array.from(document.querySelectorAll('thead th')).findIndex((th) => th.textContent === slot)
+    // 주 표: 줄 = 시각, 열 = 날짜(develop #242)
+    const row = Array.from(document.querySelectorAll('tbody th')).find((th) => th.textContent === slot).closest('tr')
+    const index = Array.from(document.querySelectorAll('thead th')).findIndex((th) => th.dataset.date === date)
     return row.children[index]
   }
   const show = (props) => render(

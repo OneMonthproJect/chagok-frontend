@@ -3,8 +3,11 @@
 // - 정비소 이름·전화·BRN·주소는 관리자 개설(32)과 같은 규칙 — shared/lib/shopRules 한 곳.
 // - 「오늘」 운영시간·휴무 판정은 서버(67 today) 값만 글자로 바꾼다. 화면이 요일·휴무를 다시 계산하지 않는다.
 
+import { dateDotText } from '@/shared/lib/date'
 import { REQUIRED, brnError, shopAddressError, shopNameError, shopPhoneError } from '@/shared/lib/shopRules'
-import type { ConflictReason, ProfileField, ShopProfile, ShopProfileRequest, ShopToday, Weekday, WeekdayHours } from './types'
+import type {
+  ConflictReason, HoursConflict, ProfileField, ShopProfile, ShopProfileRequest, ShopToday, Weekday, WeekdayHours,
+} from './types'
 
 export const WEEKDAYS: Weekday[] = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY']
 export const WEEKDAY_LABEL: Record<Weekday, string> = {
@@ -41,6 +44,19 @@ export const PROFILE_FIELD_LABEL: Record<ProfileField, string> = {
 
 export const CONFLICT_REASON_LABEL: Record<ConflictReason, string> = {
   OUTSIDE_HOURS: '영업시간 밖', CLOSED_DAY: '정기 휴무', BREAK: '휴게시간', CLOSURE: '임시 휴무',
+}
+
+export const NO_ASSIGNEE = '담당 없음'
+
+/**
+ * 걸린 예약(70·71 conflicts[]) 한 줄 — 「2026.12.05 08:30 · 12가3456 · 김민수」 / 「영업시간 밖 · 담당 김정비」.
+ * 차량·고객을 찾지 못한 값(null)은 빼고, 담당이 없으면(null) 「담당 없음」(08 8.14).
+ */
+export function conflictLine(conflict: HoursConflict): { when: string; detail: string } {
+  const when = [`${dateDotText(conflict.reservedAt.slice(0, 10))} ${conflict.reservedAt.slice(11, 16)}`, conflict.plateNumber, conflict.customerName]
+    .filter(Boolean).join(' · ')
+  const assignee = conflict.assigneeName ? `담당 ${conflict.assigneeName}` : NO_ASSIGNEE
+  return { when, detail: `${CONFLICT_REASON_LABEL[conflict.reason]} · ${assignee}` }
 }
 
 export const OWNER_NAME_MAX_ERROR = '대표자 성명은 30자 이하로 입력해 주세요.'

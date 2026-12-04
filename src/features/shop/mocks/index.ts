@@ -3,14 +3,15 @@
 // 시작값은 07 시드 A 정비소 모양에 관리자 개설 값만 있고 대표자·운영시간이 비어 있는 「최초 입력 전」 상태다(값을 지어내지 않음).
 // 시험용 BRN: 9999999999 = 다른 정비소와 중복(❓1 가안 409), 1111111111 = 폐업(400), 2222222222 = 상태조회 불가(❓2 가안 UNCHECKED).
 // LIMIT: Mock은 역할·정비소를 가리지 않는다(정비사에게도 대표자 칸이 가고 68·70·71·72에 403이 없으며 owner_b도 A 정비소 값을 본다).
-//   auth Mock은 03 shopProfileRequired·403 SHOP_PROFILE_REQUIRED를 돌려주지 않는다(S-01 단계 확인은 auth/mocks/me.json을 고쳐서).
+//   auth Mock의 03 shopProfileRequired는 늘 false이고 403 SHOP_PROFILE_REQUIRED도 없다(S-01 단계 확인은 auth/mocks의 값을 고쳐서).
 //   권한별 표시·403·격리·S-01 진입은 BE(chagok-backend#232) 연결 때 확인한다.
 
 import type { MockResponse } from '@/shared/api/client'
 import { setMockBusinessHours } from '@/shared/lib/mockBusinessHours'
 import { WEEKDAYS, hoursErrors, profileFormErrors } from '../shopProfileFlow'
 import type {
-  BusinessHours, BusinessHoursRequest, ClosureRequest, HoursConflict, ShopProfile, ShopProfileRequest, ShopToday, WeekdayHours,
+  BusinessHours, BusinessHoursRequest, ClosureRequest, ClosureResponse, HoursConflict, SavedBusinessHours, SavedShopProfile, ShopProfile,
+  ShopProfileRequest, ShopToday, WeekdayHours,
 } from '../types'
 
 /** 서버 정규화와 같게 하이픈을 뺀 BRN */
@@ -41,7 +42,7 @@ const fail = (status: number, code: string, message: string, fieldErrors: Array<
 })
 
 interface State {
-  profile: Omit<ShopProfile, 'profileCompleted' | 'missingFields' | 'today' | 'brnCheck'>
+  profile: Omit<ShopProfile, 'profileCompleted' | 'missingFields' | 'today'>
   hours: WeekdayHours[] | null
   hoursVersion: number
   effectiveFrom: string | null
@@ -110,7 +111,7 @@ export function mockSaveShopProfile(body: ShopProfileRequest): MockResponse {
   if (fieldErrors.length > 0) return fail(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', fieldErrors)
   if (body.version !== state.profile.version) return fail(409, 'CONCURRENT_MODIFICATION', '다른 직원이 먼저 수정했습니다. 최신 내용을 다시 불러와 주세요.')
   const brn = brnFromInput(body.brn)
-  let brnCheck: ShopProfile['brnCheck'] = null
+  let brnCheck: SavedShopProfile['brnCheck'] = null
   if (brn !== state.profile.brn) {
     if (brn === '9999999999') return fail(409, 'CONFLICT', '이미 사용 중인 값입니다.')
     if (brn === '1111111111') {
@@ -122,10 +123,12 @@ export function mockSaveShopProfile(body: ShopProfileRequest): MockResponse {
     ...state.profile, name: body.name.trim(), phone: body.phone.trim(), ownerName: body.ownerName.trim(), ownerPhone: body.ownerPhone.trim(),
     brn, shopAddress: body.shopAddress.trim(), version: state.profile.version + 1,
   }
-  return ok({ ...profileView(), brnCheck })
+  const saved: SavedShopProfile = { ...profileView(), brnCheck }
+  return ok(saved)
 }
 
-function hoursView(conflicts?: HoursConflict[]): BusinessHours {
+/** 69 응답 */
+function hoursView(): BusinessHours {
   const from = todaySeoul()
   return {
     configured: state.hours !== null,
@@ -133,8 +136,12 @@ function hoursView(conflicts?: HoursConflict[]): BusinessHours {
     closures: state.closures.filter((c) => c.date >= from).sort((a, b) => a.date.localeCompare(b.date)),
     version: state.hoursVersion,
     effectiveFrom: state.effectiveFrom,
-    ...(conflicts ? { conflicts: conflicts.slice(0, 50), conflictCount: conflicts.length } : {}),
   }
+}
+
+/** 70 응답 — 69 + 걸린 예약(앞 50건, 전체 수는 conflictCount) */
+function savedHoursView(conflicts: HoursConflict[]): SavedBusinessHours {
+  return { ...hoursView(), conflicts: conflicts.slice(0, 50), conflictCount: conflicts.length }
 }
 
 /** 오늘 이후 「예약」 상태 예시 예약 — 새 운영시간에 걸리면 충돌로 돌려준다(자동 취소 없음) */
@@ -187,7 +194,7 @@ export function mockSaveBusinessHours(body: BusinessHoursRequest): MockResponse 
   syncHours()
   state.hoursVersion += 1
   state.effectiveFrom = state.effectiveFrom ?? todaySeoul()
-  return ok(hoursView(conflictsFor(state.hours, state.closures)))
+  return ok(savedHoursView(conflictsFor(state.hours, state.closures)))
 }
 
 export function mockAddClosure(body: ClosureRequest): MockResponse {
@@ -203,7 +210,8 @@ export function mockAddClosure(body: ClosureRequest): MockResponse {
   state.closures = [...state.closures, closure]
   syncHours()
   const conflicts = state.hours ? conflictsFor(state.hours, [closure]) : []
-  return ok({ ...closure, conflicts, conflictCount: conflicts.length })
+  const added: ClosureResponse = { ...closure, conflicts: conflicts.slice(0, 50), conflictCount: conflicts.length }
+  return ok(added)
 }
 
 export function mockDeleteClosure(date: string): MockResponse {

@@ -37,10 +37,11 @@ afterEach(() => {
 })
 
 describe('임시 휴무 편집 (P2-E1 71·72)', () => {
-  it('지난 날짜는 보내지 않고 칸 오류 / 추가하면 그날 예약을 안내만(conflictCount가 없어도 목록 길이로)', async () => {
+  it('지난 날짜는 보내지 않고 칸 오류 / 추가하면 그날 예약을 안내만(건수는 서버 conflictCount, 담당 null은 「담당 없음」)', async () => {
     const onChanged = vi.fn()
     routes['POST /api/shop/closures'] = (_, init) => ok({ ...JSON.parse(init.body), reason: null,
-      conflicts: [{ reservationId: 101, reservedAt: '2026-12-10T10:00:00', vehicleId: 1, plateNumber: '12가0001', customerName: '김민수', assigneeName: '김정비', reason: 'CLOSURE' }] })
+      conflicts: [{ reservationId: 101, reservedAt: '2026-12-10T10:00:00', vehicleId: 1, plateNumber: '12가0001', customerName: '김민수', assigneeName: null, reason: 'CLOSURE' }],
+      conflictCount: 1 })
     render(<ClosuresEditor closures={[]} today="2026-12-04" onChanged={onChanged} />)
     type(dateInput(), '2026-12-03')
     click(byText('button[type="submit"]', '임시 휴무 추가'))
@@ -55,6 +56,8 @@ describe('임시 휴무 편집 (P2-E1 71·72)', () => {
     const conflicts = document.querySelector('.shop-conflicts')
     expect(conflicts.textContent).toContain('1건')
     expect(conflicts.textContent).toContain('예약은 자동으로 취소·변경되지 않습니다')
+    expect(conflicts.textContent).toContain('임시 휴무 · 담당 없음')
+    expect(conflicts.textContent).not.toContain('null')
   })
 
   it('같은 날짜 409 CONFLICT: 서버 문구 그대로, 입력 유지, 자동 재전송 없음', async () => {

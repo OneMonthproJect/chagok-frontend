@@ -1,10 +1,9 @@
 import { useId, useState } from 'react'
-import { dateDotText } from '@/shared/lib/date'
 import Button from '@/shared/ui/Button.jsx'
 import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
 import { saveBusinessHours } from '../api'
 import {
-  CONFLICT_REASON_LABEL, HALF_HOURS, PROFILE_TEXT as T, WEEKDAY_LABEL, blankWeekdays, hoursErrors, parseHoursField,
+  HALF_HOURS, PROFILE_TEXT as T, WEEKDAY_LABEL, blankWeekdays, conflictLine, hoursErrors, parseHoursField,
 } from '../shopProfileFlow'
 import './shop.css'
 
@@ -46,7 +45,7 @@ export default function BusinessHoursEditor({ hours, onSaved, onReload }) {
     setFailure(null)
     try {
       const saved = await saveBusinessHours({ weekdays: days, version: hours.version })
-      setConflicts({ items: saved.conflicts ?? [], count: saved.conflictCount ?? saved.conflicts?.length ?? 0 })
+      setConflicts({ items: saved.conflicts, count: saved.conflictCount })
       setNotice({ tone: 'ok', text: T.saved })
       onSaved(saved)
     } catch (error) {
@@ -148,12 +147,15 @@ export function ConflictList({ conflicts }) {
       <h3>{`${T.conflictsTitle} ${conflicts.count}건`}</h3>
       <p className="shop-hint">{T.conflictsNote}</p>
       <ul>
-        {conflicts.items.map((c) => (
-          <li key={c.reservationId}>
-            <span>{`${dateDotText(c.reservedAt.slice(0, 10))} ${c.reservedAt.slice(11, 16)} · ${c.plateNumber} · ${c.customerName}`}</span>
-            <span className="shop-muted">{`${CONFLICT_REASON_LABEL[c.reason]} · 담당 ${c.assigneeName}`}</span>
-          </li>
-        ))}
+        {conflicts.items.map((c) => {
+          const line = conflictLine(c)
+          return (
+            <li key={c.reservationId}>
+              <span>{line.when}</span>
+              <span className="shop-muted">{line.detail}</span>
+            </li>
+          )
+        })}
       </ul>
       {conflicts.count > conflicts.items.length && <p className="shop-hint">{`그 밖에 ${conflicts.count - conflicts.items.length}건은 예약 현황에서 확인해 주세요.`}</p>}
     </section>

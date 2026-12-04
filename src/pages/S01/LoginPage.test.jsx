@@ -205,6 +205,27 @@ describe('S-01 P1 단계 (09 S-01)', () => {
     expect($('[data-testid="page"]')).toBeNull() // 업무 화면은 잠깐도 그리지 않는다
   })
 
+  it('(P2-E1 08 52) 동의를 이미 마친 사장이 약관 단계에서 52를 다시 보내 403 SHOP_PROFILE_REQUIRED → 03을 다시 불러 사업장정보 단계(권한 안내 아님)', async () => {
+    account = { ...OWNER, passwordChangeRequired: false, termsAgreementRequired: true, termsVersion: VERSION, shopProfileRequired: false }
+    server.shopProfile = () => ok({ shopId: 1, name: '차곡카센터', phone: '02-0000-0001', ownerName: null, ownerPhone: null, brn: '0000000001', shopAddress: '',
+      profileCompleted: false, missingFields: ['ownerName', 'ownerPhone', 'shopAddress', 'businessHours'], version: 0, today: null })
+    server.businessHours = () => ok({ configured: false, weekdays: [], closures: [], version: 0, effectiveFrom: null })
+    const router = renderAt(PATHS.LOGIN)
+    await login('owner_a')
+    expect(termsStepShown()).toBe(true)
+    // 다른 탭에서 동의를 마침 → 서버는 0.6 5번(사업장정보 미완료)이라 52가 허용 API가 아님
+    account = { ...account, termsAgreementRequired: false, termsVersion: null, shopProfileRequired: true }
+    server.terms = () => fail(403, 'SHOP_PROFILE_REQUIRED', '사업장 기본 정보와 운영시간을 먼저 입력해 주세요.')
+    const meCalls = calls('/api/me').length
+    await agreeTerms()
+    await settle()
+    expect(calls('/api/me').length).toBeGreaterThan(meCalls) // 03 재조회
+    expect(router.state.location.pathname).toBe(PATHS.LOGIN)
+    expect(byText('h1', '사업장정보 확인')).toBeTruthy()
+    expect(getToken()).toBe('step-token') // 토큰 유지(로그아웃 아님)
+    expect($('[data-testid="page"]')).toBeNull()
+  })
+
   it('L9: 정비사는 비밀번호 단계만, 약관 단계 없이 S-02 — 단계를 거쳤으면 from이 아니라 S-02', async () => {
     account = { ...MECHANIC, passwordChangeRequired: true, termsAgreementRequired: false, termsVersion: null }
     const router = renderAt('/customers?q=kim') // 토큰 없음 → S-01, from = /customers?q=kim

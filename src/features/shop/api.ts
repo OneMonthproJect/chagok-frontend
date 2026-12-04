@@ -1,10 +1,11 @@
-// features/shop의 API 호출 (P2-E1, chagok-docs#335 issuecomment-7382745373, API 67~73). 요청은 shared/api/client를 거친다.
-// BE(chagok-backend#232)가 아직 없어 개발 서버 Mock(VITE_USE_MOCK=true)으로만 확인한다 — Mock과 실제 연동 완료는 구분한다.
+// features/shop의 API 호출 (P2-E1, 08 8.14 API 67~73). 요청은 shared/api/client를 거친다.
+// 개발 서버 Mock(VITE_USE_MOCK=true)과 실서버(chagok-backend#249) 모두 같은 모양 — Mock과 실제 연동 완료는 구분한다.
 // 막는 것은 서버다: 68·70·71·72는 사장만(정비사·관리자 403), 정비소는 토큰 shopId만.
 
 import { MOCK_ENABLED, request } from '@/shared/api/client'
 import type {
-  AddressSearchResponse, BusinessHours, BusinessHoursRequest, ClosureRequest, ClosureResponse, ShopProfile, ShopProfileRequest,
+  AddressSearchResponse, BusinessHours, BusinessHoursRequest, ClosureRequest, ClosureResponse, SavedBusinessHours, SavedShopProfile, ShopProfile,
+  ShopProfileRequest,
 } from './types'
 
 const mocks = () => import('./mocks')
@@ -14,9 +15,9 @@ export function getShopProfile(): Promise<ShopProfile> {
   return request<ShopProfile>('GET', '/api/shop/profile', { mock: MOCK_ENABLED ? () => mocks().then((m) => m.mockGetShopProfile()) : undefined })
 }
 
-/** 68 사업장정보 저장(사장). 400 fieldErrors, 409 CONCURRENT_MODIFICATION(version)·CONFLICT(BRN 중복 ❓1) */
-export function saveShopProfile(body: ShopProfileRequest): Promise<ShopProfile> {
-  return request<ShopProfile>('PUT', '/api/shop/profile', {
+/** 68 사업장정보 저장(사장). 400 fieldErrors, 409 CONCURRENT_MODIFICATION(version)·CONFLICT(BRN 중복) */
+export function saveShopProfile(body: ShopProfileRequest): Promise<SavedShopProfile> {
+  return request<SavedShopProfile>('PUT', '/api/shop/profile', {
     body,
     mock: MOCK_ENABLED ? () => mocks().then((m) => m.mockSaveShopProfile(body)) : undefined,
   })
@@ -30,8 +31,8 @@ export function getBusinessHours(): Promise<BusinessHours> {
 }
 
 /** 70 운영시간 저장(사장) — 응답에 충돌 예약 목록(자동 취소 없음) */
-export function saveBusinessHours(body: BusinessHoursRequest): Promise<BusinessHours> {
-  return request<BusinessHours>('PUT', '/api/shop/business-hours', {
+export function saveBusinessHours(body: BusinessHoursRequest): Promise<SavedBusinessHours> {
+  return request<SavedBusinessHours>('PUT', '/api/shop/business-hours', {
     body,
     mock: MOCK_ENABLED ? () => mocks().then((m) => m.mockSaveBusinessHours(body)) : undefined,
   })

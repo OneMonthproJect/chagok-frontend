@@ -4,7 +4,8 @@
     "staffId": 1, "name": "박사장", "role": "OWNER", "shopId": 1, "shopName": "차곡카센터",
     "passwordChangeRequired": false,
     "termsAgreementRequired": true,
-    "termsVersion": "2026-11-23"
+    "termsVersion": "2026-11-23",
+    "shopProfileRequired": false
   },
   "error": null
 }

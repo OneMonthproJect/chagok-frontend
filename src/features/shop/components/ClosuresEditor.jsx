@@ -32,7 +32,7 @@ export default function ClosuresEditor({ closures, today, onChanged }) {
     setFailure(null)
     try {
       const saved = await addClosure({ date, reason: reason.trim() || undefined })
-      setConflicts({ items: saved.conflicts ?? [], count: saved.conflictCount ?? saved.conflicts?.length ?? 0 }) // conflictCount는 계약 표에 없을 수 있음(❓)
+      setConflicts({ items: saved.conflicts, count: saved.conflictCount })
       setDate('')
       setReason('')
       onChanged()

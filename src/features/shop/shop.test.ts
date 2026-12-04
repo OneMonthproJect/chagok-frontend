@@ -2,17 +2,19 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { parseResponse } from '@/shared/api/client'
 import {
   BREAK_ORDER_ERROR, BREAK_RANGE_ERROR, CLOSURE_PAST_ERROR, HALF_HOUR_ERROR, OWNER_NAME_MAX_ERROR, TIME_ORDER_ERROR, blankWeekdays, closureDateError,
-  missingText, parseHoursField, profileFieldError, profileFormValues, profileRequest, todayText, weekdayErrors,
+  conflictLine, missingText, parseHoursField, profileFieldError, profileFormValues, profileRequest, todayText, weekdayErrors,
 } from './shopProfileFlow'
 import {
   mockAddClosure, mockDeleteClosure, mockGetBusinessHours, mockGetShopProfile, mockSaveBusinessHours, mockSaveShopProfile, resetShopMock,
 } from './mocks'
-import type { BusinessHours, ShopProfile, WeekdayHours } from './types'
+import type { BusinessHours, HoursConflict, SavedBusinessHours, SavedShopProfile, ShopProfile, WeekdayHours } from './types'
 
 // P2-E1 사업장정보·운영시간 화면 규칙과 Mock (계약 chagok-docs#335 issuecomment-7382745373). Mock 확인일 뿐 실제 연동 완료가 아니다.
 
 const profile = (res: { status: number; body: unknown }) => parseResponse<ShopProfile>(res.status, res.body)
 const hours = (res: { status: number; body: unknown }) => parseResponse<BusinessHours>(res.status, res.body)
+const savedProfile = (res: { status: number; body: unknown }) => parseResponse<SavedShopProfile>(res.status, res.body)
+const savedHours = (res: { status: number; body: unknown }) => parseResponse<SavedBusinessHours>(res.status, res.body)
 const errorOf = (res: { status: number; body: unknown }) => (res.body as { error: { code: string; fieldErrors: Array<{ field: string; reason: string }> } }).error
 const open = (weekday: WeekdayHours['weekday'], o = '09:00', c = '18:00', bs: string | null = '12:00', be: string | null = '13:00'): WeekdayHours =>
   ({ weekday, closed: false, openTime: o, closeTime: c, breakStart: bs, breakEnd: be })
@@ -73,6 +75,15 @@ describe('운영시간 규칙(30분 단위, 자정 넘김 없음, 휴게는 영�
     expect(todayText(null)).toBeNull()
   })
 
+  it('걸린 예약 한 줄 — 차량·고객이 null이면 빼고, 담당이 null이면 「담당 없음」(08 8.14)', () => {
+    const c: HoursConflict = { reservationId: 1, reservedAt: '2026-12-05T08:30:00', vehicleId: 1, plateNumber: '12가3456', customerName: '김민수',
+      assigneeName: '김정비', reason: 'OUTSIDE_HOURS' }
+    expect(conflictLine(c)).toEqual({ when: '2026.12.05 08:30 · 12가3456 · 김민수', detail: '영업시간 밖 · 담당 김정비' })
+    expect(conflictLine({ ...c, plateNumber: null, customerName: null, assigneeName: null, reason: 'CLOSURE' }))
+      .toEqual({ when: '2026.12.05 08:30', detail: '임시 휴무 · 담당 없음' })
+    expect(conflictLine({ ...c, customerName: null }).when).toBe('2026.12.05 08:30 · 12가3456')
+  })
+
   it('임시 휴무는 오늘 포함 이후만', () => {
     expect(closureDateError('2026-12-03', '2026-12-04')).toBe(CLOSURE_PAST_ERROR)
     expect(closureDateError('2026-12-04', '2026-12-04')).toBeUndefined()
@@ -101,7 +112,7 @@ describe('Mock 67~72 — 서버와 같은 확인 순서(400 → 409 version → 
     expect(errorOf(mockSaveShopProfile({ ...body, version: 9 })).code).toBe('CONCURRENT_MODIFICATION')
     expect(errorOf(mockSaveShopProfile({ ...body, brn: '111-11-11111' })).fieldErrors[0]).toEqual({ field: 'brn', reason: '휴업·폐업했거나 등록되지 않은 사업자입니다.' })
     expect(errorOf(mockSaveShopProfile({ ...body, brn: '9999999999' })).code).toBe('CONFLICT')
-    const unchecked = profile(mockSaveShopProfile({ ...body, brn: '222-22-22222' }))
+    const unchecked = savedProfile(mockSaveShopProfile({ ...body, brn: '222-22-22222' }))
     expect(unchecked.brnCheck).toEqual({ status: 'UNCHECKED', checkedAt: null })
     expect(unchecked.brn).toBe('2222222222') // 하이픈 제거 저장(서버 정규화)
   })
@@ -111,9 +122,9 @@ describe('Mock 67~72 — 서버와 같은 확인 순서(400 → 409 version → 
     const bad = week().map((d, i) => (i === 0 ? { ...d, closeTime: '08:00' } : d))
     expect(errorOf(mockSaveBusinessHours({ weekdays: bad, version: 0 })).fieldErrors[0].field).toBe('weekdays[0].closeTime')
     const narrow = week().map((d) => (d.closed ? d : { ...d, openTime: '10:00', closeTime: '17:00' }))
-    const saved = hours(mockSaveBusinessHours({ weekdays: narrow, version: 0 }))
-    expect(saved.conflictCount).toBe(saved.conflicts!.length)
-    expect(saved.conflicts!.map((c) => c.reason)).toEqual(expect.arrayContaining(['OUTSIDE_HOURS']))
+    const saved = savedHours(mockSaveBusinessHours({ weekdays: narrow, version: 0 }))
+    expect(saved.conflictCount).toBe(saved.conflicts.length)
+    expect(saved.conflicts.map((c) => c.reason)).toEqual(expect.arrayContaining(['OUTSIDE_HOURS']))
     expect(errorOf(mockSaveBusinessHours({ weekdays: narrow, version: 0 })).code).toBe('CONCURRENT_MODIFICATION')
   })
 
