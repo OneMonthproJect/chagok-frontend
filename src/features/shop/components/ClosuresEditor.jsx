@@ -78,6 +78,7 @@ export default function ClosuresEditor({ closures, today, onChanged }) {
             try {
               await deleteClosure(removing)
               setRemoving(null)
+              setFailure(null) // 앞서 난 오류(409 등)는 지금 상태와 맞지 않으므로 지운다
               onChanged()
             } catch (error) {
               setRemoving(null)

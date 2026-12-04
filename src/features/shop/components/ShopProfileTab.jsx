@@ -10,13 +10,11 @@ import ShopProfileForm from './ShopProfileForm.jsx'
 import './shop.css'
 
 // S-09 정비소 설정의 첫 탭 「사업장정보」 (P2-E1, 사장 전용 — 정비사는 S-09에 들어오지 못하고 막는 것은 서버 403).
-// 사업장 기본 정보(68) → 운영시간(70) → 임시 휴무(71·72) 순. 저장 응답으로 바로 바꾸고, onChanged로 홈·캘린더가 다시 읽게 알린다.
-// props: onChanged() — 저장 뒤 다른 화면(홈 오늘 운영시간·캘린더)이 다시 읽어야 할 때(없으면 생략)
+// 사업장 기본 정보(68) → 운영시간(70) → 임시 휴무(71·72) 순. 저장 응답으로 바로 바꾼다. 홈(S-02)은 열 때 67·69를 다시 읽는다.
 
-export default function ShopProfileTab({ onChanged }) {
+export default function ShopProfileTab() {
   const profile = useShopProfile()
   const hours = useBusinessHours()
-  const changed = () => onChanged?.()
   // 운영시간·임시 휴무가 바뀌면 67(missingFields·today)과 69 목록만 조용히 다시 읽는다 — 입력 중인 폼은 내리지 않는다.
   // 실패하면 숨기지 않고 reload로 넘겨 오류 안내·「다시 불러오기」를 보인다(POL-125, 자동 재전송 없음)
   const refreshToday = () => getShopProfile().then(profile.replace, () => profile.reload())
@@ -31,7 +29,7 @@ export default function ShopProfileTab({ onChanged }) {
         {/* 다시 불러오는 동안은 폼을 내리고 새 값으로 다시 그린다(key = reload 횟수). 저장 응답으로는 그대로 둔다(안내 유지) */}
         {profile.data && profile.status === 'success' && (
           <ShopProfileForm key={profile.reloads} profile={profile.data} onReload={profile.reload}
-            onSaved={(saved) => { profile.replace(saved); changed() }} />
+            onSaved={(saved) => profile.replace(saved)} />
         )}
       </section>
       <section className="shop-section" aria-labelledby="shop-hours-title">
@@ -40,13 +38,13 @@ export default function ShopProfileTab({ onChanged }) {
         {!hours.data && hours.status === 'loading' && <Skeleton shape="rows" />}
         {hours.data && hours.status === 'success' && (
           <BusinessHoursEditor key={hours.reloads} hours={hours.data} onReload={hours.reload}
-            onSaved={(saved) => { hours.replace(saved); refreshToday(); changed() }} />
+            onSaved={(saved) => { hours.replace(saved); refreshToday() }} />
         )}
       </section>
       <section className="shop-section" aria-labelledby="shop-closures-title">
         <h2 id="shop-closures-title" className="shop-section__title">{T.closuresTitle}</h2>
         {hours.data && (
-          <ClosuresEditor closures={hours.data.closures} today={todaySeoul()} onChanged={() => { refreshClosures(); refreshToday(); changed() }} />
+          <ClosuresEditor closures={hours.data.closures} today={todaySeoul()} onChanged={() => { refreshClosures(); refreshToday() }} />
         )}
       </section>
     </div>

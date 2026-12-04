@@ -22,7 +22,7 @@ export type LoginRedirectState =
  *   동시에 보낸 요청의 401이 늦게 와도 돌아갈 화면이 지워지지 않게
  * - inactive(403 ACCOUNT_INACTIVE): 쓸 수 없는 계정이라 돌아갈 곳(from)을 넘기지 않는다. 로그인 화면이 안내를 보인다 (09 S-01)
  * - suspended(403 SHOP_SUSPENDED, P2 S6): 정지된 정비소라 돌아갈 곳(from)을 넘기지 않는다. 로그인 화면이 안내를 보인다 (09 S-01)
- * - onboarding(403 PASSWORD_CHANGE_REQUIRED·TERMS_AGREEMENT_REQUIRED): S-01이 03을 다시 불러 남은 단계를 보인다.
+ * - onboarding(403 PASSWORD_CHANGE_REQUIRED·TERMS_AGREEMENT_REQUIRED·(P2-E1) SHOP_PROFILE_REQUIRED): S-01이 03을 다시 불러 남은 단계를 보인다.
  *   단계를 마치면 S-02로 가므로 from을 넘기지 않는다 (09 S-01)
  */
 export function unauthorizedState(location: CurrentLocation, loginPath: string, reason: AuthRedirectReason = 'expired'): LoginRedirectState {

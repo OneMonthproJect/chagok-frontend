@@ -7,6 +7,7 @@
 //   권한별 표시·403·격리·S-01 진입은 실서버로 확인한다.
 
 import type { MockResponse } from '@/shared/api/client'
+import { todaySeoul } from '@/shared/lib/date'
 import { setMockBusinessHours } from '@/shared/lib/mockBusinessHours'
 import { WEEKDAYS, hoursErrors, profileFormErrors } from '../shopProfileFlow'
 import type {
@@ -16,10 +17,6 @@ import type {
 
 /** 서버 정규화와 같게 하이픈을 뺀 BRN */
 const brnFromInput = (value: string): string => value.trim().replaceAll('-', '')
-
-function todaySeoul(): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
-}
 
 function nowSeoul(): string {
   const p = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(new Date())
