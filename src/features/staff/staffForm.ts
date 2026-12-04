@@ -10,7 +10,7 @@ export const LOGIN_ID_ERROR = '영문 소문자로 시작하는 6~20자(영문 �
 /** 아이디 중복 409 CONFLICT → 아이디 칸 오류 (09 S-09) 💡 문구 */
 export const LOGIN_ID_TAKEN = '이미 사용 중인 아이디입니다.'
 /** 이름 50자 초과 (08 26 `name` 1~50자) 💡 문구 — 09 S-10 「200자 이하로 입력해 주세요.」와 같은 모양 */
-export const NAME_TOO_LONG = '50자 이하로 입력해 주세요.'
+export const NAME_TOO_LONG = '1~50자로 입력해 주세요.' // 08 26 name 문구와 같다(칸마다 문구 하나, chagok-docs#338)
 /** 임시 비밀번호 전달 안내 (09 S-09, D-60 A03) */
 export const HANDOVER_NOTICE = '임시 비밀번호는 저장 후 다시 보여 주지 않습니다. 정비사에게 별도 채널로 직접 전달해 주세요.'
 /** 임시 비밀번호 칸 도움말 — 새 비밀번호와 같은 규칙 (08 8.1) */
