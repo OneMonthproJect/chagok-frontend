@@ -48,6 +48,19 @@ const REPORT = (over = {}) => ({
     { id: 'R2', message: '취소 뒤 예약·방문이 확인되지 않은 차량 1대가 있습니다.', evidence: {}, link: 'CANCELED_LIST' },
     { id: 'R3', message: '최근 30일 안 마지막 연락이 부재·연락함인데 그 뒤 예약이 확인되지 않은 고객 4명이 있습니다.', evidence: {}, link: 'CONTACTED_LIST' },
   ],
+  // P2-E2 1단계: 문장·비교 판단은 서버 값 — 화면은 받은 글자만(일부러 다른 값과 어긋나게 둔 문장도 그대로 보여야 한다)
+  includesToday: true,
+  comparison: [
+    { key: 'RESERVATIONS', unit: 'COUNT', current: 24, previous: 20, currentBase: 24, previousBase: 20, change: 4, comparable: true, direction: 'UP' },
+    { key: 'CANCEL_RATE', unit: 'RATE', current: 0.125, previous: 0.1, currentBase: 24, previousBase: 20, change: 0.025, comparable: true, direction: 'SAME' },
+    { key: 'NO_SHOW_RATE', unit: 'RATE', current: null, previous: 0, currentBase: 0, previousBase: 18, change: null, comparable: false, direction: null },
+    { key: 'VISITS', unit: 'COUNT', current: 16, previous: 13, currentBase: 16, previousBase: 13, change: 3, comparable: true, direction: 'UP' },
+  ],
+  summaries: [
+    { chart: 'TREND', sentences: ['추이 첫 문장입니다.', '추이 둘째 문장입니다.'], suggestionIds: [] },
+    { chart: 'STATUS', sentences: ['상태 요약입니다.'], suggestionIds: [] },
+    { chart: 'CONTACTS', sentences: ['연락 요약입니다.', '다시 연락할지 확인해 보세요.'], suggestionIds: ['R3'] },
+  ],
   ...over,
 })
 
@@ -215,6 +228,31 @@ describe('운영 분석 (P1-보완 04)', () => {
     await settle()
     expect(urls()[1]).toMatch(new RegExp(`^/api/insights/report\\?from=\\d{4}-\\d{2}-\\d{2}&to=${todaySeoul()}$`))
     expect(seven.getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('P2-E2 1단계: 차트 아래 서버 요약 문장, 주요 지표의 직전 비교, 1년 버튼·오늘 포함 안내, 연락 요약 → R3 확인하기', async () => {
+    await renderPage()
+    const trend = Array.from(document.querySelectorAll('.report-section')).find((sec) => sec.querySelector('h2').textContent === '예약 추이')
+    expect(trend.querySelector('.report-summary p').textContent).toBe('추이 첫 문장입니다. 추이 둘째 문장입니다.')
+    expect(metric('취소율').querySelector('.report-metric__compare').textContent).toBe('직전 10% → 12.5%')
+    expect(metric('노쇼율').querySelector('.report-metric__compare').textContent).toBe('직전 기간과 비교하지 않음(분모 5건 미만)')
+    expect(metric('방문').querySelector('.report-metric__compare').textContent).toBe('직전 기간 대비 +3')
+    expect(metric('재방문 고객').querySelector('.report-metric__compare')).toBeNull() // 서버 비교가 없으면 그리지 않는다
+    expect(document.querySelector('.report-period__text').textContent).toContain('오늘 포함(진행 중)')
+
+    const year = Array.from(document.querySelectorAll('.report-period__presets button')).find((b) => b.textContent === '최근 1년')
+    click(year)
+    await settle()
+    expect(urls().at(-1)).toMatch(/^\/api\/insights\/report\?from=\d{4}-\d{2}-\d{2}&to=\d{4}-\d{2}-\d{2}$/)
+
+    click(tabButton('고객·연락'))
+    await settle()
+    const contacts = Array.from(document.querySelectorAll('.report-section')).find((sec) => sec.querySelector('h2').textContent === '연락 결과')
+    expect(contacts.querySelector('.report-summary p').textContent).toBe('연락 요약입니다. 다시 연락할지 확인해 보세요.')
+    expect(contacts.querySelector('.report-summary').textContent).toContain('확인하기')
+    // 요약이 없는 차트(예전 응답)는 요약 줄을 그리지 않는다
+    const visits = Array.from(document.querySelectorAll('.report-section')).find((sec) => sec.querySelector('h2').textContent === '방문')
+    expect(visits.querySelector('.report-summary')).toBeNull()
   })
 
   it('표본 적음(분모 5건 미만)·제안 없음, 실패 → 다시 불러오기(자동 재요청 없음)', async () => {
