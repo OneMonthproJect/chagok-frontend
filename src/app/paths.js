@@ -16,6 +16,8 @@ export const PATHS = {
   INSIGHTS: '/insights',
   // 오늘 운영 브리핑 (P1-보완 04, 사장 전용 — 사용자 결정 2026-12-03: 예약 현황에서 빼고 정비소 관리 메뉴로). 09 화면 ID 가안 S-13(❓)
   BRIEFING: '/briefing',
+  // S-14 재고관리 (P2-E4 1단계, 사장 전용 — 계약 chagok-docs#335 issuecomment-7396500191 확정값 2). 09 반영은 #335 문서 일괄(❓)
+  INVENTORY: '/inventory',
 }
 
 /** 쿼리 키 (FRONTEND_STRUCTURE 2장). 기본값이면 URL에서 뺀다 */
@@ -34,6 +36,10 @@ export const QUERY = {
   VEHICLE_ID: 'vehicleId',
   RESERVATION_ID: 'reservationId',
   INCLUDE_INACTIVE: 'includeInactive', // S-05 「비활성 포함」(P1, 08 05와 같은 이름, 값 'true')
+  CATEGORY: 'category', // S-14 부품 분류 필터(75와 같은 이름, 값 OIL·FILTER 등 — 정해진 목록)
+  STOCK: 'stock', // S-14 재고 상태 필터(75와 같은 이름, 값 OUT·LOW·OK)
+  INACTIVE: 'inactive', // S-14 「사용 안 함 부품 보기」(값 'true' → 75 active=false)
+  PART: 'part', // S-14 열어 둔 부품 상세(partId)
 }
 
 /** 화면 사이에 넘기는 location.state 키 (URL에 남기지 않는 일회성 요청) */

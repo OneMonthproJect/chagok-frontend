@@ -1,0 +1,443 @@
+// 개발용 Mock (CONVENTIONS 7장 「Mock」) — P2-E4 재고 1단계 계약 75~82 (chagok-docs#335 issuecomment-7396500191). 계약이 기준이다.
+// A 정비소(차곡카센터)의 부품 12개. 다른 정비소 부품(partId 900)은 목록에 나오지 않고 상세·수정·입출고는 404(격리 시험용).
+// 현재고는 이동 이력을 처음부터 더해 만든다 — 전후 수량과 현재고가 늘 맞는다(stock_movement가 유일한 수량 경로).
+// stockStatus 판정은 서버 몫이라 여기서는 서버 흉내만 낸다(화면은 응답 값을 그대로 쓴다).
+// 차량은 07 7.5 시드(12가0001 = 차량 1, 34나0002 = 2, 56다0003 = 3). 일시는 08 0.1 형식(서울, 시간대 표기 없음).
+// LIMIT: Mock은 로그인 계정을 모른다. 다른 Mock과 같이 A 정비소 사장으로 본다 — 정비사 토큰의 403은 실제 서버로 확인한다.
+// 바뀐 값은 메모리에만 둔다(새로 고치면 처음으로). api.ts만 동적 import()로 부른다.
+
+import type { MockResponse } from '@/shared/api/client'
+import { MANUAL_TYPES, MAX_QUANTITY, TEXT_LIMITS, isCategory, quantityValueError, textError, type TextField } from '../inventoryRules'
+import type {
+  ManualMovementType,
+  Movement,
+  MovementCreateRequest,
+  MovementListParams,
+  MovementType,
+  Part,
+  PartCategory,
+  PartCreateRequest,
+  PartListParams,
+  PartUnit,
+  PartUpdateRequest,
+  PartVersionRequest,
+  StockStatus,
+} from '../types'
+
+interface SeedMove {
+  type: MovementType
+  delta: number
+  daysAgo: number
+  memo?: string
+  plate?: string
+}
+interface SeedPart {
+  partNo: string
+  name: string
+  category: PartCategory
+  manufacturer: string | null
+  spec: string | null
+  unit: PartUnit
+  safety: number
+  location: string | null
+  supplier: string | null
+  active?: boolean
+  moves: SeedMove[]
+}
+
+const OWNER = '박사장'
+const MECHANIC = '김정비'
+
+const SEED: SeedPart[] = [
+  { partNo: 'OIL-5W30', name: '엔진오일 5W-30', category: 'OIL', manufacturer: '지크', spec: '합성유 API SP', unit: 'L', safety: 20, location: 'A-1', supplier: '한빛부품', moves: [
+    { type: 'INITIAL', delta: 40, daysAgo: 40 },
+    { type: 'MAINTENANCE_OUT', delta: -4.5, daysAgo: 20, plate: '12가0001' },
+    { type: 'PURCHASE_IN', delta: 20, daysAgo: 10 },
+    { type: 'MAINTENANCE_OUT', delta: -5, daysAgo: 3, plate: '34나0002' },
+  ] },
+  { partNo: 'FLT-OIL-01', name: '오일필터', category: 'FILTER', manufacturer: '보쉬', spec: null, unit: 'EA', safety: 10, location: 'A-2', supplier: '한빛부품', moves: [
+    { type: 'INITIAL', delta: 15, daysAgo: 40 },
+    { type: 'MAINTENANCE_OUT', delta: -1, daysAgo: 20, plate: '12가0001' },
+    { type: 'MAINTENANCE_OUT', delta: -1, daysAgo: 3, plate: '34나0002' },
+  ] },
+  { partNo: 'FLT-AIR-01', name: '에어필터', category: 'FILTER', manufacturer: '보쉬', spec: null, unit: 'EA', safety: 5, location: 'A-2', supplier: '한빛부품', moves: [
+    { type: 'INITIAL', delta: 6, daysAgo: 40 },
+    { type: 'MAINTENANCE_OUT', delta: -2, daysAgo: 12, plate: '56다0003' },
+    { type: 'MAINTENANCE_OUT', delta: -1, daysAgo: 2, plate: '12가0001' },
+  ] },
+  { partNo: 'FLT-CAB-01', name: '에어컨 필터', category: 'FILTER', manufacturer: '불스원', spec: '활성탄', unit: 'EA', safety: 4, location: 'A-3', supplier: '한빛부품', moves: [
+    { type: 'INITIAL', delta: 3, daysAgo: 40 },
+    { type: 'MAINTENANCE_OUT', delta: -2, daysAgo: 15, plate: '34나0002' },
+    { type: 'DISPOSE', delta: -1, daysAgo: 5, memo: '포장 파손' },
+  ] },
+  { partNo: 'BRK-PAD-F', name: '브레이크 패드(앞)', category: 'BRAKE', manufacturer: '상신', spec: null, unit: 'EA', safety: 4, location: 'B-1', supplier: '대성상사', moves: [
+    { type: 'INITIAL', delta: 8, daysAgo: 40 },
+  ] },
+  { partNo: 'BRK-PAD-R', name: '브레이크 패드(뒤)', category: 'BRAKE', manufacturer: '상신', spec: null, unit: 'EA', safety: 4, location: 'B-1', supplier: '대성상사', moves: [
+    { type: 'INITIAL', delta: 6, daysAgo: 40 },
+    { type: 'MAINTENANCE_OUT', delta: -2, daysAgo: 8, plate: '56다0003' },
+  ] },
+  { partNo: 'BRK-FLD-D4', name: '브레이크액 DOT4', category: 'OIL', manufacturer: '보쉬', spec: 'DOT4', unit: 'L', safety: 2, location: 'A-1', supplier: '한빛부품', moves: [
+    { type: 'INITIAL', delta: 3, daysAgo: 40 },
+    { type: 'MAINTENANCE_OUT', delta: -1.5, daysAgo: 6, plate: '12가0001' },
+  ] },
+  { partNo: 'WPR-600', name: '와이퍼 블레이드 600mm', category: 'CONSUMABLE', manufacturer: '보쉬', spec: '600mm', unit: 'EA', safety: 6, location: 'C-1', supplier: '대성상사', moves: [
+    { type: 'INITIAL', delta: 12, daysAgo: 40 },
+    { type: 'STOCKTAKE', delta: -1, daysAgo: 7, memo: '월말 실사' },
+  ] },
+  { partNo: 'BAT-60AH', name: '배터리 60Ah', category: 'ELECTRIC', manufacturer: '로케트', spec: '60Ah', unit: 'EA', safety: 2, location: 'D-1', supplier: '대성상사', moves: [
+    { type: 'INITIAL', delta: 3, daysAgo: 40 },
+    { type: 'MAINTENANCE_OUT', delta: -1, daysAgo: 9, plate: '34나0002' },
+  ] },
+  { partNo: 'CLT-LL', name: '부동액(냉각수)', category: 'OIL', manufacturer: '불스원', spec: '장수명', unit: 'L', safety: 8, location: 'A-1', supplier: '한빛부품', moves: [
+    { type: 'INITIAL', delta: 18, daysAgo: 40 },
+    { type: 'MAINTENANCE_OUT', delta: -3, daysAgo: 11, plate: '56다0003' },
+  ] },
+  { partNo: 'SPK-IR', name: '점화플러그', category: 'IGNITION', manufacturer: 'NGK', spec: '이리듐', unit: 'EA', safety: 8, location: 'C-2', supplier: '대성상사', moves: [
+    { type: 'INITIAL', delta: 24, daysAgo: 40 },
+    { type: 'MAINTENANCE_OUT', delta: -4, daysAgo: 4, plate: '12가0001' },
+    { type: 'SUPPLIER_RETURN', delta: -4, daysAgo: 2, memo: '규격 착오' },
+  ] },
+  { partNo: 'ATF-SP4', name: '미션오일 ATF SP-IV', category: 'OIL', manufacturer: '현대모비스', spec: 'SP-IV', unit: 'L', safety: 6, location: 'A-1', supplier: '한빛부품', moves: [
+    { type: 'INITIAL', delta: 12, daysAgo: 40 },
+  ] },
+  { partNo: 'FLT-AIR-OLD', name: '에어필터(구형)', category: 'FILTER', manufacturer: null, spec: null, unit: 'EA', safety: 0, location: null, supplier: null, active: false, moves: [
+    { type: 'INITIAL', delta: 2, daysAgo: 60 },
+  ] },
+]
+
+/** 다른 정비소(B) 부품 — 목록에 나오지 않고 76·78~82는 404 */
+const OTHER_SHOP_PART_ID = 900
+
+interface State {
+  parts: Part[]
+  moves: Map<number, Movement[]>
+  nextPartId: number
+  nextMoveId: number
+}
+
+let state: State = build()
+
+/** 08 0.1 일시 형식: 서울 기준 "YYYY-MM-DDTHH:mm:ss"(시간대 표기 없음). toISOString()은 쓰지 않는다(UTC·Z) */
+function seoulDateTime(date: Date): string {
+  return new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+  }).format(date).replace(' ', 'T')
+}
+function daysAgoIso(days: number): string {
+  return seoulDateTime(new Date(Date.now() - days * 86_400_000))
+}
+/** 07 7.5 시드 차량 id (함수 선언 — 모듈을 읽을 때 build()가 먼저 부른다) */
+function vehicleIdOf(plate: string): number | null {
+  return ({ '12가0001': 1, '34나0002': 2, '56다0003': 3 } as Record<string, number>)[plate] ?? null
+}
+function round2(n: number): number {
+  return Math.round(n * 100) / 100
+}
+
+function judge(current: number, safety: number): StockStatus {
+  if (current <= 0) return 'OUT'
+  if (safety > 0 && current <= safety) return 'LOW'
+  return 'OK'
+}
+
+function build(): State {
+  const parts: Part[] = []
+  const moves = new Map<number, Movement[]>()
+  let moveId = 1
+  SEED.forEach((seed, index) => {
+    const partId = index + 1
+    let quantity = 0
+    const list: Movement[] = []
+    let lastInAt: string | null = null
+    let lastUsedAt: string | null = null
+    for (const m of seed.moves) {
+      const before = quantity
+      quantity = round2(quantity + m.delta)
+      const createdAt = daysAgoIso(m.daysAgo)
+      if (m.delta > 0) lastInAt = createdAt
+      if (m.type === 'MAINTENANCE_OUT') lastUsedAt = createdAt
+      list.push({
+        movementId: moveId++,
+        type: m.type,
+        delta: m.delta,
+        beforeQuantity: before,
+        afterQuantity: quantity,
+        staffName: m.type === 'MAINTENANCE_OUT' ? MECHANIC : OWNER,
+        vehicleId: m.plate ? vehicleIdOf(m.plate) : null,
+        plateNumber: m.plate ?? null,
+        visitKey: m.plate ? `mock-visit-${moveId}` : null,
+        memo: m.memo ?? null,
+        createdAt,
+      })
+    }
+    moves.set(partId, list)
+    parts.push({
+      partId,
+      partNo: seed.partNo,
+      name: seed.name,
+      category: seed.category,
+      manufacturer: seed.manufacturer,
+      spec: seed.spec,
+      unit: seed.unit,
+      currentQuantity: quantity,
+      safetyQuantity: seed.safety,
+      stockStatus: judge(quantity, seed.safety),
+      location: seed.location,
+      supplierName: seed.supplier,
+      lastInAt,
+      lastUsedAt,
+      active: seed.active ?? true,
+      version: 0,
+    })
+  })
+  return { parts, moves, nextPartId: 100, nextMoveId: moveId }
+}
+
+export function resetInventoryMocks(): void {
+  state = build()
+}
+
+function ok(data: unknown): MockResponse {
+  return { status: 200, body: { success: true, data, error: null } }
+}
+function error(status: number, code: string, message: string, fieldErrors: unknown[] = [], details: unknown = null): MockResponse {
+  return { status, body: { success: false, data: null, error: { code, message, fieldErrors, details } } }
+}
+const notFound = () => error(404, 'NOT_FOUND', '찾을 수 없습니다.')
+const invalid = (fieldErrors: unknown[]) => error(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', fieldErrors)
+// 문구는 백엔드 ErrorCode와 같게(화면이 message를 그대로 보인다)
+const conflictVersion = () => error(409, 'CONCURRENT_MODIFICATION', '다른 직원이 먼저 수정했습니다. 최신 내용을 다시 불러와 주세요.')
+
+/** 08 0.1 쪽 나누기: page < 0·size ≤ 0은 400, size > 50은 50으로 줄인다. 범위를 넘은 쪽은 빈 items(화면이 마지막 쪽으로 옮긴다) */
+function pageCheck(pageNo = 0, size = 20): MockResponse | null {
+  const fieldErrors = []
+  if (!Number.isInteger(pageNo) || pageNo < 0) fieldErrors.push({ field: 'page', reason: '0 이상의 정수로 입력해 주세요.' })
+  if (!Number.isInteger(size) || size <= 0) fieldErrors.push({ field: 'size', reason: '1 이상의 정수로 입력해 주세요.' })
+  return fieldErrors.length > 0 ? invalid(fieldErrors) : null
+}
+function page<T>(all: T[], pageNo = 0, rawSize = 20) {
+  const size = Math.min(rawSize, 50)
+  const totalElements = all.length
+  const totalPages = Math.ceil(totalElements / size)
+  return { items: all.slice(pageNo * size, pageNo * size + size), page: pageNo, size, totalElements, totalPages }
+}
+
+function find(partId: number): Part | undefined {
+  if (partId === OTHER_SHOP_PART_ID) return undefined
+  return state.parts.find((p) => p.partId === partId)
+}
+
+function textErrors(body: Record<string, unknown>, fields: readonly TextField[], partial: boolean): Array<{ field: string; reason: string }> {
+  const out: Array<{ field: string; reason: string }> = []
+  for (const field of fields) {
+    if (partial && !(field in body)) continue
+    const value = body[field]
+    if (value != null && typeof value !== 'string') {
+      out.push({ field, reason: '입력값을 확인해 주세요.' })
+      continue
+    }
+    const reason = textError(field, value as string | null | undefined)
+    if (reason) out.push({ field, reason })
+  }
+  return out
+}
+
+function trimOrNull(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const text = value.trim()
+  return text === '' ? null : text
+}
+
+function partNoTaken(partNo: string, exceptId?: number): boolean {
+  const key = partNo.trim().toLowerCase()
+  return state.parts.some((p) => p.partId !== exceptId && p.partNo.toLowerCase() === key)
+}
+
+/** 75 */
+export function mockListParts(params: PartListParams = {}): MockResponse {
+  const q = params.q?.trim().toLowerCase() ?? ''
+  if (q.length > 50) return invalid([{ field: 'q', reason: '50자 이하로 입력해 주세요.' }])
+  const bad = pageCheck(params.page, params.size)
+  if (bad) return bad
+  const active = params.active ?? true
+  const list = state.parts
+    .filter((p) => p.active === active)
+    .filter((p) => !params.category || p.category === params.category)
+    .filter((p) => !params.stock || p.stockStatus === params.stock)
+    .filter((p) => !q || [p.partNo, p.name, p.manufacturer ?? ''].some((v) => v.toLowerCase().includes(q)))
+    .sort((a, b) => a.name.localeCompare(b.name, 'ko') || a.partId - b.partId)
+  return ok(page(list, params.page ?? 0, params.size ?? 20))
+}
+
+/** 76 */
+export function mockGetPart(partId: number): MockResponse {
+  const part = find(partId)
+  return part ? ok(part) : notFound()
+}
+
+const CREATE_TEXT: readonly TextField[] = ['partNo', 'name', 'manufacturer', 'spec', 'location', 'supplierName']
+
+/** 77 */
+export function mockCreatePart(body: PartCreateRequest): MockResponse {
+  const raw = body as unknown as Record<string, unknown>
+  const fieldErrors = textErrors(raw, CREATE_TEXT, false)
+  if (!isCategory(body.category)) fieldErrors.push({ field: 'category', reason: MSG_CATEGORY })
+  if (body.unit !== 'EA' && body.unit !== 'L') fieldErrors.push({ field: 'unit', reason: MSG_UNIT })
+  else {
+    const initialError = quantityValueError(body.initialQuantity, body.unit)
+    if (initialError) fieldErrors.push({ field: 'initialQuantity', reason: initialError })
+    const safetyError = quantityValueError(body.safetyQuantity, body.unit)
+    if (safetyError) fieldErrors.push({ field: 'safetyQuantity', reason: safetyError })
+  }
+  if (fieldErrors.length > 0) return invalid(fieldErrors)
+  if (partNoTaken(body.partNo)) return error(409, 'CONFLICT', '이미 사용 중인 값입니다.')
+
+  const partId = state.nextPartId++
+  const now = seoulDateTime(new Date())
+  const part: Part = {
+    partId,
+    partNo: body.partNo.trim(),
+    name: body.name.trim(),
+    category: body.category,
+    manufacturer: trimOrNull(body.manufacturer),
+    spec: trimOrNull(body.spec),
+    unit: body.unit,
+    currentQuantity: body.initialQuantity,
+    safetyQuantity: body.safetyQuantity,
+    stockStatus: judge(body.initialQuantity, body.safetyQuantity),
+    location: trimOrNull(body.location),
+    supplierName: trimOrNull(body.supplierName),
+    lastInAt: body.initialQuantity > 0 ? now : null,
+    lastUsedAt: null,
+    active: true,
+    version: 0,
+  }
+  state.parts = [...state.parts, part]
+  state.moves.set(partId, [{
+    movementId: state.nextMoveId++,
+    type: 'INITIAL',
+    delta: body.initialQuantity,
+    beforeQuantity: 0,
+    afterQuantity: body.initialQuantity,
+    staffName: OWNER,
+    vehicleId: null,
+    plateNumber: null,
+    visitKey: null,
+    memo: null,
+    createdAt: now,
+  }])
+  return ok(part)
+}
+const MSG_UNIT = '단위를 골라 주세요.'
+const MSG_CATEGORY = '분류를 골라 주세요.'
+
+const UPDATE_TEXT: readonly TextField[] = ['partNo', 'name', 'manufacturer', 'spec', 'location', 'supplierName']
+
+function replace(next: Part): Part {
+  state.parts = state.parts.map((p) => (p.partId === next.partId ? next : p))
+  return next
+}
+
+/** 78 — 확인 순서: 400 형식 → 404 → 409 version → 409 품번 중복 */
+export function mockUpdatePart(partId: number, body: PartUpdateRequest): MockResponse {
+  const raw = body as unknown as Record<string, unknown>
+  if ('unit' in raw || 'initialQuantity' in raw) return invalid([{ field: 'unit' in raw ? 'unit' : 'initialQuantity', reason: '바꿀 수 없는 칸입니다.' }])
+  const fieldErrors = textErrors(raw, UPDATE_TEXT, true)
+  if ('category' in raw && !isCategory(raw.category)) fieldErrors.push({ field: 'category', reason: MSG_CATEGORY })
+  const part0 = find(partId)
+  if (body.safetyQuantity !== undefined && part0) {
+    const safetyError = quantityValueError(body.safetyQuantity, part0.unit)
+    if (safetyError) fieldErrors.push({ field: 'safetyQuantity', reason: safetyError })
+  }
+  if (fieldErrors.length > 0) return invalid(fieldErrors)
+  const part = part0
+  if (!part) return notFound()
+  if (body.version !== part.version) return conflictVersion()
+  if (body.partNo !== undefined && partNoTaken(body.partNo, partId)) return error(409, 'CONFLICT', '이미 사용 중인 값입니다.')
+
+  const next: Part = { ...part, version: part.version + 1 }
+  if (body.partNo !== undefined) next.partNo = body.partNo.trim()
+  if (body.name !== undefined) next.name = body.name.trim()
+  if (body.category !== undefined) next.category = body.category
+  for (const field of ['manufacturer', 'spec', 'location', 'supplierName'] as const) {
+    if (field in raw) next[field] = trimOrNull(raw[field])
+  }
+  if (body.safetyQuantity !== undefined) next.safetyQuantity = body.safetyQuantity
+  next.stockStatus = judge(next.currentQuantity, next.safetyQuantity)
+  return ok(replace(next))
+}
+
+/** 79·80 */
+export function mockSetPartActive(partId: number, active: boolean, body: PartVersionRequest): MockResponse {
+  const part = find(partId)
+  if (!part) return notFound()
+  if (body.version !== part.version) return conflictVersion()
+  if (part.active === active) return error(409, 'INVALID_STATUS_TRANSITION', '지금 상태에서는 할 수 없는 변경입니다.')
+  return ok(replace({ ...part, active, version: part.version + 1 }))
+}
+
+/** 81 — 확인 순서: 400 형식 → 404 → 409 version → 409 사용 안 함(들이는 유형만) → 409 INSUFFICIENT_STOCK·400 상한(현재고 기준) */
+export function mockCreateMovement(partId: number, body: MovementCreateRequest): MockResponse {
+  const kind = MANUAL_TYPES.find((t) => t.value === body.type)
+  const part0 = find(partId)
+  const fieldErrors: Array<{ field: string; reason: string }> = []
+  if (!kind) fieldErrors.push({ field: 'type', reason: '입출고 유형을 골라 주세요.' })
+  if (part0 && kind) {
+    const qtyError = quantityValueError(body.quantity, part0.unit, { positive: kind.sign !== 0 })
+    if (qtyError) fieldErrors.push({ field: 'quantity', reason: qtyError })
+  }
+  if (typeof body.memo === 'string' && body.memo.trim().length > TEXT_LIMITS.memo) {
+    fieldErrors.push({ field: 'memo', reason: `${TEXT_LIMITS.memo}자 이하로 입력해 주세요.` })
+  }
+  if (fieldErrors.length > 0) return invalid(fieldErrors)
+  const part = part0
+  if (!part || !kind) return notFound()
+  if (body.version !== part.version) return conflictVersion()
+  // 확정값 5: 사용 안 함 부품은 줄이는 쪽(폐기·공급업체 반품·실사 조정)만 — 남은 재고 정리. 들이는 것은 다시 쓰기(80) 뒤
+  if (!part.active && kind.sign > 0) return error(409, 'INVALID_STATUS_TRANSITION', '지금 상태에서는 할 수 없는 변경입니다.')
+
+  const before = part.currentQuantity
+  const after = kind.sign === 0 ? body.quantity : round2(before + kind.sign * body.quantity)
+  if (after < 0) {
+    return error(409, 'INSUFFICIENT_STOCK', '현재고가 부족합니다.', [], { partId, available: before })
+  }
+  // 확정값 6: 현재고를 알아야 판정하므로 재고 부족과 같은 자리에서 본다
+  if (after > MAX_QUANTITY) return invalid([{ field: 'quantity', reason: '현재고와 합쳐 99,999.99를 넘을 수 없습니다.' }])
+  const now = seoulDateTime(new Date())
+  const movement: Movement = {
+    movementId: state.nextMoveId++,
+    type: body.type as ManualMovementType,
+    delta: round2(after - before),
+    beforeQuantity: before,
+    afterQuantity: after,
+    staffName: OWNER,
+    vehicleId: null,
+    plateNumber: null,
+    visitKey: null,
+    memo: trimOrNull(body.memo),
+    createdAt: now,
+  }
+  state.moves.set(partId, [...(state.moves.get(partId) ?? []), movement])
+  const next = replace({
+    ...part,
+    currentQuantity: after,
+    stockStatus: judge(after, part.safetyQuantity),
+    lastInAt: movement.delta > 0 ? now : part.lastInAt,
+    version: part.version + 1,
+  })
+  return ok({ part: next, movement })
+}
+
+/** 82 — 최신순 → movementId 내림차순 */
+export function mockListMovements(partId: number, params: MovementListParams = {}): MockResponse {
+  const bad = pageCheck(params.page, params.size)
+  if (bad) return bad
+  if (!find(partId)) return notFound()
+  const day = (iso: string) => iso.slice(0, 10)
+  const list = [...(state.moves.get(partId) ?? [])]
+    .filter((m) => !params.from || day(m.createdAt) >= params.from)
+    .filter((m) => !params.to || day(m.createdAt) <= params.to)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.movementId - a.movementId)
+  return ok(page(list, params.page ?? 0, params.size ?? 20))
+}
