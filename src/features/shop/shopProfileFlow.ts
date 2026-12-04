@@ -129,7 +129,8 @@ export function weekdayErrors(day: WeekdayHours): HoursFieldError {
     if (!day.breakEnd) errors.breakEnd = REQUIRED
     if (day.breakStart && day.breakEnd && !errors.breakStart && !errors.breakEnd) {
       if (minutes(day.breakStart) >= minutes(day.breakEnd)) errors.breakEnd = BREAK_ORDER_ERROR
-      else if (day.openTime && day.closeTime
+      // 영업시간 자체가 틀렸으면(종료 오류) 휴게 범위는 판정하지 않는다 — 한 칸에 오류 하나
+      else if (day.openTime && day.closeTime && !errors.openTime && !errors.closeTime
         && (minutes(day.breakStart) < minutes(day.openTime) || minutes(day.breakEnd) > minutes(day.closeTime))) errors.breakStart = BREAK_RANGE_ERROR
     }
   }

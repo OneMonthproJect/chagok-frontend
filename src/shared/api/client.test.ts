@@ -130,7 +130,7 @@ describe('request — 오류 (05 POL-121~129, 08 0.2)', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1) // 자동 재시도 없음 (POL-125)
   })
 
-  it.each(['PASSWORD_CHANGE_REQUIRED', 'TERMS_AGREEMENT_REQUIRED'])(
+  it.each(['PASSWORD_CHANGE_REQUIRED', 'TERMS_AGREEMENT_REQUIRED', 'SHOP_PROFILE_REQUIRED'])(
     '(P1) 403 %s: 토큰은 그대로 두고 onboarding으로 알린다 — 같은 토큰으로 03·24·52를 부른다 (08 0.6)',
     async (code) => {
       setToken('step-token')
@@ -146,7 +146,7 @@ describe('request — 오류 (05 POL-121~129, 08 0.2)', () => {
     },
   )
 
-  it.each(['PASSWORD_CHANGE_REQUIRED', 'TERMS_AGREEMENT_REQUIRED'])(
+  it.each(['PASSWORD_CHANGE_REQUIRED', 'TERMS_AGREEMENT_REQUIRED', 'SHOP_PROFILE_REQUIRED'])(
     '(P1) onboardingAllowed(03)의 403 %s: 알리지 않고 토큰 유지, 오류만 던진다 — S-01↔03 반복 이동 방지 (08 0.6)',
     async (code) => {
       setToken('step-token')

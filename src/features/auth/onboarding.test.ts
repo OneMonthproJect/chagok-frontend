@@ -87,6 +87,15 @@ describe('mock 24·52', () => {
     expect(nextOnboardingStep(meNow())).toBeNull()
   })
 
+  it('(P2-E1 0.6 새 5번) 비밀번호 → 약관 → 사업장정보 순서로 하나씩, 필드가 없거나 false면 단계 없음(서버 판정만 읽음)', () => {
+    const base = { passwordChangeRequired: false, termsAgreementRequired: false }
+    expect(nextOnboardingStep({ ...base, passwordChangeRequired: true, termsAgreementRequired: true, shopProfileRequired: true })).toBe('password')
+    expect(nextOnboardingStep({ ...base, termsAgreementRequired: true, shopProfileRequired: true })).toBe('terms')
+    expect(nextOnboardingStep({ ...base, shopProfileRequired: true })).toBe('shopProfile')
+    expect(nextOnboardingStep({ ...base, shopProfileRequired: false })).toBeNull()
+    expect(nextOnboardingStep(base)).toBeNull() // chagok-backend#232 전 서버(필드 없음) — 지금 동작 그대로
+  })
+
   it('(단계 가드) 새 정비사: 비밀번호 단계만, 약관 단계 없음 (D-61)', () => {
     mockLogin({ loginId: 'mech_new', password: '1234' })
     expect(nextOnboardingStep(meNow())).toBe('password')

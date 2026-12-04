@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { MemoryRouter, useLocation } from 'react-router-dom'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, click, keyDown, render } from '@/shared/lib/domTest'
 import SettingsPage from './SettingsPage.jsx'
 import route from './route.jsx'
@@ -82,5 +82,18 @@ describe('SettingsPage (S-09)', () => {
     expect(panel()).toBe('alert')
     keyDown('Home')
     expect(panel()).toBe('staff')
+  })
+
+  it('(P2-E1) 기본 탭 순서: 사업장정보(첫 탭 — 정비사 계정 앞) / 정비사 계정 / 보관기간 경과 고객 / 항목 기준표 / 아침 알림', () => {
+    // 첫 탭(사업장정보)이 67·69를 부르므로 응답하지 않는 fetch로 두고 탭 이름만 본다
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
+    render(
+      <MemoryRouter initialEntries={['/settings']}>
+        <SettingsPage />
+      </MemoryRouter>,
+    )
+    expect(tabs().map((t) => t.textContent)).toEqual(['사업장정보', '정비사 계정', '보관 기간 경과 고객', '항목 기준표', '아침 알림'])
+    expect(tabs()[0].getAttribute('aria-selected')).toBe('true')
+    vi.unstubAllGlobals()
   })
 })

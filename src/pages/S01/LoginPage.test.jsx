@@ -85,6 +85,8 @@ const ROUTES = {
   '/api/me': 'me',
   '/api/me/password': 'password',
   '/api/me/terms-agreement': 'terms',
+  '/api/shop/profile': 'shopProfile',
+  '/api/shop/business-hours': 'businessHours',
 }
 
 beforeEach(() => {
@@ -157,6 +159,33 @@ describe('S-01 P1 단계 (09 S-01)', () => {
     expect(JSON.parse(calls('/api/me/terms-agreement')[0][1].body)).toEqual({ termsVersion: VERSION })
     expect(router.state.location.pathname).toBe(PATHS.HOME)
     expect($('[data-testid="page"]').textContent).toBe('/')
+  })
+
+  it('(P2-E1 0.6 새 5번) 약관까지 끝난 사장이 사업장정보 미완료면 S-01 「사업장정보 확인」 — 서버가 완료라고 하기 전에는 [시작하기]가 잠기고, 완료 뒤 03을 다시 읽어 S-02', async () => {
+    account = { ...OWNER, passwordChangeRequired: false, termsAgreementRequired: false, termsVersion: null, shopProfileRequired: true }
+    let completed = false
+    const profile = () => ({ shopId: 1, name: '차곡카센터', phone: '02-555-0101', ownerName: completed ? '박사장' : null, ownerPhone: completed ? '010-1111-2222' : null,
+      brn: '1234567890', shopAddress: completed ? '서울특별시 중구 세종대로 110' : '', profileCompleted: completed,
+      missingFields: completed ? [] : ['ownerName', 'ownerPhone', 'shopAddress', 'businessHours'], version: 0, today: null })
+    server.shopProfile = () => ok(profile())
+    server.businessHours = () => ok({ configured: completed, weekdays: [], closures: [], version: 0, effectiveFrom: null })
+    const router = renderAt(PATHS.LOGIN)
+    await login('owner_a')
+    expect(byText('h1', '사업장정보 확인')).toBeTruthy()
+    expect(byText('p', '아직 입력하지 않은 필수 정보가 있습니다')).toBeTruthy()
+    expect(byText('button', '시작하기').disabled).toBe(true) // 화면 판정으로 건너뛰지 않는다(서버 profileCompleted만)
+    expect(router.state.location.pathname).toBe(PATHS.LOGIN)
+
+    // 다른 곳에서 저장이 끝나 서버가 완료라고 함 → 다시 불러오기 → [시작하기] → 03 다시 읽기 → 단계 없음 → S-02
+    completed = true
+    cleanup()
+    const again = renderAt(PATHS.LOGIN) // 같은 토큰으로 다시 열면 03은 아직 단계 있음, 67은 완료
+    await settle()
+    expect(byText('button', '시작하기').disabled).toBe(false)
+    account = { ...account, shopProfileRequired: false } // 서버가 완료 시각을 남김 → 다음 03은 단계 없음
+    click(byText('button', '시작하기'))
+    await settle()
+    expect(again.state.location.pathname).toBe(PATHS.HOME)
   })
 
   it('L9: 정비사는 비밀번호 단계만, 약관 단계 없이 S-02 — 단계를 거쳤으면 from이 아니라 S-02', async () => {

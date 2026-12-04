@@ -2,6 +2,7 @@ import Button from '@/shared/ui/Button.jsx'
 import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
 import Skeleton from '@/shared/ui/Skeleton.jsx'
 import { PROFILE_TEXT as T, missingText } from '../shopProfileFlow'
+import { getShopProfile } from '../api'
 import { useBusinessHours, useShopProfile } from '../useShopData'
 import BusinessHoursEditor from './BusinessHoursEditor.jsx'
 import ShopProfileForm from './ShopProfileForm.jsx'
@@ -28,17 +29,17 @@ export default function ShopOnboardingStep({ onDone }) {
         <ErrorNotice error={profile.error ?? hours.error} onRetry={() => { profile.reload(); hours.reload() }} retryLabel={T.reload} />
       )}
       {!profile.data && profile.status === 'loading' && <Skeleton shape="rows" />}
-      {profile.data && (
+      {profile.data && profile.status === 'success' && (
         <section className="shop-section" aria-label={T.profileTitle}>
           <h2 className="shop-section__title">{T.profileTitle}</h2>
-          <ShopProfileForm key={profile.data.version} profile={profile.data} onReload={profile.reload} onSaved={(saved) => profile.replace(saved)} />
+          <ShopProfileForm key={profile.reloads} profile={profile.data} onReload={profile.reload} onSaved={(saved) => profile.replace(saved)} />
         </section>
       )}
-      {hours.data && (
+      {hours.data && hours.status === 'success' && (
         <section className="shop-section" aria-label={T.hoursTitle}>
           <h2 className="shop-section__title">{T.hoursTitle}</h2>
-          <BusinessHoursEditor key={hours.data.version} hours={hours.data} onReload={hours.reload}
-            onSaved={(saved) => { hours.replace(saved); profile.reload() }} />
+          <BusinessHoursEditor key={hours.reloads} hours={hours.data} onReload={hours.reload}
+            onSaved={(saved) => { hours.replace(saved); getShopProfile().then(profile.replace, () => {}) }} />
         </section>
       )}
       <div className="shop-form__actions">

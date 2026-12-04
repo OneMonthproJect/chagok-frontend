@@ -2,6 +2,7 @@ import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
 import Skeleton from '@/shared/ui/Skeleton.jsx'
 import { todaySeoul } from '@/shared/lib/date'
 import { PROFILE_TEXT as T } from '../shopProfileFlow'
+import { getBusinessHours, getShopProfile } from '../api'
 import { useBusinessHours, useShopProfile } from '../useShopData'
 import BusinessHoursEditor from './BusinessHoursEditor.jsx'
 import ClosuresEditor from './ClosuresEditor.jsx'
@@ -16,6 +17,9 @@ export default function ShopProfileTab({ onChanged }) {
   const profile = useShopProfile()
   const hours = useBusinessHours()
   const changed = () => onChanged?.()
+  // 운영시간·임시 휴무가 바뀌면 67(missingFields·today)과 69 목록만 조용히 다시 읽는다 — 입력 중인 폼은 내리지 않는다
+  const refreshToday = () => getShopProfile().then(profile.replace, () => {})
+  const refreshClosures = () => getBusinessHours().then(hours.replace, () => {})
 
   return (
     <div className="shop-tab">
@@ -23,8 +27,9 @@ export default function ShopProfileTab({ onChanged }) {
         <h2 id="shop-profile-title" className="shop-section__title">{T.profileTitle}</h2>
         {profile.status === 'error' && <ErrorNotice title="사업장정보를 불러오지 못했습니다." error={profile.error} onRetry={profile.reload} retryLabel={T.reload} />}
         {!profile.data && profile.status === 'loading' && <Skeleton shape="rows" />}
-        {profile.data && (
-          <ShopProfileForm key={profile.data.version} profile={profile.data} onReload={profile.reload}
+        {/* 다시 불러오는 동안은 폼을 내리고 새 값으로 다시 그린다(key = reload 횟수). 저장 응답으로는 그대로 둔다(안내 유지) */}
+        {profile.data && profile.status === 'success' && (
+          <ShopProfileForm key={profile.reloads} profile={profile.data} onReload={profile.reload}
             onSaved={(saved) => { profile.replace(saved); changed() }} />
         )}
       </section>
@@ -32,15 +37,15 @@ export default function ShopProfileTab({ onChanged }) {
         <h2 id="shop-hours-title" className="shop-section__title">{T.hoursTitle}</h2>
         {hours.status === 'error' && <ErrorNotice title="운영시간을 불러오지 못했습니다." error={hours.error} onRetry={hours.reload} retryLabel={T.reload} />}
         {!hours.data && hours.status === 'loading' && <Skeleton shape="rows" />}
-        {hours.data && (
-          <BusinessHoursEditor key={hours.data.version} hours={hours.data} onReload={hours.reload}
-            onSaved={(saved) => { hours.replace(saved); profile.reload(); changed() }} />
+        {hours.data && hours.status === 'success' && (
+          <BusinessHoursEditor key={hours.reloads} hours={hours.data} onReload={hours.reload}
+            onSaved={(saved) => { hours.replace(saved); refreshToday(); changed() }} />
         )}
       </section>
       <section className="shop-section" aria-labelledby="shop-closures-title">
         <h2 id="shop-closures-title" className="shop-section__title">{T.closuresTitle}</h2>
         {hours.data && (
-          <ClosuresEditor closures={hours.data.closures} today={todaySeoul()} onChanged={() => { hours.reload(); profile.reload(); changed() }} />
+          <ClosuresEditor closures={hours.data.closures} today={todaySeoul()} onChanged={() => { refreshClosures(); refreshToday(); changed() }} />
         )}
       </section>
     </div>

@@ -11,6 +11,8 @@ export interface Loaded<T> {
   status: LoadStatus
   data: T | null
   error: unknown
+  /** reload()를 부른 횟수 — 폼 key로 쓴다(저장 응답 replace로는 바뀌지 않음) */
+  reloads: number
   reload: () => void
   replace: (data: T) => void
 }
@@ -30,7 +32,7 @@ function useLoad<T>(load: () => Promise<T>, enabled: boolean): Loaded<T> {
   }, [enabled, nonce, load])
   const reload = useCallback(() => setNonce((n) => n + 1), [])
   const replace = useCallback((data: T) => setState({ status: 'success', data, error: null }), [])
-  return { ...state, reload, replace }
+  return { ...state, reloads: nonce, reload, replace }
 }
 
 export function useShopProfile(enabled = true): Loaded<ShopProfile> {
