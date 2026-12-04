@@ -65,7 +65,7 @@ function today(): ShopToday | null {
   const closure = state.closures.find((c) => c.date === date)
   const day = state.hours.find((h) => h.weekday === weekdayOf(date))!
   if (closure) return { date, closed: true, closedReason: closure.reason, openTime: null, closeTime: null, breakStart: null, breakEnd: null }
-  return { date, closed: day.closed, closedReason: day.closed ? '정기 휴무' : null, openTime: day.openTime, closeTime: day.closeTime,
+  return { date, closed: day.closed, closedReason: null /* 정기 휴무는 null(서버와 같음) — 임시 휴무만 사유 */, openTime: day.openTime, closeTime: day.closeTime,
     breakStart: day.breakStart, breakEnd: day.breakEnd }
 }
 
@@ -177,8 +177,12 @@ export function mockSaveBusinessHours(body: BusinessHoursRequest): MockResponse 
 
 export function mockAddClosure(body: ClosureRequest): MockResponse {
   const t = todaySeoul()
-  if (!body.date || body.date < t) return fail(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', [{ field: 'date', reason: '오늘 이후 날짜를 골라 주세요.' }])
-  if ((body.reason ?? '').trim().length > 50) return fail(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', [{ field: 'reason', reason: '50자 이하로 입력해 주세요.' }])
+  // 서버와 같게 칸 오류를 한 번에 모은다(날짜 없음 = 필수, 지난 날짜, 사유 50자 초과)
+  const fieldErrors: Array<{ field: string; reason: string }> = []
+  if (!body.date) fieldErrors.push({ field: 'date', reason: '필수 입력입니다.' })
+  else if (body.date < t) fieldErrors.push({ field: 'date', reason: '오늘 이후 날짜를 골라 주세요.' })
+  if ((body.reason ?? '').trim().length > 50) fieldErrors.push({ field: 'reason', reason: '50자 이하로 입력해 주세요.' })
+  if (fieldErrors.length > 0) return fail(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', fieldErrors)
   if (state.closures.some((c) => c.date === body.date)) return fail(409, 'CONFLICT', '이미 사용 중인 값입니다.')
   const closure = { date: body.date, reason: body.reason?.trim() || null }
   state.closures = [...state.closures, closure]
@@ -187,7 +191,8 @@ export function mockAddClosure(body: ClosureRequest): MockResponse {
 }
 
 export function mockDeleteClosure(date: string): MockResponse {
-  if (!state.closures.some((c) => c.date === date)) return fail(404, 'NOT_FOUND', '찾을 수 없습니다.')
+  // 지난 날짜는 지울 수 없다(서버 72: 오늘 이후만, 지난 날짜는 404)
+  if (date < todaySeoul() || !state.closures.some((c) => c.date === date)) return fail(404, 'NOT_FOUND', '찾을 수 없습니다.')
   state.closures = state.closures.filter((c) => c.date !== date)
   return ok({ date })
 }

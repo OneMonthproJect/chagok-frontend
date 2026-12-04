@@ -84,7 +84,7 @@ describe('SettingsPage (S-09)', () => {
     expect(panel()).toBe('staff')
   })
 
-  it('(P2-E1) 기본 탭 순서: 사업장정보(첫 탭 — 정비사 계정 앞) / 정비사 계정 / 보관기간 경과 고객 / 항목 기준표 / 아침 알림', () => {
+  it('(P2-E1) 기본 탭 순서: 사업장정보(첫 탭 — 정비사 계정 앞) / 그 뒤는 develop 순서(정비사 계정·항목 기준표·아침 알림·보관 기간 경과 고객·문자 템플릿)', () => {
     // 첫 탭(사업장정보)이 67·69를 부르므로 응답하지 않는 fetch로 두고 탭 이름만 본다
     vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
     render(
@@ -92,7 +92,7 @@ describe('SettingsPage (S-09)', () => {
         <SettingsPage />
       </MemoryRouter>,
     )
-    expect(tabs().map((t) => t.textContent)).toEqual(['사업장정보', '정비사 계정', '보관 기간 경과 고객', '항목 기준표', '아침 알림'])
+    expect(tabs().map((t) => t.textContent)).toEqual(['사업장정보', '정비사 계정', '항목 기준표', '아침 알림', '보관 기간 경과 고객', '문자 템플릿'])
     expect(tabs()[0].getAttribute('aria-selected')).toBe('true')
     vi.unstubAllGlobals()
   })

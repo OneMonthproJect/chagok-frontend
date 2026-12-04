@@ -16,7 +16,7 @@ import './AddressSearchDialog.css'
 // - 검색 제출은 부모 폼(개설 32·수정 54)으로 전파하지 않는다(포털이어도 React 이벤트는 트리를 따라 올라감).
 // props: search(keyword, page) → Promise<{ status, items, page, totalPages, totalElements, size }>, stacked(다른 모달 위에서 열 때), onPick(roadAddress), onClose()
 
-export default function AddressSearchDialog({ search, stacked = false, onPick, onClose }) {
+export default function AddressSearchDialog({ search, subtitle = null, stacked = false, onPick, onClose }) {
   const idPrefix = useId()
   const formId = `${idPrefix}-form`
   const [keyword, setKeyword] = useState('')
@@ -69,7 +69,7 @@ export default function AddressSearchDialog({ search, stacked = false, onPick, o
       stacked={stacked}
       size="lg"
       title={T.title}
-      subtitle={T.subtitle}
+      subtitle={subtitle ?? T.subtitle}
       onClose={onClose}
       footer={
         <Button variant="secondary" onClick={onClose}>

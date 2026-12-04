@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { parseResponse } from '@/shared/api/client'
 import { getCustomerStats, getHome } from './api'
 import { mockGetCustomerStats, mockGetHome, mockGetNoCustomerStats } from './mocks'
-import { monthRange, presetRange } from './statsPeriod'
+import { monthRange, presetRange, quickRanges, recentMonths } from './statsPeriod'
 import type { CustomerStats, HomeSummary } from './types'
 
 describe('getCustomerStats (08 30)', () => {
@@ -39,6 +39,12 @@ describe('mockGetCustomerStats (08 30 JSON 예시)', () => {
     expect(bad.status).toBe(400)
     expect(JSON.stringify(bad.body)).toContain('"field":"to"')
   })
+  it('DB 날짜 범위 밖(1000-01-01 ~ 9999-12-30)은 그 필드 「날짜를 확인해 주세요.」 — from > to보다 먼저(서버 순서)', () => {
+    const fieldOf = (r: { body: unknown }) => (r.body as { error: { fieldErrors: { field: string; reason: string }[] } }).error.fieldErrors
+    expect(fieldOf(mockGetCustomerStats({ from: '9999-12-01', to: '9999-12-31' }))).toEqual([{ field: 'to', reason: '날짜를 확인해 주세요.' }])
+    expect(fieldOf(mockGetCustomerStats({ from: '9999-12-31', to: '2026-11-30' }))).toEqual([{ field: 'from', reason: '날짜를 확인해 주세요.' }])
+    expect(mockGetCustomerStats({ from: '9999-12-01', to: '9999-12-30' }).status).toBe(200)
+  })
 })
 
 describe('statsPeriod', () => {
@@ -51,6 +57,24 @@ describe('statsPeriod', () => {
 })
 
 // 홈 요약 (08 04, 07 7.5, chagok-frontend#28): API 호출·Mock (화면 없이)
+
+describe('기간 팝업 빠른 선택 (P2-E6 #225)', () => {
+  it('최근 n개월 = n개월 전 같은 날의 다음 날 ~ 오늘 (연 경계·말일 맞춤)', () => {
+    expect(recentMonths('2026-12-03', 3)).toEqual({ from: '2026-09-04', to: '2026-12-03' })
+    expect(recentMonths('2026-12-03', 6)).toEqual({ from: '2026-06-04', to: '2026-12-03' })
+    expect(recentMonths('2026-12-03', 12)).toEqual({ from: '2025-12-04', to: '2026-12-03' })
+    expect(recentMonths('2027-02-15', 3)).toEqual({ from: '2026-11-16', to: '2027-02-15' }) // 해 넘김
+    expect(recentMonths('2026-05-31', 3)).toEqual({ from: '2026-03-01', to: '2026-05-31' }) // 2월 말일(28)로 맞춘 뒤 다음 날
+    expect(recentMonths('2028-05-31', 3)).toEqual({ from: '2028-03-01', to: '2028-05-31' }) // 윤년 2-29 다음 날
+  })
+
+  it('다섯 가지: 이번 달·지난달(그 달 1일~말일)·최근 3·6개월·1년', () => {
+    const ranges = quickRanges('2026-01-10')
+    expect(ranges.map((r) => r.label)).toEqual(['이번 달', '지난달', '최근 3개월', '최근 6개월', '최근 1년'])
+    expect(ranges[0].range).toEqual({ from: '2026-01-01', to: '2026-01-31' })
+    expect(ranges[1].range).toEqual({ from: '2025-12-01', to: '2025-12-31' })
+  })
+})
 
 describe('getHome (08 04)', () => {
   let fetchMock: ReturnType<typeof vi.fn>

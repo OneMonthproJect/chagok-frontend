@@ -5,8 +5,10 @@
 
 import { MOCK_ENABLED, request } from '@/shared/api/client'
 import type {
+  ConsentHistoryEntry,
   CustomerAnonymizeResponse,
   RetentionDuePage,
+  RetentionDueQuery,
   CustomerCreateRequest,
   CustomerCreateResponse,
   CustomerDetail,
@@ -19,6 +21,8 @@ import type {
   VehicleActiveResponse,
   VehicleAddResponse,
   VehicleDetail,
+  VehicleListParams,
+  VehicleListResponse,
   VehicleModelListResponse,
   VehicleUpdateRequest,
   VehicleUpdateResponse,
@@ -32,6 +36,7 @@ export function customerSearchQuery(params: CustomerSearchParams = {}): string {
   if (params.page !== undefined) query.set('page', String(params.page))
   if (params.size !== undefined) query.set('size', String(params.size))
   if (params.includeInactive) query.set('includeInactive', 'true') // (P1) 기본 false는 보내지 않는다
+  if (params.sort) query.set('sort', params.sort) // (P2-E5) 없으면 서버 기본 정렬
   const text = query.toString()
   return text ? `?${text}` : ''
 }
@@ -40,6 +45,13 @@ export function customerSearchQuery(params: CustomerSearchParams = {}): string {
 export function searchCustomers(params: CustomerSearchParams = {}): Promise<CustomerSearchResponse> {
   return request<CustomerSearchResponse>('GET', `/api/customers${customerSearchQuery(params)}`, {
     mock: MOCK_ENABLED ? () => import('./mocks').then((m) => m.mockSearchCustomers(params)) : undefined,
+  })
+}
+
+/** (P2-E5) 차량 목록 — S-05 「차량」 보기 (API 74, chagok-docs#335 규약 3장). 쿼리는 05와 같은 이름 */
+export function listVehicles(params: VehicleListParams = {}): Promise<VehicleListResponse> {
+  return request<VehicleListResponse>('GET', `/api/vehicles${customerSearchQuery(params)}`, {
+    mock: MOCK_ENABLED ? () => import('./mocks').then((m) => m.mockListVehicles(params)) : undefined,
   })
 }
 
@@ -93,9 +105,13 @@ export function updateVehicle(vehicleId: number, body: VehicleUpdateRequest): Pr
  * 08 8.4 48 보관 기간 경과 고객 목록 (S-09, 사장, F-CUS-11, #134 34-5-b). 쪽 나누기(0.1, size 기본 20·최대 50).
  * 오류: 400 INVALID_INPUT(쪽 값), 403 FORBIDDEN. 기준일·5년 경과는 서버가 정한다(화면은 계산하지 않음).
  */
-export function getRetentionDue(page = 0, size = 20): Promise<RetentionDuePage> {
-  return request<RetentionDuePage>('GET', `/api/customers/retention-due?${new URLSearchParams({ page: String(page), size: String(size) })}`, {
-    mock: MOCK_ENABLED ? () => import('./mocks/retention').then((m) => m.mockRetentionDue(page, size)) : undefined,
+export function getRetentionDue(page = 0, size = 20, params: RetentionDueQuery = {}): Promise<RetentionDuePage> {
+  const query = new URLSearchParams({ page: String(page), size: String(size) })
+  const q = params.q?.trim()
+  if (q) query.set('q', q) // (P2-E5) 이름·연락처 일부
+  if (params.sort) query.set('sort', params.sort)
+  return request<RetentionDuePage>('GET', `/api/customers/retention-due?${query}`, {
+    mock: MOCK_ENABLED ? () => import('./mocks/retention').then((m) => m.mockRetentionDue(page, size, params)) : undefined,
   })
 }
 
@@ -151,5 +167,15 @@ export function activateVehicle(vehicleId: number): Promise<VehicleActiveRespons
 export function getVehicleModels(): Promise<VehicleModelListResponse> {
   return request<VehicleModelListResponse>('GET', '/api/vehicle-models', {
     mock: MOCK_ENABLED ? () => import('./mocks').then((m) => m.mockGetVehicleModels()) : undefined,
+  })
+}
+
+/**
+ * (P2-B5) API 66 고객 동의 이력 (S-06, 사장·정비사, 최신순). 요청 본문·쿼리 없음, 쪽 나누기 없는 배열.
+ * 오류: 404 NOT_FOUND(없는 고객·다른 정비소 고객). 기록 시작 전 변경은 이력에 없다(빈 배열일 수 있음). 계약: chagok-docs#323
+ */
+export function getConsentHistory(customerId: number): Promise<ConsentHistoryEntry[]> {
+  return request<ConsentHistoryEntry[]>('GET', `/api/customers/${encodeURIComponent(customerId)}/consent-history`, {
+    mock: MOCK_ENABLED ? () => import('./mocks').then((m) => m.mockGetConsentHistory(customerId)) : undefined,
   })
 }

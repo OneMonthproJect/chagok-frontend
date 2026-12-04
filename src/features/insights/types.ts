@@ -1,5 +1,5 @@
 // 04 운영 지원 — API 57 오늘 운영 브리핑·58 운영 분석 (P1-보완 04, 사장 전용, 계약 chagok-docs#317 issuecomment-7344348004·7344703034).
-// 필드 이름·null 가능 여부는 서버 응답(chagok-backend#205 BriefingResponse·ReportResponse)과 글자까지 같다. 08 본문 반영은 #315 ⑩ 일괄(❓).
+// 필드 이름·null 가능 여부는 서버 응답(chagok-backend#205 BriefingResponse·ReportResponse)과 글자까지 같다. 계약 원본은 08 8.9(57)·8.10(58, P2-E2·E3는 「P2-E2·E3 확장」 절).
 // 비율(…Rate)은 분모가 0이면 null — 0%가 아니다(화면 「—」).
 
 export type BriefingTaskKey =
@@ -127,6 +127,8 @@ export interface ReportContacts {
   byResultRate: Record<ContactResultKey, number | null>
   /** 기간 안 연락한 고객 수. 연락 → 예약 전환율은 서버가 산정하지 않는다(PM 결정 5장 ④ — 예약함 비율 byResultRate.RESERVED만) */
   contactedCustomers: number
+  /** P2-E2 2단계 #39: 기간 안 「부재」 연락 중 7일 안 같은 고객 다음 연락 */
+  absentFollowUp: Recovery
 }
 
 export interface CanceledItem {
@@ -152,10 +154,11 @@ export interface ItemCount {
 }
 
 /** 사실 기반 제안만(PM 결정 5장 ⑥): R2 취소 후 미재예약 → 목록, R3 연락 후 미예약(57 목록과 같은 수) → 브리핑 */
-export type SuggestionLink = 'CANCELED_LIST' | 'CONTACTED_LIST'
+export type SuggestionLink = 'CANCELED_LIST' | 'CONTACTED_LIST' | 'NO_SHOW_LIST' | 'UPCOMING' | 'RESERVATIONS_TAB' | 'WORK_TAB'
 
 export interface Suggestion {
-  id: 'R2' | 'R3'
+  /** P2-E2 2단계: R6 노쇼 미회복·R7 반복 노쇼 앞으로 예약·R8 칸 집중·R9 직전 취소 증가·R13 담당 집중(평가 아님). 우선순위 순으로 온다 */
+  id: 'R2' | 'R3' | 'R6' | 'R7' | 'R8' | 'R9' | 'R13'
   message: string
   evidence: Record<string, unknown>
   link: SuggestionLink
@@ -171,6 +174,47 @@ export interface ReportCancellations {
   rebookedWithin14Days: number
   rebookedWithin14DaysRate: number | null
   leadTime: Record<LeadTimeKey, number>
+  /** P2-E2 2단계 #30: 취소 날짜 뒤 30일 안 같은 차량 방문 */
+  visitedWithin30Days: Recovery
+  /** #29: 오늘 기준 최근 12개월 취소 2회 이상 차량 수 */
+  repeatVehicles: number
+}
+
+/** 회복 지표 — observed(관찰 끝난 분모)·count·rate(분모 0이면 null)·pending(관찰 중, 미회복 아님) */
+export interface Recovery {
+  observed: number
+  count: number
+  rate: number | null
+  pending: number
+}
+
+/** #25 요일×시 칸 결과(취소 포함, 0인 칸 없음) */
+export interface OutcomeCell {
+  weekday: Weekday
+  hour: number
+  total: number
+  canceled: number
+  noShow: number
+}
+
+export interface NoShowItem {
+  vehicleId: number
+  plateNumber: string
+  customerId: number
+  customerName: string
+  noShowDate: string
+}
+
+/** 노쇼 분석(#11·#32~#36) — 손실 시간·금액은 없음 */
+export interface NoShows {
+  count: number
+  firstVisitPlanned: number
+  repeatVehicles: number
+  contactedWithin7Days: Recovery
+  rebookedWithin14Days: Recovery
+  visitedWithin30Days: Recovery
+  slotReused: number
+  notRecovered: { count: number; items: NoShowItem[] }
 }
 
 /** 58 응답 data */
@@ -190,6 +234,113 @@ export interface ReportResponse {
   byAssignee: AssigneeCount[]
   byItem: ItemCount[]
   suggestions: Suggestion[]
+  /** P2-E2 1단계(계약 chagok-docs#335 issuecomment-7372537183): 기간 끝이 오늘(서울)이면 true — 진행 중 안내 */
+  includesToday: boolean
+  /** 직전 같은 길이 기간과 비교 — 판단(comparable·direction)은 서버 값 그대로 */
+  comparison: Comparison[]
+  /** 차트별 요약 1~2문장 — 서버가 규칙·문장 틀로 만든 문장을 그대로 보여 준다(화면에서 문구를 만들지 않음) */
+  summaries: ChartSummary[]
+  /** P2-E2 2단계(계약 chagok-docs#335 issuecomment-7373056467) */
+  byWeekdayHourOutcome: OutcomeCell[]
+  noShows: NoShows
+  /** P2-E3(계약 chagok-docs#335 issuecomment-7381693062) — 사례일 뿐 공식 주기·고장률·업무 평가가 아님 */
+  maintenance: Maintenance
+  assigneeLoads: AssigneeLoad[]
+  vehicles: VehicleStats
+}
+
+/** #40~#42 — 기록 수(방문 수 아님) */
+export interface Maintenance {
+  byType: Record<RecordTypeKey, number>
+  previousByType: Record<RecordTypeKey, number>
+  repeatReplacements: { count: number; vehicles: number; items: RepeatItem[] }
+  declineFollowUp: Recovery
+}
+
+export interface RepeatItem {
+  vehicleId: number
+  plateNumber: string
+  itemName: string
+  previousDate: string
+  date: string
+}
+
+/** #43 담당 부하(취소 제외) — 평가·순위 아님 */
+export interface AssigneeLoad {
+  staffId: number
+  name: string
+  reserved: number
+  inProgress: number
+  completed: number
+  noShow: number
+  peakDate: string | null
+  peakCount: number
+  byWeekday: Record<Weekday, number>
+}
+
+/** #44~#46 — 제조사·연료는 차량 기록에 없어 makerFuel = NOT_AVAILABLE, 모델명 null = 미입력 */
+export interface VehicleStats {
+  byModel: ModelCount[]
+  otherVisits: number
+  yearBands: Band[]
+  hiddenYearBands: number
+  unknownYear: number
+  mileageBands: Band[]
+  hiddenMileageBands: number
+  unknownMileage: number
+  top: TopVehicle[]
+  makerFuel: 'NOT_AVAILABLE'
+}
+
+export interface ModelCount {
+  model: string | null
+  vehicles: number
+  visits: number
+  records: number
+}
+
+/** 구간 [from, to](연도 또는 km), sample = 구간 교체 기록 수(5 미만 구간은 오지 않음) */
+export interface Band {
+  from: number
+  to: number
+  sample: number
+  items: Array<{ itemId: number; name: string; count: number }>
+}
+
+export interface TopVehicle {
+  vehicleId: number
+  plateNumber: string
+  model: string | null
+  visits: number
+  records: number
+  lastVisit: string | null
+}
+
+export type ComparisonKey =
+  | 'RESERVATIONS' | 'CANCEL_RATE' | 'NO_SHOW_RATE' | 'VISITS' | 'RETURNING_RATE' | 'CONTACTS' | 'RESERVED_RESULT_RATE'
+
+/** 58 comparison — RATE는 0~1, 분모 0이면 값 null. comparable = RATE 두 분모 모두 5 이상(COUNT는 항상 true) */
+export interface Comparison {
+  key: ComparisonKey
+  unit: 'COUNT' | 'RATE'
+  current: number | null
+  previous: number | null
+  currentBase: number
+  previousBase: number
+  change: number | null
+  comparable: boolean
+  direction: 'UP' | 'DOWN' | 'SAME' | null
+}
+
+export type SummaryChart =
+  | 'TREND' | 'STATUS' | 'WEEKDAY_HOUR' | 'VISITS' | 'CONTACTS' | 'CANCELED_NOT_REBOOKED' | 'CANCELLATIONS' | 'ITEMS' | 'ASSIGNEES' | 'NO_SHOWS'
+  | 'MAINTENANCE' | 'VEHICLE_MODELS' | 'VEHICLE_BANDS'
+
+/** 58 summaries — sentences 1~2개, suggestionIds는 관련 제안(R2·R3)의 「확인하기」로 잇는다 */
+export interface ChartSummary {
+  chart: SummaryChart
+  sentences: string[]
+  suggestionIds: Array<Suggestion['id']>
 }
 
 /** 58 쿼리 — 생략하면 서버가 오늘까지 30일 */

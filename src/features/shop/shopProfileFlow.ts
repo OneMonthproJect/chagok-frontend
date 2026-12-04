@@ -99,8 +99,8 @@ export function profileRequest(values: ProfileFormValues, version: number): Shop
   }
 }
 
-/** 30분 단위 시각 목록 00:00 ~ 24:00 (자정 넘김 없음 — 24:00은 종료로만 의미) */
-export const HALF_HOURS: string[] = Array.from({ length: 49 }, (_, i) => `${String(Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`)
+/** 30분 단위 시각 목록 00:00 ~ 23:30 (24:00·자정 넘김 없음 — 서버 69·70과 같음, chagok-backend#249) */
+export const HALF_HOURS: string[] = Array.from({ length: 48 }, (_, i) => `${String(Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`)
 
 function minutes(time: string): number {
   const [h, m] = time.split(':').map(Number)
@@ -115,7 +115,7 @@ export function weekdayErrors(day: WeekdayHours): HoursFieldError {
   const errors: HoursFieldError = {}
   for (const key of ['openTime', 'closeTime', 'breakStart', 'breakEnd'] as const) {
     const value = day[key]
-    if (value && !/^\d{2}:(00|30)$/.test(value)) errors[key] = HALF_HOUR_ERROR
+    if (value && !/^([01]\d|2[0-3]):(00|30)$/.test(value)) errors[key] = HALF_HOUR_ERROR // 00:00~23:30만(24:00 없음, 서버와 같음)
   }
   if (!day.openTime) errors.openTime = REQUIRED
   if (!day.closeTime) errors.closeTime = REQUIRED

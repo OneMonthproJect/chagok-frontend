@@ -1,16 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { QUERY, customerPath } from '@/app/paths'
+import { QUERY, customerPath, vehiclePath } from '@/app/paths'
 import Button from '@/shared/ui/Button.jsx'
 import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
+import ListControls from '@/shared/ui/ListControls.jsx'
 import Pagination from '@/shared/ui/Pagination.jsx'
 import { PAGE_SIZE } from '@/shared/lib/paging'
+import { sizeFromUrl, sortFromUrl } from '@/shared/lib/listQuery'
 import CustomerResultList from '@/features/customer/components/CustomerResultList.jsx'
 import CustomerSearchBox from '@/features/customer/components/CustomerSearchBox.jsx'
 import CustomerVehicleFormModal from '@/features/customer/components/CustomerVehicleFormModal.jsx'
+import VehicleResultList from '@/features/customer/components/VehicleResultList.jsx'
 import { INCLUDE_INACTIVE_LABEL } from '@/features/customer/lifecycleFlow'
-import { SEARCH_DELAY_MS, countText } from '@/features/customer/searchFlow'
+import { CUSTOMER_SORT_OPTIONS, SEARCH_DELAY_MS, VEHICLE_SORT_OPTIONS, countText, vehicleCountText } from '@/features/customer/searchFlow'
 import { useCustomerSearch, useDebouncedValue } from '@/features/customer/useCustomerSearch'
+import { useVehicleList } from '@/features/customer/useVehicleList'
 import './CustomerListPage.css'
 
 // S-05 고객·차량 목록 (09 S-05, F-CUS-01·02, 08 05·06, 디자인 v3.0 Customer-List-* · Modal-Register-*).
@@ -27,6 +31,12 @@ import './CustomerListPage.css'
 // - P1 지표(최근 방문·방문 횟수·점검 예정)는 #119. P1 「비활성 포함」 토글(#134, 09 S-05, 08 05 includeInactive): 기본 제외,
 //   켜면 URL `?includeInactive=true`(검색어·쪽처럼 S-06에서 돌아와도 유지), 바꾸면 1쪽부터. 비활성 고객 줄에는 「비활성」 꼬리표.
 //   S-06에서 고객을 삭제하고 돌아오면 state.lifecycleNotice(완료 안내)를 한 번 보인다.
+// - (P2-E5, chagok-frontend#224) 정렬·표시 개수(10·20·50): URL `?sort=필드,방향&size=` (기본 최근 등록순·10개는 URL에서 뺀다).
+//   정렬은 서버(05 sort)가 검색 결과 전체에 하고 쪽을 자른다. 바꾸면 1쪽부터. 검색어·쪽처럼 S-06에서 돌아와도 그대로다(listSearch).
+//   검색 중이면 머리 건수에 「전체 N명 중 … 검색 결과 M명」(서버 totalAll).
+// - (P2-E5) 「고객 / 차량」 보기 전환: URL `?view=vehicles`(고객 보기가 기본이라 URL에서 뺀다). 새 메뉴·라우트 없음(chagok-docs#335 ⑥).
+//   차량 보기는 차량 목록 API(74)를 부르고, 검색어·비활성 포함·표시 개수는 그대로 두고 정렬·쪽만 처음으로 돌린다(정렬 값이 보기마다 다름).
+//   차량번호를 누르면 S-07(지금 검색을 listSearch로 넘김).
 
 /** URL page(1부터) → 08 page(0부터). 숫자가 아니거나 1보다 작으면 0 */
 function pageFromUrl(value) {
@@ -41,6 +51,10 @@ export default function CustomerListPage() {
   const urlQuery = searchParams.get(QUERY.Q) ?? ''
   const page = pageFromUrl(searchParams.get(QUERY.PAGE))
   const includeInactive = searchParams.get(QUERY.INCLUDE_INACTIVE) === 'true'
+  const isVehicles = searchParams.get(QUERY.VIEW) === 'vehicles'
+  const sortOptions = isVehicles ? VEHICLE_SORT_OPTIONS : CUSTOMER_SORT_OPTIONS
+  const sort = sortFromUrl(searchParams.get(QUERY.SORT), sortOptions)
+  const size = sizeFromUrl(searchParams.get(QUERY.SIZE))
 
   const [input, setInput] = useState(urlQuery)
   const [registerQuery, setRegisterQuery] = useState(null) // null이면 M-01 닫힘
@@ -61,7 +75,31 @@ export default function CustomerListPage() {
     setShownQuery(urlQuery)
     if (urlQuery !== settledInput) setInput(urlQuery)
   }
-  const search = useCustomerSearch(urlQuery, page, PAGE_SIZE, 0, includeInactive)
+  const isDefaultSort = sort === sortOptions[0].value
+  const listSort = isDefaultSort ? undefined : sort
+  const search = useCustomerSearch(urlQuery, page, size, 0, includeInactive, listSort, !isVehicles)
+  const vehicles = useVehicleList({ q: urlQuery, page, size, includeInactive, sort: listSort }, isVehicles)
+  const list = isVehicles ? vehicles : search
+
+  /** 고객·차량 보기 전환: 정렬·쪽은 처음으로(보기마다 정렬 값이 다름), 검색어·비활성 포함·표시 개수는 그대로 */
+  function switchView(next) {
+    if ((next === 'vehicles') === isVehicles) return
+    const params = new URLSearchParams(searchParams)
+    if (next === 'vehicles') params.set(QUERY.VIEW, 'vehicles')
+    else params.delete(QUERY.VIEW)
+    params.delete(QUERY.SORT)
+    params.delete(QUERY.PAGE)
+    setSearchParams(params, { replace: true })
+  }
+
+  /** 정렬·표시 개수: 기본값이면 URL에서 빼고, 바꾸면 1쪽부터 */
+  function updateListOption(key, value, defaultValue) {
+    const params = new URLSearchParams(searchParams)
+    if (value === defaultValue) params.delete(key)
+    else params.set(key, String(value))
+    params.delete(QUERY.PAGE)
+    setSearchParams(params, { replace: true })
+  }
 
   function toggleInactive(checked) {
     const params = new URLSearchParams(searchParams)
@@ -82,16 +120,20 @@ export default function CustomerListPage() {
 
   // 주소의 쪽이 범위를 넘으면(직접 입력한 ?page=999, 마지막 쪽의 마지막 고객을 S-06에서 삭제하고 돌아옴 등) 마지막 쪽으로 옮긴다(replace).
   // 그대로 두면 고객이 있는데도 빈 목록·「등록」 안내가 보인다 — 보관 기간 탭(RetentionDueTab)과 같은 방식(2차 통합 안정화 F6).
-  const data = search.data
+  // (P2-E5) 규약 서버는 범위 밖 쪽에 마지막 쪽을 돌려준다(응답 page가 실제 쪽): 이 쪽을 요청한 응답이면 URL을 그 쪽으로 맞춘다.
+  const data = list.data
+  const requestedPage = list.requestedPage
   useEffect(() => {
-    if (!data || data.page !== page || page === 0) return
-    const last = Math.max(data.totalPages - 1, 0)
-    if (page <= last) return
+    if (!data || page === 0) return
+    let last
+    if (requestedPage === page && data.page < page) last = data.page
+    else if (data.page === page && page > Math.max(data.totalPages - 1, 0)) last = Math.max(data.totalPages - 1, 0)
+    else return
     const params = new URLSearchParams(searchParams)
     if (last > 0) params.set(QUERY.PAGE, String(last + 1))
     else params.delete(QUERY.PAGE)
     setSearchParams(params, { replace: true })
-  }, [data, page, searchParams, setSearchParams])
+  }, [data, requestedPage, page, searchParams, setSearchParams])
 
   // 입력이 멈춰 값이 바뀌었을 때만 URL로 옮긴다(검색어가 바뀌면 1쪽부터). URL이 먼저 바뀐 경우(등록 뒤 초기화)는 되돌리지 않는다.
   const lastSettled = useRef(settledInput)
@@ -110,7 +152,7 @@ export default function CustomerListPage() {
     setRegisterQuery(null)
     setNotice(`${name} 고객(${plateNumber})을 등록했습니다.`)
     // 새 고객이 보이도록 검색을 풀고 처음 쪽으로. 이미 그 상태면 다시 불러온다.
-    if (urlQuery === '' && page === 0) search.reload()
+    if (urlQuery === '' && page === 0) list.reload()
     else updateUrl('', 0)
     setInput('')
   }
@@ -127,7 +169,11 @@ export default function CustomerListPage() {
       <header className="s05__header">
         <div>
           <h1 className="s05__title">고객·차량</h1>
-          {search.data && <p className="s05__count">{countText(search.query, search.data.totalElements)}</p>}
+          {list.data && (
+            <p className="s05__count">
+              {(isVehicles ? vehicleCountText : countText)(list.query, list.data.totalElements, list.data.totalAll)}
+            </p>
+          )}
         </div>
         <Button size="lg" onClick={() => setRegisterQuery('')}>
           + 신규 고객·차량 등록
@@ -137,29 +183,58 @@ export default function CustomerListPage() {
       {notice && <ErrorNotice tone="info" title={notice} />}
 
       <section className="s05__card" aria-label="고객·차량 목록">
-        <div className="s05__toolbar">
-          <CustomerSearchBox value={input} onChange={setInput} hint="일부만 입력해도 찾습니다. 띄어쓰기·하이픈은 무시합니다." />
-          <label className="s05__toggle">
-            <input type="checkbox" checked={includeInactive} onChange={(event) => toggleInactive(event.target.checked)} />
-            {INCLUDE_INACTIVE_LABEL}
-          </label>
+        <div className="s05__view" role="group" aria-label="목록 보기">
+          <button type="button" className="s05__view-btn" aria-pressed={!isVehicles} onClick={() => switchView('customers')}>
+            고객
+          </button>
+          <button type="button" className="s05__view-btn" aria-pressed={isVehicles} onClick={() => switchView('vehicles')}>
+            차량
+          </button>
         </div>
-        <CustomerResultList
-          search={search}
-          onRegister={(q) => setRegisterQuery(q)}
-          rowLink={(customer) => ({ to: customerPath(customer.customerId), state: { listSearch: location.search } })}
-        />
-        {/* 한 쪽 10개(#144, shared/lib/paging PAGE_SIZE — 08 05 size 계약 안) */}
-        {search.data && (
+        <div className="s05__toolbar">
+          <CustomerSearchBox
+            value={input}
+            onChange={setInput}
+            placeholder={isVehicles ? '차량번호·차종·고객 이름 검색' : undefined}
+            hint="일부만 입력해도 찾습니다. 띄어쓰기·하이픈은 무시합니다."
+          />
+          <div className="s05__options">
+            <label className="s05__toggle">
+              <input type="checkbox" checked={includeInactive} onChange={(event) => toggleInactive(event.target.checked)} />
+              {INCLUDE_INACTIVE_LABEL}
+            </label>
+            <ListControls
+              sort={sort}
+              sortOptions={sortOptions}
+              onSortChange={(value) => updateListOption(QUERY.SORT, value, sortOptions[0].value)}
+              size={size}
+              onSizeChange={(value) => updateListOption(QUERY.SIZE, value, PAGE_SIZE)}
+            />
+          </div>
+        </div>
+        {isVehicles ? (
+          <VehicleResultList
+            list={vehicles}
+            rowLink={(vehicle) => ({ to: vehiclePath(vehicle.vehicleId), state: { listSearch: location.search } })}
+          />
+        ) : (
+          <CustomerResultList
+            search={search}
+            onRegister={(q) => setRegisterQuery(q)}
+            rowLink={(customer) => ({ to: customerPath(customer.customerId), state: { listSearch: location.search } })}
+          />
+        )}
+        {/* 한 쪽 기본 10개(#144, shared/lib/paging PAGE_SIZE), P2-E5부터 10·20·50 고르기 — 08 05 size 계약 안 */}
+        {list.data && (
           <Pagination
             className="s05__footer"
-            page={search.data.page}
-            totalPages={search.data.totalPages}
-            total={search.data.totalElements}
-            size={search.data.size}
-            count={search.data.items.length}
-            unit="명"
-            busy={search.status === 'loading'}
+            page={list.data.page}
+            totalPages={list.data.totalPages}
+            total={list.data.totalElements}
+            size={list.data.size}
+            count={list.data.items.length}
+            unit={isVehicles ? '대' : '명'}
+            busy={list.status === 'loading'}
             onChange={(p) => updateUrl(urlQuery, p)}
           />
         )}

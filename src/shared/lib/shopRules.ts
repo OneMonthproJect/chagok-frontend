@@ -8,10 +8,9 @@ export const BRN_ERROR = '사업자등록번호는 숫자 10자리로 입력해 
 /** 08 8.1 32 shopAddress 문구 (09 S-10 원문) */
 export const ADDRESS_MAX_ERROR = '200자 이하로 입력해 주세요.'
 /** 💡 07 3.2 shop.name·3.3 staff.name VARCHAR(50) */
-export const NAME_MAX_ERROR = '50자 이하로 입력해 주세요.'
-/** 08 8.1 32 정비소 phone = 06 고객 연락처와 같은 형식(숫자·하이픈 9~20자, chagok-docs#288) — 문구도 06 서버 문구와 같다 */
-export const PHONE_PATTERN_ERROR = '숫자와 하이픈만 입력할 수 있습니다.'
-export const PHONE_LENGTH_ERROR = '9~20자로 입력해 주세요.'
+export const NAME_MAX_ERROR = '1~50자로 입력해 주세요.' // 서버 68·32 문구(BE ShopInfoRules)
+/** 08 8.1 32·68 정비소 전화·대표자 전화(숫자·하이픈 9~20자) — 문구는 서버 ShopInfoRules.PHONE_FORMAT 한 줄(chagok-backend#249 계약 점검) */
+export const PHONE_FORMAT_ERROR = '숫자와 하이픈만 9~20자로 입력해 주세요.'
 
 /** 정비소 이름(1~50자). 통과면 undefined */
 export function shopNameError(value: string): string | undefined {
@@ -24,8 +23,7 @@ export function shopNameError(value: string): string | undefined {
 export function shopPhoneError(value: string): string | undefined {
   const trimmed = value.trim()
   if (!trimmed) return REQUIRED
-  if (!/^[0-9-]+$/.test(trimmed)) return PHONE_PATTERN_ERROR
-  return trimmed.length < 9 || trimmed.length > 20 ? PHONE_LENGTH_ERROR : undefined
+  return /^[0-9-]+$/.test(trimmed) && trimmed.length >= 9 && trimmed.length <= 20 ? undefined : PHONE_FORMAT_ERROR
 }
 
 /** 08 8.1 32: 앞뒤 공백을 뺀 뒤 숫자·하이픈만, 하이픈을 뺀 숫자 10자리. 체크섬 없음 */

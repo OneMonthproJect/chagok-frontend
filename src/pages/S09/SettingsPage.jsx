@@ -5,6 +5,8 @@ import StaffAccountsTab from '@/features/staff/components/StaffAccountsTab.jsx'
 import ItemCycleSettings from '@/features/maintenance/components/ItemCycleSettings.jsx'
 import MorningAlertSettings from '@/features/home/components/MorningAlertSettings.jsx'
 import RetentionDueTab from '@/features/customer/components/RetentionDueTab.jsx'
+import MessageTemplateTab from '@/features/contact/components/MessageTemplateTab.jsx'
+import { TEMPLATE_TAB_LABEL } from '@/features/contact/templateFlow'
 import { RETENTION_TAB_LABEL } from '@/features/customer/retentionFlow'
 import { PATHS, QUERY } from '@/app/paths'
 import './SettingsPage.css'
@@ -12,7 +14,7 @@ import './SettingsPage.css'
 // S-09 설정 (P1, 사장, 09 S-09, chagok-frontend#115).
 // 탭은 아래 TABS 배열 한 곳에서 정한다: { id, label, render }. 각 탭은 feature 컴포넌트를 여기서만 조립한다
 // (feature끼리 import 금지, CONVENTIONS 7장). 다른 이슈가 탭을 더할 때는 이 배열에 한 줄을 더한다
-// 순서는 09 S-09: 정비사 계정 · 항목 기준표 · 아침 알림 · 보관 기간 경과 고객(#134).
+// 순서는 09 S-09: 정비사 계정 · 항목 기준표 · 아침 알림 · 보관 기간 경과 고객(#134) · 문자 템플릿(P2-A2).
 // - 고른 탭은 주소 ?tab= 에 둔다(새로 고쳐도 그 탭). 모르는 값이면 첫 탭.
 // - 사장 전용(route.jsx roles): 메뉴는 사장에게만 보이고, 정비사가 주소로 열면 App.jsx RequireRole이 S-02로 보낸다(#134).
 //   막는 것은 서버다 — 03을 못 받아 이 화면이 그려진 경우에도 각 탭의 API가 403 FORBIDDEN을 주면 탭이 안내를 보인다.
@@ -24,9 +26,10 @@ const reservationHref = (reservationId) => `${PATHS.HOME}?${new URLSearchParams(
 const TABS = [
   { id: 'profile', label: '사업장정보', render: () => <ShopProfileTab /> }, // P2-E1 chagok-frontend#220 (67~72)
   { id: 'staff', label: '정비사 계정', render: () => <StaffAccountsTab reservationHref={reservationHref} /> },
-  { id: 'retention', label: RETENTION_TAB_LABEL, render: () => <RetentionDueTab /> }, // #134 34-5-b (F-CUS-11)
   { id: 'items', label: '항목 기준표', render: () => <ItemCycleSettings /> },
   { id: 'alert', label: '아침 알림', render: () => <MorningAlertSettings /> },
+  { id: 'retention', label: RETENTION_TAB_LABEL, render: () => <RetentionDueTab /> }, // #134 34-5-b (F-CUS-11)
+  { id: 'template', label: TEMPLATE_TAB_LABEL, render: () => <MessageTemplateTab /> }, // P2-A2 문자 템플릿 (F-CON-01, chagok-docs#323)
 ]
 
 const TAB_QUERY = QUERY.TAB

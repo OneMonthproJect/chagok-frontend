@@ -13,6 +13,8 @@ export interface CustomerSearchParams {
   size?: number
   /** (P1, D-56) true면 비활성 고객도 포함. 기본 false(ACTIVE만). 익명화 고객은 어느 경우에도 안 나온다 */
   includeInactive?: boolean
+  /** (P2-E5, chagok-docs#335) `필드,방향`. 없으면 서버 기본(최근 등록순) */
+  sort?: string
 }
 
 /** 08 05 items[].vehicles[] */
@@ -41,10 +43,51 @@ export interface CustomerSearchItem {
 /** 08 05 응답 data (목록 쪽 나누기, 08 0.2) */
 export interface CustomerSearchResponse {
   items: CustomerSearchItem[]
+  /** 실제 쪽. (P2-E5) 요청 쪽이 마지막 쪽보다 크면 서버가 마지막 쪽을 준다 */
   page: number
   size: number
   totalElements: number
   totalPages: number
+  /** (P2-E5) 검색어 없이 그 목록의 전체 고객 수. 규약 이전 서버는 주지 않는다 */
+  totalAll?: number
+}
+
+/**
+ * (P2-E5) 차량 목록 `GET /api/vehicles` 요청 — S-05 「차량」 보기 (API 74, chagok-docs#335 규약 3장).
+ * q는 차량번호·차종·고객 이름. includeInactive면 비활성 차량·비활성 고객의 차량도. sort 없으면 서버 기본(최근 등록순)
+ */
+export type VehicleListParams = CustomerSearchParams
+
+/** (P2-E5) 차량 목록 items[] — phone은 서버가 가린 값(목록, D-40) */
+export interface VehicleListItem {
+  vehicleId: number
+  plateNumber: string
+  model: string | null
+  modelYear: number | null
+  latestMileage: number | null
+  /** 차량 자신의 활성 여부(08 07·09 active와 같은 뜻) */
+  active: boolean
+  customerId: number
+  customerName: string
+  /** 고객 상태. INACTIVE면 화면은 차량도 비활성으로 보인다(04 F-CUS-10, 08 07 vehicles[].active) */
+  customerStatus: Exclude<CustomerStatus, 'ANONYMIZED'>
+  phone: string
+  /** 방문이 없으면 null (05 lastVisitDate와 같은 판정) */
+  lastVisitDate: string | null
+  /** 그 차량의 방문 수 (05 visitCount와 같은 판정을 차량 하나로) */
+  visitCount: number
+  /** 사용 항목 중 가장 이른 다음 정비일(서버 계산, API 10과 같음). 없으면 null */
+  nextDueDate: string | null
+}
+
+/** (P2-E5) 차량 목록 응답 — 쪽 나누기 다섯 필드 + totalAll (05와 같은 뜻) */
+export interface VehicleListResponse {
+  items: VehicleListItem[]
+  page: number
+  size: number
+  totalElements: number
+  totalPages: number
+  totalAll: number
 }
 
 /** 08 06 요청 vehicle, 08 08 요청 본문. modelYear·mileage는 선택(비우면 null) */
@@ -181,6 +224,19 @@ export interface RetentionDueItem {
   vehicles: RetentionDueVehicle[]
 }
 
+/** (P2-E5) 48 선정 기준 — 화면 설명은 이 값으로(날짜를 화면에서 다시 계산하지 않는다) */
+export interface RetentionCriteria {
+  retentionYears: number
+  /** LAST_VISIT_OR_REGISTERED = 마지막 방문일, 방문이 없으면 등록일 */
+  basis: string
+}
+
+/** (P2-E5) 48 요청 — q: 이름·연락처 일부, sort: `필드,방향` */
+export interface RetentionDueQuery {
+  q?: string
+  sort?: string
+}
+
 /** 08 8.4 48 응답 data (0.2 목록 응답) */
 export interface RetentionDuePage {
   items: RetentionDueItem[]
@@ -188,6 +244,10 @@ export interface RetentionDuePage {
   size: number
   totalElements: number
   totalPages: number
+  /** (P2-E5) 검색어 없이 보관 기간이 지난 고객 전체 수 */
+  totalAll?: number
+  /** (P2-E5) 선정 기준 */
+  criteria?: RetentionCriteria
 }
 
 /**
@@ -225,4 +285,17 @@ export interface VehicleModelItem {
 export interface VehicleModelListResponse {
   items: VehicleModelItem[]
   totalModels: number
+}
+
+/** (P2-B5) 동의 이력의 계기 — 06 등록 · 22 수정 · 49 익명화 (chagok-docs#323 계약, API 66) */
+export type ConsentSource = 'REGISTER' | 'UPDATE' | 'ANONYMIZE'
+
+/** (P2-B5) API 66 data[] — 최신순, 바뀐 뒤의 동의 값. 직원 이름은 비활성 직원도 나온다. 이력이 없으면 data는 빈 배열 */
+export interface ConsentHistoryEntry {
+  consent: boolean
+  /** 변경 시각 (08 0.1 일시) */
+  changedAt: string
+  source: ConsentSource
+  changedByStaffId: number
+  changedByName: string
 }

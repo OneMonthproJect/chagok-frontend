@@ -65,6 +65,11 @@ export default function ShopProfileForm({ profile, onSaved, onReload }) {
     } else if (outcome.kind === 'conflict') {
       setNotice({ tone: 'warn', text: T.conflictReload, reload: true })
     } else if (outcome.kind === 'failed') {
+      // 409 CONFLICT = 사업자등록번호 중복(❓1 가안) — 일반 안내가 아니라 BRN 칸에 서버 문구를 붙인다
+      if (outcome.error?.status === 409 && outcome.error?.code === 'CONFLICT') {
+        setServerErrors({ brn: outcome.error.message })
+        return
+      }
       setFailure(outcome.error)
     }
   }

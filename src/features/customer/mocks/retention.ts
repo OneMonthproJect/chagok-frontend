@@ -6,7 +6,7 @@
 // api.ts만 동적 import()로 부른다.
 
 import type { MockResponse } from '@/shared/api/client'
-import type { RetentionDueItem } from '../types'
+import type { RetentionDueItem, RetentionDueQuery } from '../types'
 
 const DUE: RetentionDueItem[] = [
   { customerId: 22, name: '최예시', lastVisitDate: null, baseDate: '2020-11-30', vehicles: [] },
@@ -26,18 +26,51 @@ function error(status: number, code: string, message: string, fieldErrors: unkno
   return { status, body: { success: false, data: null, error: { code, message, fieldErrors, details: null } } }
 }
 
-/** 08 8.4 48 — baseDate 오름차순, 같으면 customerId 오름차순. 쪽 나누기 오류는 서버(PageLimit)·05 Mock과 같은 fieldErrors */
-export function mockRetentionDue(page = 0, size = 20): MockResponse {
+/** (P2-E5) 48 sort 필드 → 내림차순 기본 여부 */
+const SORTS: Record<string, boolean> = { baseDate: false, lastVisitDate: true, createdAt: true, name: false }
+/** Mock 가상 고객의 연락처·등록일(48 응답에는 싣지 않는다 — q 검색·createdAt 정렬에만) */
+const EXTRA: Record<number, { phone: string; registered: string }> = {
+  21: { phone: '010-2100-0021', registered: '2019-05-01' },
+  22: { phone: '010-2200-0022', registered: '2020-11-30' },
+}
+
+/**
+ * 08 8.4 48 — 기본 baseDate 오름차순, 같은 값은 customerId 오름차순. 쪽 나누기 오류는 서버(PageLimit)·05 Mock과 같은 fieldErrors.
+ * (P2-E5) q는 이름·연락처 일부(공백·하이픈 무시), sort는 baseDate·lastVisitDate·createdAt·name, 범위 밖 쪽은 마지막 쪽, totalAll·criteria.
+ */
+export function mockRetentionDue(page = 0, size = 20, params: RetentionDueQuery = {}): MockResponse {
   const invalid = (field: string, reason: string) => error(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', [{ field, reason }])
   if (!Number.isInteger(page)) return invalid('page', '형식이 올바르지 않습니다.')
   if (!Number.isInteger(size)) return invalid('size', '형식이 올바르지 않습니다.')
   if (page < 0) return invalid('page', '0 이상이어야 합니다.')
   if (size <= 0) return invalid('size', '1 이상이어야 합니다.')
+  const [field, dir, extra] = (params.sort ?? 'baseDate').split(',')
+  if (extra !== undefined || !(field in SORTS) || (dir !== undefined && dir !== 'asc' && dir !== 'desc')) {
+    return invalid('sort', '허용하지 않는 정렬입니다.')
+  }
+  const desc = dir === undefined ? SORTS[field] : dir === 'desc'
   const pageSize = Math.min(size, 50)
-  const all = DUE.filter((c) => !anonymized.has(c.customerId))
-    .sort((a, b) => a.baseDate.localeCompare(b.baseDate) || a.customerId - b.customerId)
-  const items = all.slice(page * pageSize, (page + 1) * pageSize)
-  const data = { items, page, size: pageSize, totalElements: all.length, totalPages: Math.ceil(all.length / pageSize) }
+  const key = (c: RetentionDueItem): string | null =>
+    field === 'createdAt' ? EXTRA[c.customerId]?.registered ?? null : field === 'name' ? c.name : field === 'lastVisitDate' ? c.lastVisitDate : c.baseDate
+  const normalize = (text: string) => text.replace(/[\s-]+/g, '')
+  const keyword = normalize(params.q ?? '')
+  const due = DUE.filter((c) => !anonymized.has(c.customerId))
+  const all = due
+    .filter((c) => !keyword || normalize(c.name).includes(keyword) || normalize(EXTRA[c.customerId]?.phone ?? '').includes(keyword))
+    .sort((a, b) => {
+      const ka = key(a)
+      const kb = key(b)
+      if (ka === null || kb === null) return ka === kb ? a.customerId - b.customerId : ka === null ? 1 : -1
+      const c = ka < kb ? -1 : ka > kb ? 1 : 0 // 서버(String.compareTo)·05 Mock과 같은 코드 단위 비교
+      return (desc ? -c : c) || a.customerId - b.customerId
+    })
+  const totalPages = Math.ceil(all.length / pageSize)
+  const shown = Math.min(page, Math.max(totalPages - 1, 0))
+  const items = all.slice(shown * pageSize, (shown + 1) * pageSize)
+  const data = {
+    items, page: shown, size: pageSize, totalElements: all.length, totalPages, totalAll: due.length,
+    criteria: { retentionYears: 5, basis: 'LAST_VISIT_OR_REGISTERED' },
+  }
   return { status: 200, body: { success: true, data, error: null } }
 }
 

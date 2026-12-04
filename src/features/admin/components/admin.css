@@ -70,7 +70,62 @@
   .shop-list td { padding: 0 var(--ck-space-3); border: 0; }
 }
 /* 쪽 나누기 (P1-보완 chagok-docs#317, shared/ui/Pagination) */
-.shop-list__pager { margin-top: var(--ck-space-3); }
+.shop-list__pager { margin-top: var(--ck-space-3); padding: 0 var(--ck-space-4) var(--ck-space-3); }
+
+/* 목록 분류·검색·정렬 (chagok-frontend#187, 2026-12-04) — S-05 보기 전환과 같은 모양 */
+.shop-list__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ck-space-3);
+  padding: var(--ck-space-4);
+  border-bottom: 1px solid var(--ck-border-soft);
+}
+.shop-list__filter {
+  display: inline-flex;
+  gap: var(--ck-space-1);
+  padding: 3px;
+  border-radius: var(--ck-radius-pill, 999px);
+  background: var(--ck-border-soft);
+}
+.shop-list__filter-btn {
+  min-height: 36px;
+  padding: 0 var(--ck-space-4);
+  border: 0;
+  border-radius: var(--ck-radius-pill, 999px);
+  background: transparent;
+  color: var(--ck-text-2);
+  font: inherit;
+  font-size: var(--ck-fs-small);
+  cursor: pointer;
+}
+.shop-list__filter-btn[aria-pressed='true'] {
+  background: var(--ck-surface);
+  color: var(--ck-brand);
+  font-weight: var(--ck-fw-bold);
+}
+.shop-list__filter-btn:focus-visible {
+  outline: 2px solid var(--ck-brand-ring);
+  outline-offset: 2px;
+}
+.shop-list__filter-count { margin-left: 2px; font-variant-numeric: tabular-nums; }
+.shop-list__options { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ck-space-2) var(--ck-space-3); }
+.shop-list__search input {
+  min-height: var(--ck-control-h);
+  min-width: 200px;
+  padding: 0 var(--ck-space-3);
+  border: 1px solid var(--ck-border);
+  border-radius: var(--ck-radius-md);
+  background: var(--ck-surface);
+  color: var(--ck-text-1);
+  font: inherit;
+}
+.shop-list__search input:focus {
+  outline: none;
+  border-color: var(--ck-brand);
+  box-shadow: 0 0 0 3px var(--ck-brand-ring);
+}
 
 /* 외부 공공데이터 조회 (P1-보완 02-2, chagok-docs#317): 정비소 정보 칸 아래 보조 동작 */
 .shop-info-field { display: grid; gap: var(--ck-space-2); }

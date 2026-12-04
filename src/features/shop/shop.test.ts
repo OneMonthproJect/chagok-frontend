@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { parseResponse } from '@/shared/api/client'
 import {
-  BREAK_ORDER_ERROR, BREAK_RANGE_ERROR, CLOSURE_PAST_ERROR, OWNER_NAME_MAX_ERROR, TIME_ORDER_ERROR, blankWeekdays, closureDateError,
+  BREAK_ORDER_ERROR, BREAK_RANGE_ERROR, CLOSURE_PAST_ERROR, HALF_HOUR_ERROR, OWNER_NAME_MAX_ERROR, TIME_ORDER_ERROR, blankWeekdays, closureDateError,
   missingText, parseHoursField, profileFieldError, profileFormValues, profileRequest, todayText, weekdayErrors,
 } from './shopProfileFlow'
 import {
@@ -25,7 +25,7 @@ describe('칸 규칙(관리자 32와 같음 + 대표자)', () => {
     expect(profileFieldError('ownerName', '')).toBe('필수 입력입니다.')
     expect(profileFieldError('ownerName', '가'.repeat(31))).toBe(OWNER_NAME_MAX_ERROR)
     expect(profileFieldError('ownerName', '가'.repeat(30))).toBeUndefined()
-    expect(profileFieldError('ownerPhone', '010-1234')).toBe('9~20자로 입력해 주세요.')
+    expect(profileFieldError('ownerPhone', '010-1234')).toBe('숫자와 하이픈만 9~20자로 입력해 주세요.')
     expect(profileFieldError('ownerPhone', '010-1234-5678')).toBeUndefined()
     expect(profileFieldError('brn', '123-45-6789')).toBe('사업자등록번호는 숫자 10자리로 입력해 주세요.')
     expect(profileFieldError('brn', '123-45-67890')).toBeUndefined()
@@ -52,7 +52,8 @@ describe('운영시간 규칙(30분 단위, 자정 넘김 없음, 휴게는 영�
     expect(weekdayErrors(open('MONDAY', '09:15', '18:00'))).toEqual({ openTime: '30분 단위로 골라 주세요.' })
     expect(weekdayErrors({ ...open('MONDAY'), closed: true, openTime: null, closeTime: null })).toEqual({})
     expect(weekdayErrors(open('MONDAY', '09:00', '18:00', null, null))).toEqual({})
-    expect(weekdayErrors(open('MONDAY', '09:00', '24:00', null, null))).toEqual({})
+    expect(weekdayErrors(open('MONDAY', '09:00', '24:00', null, null))).toEqual({ closeTime: HALF_HOUR_ERROR }) // 24:00 없음(서버 00:00~23:30)
+    expect(weekdayErrors(open('MONDAY', '09:00', '23:30', null, null))).toEqual({})
   })
 
   it('서버 fieldErrors 이름 weekdays[i].칸 → 요일·칸', () => {
@@ -121,5 +122,17 @@ describe('Mock 67~72 — 서버와 같은 확인 순서(400 → 409 version → 
     expect(hours(mockGetBusinessHours()).closures).toEqual([{ date: today, reason: '내부 공사' }])
     expect(mockDeleteClosure(today as string).status).toBe(200)
     expect(errorOf(mockDeleteClosure(today as string)).code).toBe('NOT_FOUND')
+  })
+})
+
+describe('Mock 71·72 — 서버와 같은 칸 오류·지난 날짜 (chagok-backend#249 계약 점검)', () => {
+  beforeEach(() => resetShopMock())
+  it('71: 날짜 없음은 「필수 입력입니다.」, 날짜·사유 오류를 한 번에 돌려준다', () => {
+    const res = mockAddClosure({ date: '', reason: 'x'.repeat(51) })
+    const errors = (res.body as { error: { fieldErrors: { field: string; reason: string }[] } }).error.fieldErrors
+    expect(errors).toEqual([{ field: 'date', reason: '필수 입력입니다.' }, { field: 'reason', reason: '50자 이하로 입력해 주세요.' }])
+  })
+  it('72: 지난 날짜는 404', () => {
+    expect(mockDeleteClosure('2000-01-01').status).toBe(404)
   })
 })

@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { parseResponse } from '@/shared/api/client'
 import { getBriefing, getReport, reportQuery } from './api'
-import { LEAD_TIME_LABELS, averageText, deltaText, noTimeNote, presetQuery, rateText, sampleNote, taskCountText } from './insightsFlow'
+import {
+  LEAD_TIME_LABELS, PERIOD_PRESETS, alternativesOf, bandItemsText, mileageBandText, yearBandText, averageText, compareText, deltaText, noTimeNote, presetLabel, presetQuery, rateText, recoverySub,
+  sampleNote, taskCountText,
+} from './insightsFlow'
 import { mockGetBriefing, mockGetReport } from './mocks'
 import type { BriefingResponse, ReportResponse } from './types'
 
@@ -80,11 +83,102 @@ describe('Mock (서버와 같은 검사 순서)', () => {
     expect(data.slots.days).toHaveLength(7)
   })
 
-  it('58: 형식 400(그 쿼리) → from > to 400(from) → 92일 초과 400(from), 정상이면 기간 일수', () => {
+  it('58: 형식 400(그 쿼리) → from > to 400(from) → 366일 초과 400(from, P2-E2), 정상이면 기간 일수', () => {
     expect(parseError(mockGetReport({ from: '20261101' })).fieldErrors[0].field).toBe('from')
     expect(parseError(mockGetReport({ from: '2026-12-03', to: '2026-12-01' })).fieldErrors[0].field).toBe('from')
-    expect(parseError(mockGetReport({ from: '2026-09-01', to: '2026-12-03' })).code).toBe('INVALID_INPUT')
+    expect(parseError(mockGetReport({ from: '2025-12-02', to: '2026-12-03' })).code).toBe('INVALID_INPUT') // 367일
+    const year = mockGetReport({ from: '2025-12-03', to: '2026-12-03' }) // 366일
+    expect(parseResponse<ReportResponse>(year.status, year.body).period.days).toBe(366)
     const ok = mockGetReport({ from: '2026-11-27', to: '2026-12-03' })
     expect(parseResponse<ReportResponse>(ok.status, ok.body).period).toEqual({ from: '2026-11-27', to: '2026-12-03', days: 7 })
+  })
+
+  it('58: DB 날짜 범위(1000-01-01 ~ 9999-12-30, 백엔드 QueryDateRange) 밖이면 400 그 쿼리 — from > to 검사보다 먼저', () => {
+    const toOut = parseError(mockGetReport({ from: '9999-12-01', to: '9999-12-31' }))
+    expect(toOut.code).toBe('INVALID_INPUT')
+    expect(toOut.fieldErrors[0]).toEqual({ field: 'to', reason: '날짜를 확인해 주세요.' })
+    expect(parseError(mockGetReport({ from: '0999-12-31', to: '1000-01-01' })).fieldErrors[0]).toEqual({ field: 'from', reason: '날짜를 확인해 주세요.' })
+    expect(mockGetReport({ from: '1000-01-01', to: '1000-01-05' }).status).toBe(200)
+    expect(parseError(mockGetReport({ from: '9999-12-31', to: '2026-12-03' })).fieldErrors[0]).toEqual({ field: 'from', reason: '날짜를 확인해 주세요.' })
+    const edge = mockGetReport({ from: '9999-12-01', to: '9999-12-30' })
+    expect(edge.status).toBe(200)
+  })
+
+  it('58 R3 수 = 57 「연락 후 미예약」 건수 (PM 결정 chagok-docs#315 ③, 같은 판정)', () => {
+    const briefing = parseResponse<BriefingResponse>(mockGetBriefing().status, mockGetBriefing().body)
+    const report = parseResponse<ReportResponse>(mockGetReport().status, mockGetReport().body)
+    const contacted = briefing.tasks.find((t) => t.key === 'CONTACTED_NO_RESERVATION')
+    const r3 = report.suggestions.find((s) => s.id === 'R3')
+    expect(r3?.evidence).toEqual({ customers: contacted?.count })
+  })
+})
+
+describe('P2-E2 1단계 — 기간 1년·직전 기간 비교(서버 값 그대로)', () => {
+  it('기간 버튼은 7·30·90일·1년, 365일은 「최근 1년」', () => {
+    expect([...PERIOD_PRESETS]).toEqual([7, 30, 90, 365])
+    expect(presetLabel(365)).toBe('최근 1년')
+    expect(presetLabel(7)).toBe('최근 7일')
+    expect(presetQuery(365, '2026-12-03')).toEqual({ from: '2025-12-04', to: '2026-12-03' })
+  })
+
+  it('비교 글자: 건수는 차이, 비율은 「직전 a → b」, 서버가 비교 불가로 보낸 비율은 증감 없이 안내, 없으면 null', () => {
+    const base = { currentBase: 10, previousBase: 10, comparable: true, direction: 'SAME' as const }
+    expect(compareText({ ...base, key: 'VISITS', unit: 'COUNT', current: 16, previous: 15, change: 1 })).toBe('직전 기간 대비 +1')
+    expect(compareText({ ...base, key: 'VISITS', unit: 'COUNT', current: 16, previous: null, change: null })).toBeNull() // 0으로 바꾸지 않음
+    expect(compareText({ ...base, key: 'CANCEL_RATE', unit: 'RATE', current: 0.125, previous: 0.1, change: 0.025 })).toBe('직전 10% → 12.5%')
+    expect(compareText({ ...base, key: 'RETURNING_RATE', unit: 'RATE', current: 0.4, previous: 0.5, change: -0.1, comparable: false, direction: null }))
+      .toBe('직전 기간과 비교하지 않음(분모 5건 미만)')
+    expect(compareText(undefined)).toBeNull()
+  })
+
+  it('Mock 58은 비교 7개·요약 10개(2단계 노쇼 포함)를 싣는다(서버 계약과 같은 키)', () => {
+    const res = mockGetReport({})
+    const data = parseResponse<ReportResponse>(res.status, res.body)
+    expect(data.comparison.map((c) => c.key)).toEqual(
+      ['RESERVATIONS', 'CANCEL_RATE', 'NO_SHOW_RATE', 'VISITS', 'RETURNING_RATE', 'CONTACTS', 'RESERVED_RESULT_RATE'])
+    expect(data.summaries.map((s) => s.chart)).toEqual(
+      ['TREND', 'STATUS', 'WEEKDAY_HOUR', 'VISITS', 'CONTACTS', 'CANCELED_NOT_REBOOKED', 'CANCELLATIONS', 'ITEMS', 'ASSIGNEES', 'NO_SHOWS',
+        'MAINTENANCE', 'VEHICLE_MODELS', 'VEHICLE_BANDS'])
+    expect(data.vehicles.makerFuel).toBe('NOT_AVAILABLE')
+    // 정비 결과 이번 기간 = 항목별 기록 구분 합(엔진오일 9·타이어 6)
+    const fromItems = { REPLACE: 0, INSPECT: 0, EXTERNAL: 0, DECLINE: 0 }
+    data.byItem.forEach((i) => Object.entries(i.byType).forEach(([k, v]) => { fromItems[k as keyof typeof fromItems] += v }))
+    expect(data.maintenance.byType).toEqual(fromItems)
+    expect(data.noShows.notRecovered.count).toBe(data.noShows.notRecovered.items.length)
+    expect(data.reservations.byStatus.NO_SHOW).toBe(data.noShows.count) // 노쇼 블록 = 상태별 노쇼(같은 집합)
+    // 계약 점검: 칸 합 = 전체 예약·취소·노쇼, 회복 관찰 + 관찰 중 = 노쇼 수
+    expect(data.byWeekdayHourOutcome.reduce((a, c) => a + c.total, 0)).toBe(data.reservations.total)
+    expect(data.byWeekdayHourOutcome.reduce((a, c) => a + c.canceled, 0)).toBe(data.reservations.byStatus.CANCELED)
+    expect(data.byWeekdayHourOutcome.reduce((a, c) => a + c.noShow, 0)).toBe(data.noShows.count)
+    for (const r of [data.noShows.contactedWithin7Days, data.noShows.rebookedWithin14Days, data.noShows.visitedWithin30Days]) {
+      expect(r.observed + r.pending).toBe(data.noShows.count)
+    }
+    expect(data.includesToday).toBe(true)
+  })
+})
+
+describe('P2-E2 2단계 — 회복·대안 표시(서버 값 그대로)', () => {
+  it('회복 아래 줄: 「n건 / 관찰 m건」, 관찰 중이 있으면 덧붙이고, 없으면(예전 응답) 빈 글자', () => {
+    expect(recoverySub({ observed: 4, count: 1, rate: 0.25, pending: 0 })).toBe('1건 / 관찰 4건')
+    expect(recoverySub({ observed: 0, count: 0, rate: null, pending: 2 })).toBe('0건 / 관찰 0건 · 관찰 중 2건')
+    expect(recoverySub(undefined)).toBe('')
+  })
+
+  it('대안은 서버 evidence.alternatives의 글자만, 없거나 모양이 다르면 빈 배열', () => {
+    expect(alternativesOf({ id: 'R6', message: '', link: 'NO_SHOW_LIST', evidence: { alternatives: ['일정 확인 연락', '메모만'] } }))
+      .toEqual(['일정 확인 연락', '메모만'])
+    expect(alternativesOf({ id: 'R2', message: '', link: 'CANCELED_LIST', evidence: { vehicles: 1 } })).toEqual([])
+    expect(alternativesOf({ id: 'R8', message: '', link: 'RESERVATIONS_TAB', evidence: { alternatives: 'x' } })).toEqual([])
+  })
+})
+
+describe('P2-E3 — 차량 구간 글자(서버 값 그대로)', () => {
+  it('연식 「2015~2019년식」, 주행거리 「0~5만 km」·「5~10만 km」, 항목 상위 3개', () => {
+    const band = { from: 2015, to: 2019, sample: 6, items: [{ itemId: 1, name: '엔진오일', count: 3 }, { itemId: 2, name: '', count: 2 },
+      { itemId: 3, name: '와이퍼', count: 1 }, { itemId: 4, name: '배터리', count: 1 }] }
+    expect(yearBandText(band)).toBe('2015~2019년식')
+    expect(mileageBandText({ ...band, from: 0, to: 49999 })).toBe('0~5만 km')
+    expect(mileageBandText({ ...band, from: 50000, to: 99999 })).toBe('5~10만 km')
+    expect(bandItemsText(band)).toBe('엔진오일 3건 · (이름 없음) 2건 · 와이퍼 1건')
   })
 })

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { ApiError, parseResponse } from '@/shared/api/client'
+import { NEW_PASSWORD_ERROR } from '@/shared/lib/accountRules'
 import {
   DEACTIVATE_ALREADY_MESSAGE, DEACTIVATE_HAS_RESERVATION_MESSAGE, DEACTIVATE_NOT_FOUND_MESSAGE, deactivateFailure,
 } from './deactivateFlow'
@@ -50,5 +51,32 @@ describe('Mock 50 (08 8.1 50 확인 순서)', () => {
     expect(() => parse(mockDeactivateStaff(created.staffId))).toThrowError(expect.objectContaining({ code: 'INVALID_STATUS_TRANSITION', status: 409 }))
     expect(() => parse(mockResetPassword(created.staffId, { temporaryPassword: 'Temp#2026a' })))
       .toThrowError(expect.objectContaining({ code: 'INVALID_INPUT', fieldErrors: [expect.objectContaining({ field: 'staffId' })] }))
+  })
+})
+
+describe('Mock 26·51 비밀번호 400 문구 (08 8.1 공통 입력 규칙, chagok-docs#288)', () => {
+  it('규칙에 맞지 않는 임시 비밀번호는 서버(PasswordRule)·auth·admin Mock과 같은 NEW_PASSWORD_ERROR', async () => {
+    const { mockCreateStaff } = await import('./mocks')
+    const passwordError = [{ field: 'temporaryPassword', reason: NEW_PASSWORD_ERROR }]
+    expect(() => parse(mockCreateStaff({ loginId: 'mech_new01', name: '새정비', temporaryPassword: 'short' })))
+      .toThrowError(expect.objectContaining({ code: 'INVALID_INPUT', fieldErrors: passwordError }))
+    expect(() => parse(mockResetPassword(2, { temporaryPassword: 'short' })))
+      .toThrowError(expect.objectContaining({ code: 'INVALID_INPUT', fieldErrors: passwordError }))
+  })
+
+  it('26 loginId 형식 오류 문구는 백엔드 LoginIdRule 그대로', async () => {
+    const { mockCreateStaff } = await import('./mocks')
+    expect(() => parse(mockCreateStaff({ loginId: 'Bad-Id', name: '새정비', temporaryPassword: 'Temp#2026a' })))
+      .toThrowError(expect.objectContaining({ fieldErrors: [{ field: 'loginId', reason: '6~20자, 영문 소문자로 시작하고 소문자·숫자·밑줄만 쓸 수 있습니다.' }] }))
+  })
+
+  it('26 name: 앞뒤 공백을 뺀 뒤 비었으면 「필수 입력입니다.」, 51자면 「1~50자로 입력해 주세요.」 (백엔드 StaffCreateRequest와 같음)', async () => {
+    const { mockCreateStaff } = await import('./mocks')
+    for (const name of ['', '   ']) {
+      expect(() => parse(mockCreateStaff({ loginId: 'mech_new01', name, temporaryPassword: 'Temp#2026a' })))
+        .toThrowError(expect.objectContaining({ fieldErrors: [{ field: 'name', reason: '필수 입력입니다.' }] }))
+    }
+    expect(() => parse(mockCreateStaff({ loginId: 'mech_new01', name: '가'.repeat(51), temporaryPassword: 'Temp#2026a' })))
+      .toThrowError(expect.objectContaining({ fieldErrors: [{ field: 'name', reason: '1~50자로 입력해 주세요.' }] }))
   })
 })
