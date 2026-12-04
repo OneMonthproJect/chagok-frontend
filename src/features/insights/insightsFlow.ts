@@ -9,37 +9,65 @@ import type {
 
 export const BRIEFING_TEXT = {
   TITLE: '오늘 운영 브리핑',
+  // 머리 (i) 툴팁 안 — 예전 머리 안내·고객 수 설명 (chagok-frontend#226)
   DESC: '오늘 먼저 확인할 업무를 급한 순서대로 모았습니다. 숫자는 정비소에 쌓인 예약·연락·정비 기록으로 센 값입니다.',
-  TASKS_TITLE: '확인할 업무',
-  CUSTOMERS: (n: number) => `오늘 확인할 고객 ${n}명`,
+  CUSTOMERS: (n: number) => `지금 바로 확인해야 할 고객이 ${n}명 있습니다. (중복 제외)`,
   CUSTOMERS_NOTE: '재점검 미연락·연락 후 미예약·취소 후 미재예약 고객을 한 번씩만 센 수입니다.',
+  ABOUT: '브리핑 안내',
+  TASKS_TITLE: '확인할 업무',
+  TOTAL: (n: number) => `전체 ${n}건`,
   LOAD_FAILED: '운영 브리핑을 불러오지 못했습니다.',
   EMPTY_TASK: '해당 없음',
   MORE: (n: number) => `외 ${n}건`,
-  SLOTS_TITLE: '내일부터 7일 등록 예약',
+  PREV_PAGE: '이전 쪽',
+  NEXT_PAGE: '다음 쪽',
+  PAGE: (page: number, pages: number) => `${page}/${pages}`,
+  DUE_NONE: '재점검 도래·미연락: 해당 없음 (0건)',
+  DUE_SOME: (text: string) => `재점검 도래·미연락: ${text}`,
+  TODAY: (n: number) => `오늘 정상 예약: ${n}건`,
+  TODAY_MORE: '자세히 보기',
+  SLOTS_TITLE: '향후 7일 등록 예약 현황',
+  SLOTS_BASIS: '*등록된 예약 건수 기준',
   SLOTS_NOTE: '영업시간·작업 가능 대수 정보가 없어 「예약 가능」이 아니라 등록된 예약 수만 보입니다.',
+  SLOTS_LOW: '적음',
   OPEN_REPORT: '운영 분석 보기',
 } as const
 
 export const TASK_LABELS: Record<BriefingTaskKey, string> = {
-  PAST_DUE_RESERVATION: '처리 필요 예약',
+  PAST_DUE_RESERVATION: '미처리 예약 (방문/노쇼 확인)',
   DUE_NOT_CONTACTED: '재점검 도래 · 미연락',
   SOON_NOT_CONTACTED: '재점검 임박 · 미연락',
   CONTACTED_NO_RESERVATION: '연락 후 미예약',
-  CANCELED_NOT_REBOOKED: '취소 후 미재예약',
+  CANCELED_NOT_REBOOKED: '취소 후 미예약',
   TODAY_RESERVATIONS: '오늘 예약',
 }
 
 const UNIT_WORDS: Record<BriefingUnit, string> = { RESERVATION: '건', VEHICLE: '대', CUSTOMER: '명' }
 
-/** 업무 건수 글자. 대상 수가 건수와 다르면(한 고객 여러 차량) 함께: 「차량 3대 · 고객 2명」 */
+/** 업무 건수 글자(카드 뱃지). 재점검은 차량·고객을 함께: 「2대 · 2명」 */
 export function taskCountText(key: BriefingTaskKey, count: number, targetCount: number, unit: BriefingUnit): string {
-  if (key === 'DUE_NOT_CONTACTED' || key === 'SOON_NOT_CONTACTED') return `차량 ${count}대 · 고객 ${targetCount}명`
+  if (key === 'DUE_NOT_CONTACTED' || key === 'SOON_NOT_CONTACTED') return `${count}대 · ${targetCount}명`
   return `${count}${UNIT_WORDS[unit]}`
 }
 
-/** 목록에 처음 보이는 줄 수(나머지는 「외 n건」 — 서버는 최대 20건) */
-export const TASK_PREVIEW = 3
+/** 카드 한 쪽에 보이는 줄 수. 4건 이상이면 카드 안 쪽넘김(서버는 최대 20건, 그 밖은 「외 n건」) */
+export const TASK_PAGE_SIZE = 3
+
+export type DayTone = 'danger' | 'warn' | 'caution' | 'today' | 'muted'
+
+/**
+ * 대상 줄의 상대 기한 글자 — 기준 날짜(서버 `items[].date`)와 서버 오늘(`date`)의 날짜 차이를 글자로 바꾸기만 한다(판정 아님).
+ * 오늘 → 「오늘」, 앞날 → 「D-n」, 지난날 → 예약·재점검 도래는 「D+n 경과」, 연락·취소는 「어제」·「n일 전」.
+ */
+export function relativeDay(key: BriefingTaskKey, date: string, today: string): { text: string; tone: DayTone } {
+  const diff = Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000)
+  if (diff === 0) return { text: '오늘', tone: 'today' }
+  if (diff > 0) return { text: `D-${diff}`, tone: 'warn' }
+  const past = -diff
+  if (key === 'PAST_DUE_RESERVATION' || key === 'DUE_NOT_CONTACTED') return { text: `D+${past} 경과`, tone: 'danger' }
+  const text = past === 1 ? '어제' : `${past}일 전`
+  return { text, tone: key === 'CONTACTED_NO_RESERVATION' ? 'caution' : 'muted' }
+}
 
 export const REPORT_TEXT = {
   TITLE: '운영 분석',
