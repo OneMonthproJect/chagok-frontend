@@ -122,12 +122,15 @@ export function mockGetVisits(vehicleId: number, params: VisitListParams = {}): 
     .filter((visit) => (!params.from || visit.visitDate >= params.from) && (!params.to || visit.visitDate <= params.to))
     .map((visit) => (params.itemId === undefined ? visit : { ...visit, records: visit.records.filter((r) => r.itemId === params.itemId) }))
     .filter((visit) => visit.records.length > 0)
+  // 서버처럼 범위 밖 쪽은 마지막 쪽(P2-E5 공통 목록 규약 chagok-docs#335, 응답 page가 실제 쪽)
+  const totalPages = Math.ceil(matched.length / size)
+  const shown = Math.min(page, Math.max(totalPages - 1, 0))
   return ok({
-    items: matched.slice(page * size, page * size + size),
-    page,
+    items: matched.slice(shown * size, shown * size + size),
+    page: shown,
     size,
     totalElements: matched.length,
-    totalPages: Math.ceil(matched.length / size),
+    totalPages,
     // 서버처럼 외부 기록만 있는 방문은 방문 횟수에서 뺀다(05 POL-45, chagok-docs#317 ⑳). 필터와 무관
     visitCount: all.filter((visit) => visit.records.some((r) => r.type !== 'EXTERNAL')).length,
     recordCount: matched.reduce((sum, visit) => sum + visit.records.length, 0),

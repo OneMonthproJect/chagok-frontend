@@ -4,7 +4,7 @@ import ReservationListPanel from '@/features/reservation/components/ReservationL
 import WeekMoveDialog from '@/features/reservation/components/WeekMoveDialog.jsx'
 import { formatFullDate, isValidDate, todaySeoul, weekRange } from '@/features/reservation/dates'
 import { parseReservationId } from '@/features/reservation/panelFlow'
-import { useDayReservations, usePeriodReservations } from '@/features/reservation/useDayReservations'
+import { usePeriodReservations } from '@/features/reservation/useDayReservations'
 import { useMonthSummary } from '@/features/reservation/useMonthSummary'
 import SummaryCards from '@/features/home/components/SummaryCards.jsx'
 import CustomerStatsCard from '@/features/home/components/CustomerStatsCard.jsx'
@@ -28,9 +28,10 @@ import './HomePage.css'
 //   날짜(?date=)·열린 패널(?reservation=)은 바꿔도 그대로다. 지금 보이는 보기의 API만 부른다.
 //   · 주 보기: 그 날짜가 속한 주(월요일 시작)를 08 15로 부르고 카드를 시각 칸에 놓는다. 카드를 누르면 상세 패널. 아래 날짜 목록은 없다.
 //   · 월 보기: 그 날짜가 속한 달(08 42 건수), 날짜 칸을 누르면 ?date=가 바뀌고 우측 패널이 그날 목록(08 15, P0-핵심 목록 재사용)이 된다.
-//   · "내 담당만" 토글(04 F-RSV-05·09 S-02 「보기 옵션」, docs#146 (c)안): 주 보기에서만 보인다. 기본 전체, 켜면 ?mine=1.
-//     주 15에 03 staffId를 assigneeId로 붙인다(화면 필터일 뿐 데이터 권한이 아님, 06). 월 보기는 토글이 없고 42·15 모두 정비소 전체다.
-//     03을 아직 못 받았으면 토글은 잠그고, ?mine=1이면 주 15를 받을 때까지 부르지 않는다. 03이 실패하면 토글을 끈 채 잠그고 전체를 보인다.
+//   · "내 담당만" 토글(04 F-RSV-05·09 S-02 「보기 옵션」, docs#146 (c)안, 월 보기 확장 P2-E6 #225): 주·월 같은 자리·이름·동작. 기본 전체, 켜면 ?mine=1.
+//     보기 전환·날짜 이동에도 ?mine=1이 남는다. 15에 03 staffId를 assigneeId로 붙인다(화면 필터일 뿐 데이터 권한이 아님, 06).
+//     월 보기는 42에 담당 필터가 없어 15(assigneeId)를 받아 날짜별로 센다(monthCount). 월 보기의 그날 목록(15)도 내 담당만.
+//     03을 아직 못 받았으면 토글은 잠그고, ?mine=1이면 15를 받을 때까지 부르지 않는다. 03이 실패하면 토글을 끈 채 잠그고 전체를 보인다.
 // - 예약 상세 패널은 ?reservation=<id> (#26). 줄을 누르면 열고(기록 하나 추가), 닫기·Esc·뒤로 가기는 쿼리를 지운다.
 //   패널 안 [방문 완료](08 18)가 성공하면 S-08(/visits/new?vehicleId=&reservationId=)로, 409면 패널·목록·캘린더 건수(42)·요약을 다시 불러오고 이동하지 않는다.
 //   [상세 이동]은 S-07(/vehicles/:vehicleId). [변경]은 M-02 변경 모드(#25).
@@ -82,15 +83,18 @@ export default function HomePage() {
   // 정정 상태 선택(#33)·M-02 담당 기본값·재배정 가능 구간(#37)·"내 담당만"(#36) — 08 03 staffId·role. 한 번만 부른다
   const { me, error: meError } = useMe()
   const meFailed = me === null && meError !== null
-  const mine = !isMonth && searchParams.get(QUERY.MINE) === MINE_ON && !meFailed // 월 보기에서는 쿼리가 남아 있어도 끈 것
+  const mine = searchParams.get(QUERY.MINE) === MINE_ON && !meFailed // 주·월 모두(#225)
   const reservationId = parseReservationId(searchParams.get(QUERY.RESERVATION)) // undefined면 상세 아님
   // 고른 날짜의 예약 목록은 캘린더 아래 카드가 아니라 우측 패널(오늘 예약·예약 상세와 같은 칸, #144 후속 2026-12-03).
   // 월 보기에서만 연다(주 보기는 주 15가 그 날을 이미 담고 있다). 오늘이면 같은 패널의 「오늘 예약」(04)을 쓰므로 15를 부르지 않는다
-  const dayListOpen = isMonth && reservationId === undefined && searchParams.get(QUERY.LIST) === LIST_DAY && date !== today
-  const { state, reload: reloadList } = useDayReservations(date, dayListOpen)
-  const month = useMonthSummary(date, isMonth)
+  // 「내 담당」이 켜져 있으면 오늘도 그날 목록(15 assigneeId)으로 연다 — 「오늘 예약」(04)은 정비소 전체라 칸 건수와 어긋난다(#225)
+  const dayListOpen = isMonth && reservationId === undefined && searchParams.get(QUERY.LIST) === LIST_DAY && (date !== today || mine)
+  const mineReady = !mine || me !== null // ?mine=1이면 03 staffId를 받을 때까지 부르지 않는다
+  const mineId = mine ? me?.staffId : undefined
+  const { state, reload: reloadList } = usePeriodReservations(date, date, dayListOpen && mineReady, mineId)
+  const month = useMonthSummary(date, isMonth && mineReady, mineId)
   const weekPeriod = weekRange(date)
-  const week = usePeriodReservations(weekPeriod.from, weekPeriod.to, !isMonth && (!mine || me !== null), mine ? me?.staffId : undefined)
+  const week = usePeriodReservations(weekPeriod.from, weekPeriod.to, !isMonth && mineReady, mineId)
   const sharedSummary = useHomeSummaryContext()
   const ownSummary = useHomeSummary(sharedSummary === null) // 앱 틀 안이면 부르지 않는다
   const summary = sharedSummary ?? ownSummary
@@ -133,11 +137,23 @@ export default function HomePage() {
     setSearchParams(params, { replace: true, state: null })
   }
 
-  /** "내 담당만" 켜기·끄기 (주 보기만). 날짜·보기·패널 쿼리는 그대로 */
+  /**
+   * "내 담당만" 켜기·끄기 (주·월, #225). 날짜·보기는 그대로.
+   * 월 보기에서 오늘의 목록 패널이 열려 있으면 selectMonthDate와 같은 규칙으로 패널을 바꾼다:
+   * 켜면 「오늘 예약」(정비소 전체) → 그날 목록(내 담당), 끄면 그날 목록 → 「오늘 예약」. 그대로 두면 칸 건수와 어긋나거나 패널이 닫힌다
+   * 의도(chagok-frontend#228 리뷰): 위쪽 [오늘 예약] 카드는 정비소 전체 요약(04 todayReservations)이라, 「내 담당」이 켜져 있어도
+   * 카드로 연 패널은 카드 숫자와 같은 정비소 전체다(openTodayList). 칸 건수와 맞춘 목록은 오늘 칸을 눌러 연다(selectMonthDate).
+   * 토글은 「지금 보는 오늘 목록을 새 필터에 맞춘다」로 정했다 — URL에 카드·칸 중 어디서 열었는지 남기지 않으므로 둘을 가르지 않는다
+   */
   function toggleMine() {
     const params = new URLSearchParams(searchParams)
     if (mine) params.delete(QUERY.MINE)
     else params.set(QUERY.MINE, MINE_ON)
+    if (isMonth && date === today && reservationId === undefined) {
+      const list = params.get(QUERY.LIST)
+      if (!mine && list === LIST_TODAY) params.set(QUERY.LIST, LIST_DAY)
+      else if (mine && list === LIST_DAY) params.set(QUERY.LIST, LIST_TODAY)
+    }
     setSearchParams(params, { replace: true, state: null }) // changeView와 같은 규칙
   }
 
@@ -147,7 +163,7 @@ export default function HomePage() {
     else params.set(QUERY.DATE, next)
     // 날짜 목록 패널이 열린 채 오늘로 오면 같은 패널을 「오늘 예약」으로. 「오늘 예약」은 다른 날로 가도 그대로 둔다
     // (주·달 이동은 날짜만 바꾼다 — 09 S-02, #110 6절. 패널 안 날짜 이동은 selectMonthDate)
-    if (params.get(QUERY.LIST) === LIST_DAY && next === today) params.set(QUERY.LIST, LIST_TODAY)
+    if (params.get(QUERY.LIST) === LIST_DAY && next === today && !mine) params.set(QUERY.LIST, LIST_TODAY)
     // 패널을 연 채 날짜를 바꾸면 닫기는 뒤로 가기가 아니라 쿼리 지우기(뒤로 가면 이전 날짜로 돌아가므로)
     setSearchParams(params, { replace: true, state: null })
   }
@@ -163,7 +179,7 @@ export default function HomePage() {
     if (next === today) params.delete(QUERY.DATE)
     else params.set(QUERY.DATE, next)
     params.delete(QUERY.RESERVATION)
-    params.set(QUERY.LIST, next === today ? LIST_TODAY : LIST_DAY) // 목록 패널은 열릴 때 제목으로 초점을 옮긴다
+    params.set(QUERY.LIST, next === today && !mine ? LIST_TODAY : LIST_DAY) // 목록 패널은 열릴 때 제목으로 초점을 옮긴다. 내 담당이면 오늘도 그날 목록(#225)
     setSearchParams(params, { replace: panelOpen, state: null })
   }
 

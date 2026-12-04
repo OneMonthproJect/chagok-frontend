@@ -18,6 +18,8 @@ import type {
   CustomerUpdateRequest,
   VehicleDetail,
   VehicleInput,
+  VehicleListItem,
+  VehicleListParams,
   VehicleModelItem,
   VehicleUpdateRequest,
 } from '../types'
@@ -92,12 +94,135 @@ export function mockSearchCustomers(params: CustomerSearchParams = {}): MockResp
       )
     : visible
 
+  // (P2-E5, chagok-docs#335) sort `필드,방향`: 검색 결과 전체를 정렬한 뒤 쪽을 자른다. 값 없음은 맨 뒤, 같은 값은 id 내림차순.
+  // 점검 예정일(nextDueDate)은 Mock에 값이 없어 모두 「값 없음」(id 내림차순)이다. 범위 밖 쪽은 마지막 쪽(서버와 같다)
+  const sort = parseMockSort(params.sort)
+  if (sort === null) return invalid([{ field: 'sort', reason: '허용하지 않는 정렬입니다.' }])
+  const sorted = [...matched].sort((a, b) => compareMock(sortKey(a, sort.field), sortKey(b, sort.field), sort.desc) || b.customerId - a.customerId)
+  const totalPages = Math.ceil(sorted.length / size)
+  const shown = Math.min(page, Math.max(totalPages - 1, 0))
   return ok({
-    items: matched.slice(page * size, page * size + size).map((c) => ({ ...c, phone: maskPhone(c.phone) })),
-    page,
+    items: sorted.slice(shown * size, shown * size + size).map((c) => ({ ...c, phone: maskPhone(c.phone) })),
+    page: shown,
     size,
-    totalElements: matched.length,
-    totalPages: Math.ceil(matched.length / size),
+    totalElements: sorted.length,
+    totalPages,
+    totalAll: visible.length,
+  })
+}
+
+const MOCK_SORTS: Record<string, boolean> = {
+  createdAt: true,
+  lastVisitDate: true,
+  name: false,
+  visitCount: true,
+  vehicleCount: true,
+  nextDueDate: false,
+}
+
+function parseMockSort(raw: string | undefined): { field: string; desc: boolean } | null {
+  return parseSortWith(raw, MOCK_SORTS)
+}
+
+function parseSortWith(raw: string | undefined, allowed: Record<string, boolean>): { field: string; desc: boolean } | null {
+  if (!raw) return { field: 'createdAt', desc: true }
+  const [field, dir, extra] = raw.split(',')
+  if (extra !== undefined || !Object.prototype.hasOwnProperty.call(allowed, field)) return null
+  if (dir === undefined) return { field, desc: allowed[field] }
+  if (dir !== 'asc' && dir !== 'desc') return null
+  return { field, desc: dir === 'desc' }
+}
+
+function sortKey(c: (typeof CUSTOMERS)[number], field: string): string | number | null {
+  switch (field) {
+    case 'createdAt': return c.customerId // Mock 고객은 id 순서로 등록됐다고 본다
+    case 'name': return c.name
+    case 'lastVisitDate': return c.lastVisitDate ?? null
+    case 'visitCount': return c.visitCount ?? 0
+    case 'vehicleCount': return c.vehicles.length
+    default: return null
+  }
+}
+
+function compareMock(a: string | number | null, b: string | number | null, desc: boolean): number {
+  if (a === null || b === null) return a === b ? 0 : a === null ? 1 : -1
+  const c = a < b ? -1 : a > b ? 1 : 0
+  return desc ? -c : c
+}
+
+const MOCK_VEHICLE_SORTS: Record<string, boolean> = {
+  createdAt: true,
+  lastVisitDate: true,
+  modelYear: true,
+  latestMileage: true,
+  visitCount: true,
+  nextDueDate: false,
+  plateNumber: false,
+}
+
+/** 시드 차량을 차량 목록 줄로. 방문 값은 고객의 첫 차량에만 고객 값을 싣는다(Mock 근사 — 차량별 방문 시드가 없음), 다음 정비일은 없음 */
+function vehicleRows(includeInactive: boolean): VehicleListItem[] {
+  return CUSTOMERS.filter((c) => c.status === 'ACTIVE' || includeInactive).flatMap((c) =>
+    c.vehicles.map((v, i) => {
+      const spec = VEHICLE_SPECS[v.vehicleId]
+      return {
+        vehicleId: v.vehicleId,
+        plateNumber: v.plateNumber,
+        model: spec?.model ?? null,
+        modelYear: spec?.modelYear ?? null,
+        latestMileage: spec?.latestMileage ?? null,
+        active: true,
+        customerId: c.customerId,
+        customerName: c.name,
+        customerStatus: c.status,
+        phone: c.phone,
+        lastVisitDate: i === 0 ? (c.lastVisitDate ?? null) : null,
+        visitCount: i === 0 ? (c.visitCount ?? 0) : 0,
+        nextDueDate: null,
+      }
+    }),
+  )
+}
+
+function vehicleSortKey(v: VehicleListItem, field: string): string | number | null {
+  switch (field) {
+    case 'createdAt': return v.vehicleId
+    case 'plateNumber': return v.plateNumber
+    case 'modelYear': return v.modelYear
+    case 'latestMileage': return v.latestMileage
+    case 'lastVisitDate': return v.lastVisitDate
+    case 'visitCount': return v.visitCount
+    default: return v.nextDueDate
+  }
+}
+
+/** (P2-E5) 차량 목록 — 서버(BE 차량 목록)와 같은 규칙: q(차량번호·차종·고객 이름, 공백·하이픈·대소문자 무시), sort, 마지막 쪽, totalAll */
+export function mockListVehicles(params: VehicleListParams = {}): MockResponse {
+  const page = params.page ?? 0
+  const requested = params.size ?? DEFAULT_SIZE
+  if (!Number.isInteger(page) || page < 0) return invalid([{ field: 'page', reason: '0 이상이어야 합니다.' }])
+  if (!Number.isInteger(requested) || requested <= 0) return invalid([{ field: 'size', reason: '1 이상이어야 합니다.' }])
+  const size = Math.min(requested, MAX_SIZE)
+  const sort = parseSortWith(params.sort, MOCK_VEHICLE_SORTS)
+  if (sort === null) return invalid([{ field: 'sort', reason: '허용하지 않는 정렬입니다.' }])
+
+  const all = vehicleRows(params.includeInactive === true)
+  const keyword = searchKey(params.q ?? '').toLowerCase()
+  const matched = keyword
+    ? all.filter((v) => [v.plateNumber, v.model ?? '', v.customerName].some((text) => searchKey(text).toLowerCase().includes(keyword)))
+    : all
+  const sorted = [...matched].sort(
+    (a, b) => compareMock(vehicleSortKey(a, sort.field), vehicleSortKey(b, sort.field), sort.desc) || b.vehicleId - a.vehicleId,
+  )
+  const totalPages = Math.ceil(sorted.length / size)
+  const shown = Math.min(page, Math.max(totalPages - 1, 0))
+  return ok({
+    items: sorted.slice(shown * size, shown * size + size).map((v) => ({ ...v, phone: maskPhone(v.phone) })),
+    page: shown,
+    size,
+    totalElements: sorted.length,
+    totalPages,
+    totalAll: all.length,
   })
 }
 
@@ -201,7 +326,7 @@ export function mockGetVehicle(vehicleId: number): MockResponse {
 const ACTIVE_RESERVATION_VEHICLES = new Set([2, 4, 5, 7])
 const RESERVATION_VEHICLES = new Set([2, 4, 5, 7, 10])
 const transition = () => error(409, 'INVALID_STATUS_TRANSITION', '지금 상태에서는 할 수 없는 변경입니다.')
-const hasHistory = () => error(409, 'HAS_HISTORY', '정비 기록이나 예약이 있어 삭제할 수 없습니다. 비활성화를 사용해 주세요.')
+const hasHistory = () => error(409, 'HAS_HISTORY', '정비 기록·예약·연락 기록이 있어 삭제할 수 없습니다. 비활성화를 사용해 주세요.')
 const hasActiveReservation = () => error(409, 'HAS_ACTIVE_RESERVATION', '유효한 예약이 있어 처리할 수 없습니다. 예약을 먼저 정리해 주세요.')
 const findCustomer = (customerId: number) => CUSTOMERS.find((c) => c.customerId === customerId)
 const vehicleExists = (vehicleId: number) => CUSTOMERS.some((c) => c.vehicles.some((v) => v.vehicleId === vehicleId))

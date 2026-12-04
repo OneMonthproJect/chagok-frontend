@@ -1,0 +1,25 @@
+/* 목록 정렬·표시 개수 (P2-E5). 좁은 화면에서는 줄바꿈 */
+.list-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ck-space-3);
+}
+.list-controls__field {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ck-text-3);
+  font-size: var(--ck-fs-meta);
+}
+.list-controls__field select {
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--ck-border);
+  border-radius: var(--ck-radius-sm);
+  background: var(--ck-surface);
+  color: var(--ck-text-1);
+  font: inherit;
+  font-size: var(--ck-fs-meta);
+}
+.list-controls__field select:focus-visible { outline: 3px solid var(--ck-brand); outline-offset: 1px; }

@@ -2,7 +2,8 @@
 // 날짜는 "YYYY-MM-DD" 문자열 그대로 다룬다(shared/lib/date 규칙 — new Date().toISOString()으로 바꾸지 않음).
 // 이번 달·지난달은 그 달 1일~말일 전체다. 숫자의 계산(신규·재방문)은 서버 몫이고, 여기서는 기간만 만든다.
 
-import { isValidDate } from '@/shared/lib/date'
+import { addDays } from '@/shared/lib/date'
+import { validateRange } from '@/shared/lib/dateRange'
 import type { CustomerStatsQuery } from './types'
 
 export type StatsPreset = 'thisMonth' | 'lastMonth' | 'custom'
@@ -24,15 +25,33 @@ export function presetRange(preset: Exclude<StatsPreset, 'custom'>, today: strin
   return monthRange(today, preset === 'thisMonth' ? 0 : -1)
 }
 
-/** 직접 선택의 시작일·종료일 검사. 서버 규칙(08 30: 형식, from > to면 from 칸)과 같은 칸에 오류를 둔다 */
-export function validateCustomRange(from: string, to: string): { from?: string; to?: string } {
-  const errors: { from?: string; to?: string } = {}
-  // 빈 칸·없는 날짜는 다른 화면의 필수 칸과 같은 문구(09 S-10·registerFlow REQUIRED). date 칸은 형식이 틀린 값을 빈 값으로 넘긴다
-  if (!isValidDate(from)) errors.from = '필수 입력입니다.'
-  if (!isValidDate(to)) errors.to = '필수 입력입니다.'
-  if (!errors.from && !errors.to && from > to) errors.from = '시작일은 종료일보다 늦을 수 없습니다.'
-  return errors
+/**
+ * 오늘까지 최근 n개월: n개월 전 같은 날의 다음 날 ~ 오늘 (예: 12-03의 3개월 → 09-04 ~ 12-03).
+ * n개월 전 달에 그 날이 없으면 그 달 말일로 맞춘다(05-31의 3개월 전 → 02-28·29).
+ */
+export function recentMonths(today: string, n: number): CustomerStatsQuery {
+  const [y, m, d] = today.split('-').map(Number)
+  const index = y * 12 + (m - 1) - n
+  const year = Math.floor(index / 12)
+  const month = (index % 12) + 1
+  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate()
+  const back = `${year}-${pad(month)}-${pad(Math.min(d, lastDay))}`
+  return { from: addDays(back, 1), to: today }
 }
+
+/** 기간 팝업 빠른 선택 (P2-E6 #225): 이번 달·지난달(그 달 1일~말일)·최근 3·6개월·1년(오늘까지) */
+export function quickRanges(today: string): { key: string; label: string; range: CustomerStatsQuery }[] {
+  return [
+    { key: 'thisMonth', label: '이번 달', range: monthRange(today, 0) },
+    { key: 'lastMonth', label: '지난달', range: monthRange(today, -1) },
+    { key: 'months3', label: '최근 3개월', range: recentMonths(today, 3) },
+    { key: 'months6', label: '최근 6개월', range: recentMonths(today, 6) },
+    { key: 'year1', label: '최근 1년', range: recentMonths(today, 12) },
+  ]
+}
+
+/** 직접 선택의 시작일·종료일 검사 — 서버 규칙(08 30: 형식, from > to면 from 칸)과 같아 공용 기간 검사를 그대로 쓴다(#225) */
+export const validateCustomRange = validateRange
 
 /** 「2026-11-01」 → 「2026. 11. 1.」 (화면 표시용) */
 export function formatStatsDate(date: string): string {

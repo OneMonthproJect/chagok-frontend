@@ -5,11 +5,11 @@
 // api.ts만 동적 import()로 부른다. 화면·pages는 import하지 않는다.
 
 import type { MockResponse } from '@/shared/api/client'
-import { isValidNewLoginId, isValidNewPassword } from '@/shared/lib/accountRules'
+import { isValidNewLoginId, isValidNewPassword, NEW_PASSWORD_ERROR } from '@/shared/lib/accountRules'
 import type { StaffAccount, StaffCreateRequest, StaffPasswordResetRequest } from '../types'
 
-// 400 문구는 백엔드(chagok-backend#171) 문구에 맞춘다 — 08이 정하지 않은 값이라 화면이 그대로 보인다(Mock과 실서버 화면을 같게)
-const PASSWORD_REASON = '8~20자, 영문·숫자·특수문자를 각 1자 이상 넣어 주세요.'
+// 비밀번호 400 문구는 08 8.1 공통 입력 규칙(24·26·32·35·51 같은 문구, chagok-docs#288) = 백엔드 PasswordRule = auth·admin Mock과 같다
+const PASSWORD_REASON = NEW_PASSWORD_ERROR
 
 const SEED_ACCOUNTS: StaffAccount[] = [
   { staffId: 1, loginId: 'owner_a', name: '박사장', role: 'OWNER' },
@@ -49,9 +49,11 @@ export function mockGetStaff(): MockResponse {
 /** 08 26 */
 export function mockCreateStaff(body: StaffCreateRequest): MockResponse {
   const fieldErrors = []
-  if (!isValidNewLoginId(body.loginId ?? '')) fieldErrors.push({ field: 'loginId', reason: '6~20자, 영문 소문자로 시작하고 영문 소문자·숫자·_만 쓸 수 있습니다.' })
+  if (!isValidNewLoginId(body.loginId ?? '')) fieldErrors.push({ field: 'loginId', reason: '6~20자, 영문 소문자로 시작하고 소문자·숫자·밑줄만 쓸 수 있습니다.' }) // 백엔드 LoginIdRule 문구 그대로
+  // 백엔드 StaffCreateRequest와 같게: 앞뒤 공백을 뺀 뒤 비었으면 「필수 입력입니다.」, 50자 넘으면 「1~50자로 입력해 주세요.」(32 owner.name과 같음)
   const name = (body.name ?? '').trim()
-  if (name.length < 1 || name.length > 50) fieldErrors.push({ field: 'name', reason: '1~50자로 입력해 주세요.' })
+  if (name.length < 1) fieldErrors.push({ field: 'name', reason: '필수 입력입니다.' })
+  else if (name.length > 50) fieldErrors.push({ field: 'name', reason: '1~50자로 입력해 주세요.' })
   if (!isValidNewPassword(body.temporaryPassword ?? '')) fieldErrors.push({ field: 'temporaryPassword', reason: PASSWORD_REASON })
   if (fieldErrors.length > 0) return error(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', fieldErrors)
 

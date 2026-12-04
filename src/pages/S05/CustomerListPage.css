@@ -32,12 +32,19 @@
 .s05__toolbar {
   padding: var(--ck-space-4) var(--ck-space-5);
 }
+.s05__options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ck-space-2) var(--ck-space-4);
+  margin-top: var(--ck-space-2);
+}
 .s05__toggle {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   min-height: 44px;
-  margin-top: var(--ck-space-2);
   color: var(--ck-text-2);
   font-size: var(--ck-fs-meta);
   cursor: pointer;
@@ -45,4 +52,33 @@
 .s05__toggle input { width: 18px; height: 18px; margin: 0; }
 .s05__footer {
   padding: var(--ck-space-4) var(--ck-space-5);
+}
+/* (P2-E5) 고객·차량 보기 전환 */
+.s05__view {
+  display: inline-flex;
+  gap: var(--ck-space-1);
+  margin: var(--ck-space-4) var(--ck-space-5) 0;
+  padding: 3px;
+  border-radius: var(--ck-radius-pill, 999px);
+  background: var(--ck-border-soft);
+}
+.s05__view-btn {
+  min-height: 36px;
+  padding: 0 var(--ck-space-4);
+  border: 0;
+  border-radius: var(--ck-radius-pill, 999px);
+  background: transparent;
+  color: var(--ck-text-2);
+  font: inherit;
+  font-size: var(--ck-fs-small);
+  cursor: pointer;
+}
+.s05__view-btn[aria-pressed='true'] {
+  background: var(--ck-surface);
+  color: var(--ck-brand);
+  font-weight: var(--ck-fw-bold);
+}
+.s05__view-btn:focus-visible {
+  outline: 2px solid var(--ck-brand-ring);
+  outline-offset: 2px;
 }
