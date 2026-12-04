@@ -93,13 +93,56 @@ export function mockSearchCustomers(params: CustomerSearchParams = {}): MockResp
       )
     : visible
 
+  // (P2-E5, chagok-docs#335) sort `필드,방향`: 검색 결과 전체를 정렬한 뒤 쪽을 자른다. 값 없음은 맨 뒤, 같은 값은 id 내림차순.
+  // 점검 예정일(nextDueDate)은 Mock에 값이 없어 모두 「값 없음」(id 내림차순)이다. 범위 밖 쪽은 마지막 쪽(서버와 같다)
+  const sort = parseMockSort(params.sort)
+  if (sort === null) return invalid([{ field: 'sort', reason: '허용하지 않는 정렬입니다.' }])
+  const sorted = [...matched].sort((a, b) => compareMock(sortKey(a, sort.field), sortKey(b, sort.field), sort.desc) || b.customerId - a.customerId)
+  const totalPages = Math.ceil(sorted.length / size)
+  const shown = Math.min(page, Math.max(totalPages - 1, 0))
   return ok({
-    items: matched.slice(page * size, page * size + size).map((c) => ({ ...c, phone: maskPhone(c.phone) })),
-    page,
+    items: sorted.slice(shown * size, shown * size + size).map((c) => ({ ...c, phone: maskPhone(c.phone) })),
+    page: shown,
     size,
-    totalElements: matched.length,
-    totalPages: Math.ceil(matched.length / size),
+    totalElements: sorted.length,
+    totalPages,
+    totalAll: visible.length,
   })
+}
+
+const MOCK_SORTS: Record<string, boolean> = {
+  createdAt: true,
+  lastVisitDate: true,
+  name: false,
+  visitCount: true,
+  vehicleCount: true,
+  nextDueDate: false,
+}
+
+function parseMockSort(raw: string | undefined): { field: string; desc: boolean } | null {
+  if (!raw) return { field: 'createdAt', desc: true }
+  const [field, dir, extra] = raw.split(',')
+  if (extra !== undefined || !(field in MOCK_SORTS)) return null
+  if (dir === undefined) return { field, desc: MOCK_SORTS[field] }
+  if (dir !== 'asc' && dir !== 'desc') return null
+  return { field, desc: dir === 'desc' }
+}
+
+function sortKey(c: (typeof CUSTOMERS)[number], field: string): string | number | null {
+  switch (field) {
+    case 'createdAt': return c.customerId // Mock 고객은 id 순서로 등록됐다고 본다
+    case 'name': return c.name
+    case 'lastVisitDate': return c.lastVisitDate ?? null
+    case 'visitCount': return c.visitCount ?? 0
+    case 'vehicleCount': return c.vehicles.length
+    default: return null
+  }
+}
+
+function compareMock(a: string | number | null, b: string | number | null, desc: boolean): number {
+  if (a === null || b === null) return a === b ? 0 : a === null ? 1 : -1
+  const c = a < b ? -1 : a > b ? 1 : 0
+  return desc ? -c : c
 }
 
 /** 08 06 차량 칸 검사 (서버 검증 문구와 같게). prefix: 06은 `vehicle.`, 08은 없음 */
@@ -202,7 +245,7 @@ export function mockGetVehicle(vehicleId: number): MockResponse {
 const ACTIVE_RESERVATION_VEHICLES = new Set([2, 4, 5, 7])
 const RESERVATION_VEHICLES = new Set([2, 4, 5, 7, 10])
 const transition = () => error(409, 'INVALID_STATUS_TRANSITION', '지금 상태에서는 할 수 없는 변경입니다.')
-const hasHistory = () => error(409, 'HAS_HISTORY', '정비 기록이나 예약이 있어 삭제할 수 없습니다. 비활성화를 사용해 주세요.')
+const hasHistory = () => error(409, 'HAS_HISTORY', '정비 기록·예약·연락 기록이 있어 삭제할 수 없습니다. 비활성화를 사용해 주세요.')
 const hasActiveReservation = () => error(409, 'HAS_ACTIVE_RESERVATION', '유효한 예약이 있어 처리할 수 없습니다. 예약을 먼저 정리해 주세요.')
 const findCustomer = (customerId: number) => CUSTOMERS.find((c) => c.customerId === customerId)
 const vehicleExists = (vehicleId: number) => CUSTOMERS.some((c) => c.vehicles.some((v) => v.vehicleId === vehicleId))

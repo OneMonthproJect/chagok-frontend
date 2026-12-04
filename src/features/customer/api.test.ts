@@ -452,7 +452,7 @@ describe('Mock (CONVENTIONS 7장, 07 7.2·7.4 시드)', () => {
     expect(parse(mockDeactivateCustomer(10))).toEqual({ customerId: 10, status: 'INACTIVE' })
     expect(() => parse(mockActivateCustomer(10))).toThrowError(expect.objectContaining({ code: 'INVALID_STATUS_TRANSITION', status: 409 }))
     expect(() => parse(mockDeleteCustomer(10))).toThrowError(
-      expect.objectContaining({ code: 'HAS_HISTORY', message: '정비 기록이나 예약이 있어 삭제할 수 없습니다. 비활성화를 사용해 주세요.' }),
+      expect.objectContaining({ code: 'HAS_HISTORY', message: '정비 기록·예약·연락 기록이 있어 삭제할 수 없습니다. 비활성화를 사용해 주세요.' }),
     )
     expect(parse(mockDeactivateVehicle(11))).toEqual({ vehicleId: 11, active: false })
     expect(() => parse(mockActivateVehicle(11))).toThrowError(expect.objectContaining({ code: 'INVALID_STATUS_TRANSITION' }))

@@ -150,7 +150,7 @@ describe('S-06 비활성화·삭제 (P1 #134)', () => {
 
   it('[삭제] 409 HAS_HISTORY: 서버 문구(「비활성화를 사용해 주세요」)를 보이고 07을 다시 부른다, 다시 보내지 않는다', async () => {
     routes['GET /api/customers/10'] = ok(OH)
-    routes['DELETE /api/customers/10'] = fail(409, 'HAS_HISTORY', '정비 기록이나 예약이 있어 삭제할 수 없습니다. 비활성화를 사용해 주세요.')
+    routes['DELETE /api/customers/10'] = fail(409, 'HAS_HISTORY', '정비 기록·예약·연락 기록이 있어 삭제할 수 없습니다. 비활성화를 사용해 주세요.')
     renderPage()
     await settle()
     click(button('삭제'))

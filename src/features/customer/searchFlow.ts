@@ -57,8 +57,27 @@ export function emptyState(query: string): { title: string; description: string;
   }
 }
 
-/** 화면 머리 아래 건수 (디자인 v3.0 S-05) */
-export function countText(query: string, totalElements: number): string {
+/**
+ * 화면 머리 아래 건수 (디자인 v3.0 S-05). (P2-E5) 검색 중이고 서버가 totalAll을 주면 「전체 N명 중 ‘q’ 검색 결과 M명」으로
+ * 전체와 검색 결과를 함께 보인다(데이터 없음과 검색 결과 없음 구분, chagok-frontend#224).
+ */
+export function countText(query: string, totalElements: number, totalAll?: number): string {
   const q = query.trim()
+  if (q && totalAll !== undefined) return `전체 ${totalAll}명 중 ‘${q}’ 검색 결과 ${totalElements}명`
   return q ? `‘${q}’ 검색 결과 고객 ${totalElements}명` : `등록 고객 ${totalElements}명`
 }
+
+/**
+ * (P2-E5) S-05 정렬 선택지 — 08 05 sort 값 그대로(chagok-docs#335 규약 3장). 첫 값이 기본(서버 기본과 같은 최근 등록순, URL에서 뺀다).
+ * 값이 없는 고객(방문 없음·점검 예정 없음)은 서버가 맨 뒤로 보낸다.
+ */
+export const CUSTOMER_SORT_OPTIONS = [
+  { value: 'createdAt,desc', label: '최근 등록순' },
+  { value: 'createdAt,asc', label: '오래된 등록순' },
+  { value: 'lastVisitDate,desc', label: '최근 방문순' },
+  { value: 'lastVisitDate,asc', label: '방문 오래된 순' },
+  { value: 'name,asc', label: '이름순' },
+  { value: 'visitCount,desc', label: '방문 많은 순' },
+  { value: 'vehicleCount,desc', label: '차량 많은 순' },
+  { value: 'nextDueDate,asc', label: '점검 예정일 빠른 순' },
+] as const
