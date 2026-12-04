@@ -15,9 +15,15 @@ import './InsightsPage.css'
 // - 제안은 사실 기반 R2·R3만(PM 결정 5장 ⑥, chagok-docs#315 issuecomment-7368697732 ①): R2 취소 후 미재예약 → 고객·연락 탭,
 //   R3 연락 후 미예약 → 오늘 운영 브리핑(R3 수 = 브리핑 「연락 후 미예약」 수, 둘 다 오늘 기준 최근 30일 연락 — ③).
 //   이동만 하고 예약·연락을 저절로 하지 않는다. 실패하면 안내 + 다시 불러오기(POL-125). 사장만 — 라우트 roles, 막는 것은 서버 403.
+// - P2-E2 2단계(chagok-frontend#221): R6 노쇼 미회복 → 예약 탭 목록, R7 반복 노쇼 앞으로 예약 → 예약 현황(S-02),
+//   R8·R9 → 예약 탭, R13 담당 집중 → 정비·담당 탭. 서버가 우선순위 순으로 보낸다. 이동만 하고 연락·배정을 저절로 바꾸지 않는다.
 const SUGGESTION_TARGETS = {
   CANCELED_LIST: { tab: 'customers' },
   CONTACTED_LIST: { to: PATHS.BRIEFING },
+  NO_SHOW_LIST: { tab: 'reservations' },
+  UPCOMING: { to: PATHS.HOME },
+  RESERVATIONS_TAB: { tab: 'reservations' },
+  WORK_TAB: { tab: 'work' },
 }
 
 export default function InsightsPage() {

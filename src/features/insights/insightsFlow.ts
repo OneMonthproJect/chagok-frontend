@@ -3,7 +3,8 @@
 
 import { dateDotText } from '@/shared/lib/date'
 import type {
-  BriefingTaskKey, BriefingUnit, ChartSummary, Comparison, ContactResultKey, RecordTypeKey, ReportResponse, ReservationStatusKey, SummaryChart, Weekday,
+  BriefingTaskKey, BriefingUnit, ChartSummary, Comparison, ContactResultKey, RecordTypeKey, Recovery, ReportResponse, ReservationStatusKey,
+  Suggestion, SummaryChart, Weekday,
 } from './types'
 
 export const BRIEFING_TEXT = {
@@ -126,6 +127,19 @@ export function compareText(c: Comparison | undefined): string | null {
   if (c.unit === 'COUNT') return c.change == null ? null : `직전 기간 대비 ${deltaText(c.change)}`
   if (!c.comparable) return '직전 기간과 비교하지 않음(분모 5건 미만)'
   return `직전 ${rateText(c.previous)} → ${rateText(c.current)}`
+}
+
+/** 회복 지표 아래 줄: 「n건 / 관찰 m건」 + 관찰 중이면 「· 관찰 중 k건」 (서버 값 그대로) */
+export function recoverySub(rec: Recovery | undefined): string {
+  if (!rec) return ''
+  const base = `${rec.count}건 / 관찰 ${rec.observed}건`
+  return rec.pending > 0 ? `${base} · 관찰 중 ${rec.pending}건` : base
+}
+
+/** 제안의 대안 2개(서버 evidence.alternatives) — 없으면 빈 배열 */
+export function alternativesOf(s: Suggestion): string[] {
+  const alt = s.evidence?.alternatives
+  return Array.isArray(alt) ? alt.filter((a): a is string => typeof a === 'string') : []
 }
 
 /** 차트 키로 서버 요약을 찾는다(없으면 undefined — 예전 응답) */
