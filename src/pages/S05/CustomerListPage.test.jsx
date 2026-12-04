@@ -143,7 +143,9 @@ describe('S-05 고객·차량 목록', () => {
   })
 
   it('URL의 q·page(1부터)로 시작한다 — 뒤로 와도 검색이 유지', async () => {
-    fetchMock.mockImplementation(() => Promise.resolve(jsonResponse(200, listBody([KIM], 41, 1))))
+    // 서버처럼 요청한 쪽을 그대로 돌려준다(P2-E5부터 화면은 응답 page가 요청과 다르면 서버가 맞춘 쪽으로 본다)
+    fetchMock.mockImplementation((url) =>
+      Promise.resolve(jsonResponse(200, listBody([KIM], 41, Number(new URL(url, 'http://x').searchParams.get('page'))))))
     renderPage('/customers?q=%EA%B9%80&page=2')
     await waitSearch()
     expect(fetchMock.mock.calls[0][0]).toBe(`/api/customers?q=${encodeURIComponent('김')}&page=1&size=10`)
@@ -298,4 +300,91 @@ describe('S-05 고객·차량 목록', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
     expect(document.querySelectorAll('tbody tr')).toHaveLength(1)
   })
+
+  // ---------------------------------------------------------------- P2-E5 정렬·표시 개수 (chagok-frontend#224)
+
+  function choose(label, value) {
+    const select = Array.from(document.querySelectorAll('label')).find((l) => l.textContent.includes(label)).querySelector('select')
+    act(() => {
+      select.value = value
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+  }
+
+  it('(P2-E5) 정렬을 바꾸면 URL ?sort=와 05 sort로 다시 부르고 1쪽부터, 기본(최근 등록순)으로 돌리면 URL에서 뺀다', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(jsonResponse(200, listBody([KIM], 41, 0))))
+    renderPage('/customers?page=3')
+    await waitSearch()
+    choose('정렬', 'lastVisitDate,desc')
+    await waitSearch()
+    expect(new URLSearchParams(location.search).get('sort')).toBe('lastVisitDate,desc')
+    expect(new URLSearchParams(location.search).get('page')).toBeNull()
+    expect(fetchMock.mock.calls.at(-1)[0]).toBe('/api/customers?page=0&size=10&sort=lastVisitDate%2Cdesc')
+
+    choose('정렬', 'createdAt,desc')
+    await waitSearch()
+    expect(new URLSearchParams(location.search).get('sort')).toBeNull()
+    expect(fetchMock.mock.calls.at(-1)[0]).toBe('/api/customers?page=0&size=10')
+  })
+
+  it('(P2-E5) 표시 개수 20·50: URL ?size=와 05 size, URL에 없는 값(30)이면 기본 10', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(jsonResponse(200, listBody([KIM], 41, 0))))
+    renderPage('/customers?size=30&sort=name,asc')
+    await waitSearch()
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/customers?page=0&size=10&sort=name%2Casc')
+    choose('표시 개수', '50')
+    await waitSearch()
+    expect(new URLSearchParams(location.search).get('size')).toBe('50')
+    expect(fetchMock.mock.calls.at(-1)[0]).toBe('/api/customers?page=0&size=50&sort=name%2Casc')
+  })
+
+  it('(P2-E5) 줄 → S-06으로 넘기는 목록 주소에 정렬·개수가 들어 있어 돌아와도 그대로', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(jsonResponse(200, listBody([KIM], 1, 0))))
+    renderPage('/customers?sort=name,asc&size=20')
+    await waitSearch()
+    click(document.querySelector('a[href="/customers/1"]'))
+    await settle()
+    expect(location.pathname).toBe('/customers/1')
+    expect(location.state.listSearch).toBe('?sort=name,asc&size=20')
+  })
+
+  it('(P2-E5) 서버가 범위 밖 쪽을 마지막 쪽으로 맞춰 주면 URL 쪽도 그 쪽으로', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(jsonResponse(200, listBody([KIM], 25, 2)))) // 25명 = 3쪽, 서버가 2쪽으로
+    renderPage('/customers?page=9')
+    await waitSearch()
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/customers?page=8&size=10')
+    expect(new URLSearchParams(location.search).get('page')).toBe('3')
+    expect(document.body.textContent).toContain('김민수')
+  })
+
+  it('(P2-E5) 검색 중 건수는 「전체 N명 중 … 검색 결과 M명」(totalAll)', async () => {
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(jsonResponse(200, { success: true, data: { items: [KIM], page: 0, size: 10, totalElements: 1, totalPages: 1, totalAll: 30 }, error: null })))
+    renderPage('/customers?q=%EA%B9%80')
+    await waitSearch()
+    expect(document.querySelector('.s05__count').textContent).toBe('전체 30명 중 ‘김’ 검색 결과 1명')
+  })
+
+  it('(P2-E5) 정상 쪽 이동(1→2→3쪽, 응답이 늦게 와도)에는 URL 쪽을 고치지 않는다', async () => {
+    const pending = []
+    fetchMock.mockImplementation((url) => new Promise((resolve) => {
+      pending.push(() => resolve(jsonResponse(200, listBody([KIM], 45, Number(new URL(url, 'http://x').searchParams.get('page'))))))
+    }))
+    renderPage('/customers')
+    await settle()
+    pending.shift()()
+    await settle()
+    click(button('2'))
+    await settle()
+    expect(new URLSearchParams(location.search).get('page')).toBe('2') // 2쪽 응답이 오기 전(이전 data는 0쪽)
+    pending.shift()()
+    await settle()
+    click(button('3'))
+    await settle()
+    pending.shift()()
+    await settle()
+    expect(new URLSearchParams(location.search).get('page')).toBe('3')
+    expect(fetchMock.mock.calls.map(([u]) => new URL(u, 'http://x').searchParams.get('page'))).toEqual(['0', '1', '2'])
+  })
 })
+

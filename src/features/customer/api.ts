@@ -7,6 +7,7 @@ import { MOCK_ENABLED, request } from '@/shared/api/client'
 import type {
   CustomerAnonymizeResponse,
   RetentionDuePage,
+  RetentionDueQuery,
   CustomerCreateRequest,
   CustomerCreateResponse,
   CustomerDetail,
@@ -32,6 +33,7 @@ export function customerSearchQuery(params: CustomerSearchParams = {}): string {
   if (params.page !== undefined) query.set('page', String(params.page))
   if (params.size !== undefined) query.set('size', String(params.size))
   if (params.includeInactive) query.set('includeInactive', 'true') // (P1) 기본 false는 보내지 않는다
+  if (params.sort) query.set('sort', params.sort) // (P2-E5) 없으면 서버 기본 정렬
   const text = query.toString()
   return text ? `?${text}` : ''
 }
@@ -93,9 +95,13 @@ export function updateVehicle(vehicleId: number, body: VehicleUpdateRequest): Pr
  * 08 8.4 48 보관 기간 경과 고객 목록 (S-09, 사장, F-CUS-11, #134 34-5-b). 쪽 나누기(0.1, size 기본 20·최대 50).
  * 오류: 400 INVALID_INPUT(쪽 값), 403 FORBIDDEN. 기준일·5년 경과는 서버가 정한다(화면은 계산하지 않음).
  */
-export function getRetentionDue(page = 0, size = 20): Promise<RetentionDuePage> {
-  return request<RetentionDuePage>('GET', `/api/customers/retention-due?${new URLSearchParams({ page: String(page), size: String(size) })}`, {
-    mock: MOCK_ENABLED ? () => import('./mocks/retention').then((m) => m.mockRetentionDue(page, size)) : undefined,
+export function getRetentionDue(page = 0, size = 20, params: RetentionDueQuery = {}): Promise<RetentionDuePage> {
+  const query = new URLSearchParams({ page: String(page), size: String(size) })
+  const q = params.q?.trim()
+  if (q) query.set('q', q) // (P2-E5) 이름·연락처 일부
+  if (params.sort) query.set('sort', params.sort)
+  return request<RetentionDuePage>('GET', `/api/customers/retention-due?${query}`, {
+    mock: MOCK_ENABLED ? () => import('./mocks/retention').then((m) => m.mockRetentionDue(page, size, params)) : undefined,
   })
 }
 

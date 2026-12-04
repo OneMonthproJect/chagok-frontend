@@ -30,6 +30,7 @@ export const QUERY = {
   SORT: 'sort',
   Q: 'q',
   PAGE: 'page',
+  SIZE: 'size', // (P2-E5) 목록 표시 개수 10·20·50 (기본 10은 URL에서 뺀다)
   VEHICLE: 'vehicle',
   VEHICLE_ID: 'vehicleId',
   RESERVATION_ID: 'reservationId',
