@@ -256,6 +256,8 @@ describe('UnauthorizedRedirect', () => {
     expect(getToken()).toBeNull()
     expect(router.state.location.pathname).toBe(PATHS.LOGIN)
     expect(loginState()).toEqual({ reason: 'expired', from: '/customers?q=kim' })
+    // 07-1 B안: 401은 03 실패 오류 화면(RequireAuth의 MeLoadError)이 아니라 S-01 — 이 트리는 Root(UnauthorizedRedirect) + RequireAuth라 가드 경로를 탄다
+    expect(document.body.textContent).not.toContain('계정 정보를 불러오지 못했습니다.')
   })
 
   it('(P1) 가드 자신의 03이 403 ACCOUNT_INACTIVE면(08 X19 「03 포함」) reason inactive가 남는다', async () => {
@@ -268,6 +270,7 @@ describe('UnauthorizedRedirect', () => {
     expect(getToken()).toBeNull()
     expect(router.state.location.pathname).toBe(PATHS.LOGIN)
     expect(loginState()).toEqual({ reason: 'inactive' })
+    expect(document.body.textContent).not.toContain('계정 정보를 불러오지 못했습니다.')
   })
 
   it('(P2 S6) 가드 자신의 03이 403 SHOP_SUSPENDED여도 reason suspended가 남고 반복 이동하지 않는다', async () => {
@@ -280,6 +283,7 @@ describe('UnauthorizedRedirect', () => {
     expect(getToken()).toBeNull()
     expect(router.state.location.pathname).toBe(PATHS.LOGIN)
     expect(loginState()).toEqual({ reason: 'suspended' })
+    expect(document.body.textContent).not.toContain('계정 정보를 불러오지 못했습니다.')
   })
 
   it('403 FORBIDDEN은 이동하지 않는다 (화면이 권한 안내, POL-127)', async () => {
