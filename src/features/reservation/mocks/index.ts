@@ -404,10 +404,16 @@ export function mockComplete(reservationId: number, body: ReservationCompleteReq
   return ok({ reservationId: r.reservationId, status: r.status, vehicleId: r.vehicleId, version: r.version })
 }
 
+const CANCEL_REASONS = ['CUSTOMER_SCHEDULE', 'DONE_ELSEWHERE', 'NOT_NEEDED', 'SHOP_SCHEDULE', 'OTHER']
+
 /** 08 20 — 형식(400) → 소유(404) → 상태(RESERVED·IN_PROGRESS) → version 순. 시각 전·후 모두 */
 export function mockCancel(reservationId: number, body: ReservationStatusChangeRequest): MockResponse {
   const invalid = invalidVersion(body?.version)
   if (invalid) return invalid
+  // P2-E2 3단계: 취소 사유(선택) — 모르는 값은 400 cancelReason, 소유 확인보다 먼저(서버와 같은 순서)
+  if (body.cancelReason && !CANCEL_REASONS.includes(body.cancelReason)) {
+    return fail(400, 'INVALID_INPUT', '허용하지 않는 값입니다.', 'cancelReason')
+  }
   const r = reservations().find((x) => x.reservationId === reservationId)
   if (!r) return notFound()
   if (r.status !== 'RESERVED' && r.status !== 'IN_PROGRESS') return fail(409, 'INVALID_STATUS_TRANSITION', STATUS_TRANSITION_MESSAGE)

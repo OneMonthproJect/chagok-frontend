@@ -220,3 +220,7 @@
 .rsv-revisions__head span { color: var(--ck-text-3, #5f646d); font-size: 14px; }
 .rsv-revisions__change { margin: var(--ck-space-1, 4px) 0 0; }
 .rsv-revisions__reason { margin: var(--ck-space-1, 4px) 0 0; color: var(--ck-text-3, #5f646d); font-size: 14px; overflow-wrap: anywhere; }
+
+/* P2-E2 3단계: 취소 확인 대화상자의 「취소 사유(선택)」 */
+.rsv-confirm__reason { display: grid; gap: var(--ck-space-1); margin-top: var(--ck-space-2); }
+.rsv-confirm__reason select { min-height: 36px; }

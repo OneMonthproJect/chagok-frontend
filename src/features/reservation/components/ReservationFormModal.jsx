@@ -43,6 +43,7 @@ export default function ReservationFormModal({
   initialVehicle = null,
   targetItems = null,
   targetItemIds = [],
+  contactLogId = null, // P2-E2 3단계: 「예약함」 연락에서 열었으면 그 연락 id(16 contactLogId로 보냄)
   items = [],
   login = null,
   vehiclePicker,
@@ -101,7 +102,7 @@ export default function ReservationFormModal({
     try {
       const saved = isEdit
         ? await updateReservation(editTarget.reservationId, changes)
-        : await createReservation(createRequest(current))
+        : await createReservation(contactLogId ? { ...createRequest(current), contactLogId } : createRequest(current))
       onSaved?.(saved)
     } catch (error) {
       await handleError(error)

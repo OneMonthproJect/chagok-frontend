@@ -119,7 +119,7 @@ export default function ReservationPanel({ panel, role = null, onClose, onComple
       )}
 
       {confirming && data && (
-        <PanelConfirmDialog action={confirming} target={target} onConfirm={() => onStatusChange(confirming)} onClose={() => setDialog(null)} />
+        <PanelConfirmDialog action={confirming} target={target} onConfirm={(reason) => onStatusChange(confirming, reason)} onClose={() => setDialog(null)} />
       )}
       {dialog === 'start' && data && (
         <StartVisitDialog

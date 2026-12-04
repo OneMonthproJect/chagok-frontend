@@ -8,7 +8,7 @@ import './contact.css'
 
 // 연락 결과 기록 (F-CON-02, 08 29, 09 S-04 P1). 6개 값 중 하나를 사람이 고른다(복사·열기는 발송이 아님, POL-112).
 // 저장 중에는 버튼이 잠기고(POL-120), 실패하면 고른 값을 그대로 둔 채 안내한다(POL-122·125, 자동 재전송 없음).
-// 저장되면 onSaved(result) — 다음 일(M-02·S-08·동의 해제 확인)은 화면이 정한다(feature끼리 import 금지).
+// 저장되면 onSaved(result, contactId) — contactId는 「예약함」이면 M-02가 연결에 쓴다(P2-E2 3단계). 다음 일(M-02·S-08·동의 해제 확인)은 화면이 정한다(feature끼리 import 금지).
 export default function ContactResultDialog({ customerId, customerName, onClose, onSaved }) {
   const name = useId()
   const [result, setResult] = useState(null)
@@ -21,16 +21,17 @@ export default function ContactResultDialog({ customerId, customerName, onClose,
   }
 
   async function save() {
+    let saved = null
     setError(null)
     setBusy(true)
     try {
-      await createContact({ customerId, result })
+      saved = await createContact({ customerId, result })
     } catch (e) {
       setError(e)
       setBusy(false)
       return
     }
-    onSaved(result)
+    onSaved(result, saved?.contactId ?? null)
   }
 
   return (

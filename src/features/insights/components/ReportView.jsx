@@ -2,6 +2,7 @@ import { useId, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { dateDotText } from '@/shared/lib/date'
 import {
+  CANCEL_REASON_LABELS,
   CONTACT_RESULT_LABELS, LEAD_TIME_LABELS, PERIOD_PRESETS, RECORD_TYPE_WORDS, REPORT_TABS, REPORT_TEXT, SERIES, STATUS_LABELS, WEEKDAY_LABELS,
   alternativesOf, averageText, bandItemsText, compareText, deltaText, mileageBandText, noTimeNote, periodText, presetLabel, rateText, recoverySub,
   sampleNote, summaryFor, yearBandText,
@@ -308,8 +309,23 @@ function CancellationsSection({ report }) {
         <SimpleTable caption="예약 날짜 기준 취소 시점별 취소 수" head={['취소 시점', '취소']}
           rows={LEAD_TIME_LABELS.map((l) => [l.label, `${c.leadTime[l.key]}건`])} />
       </TableView>
+      {report.cancelReasons && <CancelReasonsBlock reasons={report.cancelReasons} />}
       <ChartNote report={report} chart="CANCELLATIONS" />
     </Section>
+  )
+}
+
+// P2-E2 3단계: 취소 사유 구성 — 사유는 직원이 고른 분류(선택값)라 원인 판정이 아니고, 미입력은 따로 보인다(지어내지 않음)
+function CancelReasonsBlock({ reasons }) {
+  return (
+    <div className="report-subblock">
+      <h4 className="report-subblock__title">취소 사유</h4>
+      <p className="report-section__note">{`사유를 고른 취소 ${reasons.recorded}건 · 미입력 ${reasons.notRecorded}건 — 직원이 고른 분류라 원인을 단정하지 않습니다.`}</p>
+      {reasons.recorded === 0 ? <p className="report-empty">사유를 고른 취소가 없습니다.</p> : (
+        <SimpleTable caption="취소 사유별 건수" head={['사유', '취소']}
+          rows={CANCEL_REASON_LABELS.map((l) => [l.label, `${reasons.byReason[l.key] ?? 0}건`])} />
+      )}
+    </div>
   )
 }
 
@@ -342,6 +358,7 @@ function CustomersTab({ report, vehicleLink, suggestionTarget, onChangeTab }) {
                 sub={recoverySub(contacts.absentFollowUp)} />
             </dl>
           )}
+          {report.contactReservations && <ContactReservationsBlock links={report.contactReservations} />}
           <ChartNote report={report} chart="CONTACTS" suggestionTarget={suggestionTarget} onChangeTab={onChangeTab} />
         </Section>
       </div>
@@ -551,5 +568,15 @@ export default function ReportView({
         {tab === 'vehicles' && <VehiclesTab report={report} vehicleLink={vehicleLink} />}
       </div>
     </div>
+  )
+}
+
+// P2-E2 3단계: 「예약함」 연락에서 바로 등록한 예약만 센다 — 전환율이 아니다(연결 기능 전 기록·따로 등록한 예약은 세지 않음)
+function ContactReservationsBlock({ links }) {
+  return (
+    <dl className="report-metrics">
+      <Metric label="「예약함」 연락에 연결된 예약" value={rateText(links.linkedRate)} sample={sampleNote(links.reservedContacts)}
+        sub={`${links.linked}건 / 「예약함」 연락 ${links.reservedContacts}건 · 방문 완료 ${links.visited}건 · 대기 ${links.pending}건`} />
+    </dl>
   )
 }

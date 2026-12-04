@@ -187,3 +187,12 @@ export const LEAD_TIME_LABELS = [
 export function noTimeNote(withoutTime: number): string | null {
   return withoutTime > 0 ? `취소 시각이 기록되기 전 취소 ${withoutTime}건은 이 두 지표에서 뺐습니다.` : null
 }
+
+/** 취소 사유 글자 (P2-E2 3단계, 서버 cancelReasons.byReason 키 순서 그대로) */
+export const CANCEL_REASON_LABELS: { key: 'CUSTOMER_SCHEDULE' | 'DONE_ELSEWHERE' | 'NOT_NEEDED' | 'SHOP_SCHEDULE' | 'OTHER'; label: string }[] = [
+  { key: 'CUSTOMER_SCHEDULE', label: '고객 일정 변경' },
+  { key: 'DONE_ELSEWHERE', label: '다른 곳에서 정비' },
+  { key: 'NOT_NEEDED', label: '정비가 필요 없어짐' },
+  { key: 'SHOP_SCHEDULE', label: '정비소 사정' },
+  { key: 'OTHER', label: '기타' },
+]
