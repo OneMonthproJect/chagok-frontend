@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, click, render } from '@/shared/lib/domTest'
@@ -200,5 +202,20 @@ describe('validateCustomRange', () => {
     expect(validateCustomRange('2026-11-01', '2026-02-30')).toEqual({ to: '필수 입력입니다.' })
     expect(validateCustomRange('2026-12-01', '2026-11-30')).toEqual({ from: '시작일은 종료일보다 늦을 수 없습니다.' })
     expect(validateCustomRange('2026-11-30', '2026-11-30')).toEqual({})
+  })
+})
+
+// 레이아웃 회귀 (#225 「카드 높이·위치 불변」, FE#228 리뷰 1): 숫자 두 칸은 2열 grid(dl 기본 여백 없음).
+// Vitest는 CSS를 처리하지 않아 node:fs로 규칙이 남아 있는지 본다(colorTokens.test.js와 같은 방법)
+describe('CustomerStatsCard.css', () => {
+  it('.stats-card__numbers 규칙(margin 0 · 2열 grid · gap 12px)이 있다', () => {
+    const css = readFileSync(join(process.cwd(), 'src/features/home/components/CustomerStatsCard.css'), 'utf8') // jsdom 환경이라 import.meta.url 대신 레포 루트 기준
+    const rule = css.match(/\.stats-card__numbers\s*\{([^}]*)\}/)
+    expect(rule).not.toBeNull()
+    const body = rule[1].replace(/\s+/g, ' ')
+    expect(body).toContain('margin: 0;')
+    expect(body).toContain('display: grid;')
+    expect(body).toContain('grid-template-columns: repeat(2, minmax(0, 1fr));')
+    expect(body).toContain('gap: 12px;')
   })
 })

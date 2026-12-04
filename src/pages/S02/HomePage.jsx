@@ -137,11 +137,20 @@ export default function HomePage() {
     setSearchParams(params, { replace: true, state: null })
   }
 
-  /** "내 담당만" 켜기·끄기 (주·월, #225). 날짜·보기·패널 쿼리는 그대로 */
+  /**
+   * "내 담당만" 켜기·끄기 (주·월, #225). 날짜·보기는 그대로.
+   * 월 보기에서 오늘의 목록 패널이 열려 있으면 selectMonthDate와 같은 규칙으로 패널을 바꾼다:
+   * 켜면 「오늘 예약」(정비소 전체) → 그날 목록(내 담당), 끄면 그날 목록 → 「오늘 예약」. 그대로 두면 칸 건수와 어긋나거나 패널이 닫힌다
+   */
   function toggleMine() {
     const params = new URLSearchParams(searchParams)
     if (mine) params.delete(QUERY.MINE)
     else params.set(QUERY.MINE, MINE_ON)
+    if (isMonth && date === today && reservationId === undefined) {
+      const list = params.get(QUERY.LIST)
+      if (!mine && list === LIST_TODAY) params.set(QUERY.LIST, LIST_DAY)
+      else if (mine && list === LIST_DAY) params.set(QUERY.LIST, LIST_TODAY)
+    }
     setSearchParams(params, { replace: true, state: null }) // changeView와 같은 규칙
   }
 

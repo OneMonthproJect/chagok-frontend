@@ -1383,6 +1383,40 @@ describe('S-02 "내 담당만" 토글 (F-RSV-05, #36, 월 보기 P2-E6 #225)', (
     expect(listUrls()).toContain(`/api/reservations?from=${today}&to=${today}&assigneeId=2`)
   })
 
+  it('월 보기에서 오늘 목록 패널을 연 채 토글하면 패널을 바꾼다: 켜면 「오늘 예약」 → 오늘의 내 담당 목록, 끄면 그 반대(selectMonthDate와 같은 규칙)', async () => {
+    const today = todaySeoul()
+    renderHome('/?view=month&list=today')
+    await settle()
+    click(mineSwitch())
+    await settle()
+    let params = new URLSearchParams(location.search)
+    expect(params.get('mine')).toBe('1')
+    expect(params.get('list')).toBe('day')
+    expect(listUrls()).toContain(`/api/reservations?from=${today}&to=${today}&assigneeId=2`)
+    expect(panel()).not.toBeNull()
+
+    click(mineSwitch())
+    await settle()
+    params = new URLSearchParams(location.search)
+    expect(params.get('mine')).toBeNull()
+    expect(params.get('list')).toBe('today')
+    expect(panel()).not.toBeNull() // 닫히지 않고 「오늘 예약」으로
+  })
+
+  it('오늘이 아닌 날의 목록 패널·주 보기의 「오늘 예약」은 토글해도 패널 쿼리를 바꾸지 않는다', async () => {
+    renderHome('/?date=2030-03-14&view=month&list=day')
+    await settle()
+    click(mineSwitch())
+    await settle()
+    expect(new URLSearchParams(location.search).get('list')).toBe('day')
+    cleanup()
+    renderHome('/?date=2030-03-13&list=today')
+    await settle()
+    click(mineSwitch())
+    await settle()
+    expect(new URLSearchParams(location.search).get('list')).toBe('today')
+  })
+
   it('카드 → 패널, 예약이 바뀐 뒤 다시 부를 때도 내 담당만', async () => {
     handlers.list = () => ok({ from: '2030-03-11', to: '2030-03-17', items: [{ ...LIST_ITEM, reservedAt: '2030-03-13T15:00:00' }] })
     renderHome('/?date=2030-03-13&mine=1')
