@@ -8,6 +8,7 @@ import BriefingPage from './BriefingPage.jsx'
 // 「오늘 운영 브리핑」 (P1-보완 04, API 57, 사장 전용 — 사용자 결정 2026-12-03: 예약 현황에서 빼고 별도 메뉴).
 // 배치 #226(2×2·쪽넘김·요약 바·7일 막대), 업무는 서버 순서·건수 그대로, 0건은 「해당 없음」, 대상 줄 이동(처리 필요 → 그 예약 패널,
 // 재점검·취소 → S-07, 연락 후 미예약 → S-06, 외 n건 → S-04), 예약 적은 날 「적음」 글자, 실패 → 다시 불러오기.
+// P2-E2 57 확장(chagok-docs#335 issuecomment-7406155741): 오늘 먼저(topTask)·노쇼 후 미예약 카드·요약 바 today·재고·7일 휴무.
 
 let fetchMock
 let location
@@ -23,19 +24,24 @@ const task = (key, count, items = [], extra = {}) => ({ key, count, targetCount:
 const item = (n, extra = {}) => ({ reservationId: null, customerId: n, customerName: `고객${n}`, vehicleId: n, plateNumber: `12가000${n}`, date: '2026-11-20', ...extra })
 const BRIEFING = {
   date: '2026-11-23',
+  today: { byStatus: { RESERVED: 1, IN_PROGRESS: 1, COMPLETED: 0, CANCELED: 1, NO_SHOW: 0 }, contacts: 3 },
   tasks: [
     task('PAST_DUE_RESERVATION', 1, [item(9, { reservationId: 77, date: '2026-11-22' })], { unit: 'RESERVATION' }),
     task('DUE_NOT_CONTACTED', 5, [item(1), item(2), item(3), item(4), item(5)], { targetCount: 4 }),
     task('SOON_NOT_CONTACTED', 0),
     task('CONTACTED_NO_RESERVATION', 1, [item(6)]),
     task('CANCELED_NOT_REBOOKED', 1, [item(7)], { unit: 'VEHICLE' }),
+    task('NO_SHOW_NOT_FOLLOWED', 1, [item(8, { date: '2026-11-18' })], { unit: 'VEHICLE' }),
     task('TODAY_RESERVATIONS', 2, [], { unit: 'RESERVATION', targetCount: 0 }),
   ],
+  topTask: 'PAST_DUE_RESERVATION',
   distinctCustomerCount: 6,
+  inventory: { total: 12, out: 1, low: 2 },
   slots: {
     days: [
-      { date: '2026-11-24', count: 2 }, { date: '2026-11-25', count: 0 }, { date: '2026-11-26', count: 1 },
-      { date: '2026-11-27', count: 3 }, { date: '2026-11-28', count: 1 }, { date: '2026-11-29', count: 4 }, { date: '2026-11-30', count: 2 },
+      { date: '2026-11-24', count: 2, closed: false }, { date: '2026-11-25', count: 0, closed: false }, { date: '2026-11-26', count: 1, closed: false },
+      { date: '2026-11-27', count: 3, closed: false }, { date: '2026-11-28', count: 1, closed: false }, { date: '2026-11-29', count: 0, closed: true },
+      { date: '2026-11-30', count: 2, closed: false },
     ],
     lowest: ['2026-11-25'],
     hint: '등록 예약이 적은 날에 재점검 방문을 제안해 볼 수 있습니다.',
@@ -80,10 +86,11 @@ describe('오늘 운영 브리핑 (P1-보완 04, 배치 #226)', () => {
     expect(document.querySelector('h1').textContent).toBe('오늘 운영 브리핑')
     expect(document.querySelector('.briefing-page__summary').textContent).toContain('지금 바로 확인해야 할 고객이 6명 있습니다. (중복 제외)')
     expect(document.querySelector('.briefing-page__summary [role="tooltip"]').textContent).toContain('오늘 먼저 확인할 업무를 급한 순서대로')
-    expect(document.querySelector('.briefing__total').textContent).toBe('전체 8건')
+    expect(document.querySelector('.briefing__total').textContent).toBe('전체 9건')
     // 도래 미연락이 1건 이상이면 2×2 위 전체 폭 카드, 나머지 4종은 서버 순서 그대로 2×2
     expect(Array.from(document.querySelectorAll('.briefing-task')).map((el) => el.dataset.key)).toEqual([
       'DUE_NOT_CONTACTED', 'PAST_DUE_RESERVATION', 'SOON_NOT_CONTACTED', 'CONTACTED_NO_RESERVATION', 'CANCELED_NOT_REBOOKED',
+      'NO_SHOW_NOT_FOLLOWED',
     ])
     expect(taskEl('DUE_NOT_CONTACTED').classList.contains('is-wide')).toBe(true)
     expect(taskEl('DUE_NOT_CONTACTED').querySelector('.briefing-task__count').textContent).toBe('5대 · 4명')
@@ -156,6 +163,79 @@ describe('오늘 운영 브리핑 (P1-보완 04, 배치 #226)', () => {
     briefing = () => ok(BRIEFING)
     click(Array.from(document.querySelectorAll('button')).find((b) => b.textContent.includes('다시 불러오기')))
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
-    expect(document.querySelectorAll('.briefing-task')).toHaveLength(5)
+    expect(document.querySelectorAll('.briefing-task')).toHaveLength(6)
+  })
+})
+
+describe('오늘 운영 브리핑 P2-E2 확장 (57, chagok-docs#335 issuecomment-7406155741)', () => {
+  it('머리 「오늘 먼저: {업무 이름} n건」은 서버 topTask 그대로, 누르면 그 업무 카드로 초점', async () => {
+    await renderPage()
+    const first = document.querySelector('.briefing-first')
+    expect(first.dataset.key).toBe('PAST_DUE_RESERVATION')
+    expect(first.textContent).toContain('오늘 먼저')
+    expect(first.textContent).toContain('미처리 예약 (방문/노쇼 확인) 1건')
+    // 업무 카드보다 먼저 보인다
+    expect(first.compareDocumentPosition(taskEl('DUE_NOT_CONTACTED')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    click(first.querySelector('button'))
+    expect(document.activeElement).toBe(taskEl('PAST_DUE_RESERVATION'))
+  })
+
+  it('topTask가 null이면 「오늘 먼저」 줄이 없다(화면이 다시 고르지 않음)', async () => {
+    briefing = () => ok({ ...BRIEFING, topTask: null })
+    await renderPage()
+    expect(document.querySelector('.briefing-first')).toBeNull()
+    expect(document.querySelector('.briefing').textContent).not.toContain('오늘 먼저')
+  })
+
+  it('「노쇼 후 미예약」 카드: 서버 순서(취소 후 미예약 다음), 대수·n일 전, 줄 → S-07, 0건이면 「해당 없음」', async () => {
+    await renderPage()
+    const el = taskEl('NO_SHOW_NOT_FOLLOWED')
+    expect(el.querySelector('h3').textContent).toBe('노쇼 후 미예약')
+    expect(el.querySelector('.briefing-task__count').textContent).toBe('1대')
+    expect(el.querySelector('.briefing-badge').textContent).toBe('5일 전')
+    expect(el.querySelector('a').getAttribute('href')).toBe('/vehicles/8')
+    expect(el.querySelector('[role="tooltip"]').textContent).toBe('NO_SHOW_NOT_FOLLOWED 이유')
+    cleanup()
+    briefing = () => ok({ ...BRIEFING, tasks: BRIEFING.tasks.map((t) => (t.key === 'NO_SHOW_NOT_FOLLOWED' ? task('NO_SHOW_NOT_FOLLOWED', 0, [], { unit: 'VEHICLE' }) : t)) })
+    await renderPage()
+    expect(taskEl('NO_SHOW_NOT_FOLLOWED').textContent).toContain('해당 없음')
+  })
+
+  it('요약 바: 오늘 상태별 건수·연락 수는 today 그대로, 재고 품절·부족 + 재고관리(S-14)', async () => {
+    await renderPage()
+    const status = document.querySelector('.briefing-bar__status')
+    expect(status.textContent).toBe('예약 1 · 진행중 1 · 방문 완료 0 · 취소 1 · 노쇼 0 · 연락 3건')
+    const inv = document.querySelector('.briefing-bar__inventory')
+    expect(inv.textContent).toContain('재고 품절 1 · 부족 2')
+    expect(inv.querySelector('a').getAttribute('href')).toBe('/inventory')
+  })
+
+  it('재고 total 0이면 재고 칸을 숨긴다', async () => {
+    briefing = () => ok({ ...BRIEFING, inventory: { total: 0, out: 0, low: 0 } })
+    await renderPage()
+    expect(document.querySelector('.briefing-bar__inventory')).toBeNull()
+    expect(document.body.textContent).not.toContain('재고 품절')
+  })
+
+  it('향후 7일: closed 날은 「휴무」 글자, 「적음」은 서버 lowest 그대로(휴무 날엔 없음)', async () => {
+    await renderPage()
+    const closed = Array.from(document.querySelectorAll('.briefing-slots__days li.is-closed'))
+    expect(closed).toHaveLength(1)
+    expect(closed[0].textContent).toContain('11.29')
+    expect(closed[0].textContent).toContain('휴무')
+    expect(closed[0].textContent).not.toContain('적음')
+    expect(document.querySelectorAll('.briefing-slots__days li.is-low')).toHaveLength(1)
+  })
+
+  it('7일이 모두 휴무면(lowest 빈 배열) 「적음」 없이 모두 「휴무」', async () => {
+    briefing = () => ok({
+      ...BRIEFING,
+      slots: { ...BRIEFING.slots, days: BRIEFING.slots.days.map((d) => ({ ...d, closed: true })), lowest: [], hint: null },
+    })
+    await renderPage()
+    expect(document.querySelectorAll('.briefing-slots__days li.is-closed')).toHaveLength(7)
+    expect(document.querySelectorAll('.briefing-slots__tag.is-closed')).toHaveLength(7)
+    expect(document.querySelector('.briefing-slots__days li.is-low')).toBeNull()
+    expect(document.querySelector('.briefing-slots').textContent).not.toContain('적음')
   })
 })

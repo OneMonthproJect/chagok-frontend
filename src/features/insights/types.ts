@@ -1,6 +1,7 @@
 // 04 운영 지원 — API 57 오늘 운영 브리핑·58 운영 분석 (P1-보완 04, 사장 전용, 계약 chagok-docs#317 issuecomment-7344348004·7344703034).
 // 필드 이름·null 가능 여부는 서버 응답(chagok-backend#205 BriefingResponse·ReportResponse)과 글자까지 같다. 계약 원본은 08 8.9(57)·8.10(58, P2-E2·E3는 「P2-E2·E3 확장」 절).
 // 비율(…Rate)은 분모가 0이면 null — 0%가 아니다(화면 「—」).
+// 57 P2-E2 확장(today·NO_SHOW_NOT_FOLLOWED·topTask·inventory·slots.days[].closed)은 계약 chagok-docs#335 issuecomment-7406155741(확정) — 08 반영은 최종 문서 때 일괄.
 
 export type BriefingTaskKey =
   | 'PAST_DUE_RESERVATION'
@@ -8,6 +9,7 @@ export type BriefingTaskKey =
   | 'SOON_NOT_CONTACTED'
   | 'CONTACTED_NO_RESERVATION'
   | 'CANCELED_NOT_REBOOKED'
+  | 'NO_SHOW_NOT_FOLLOWED'
   | 'TODAY_RESERVATIONS'
 
 export type BriefingUnit = 'RESERVATION' | 'VEHICLE' | 'CUSTOMER'
@@ -40,21 +42,42 @@ export interface BriefingTask {
 
 export interface BriefingDay {
   date: string
+  /** 등록 예약 수(쉬는 날에 잡힌 예약도 셈) */
   count: number
+  /** 운영시간을 설정한 정비소에서 정기 휴무 요일·임시 휴무 날짜면 true, 미설정이면 늘 false */
+  closed: boolean
 }
 
-/** 57 slots — 등록 예약이 적은 날(「예약 가능」이 아님, 영업시간·수용량 데이터 없음) */
+/** 57 slots — 등록 예약이 적은 날(「예약 가능」이 아님, 작업 가능 대수 데이터 없음) */
 export interface BriefingSlots {
   days: BriefingDay[]
+  /** closed가 아닌 날 가운데 등록 예약이 가장 적은 날짜들. 7일이 모두 쉬는 날이면 빈 배열 */
   lowest: string[]
   hint: string | null
+}
+
+/** 57 today — 예약 시각이 오늘(서울)인 예약의 상태별 건수(5개 상태 모두, 0 포함)와 오늘 연락 수 */
+export interface BriefingToday {
+  byStatus: Record<ReservationStatusKey, number>
+  contacts: number
+}
+
+/** 57 inventory — 사용 중 부품 품목 수, 그 가운데 75 stockStatus OUT·LOW 품목 수(수량 합 아님) */
+export interface BriefingInventory {
+  total: number
+  out: number
+  low: number
 }
 
 /** 57 응답 data */
 export interface BriefingResponse {
   date: string
+  today: BriefingToday
   tasks: BriefingTask[]
+  /** tasks 순서대로 count > 0인 첫 업무(TODAY_RESERVATIONS 제외), 모두 0이면 null */
+  topTask: Exclude<BriefingTaskKey, 'TODAY_RESERVATIONS'> | null
   distinctCustomerCount: number
+  inventory: BriefingInventory
   slots: BriefingSlots
 }
 

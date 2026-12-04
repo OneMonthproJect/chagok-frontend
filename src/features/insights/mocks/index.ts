@@ -27,12 +27,13 @@ function invalid(field: string, reason: string): MockResponse {
   }
 }
 
-/** 57 */
+/** 57 — P2-E2 확장(today·노쇼 후속·topTask·inventory·closed)은 chagok-docs#335 issuecomment-7406155741의 모양. 5번째 날을 휴무로 둔다 */
 export function mockGetBriefing(): MockResponse {
   const today = todaySeoul()
-  const days = Array.from({ length: 7 }, (_, i) => ({ date: plusDays(today, i + 1), count: [3, 1, 0, 2, 0, 4, 1][i] }))
+  const days = Array.from({ length: 7 }, (_, i) => ({ date: plusDays(today, i + 1), count: [3, 1, 0, 2, 0, 4, 1][i], closed: i === 4 }))
   const data: BriefingResponse = {
     date: today,
+    today: { byStatus: { RESERVED: 2, IN_PROGRESS: 1, COMPLETED: 0, CANCELED: 1, NO_SHOW: 0 }, contacts: 2 },
     tasks: [
       {
         key: 'PAST_DUE_RESERVATION', count: 1, targetCount: 1, unit: 'RESERVATION',
@@ -62,12 +63,19 @@ export function mockGetBriefing(): MockResponse {
         key: 'CANCELED_NOT_REBOOKED', count: 0, targetCount: 0, unit: 'VEHICLE',
         reason: '최근 30일 안 예약이 취소됐는데 그 뒤 예약·방문이 확인되지 않은 차량(같은 정비 목적인지는 알 수 없음)', items: [],
       },
+      {
+        key: 'NO_SHOW_NOT_FOLLOWED', count: 1, targetCount: 1, unit: 'VEHICLE',
+        reason: '최근 30일 안 노쇼였는데 그 뒤 예약·방문·연락이 확인되지 않은 차량',
+        items: [{ reservationId: null, customerId: 10, customerName: '윤아름', vehicleId: 10, plateNumber: '55차0010', date: plusDays(today, -6) }],
+      },
       { key: 'TODAY_RESERVATIONS', count: 3, targetCount: 0, unit: 'RESERVATION', reason: '오늘 예약(취소 제외)', items: [] },
     ],
-    distinctCustomerCount: 4,
+    topTask: 'PAST_DUE_RESERVATION',
+    distinctCustomerCount: 5,
+    inventory: { total: 12, out: 1, low: 2 },
     slots: {
       days,
-      lowest: days.filter((d) => d.count === 0).map((d) => d.date),
+      lowest: days.filter((d) => !d.closed && d.count === 0).map((d) => d.date),
       hint: '등록 예약이 적은 날에 재점검 방문을 제안해 볼 수 있습니다. 예약 가능 여부는 정비소 일정으로 확인하세요.',
     },
   }
