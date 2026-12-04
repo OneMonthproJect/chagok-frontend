@@ -187,8 +187,8 @@ export default function WeekCalendar({
   function dropOf(day, slot) {
     if (!drag || !dragging) return null
     const key = `${day} ${slot}`
-    // P2-E1: 영업시간 밖·휴게·휴무 칸에는 놓지 않는다(서버 19도 400 OUTSIDE_BUSINESS_HOURS)
-    const ok = slot !== undefined && canDropAt(dragging, day, slot, now) && !slotOff(day, slot, hours)
+    // P2-E1: 쉬는 칸(음영)에도 놓을 수 있다 — hours는 홈을 연 때 읽은 69라 낡을 수 있어 막지 않고, 확인창 안내 + 서버 19(400 OUTSIDE_BUSINESS_HOURS)가 판정한다
+    const ok = slot !== undefined && canDropAt(dragging, day, slot, now)
     return {
       ok,
       over: overKey === key,

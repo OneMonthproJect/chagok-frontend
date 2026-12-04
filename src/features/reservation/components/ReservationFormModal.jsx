@@ -51,8 +51,8 @@ export default function ReservationFormModal({
   onSaved,
   onClose,
   onOpenExisting,
-  hours = null, // P2-E1 69(선택) — 영업시간 밖·휴게·휴무면 미리 알리고 저장 전에 막는다(서버 16·19 400 OUTSIDE_BUSINESS_HOURS와 같은 기준)
-  // LIMIT: hours는 홈이 연 때 읽은 69다. 다른 탭에서 운영시간을 바꾸면 홈을 다시 열기 전까지 옛 기준으로 막을 수 있다(최종 판정은 서버 16·19).
+  hours = null, // P2-E1 69(선택) — 영업시간 밖·휴게·휴무면 안내(role="status")만 보인다. 저장은 막지 않고 서버 16·19의 400 OUTSIDE_BUSINESS_HOURS가 판정한다
+  // (hours는 홈을 연 때 읽은 69라 다른 탭에서 운영시간을 바꾸면 낡을 수 있다 — 낡은 값으로 합법 예약을 막지 않게, 08 8.14 「서버가 최종」).
 }) {
   const idPrefix = useId()
   const formId = `${idPrefix}-form`
@@ -103,10 +103,6 @@ export default function ReservationFormModal({
     event?.preventDefault()
     if (lockRef.current) return
     const found = validateForm(current, today, nowTime, mode, { reasonRequired, originalReservedAt: editTarget?.reservedAt })
-    // P2-E1: 고른 일시가 쉬는 시간이면 시각 칸 오류. 변경은 날짜·시각을 바꿨을 때만(담당만 바꾸는 수정은 막지 않음)
-    const picked = current.date && current.time ? `${current.date}T${current.time}` : ''
-    const off = !found.time && picked && (!isEdit || !editTarget?.reservedAt?.startsWith(picked)) ? reservationOff(picked, hours) : null
-    if (off) found.time = offMessage(off)
     setErrors(found)
     if (Object.keys(found).length > 0) return
     if (isEdit && !changes) return
@@ -151,7 +147,7 @@ export default function ReservationFormModal({
     }
     if (code === 'OUTSIDE_BUSINESS_HOURS') {
       // 서버 16·19(P2-E1): 운영시간이 아닌 일시 — 시각 칸에 이유를 붙인다(입력 유지, 자동 재전송 없음)
-      setErrors((prev) => ({ ...prev, time: error.details?.reason ? offMessage(error.details.reason) : error.message }))
+      setErrors((prev) => ({ ...prev, time: error.details?.reason ? offMessage(error.details.reason, login?.role) : error.message }))
       return
     }
     if (code === 'RESERVATION_PAST_DATE') {
@@ -297,7 +293,7 @@ export default function ReservationFormModal({
               describedBy={errors.time ? `${idPrefix}-time-error` : undefined}
             />
             {errors.time && <p id={`${idPrefix}-time-error`} className="rsv-form__error">⚠ {errors.time}</p>}
-            {!errors.time && pickedOff && <p className="rsv-form__hint" role="status">{offMessage(pickedOff)}</p>}
+            {!errors.time && pickedOff && <p className="rsv-form__hint" role="status">{offMessage(pickedOff, login?.role)}</p>}
           </div>
         </div>
 

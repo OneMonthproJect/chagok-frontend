@@ -92,6 +92,40 @@ describe('WeekMoveDialog', () => {
     expect(props.onClose).not.toHaveBeenCalled()
   })
 
+  describe('P2-E1 운영시간 (dyk816 FE#236 리뷰: 낡은 69로 막지 않음)', () => {
+    // 12-05 = 토요일. 토요일 09:00~13:00 → 14:30은 영업시간 밖
+    const HOURS = {
+      configured: true,
+      weekdays: [{ weekday: 'SATURDAY', closed: false, openTime: '09:00', closeTime: '13:00', breakStart: null, breakEnd: null }],
+      closures: [],
+    }
+
+    it('쉬는 시간이면 안내만 보이고 옮기기는 그대로 보낸다(서버 19가 판정)', async () => {
+      updateReservation.mockResolvedValue({ version: 4 })
+      render(<WeekMoveDialog {...props} hours={HOURS} role="MECHANIC" />)
+      const status = document.querySelector('[role="status"]')
+      expect(status.textContent).toBe('영업시간 밖이라 예약할 수 없습니다.') // 정비사에게는 「설정에서 바꿀 수 있습니다」 없음
+      click(button('옮기기'))
+      await settle()
+      expect(updateReservation).toHaveBeenCalledTimes(1)
+    })
+
+    it('사장에게는 설정 안내를 붙이고, 서버 400 OUTSIDE_BUSINESS_HOURS는 이유 문구 + 확인 버튼 거둠', async () => {
+      updateReservation.mockRejectedValue(new ApiError(400, 'OUTSIDE_BUSINESS_HOURS', '서버 문구', [], { reason: 'CLOSURE' }))
+      render(<WeekMoveDialog {...props} hours={HOURS} role="OWNER" />)
+      expect(document.querySelector('[role="status"]').textContent).toContain('「사업장정보」에서 바꿀 수 있습니다')
+      click(button('옮기기'))
+      await settle()
+      expect(document.querySelector('[role="alert"]').textContent).toContain('임시 휴무이라 예약할 수 없습니다.')
+      expect(button('옮기기')).toBeUndefined()
+    })
+
+    it('운영시간 안이거나 69가 없으면 안내 없음', () => {
+      render(<WeekMoveDialog {...props} />)
+      expect(document.querySelector('[role="status"]')).toBeNull()
+    })
+  })
+
   it('네트워크 오류는 사람이 다시 누를 수 있다(자동 재전송 없음)', async () => {
     updateReservation.mockRejectedValue(new ApiError(0, 'NETWORK_ERROR', '서버에 연결하지 못했습니다.'))
     render(<WeekMoveDialog {...props} />)

@@ -30,7 +30,10 @@ function renderAt(entry) {
 const tabs = () => Array.from(document.querySelectorAll('[role="tab"]'))
 const panel = () => document.querySelector('[data-testid="panel"]').textContent
 
-afterEach(() => cleanup())
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals() // 단언이 실패해도 fetch 대체가 다음 시험으로 새지 않게
+})
 
 describe('SettingsPage (S-09)', () => {
   it('route: /settings, 사장 전용(라우트 roles OWNER — 메뉴도 물려받음, #134), 메뉴 「정비소 설정」 정비소 관리 묶음(#144 후속)', () => {
@@ -94,6 +97,5 @@ describe('SettingsPage (S-09)', () => {
     )
     expect(tabs().map((t) => t.textContent)).toEqual(['사업장정보', '정비사 계정', '항목 기준표', '아침 알림', '보관 기간 경과 고객', '문자 템플릿'])
     expect(tabs()[0].getAttribute('aria-selected')).toBe('true')
-    vi.unstubAllGlobals()
   })
 })

@@ -229,7 +229,7 @@ describe('UnauthorizedRedirect', () => {
     expect(loginState()).toEqual({ reason: 'suspended' })
   })
 
-  it.each(['PASSWORD_CHANGE_REQUIRED', 'TERMS_AGREEMENT_REQUIRED'])(
+  it.each(['PASSWORD_CHANGE_REQUIRED', 'TERMS_AGREEMENT_REQUIRED', 'SHOP_PROFILE_REQUIRED'])(
     '(P1) 403 %s: 공통 403 안내가 아니라 S-01로(reason onboarding), 토큰은 그대로 (09 S-01 「단계 가드」)',
     async (code) => {
       setToken('step-token')

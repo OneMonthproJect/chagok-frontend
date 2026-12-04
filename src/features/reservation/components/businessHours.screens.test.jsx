@@ -7,8 +7,8 @@ import ReservationFormModal from './ReservationFormModal.jsx'
 import WeekCalendar from './WeekCalendar.jsx'
 
 // P2-E1 운영시간을 예약 화면에 표시 (chagok-frontend#220, 계약 chagok-docs#335 issuecomment-7382745373).
-// 월 보기: 쉬는 날 「정기 휴무」·「임시 휴무」 글자(색만으로 알리지 않음). 주 보기: 쉬는 칸 음영 + title, 쉬는 칸에는 놓지 않음.
-// M-02: 휴게·영업시간 밖·휴무면 저장 전에 막고(요청 0회), 변경에서 일시를 그대로 두면 막지 않는다(담당만 바꾸는 수정).
+// 월 보기: 쉬는 날 「정기 휴무」·「임시 휴무」 글자(색만으로 알리지 않음). 주 보기: 쉬는 칸 음영 + title.
+// 화면의 69는 홈을 연 때 값이라 낡을 수 있다 → 주 보기 드롭·M-02 저장은 막지 않고 안내만, 판정은 서버 16·19(dyk816 FE#236 리뷰, 08 8.14 「서버가 최종」).
 
 // 2026-12-04 금요일. 평일 09:00~18:00, 휴게 12:00~13:00 / 토 09:00~13:00 / 일 휴무 / 12-05(토) 임시 휴무
 const day = (weekday, openTime, closeTime, breakStart = null, breakEnd = null) => ({ weekday, closed: false, openTime, closeTime, breakStart, breakEnd })
@@ -78,16 +78,17 @@ describe('주 보기 쉬는 칸 (P2-E1)', () => {
     expect(cellAt('2026-12-04', '12:00').getAttribute('title')).toBe('휴게시간') // 휴게 시작 포함
   })
 
-  it('쉬는 칸에는 놓을 수 없고(is-drop-blocked, 호출 없음), 영업 칸에는 놓인다', () => {
+  it('쉬는 칸에도 놓인다(낡은 69로 막지 않음 — 확인창 안내 + 서버 19가 판정), 영업 칸도 놓인다', () => {
     const onMove = vi.fn()
     show({ onMoveReservation: onMove })
     const li = document.querySelector('[data-reservation-id="1"]').closest('li')
     fire('dragstart', li)
-    const blocked = cellAt('2026-12-04', '12:30')
-    fire('dragover', blocked)
-    expect(blocked.classList.contains('is-drop-blocked')).toBe(true)
-    fire('drop', blocked)
-    expect(onMove).not.toHaveBeenCalled()
+    const off = cellAt('2026-12-04', '12:30')
+    fire('dragover', off)
+    expect(off.classList.contains('is-drop-blocked')).toBe(false)
+    expect(off.classList.contains('is-off')).toBe(true) // 음영 표시는 그대로
+    fire('drop', off)
+    expect(onMove).toHaveBeenCalledWith(expect.objectContaining({ reservationId: 1 }), '2026-12-04T12:30:00')
     fire('dragstart', li)
     const open = cellAt('2026-12-04', '14:00')
     fire('dragover', open)
@@ -118,20 +119,35 @@ describe('M-02 운영시간 사전 확인 (P2-E1)', () => {
     vi.stubGlobal('fetch', fetchMock)
   })
 
-  it('휴게 시각을 고르면 안내가 보이고 저장은 요청 없이 시각 칸 오류', async () => {
+  it('휴게 시각을 고르면 안내(role=status)만 보이고 저장은 서버로 보낸다 — 화면 69가 낡았고 서버가 받으면 그대로 등록', async () => {
+    const onSaved = vi.fn()
     render(<ReservationFormModal mode="create" initialDate="2026-12-04" items={ITEMS} login={OWNER} vehiclePicker={fakePicker}
+      onSaved={onSaved} onClose={vi.fn()} onOpenExisting={vi.fn()} hours={HOURS} />)
+    await settle()
+    click(button('차량 고르기'))
+    click(button('12:30'))
+    expect(document.querySelector('.rsv-form__hint[role="status"]').textContent).toContain('휴게시간이라 예약할 수 없습니다.')
+    click(button('등록'))
+    await settle()
+    expect(calls('POST')).toHaveLength(1)
+    expect(onSaved).toHaveBeenCalledTimes(1)
+  })
+
+  it('서버가 400 OUTSIDE_BUSINESS_HOURS면 시각 칸 오류(입력 유지, 다시 보내지 않음), 정비사에게는 설정 안내 없음', async () => {
+    fetchMock.mockImplementation((url) => (url === '/api/staff/assignees'
+      ? Promise.resolve(ok({ items: [{ staffId: 2, name: '김정비', role: 'MECHANIC', colorIndex: 1 }] }))
+      : Promise.resolve(jsonResponse(400, { success: false, data: null, error: { code: 'OUTSIDE_BUSINESS_HOURS', message: '서버 문구', fieldErrors: [], details: { reason: 'BREAK' } } }))))
+    render(<ReservationFormModal mode="create" initialDate="2026-12-04" items={ITEMS} login={{ staffId: 2, role: 'MECHANIC' }} vehiclePicker={fakePicker}
       onSaved={vi.fn()} onClose={vi.fn()} onOpenExisting={vi.fn()} hours={HOURS} />)
     await settle()
     click(button('차량 고르기'))
     click(button('12:30'))
-    expect(document.body.textContent).toContain('휴게시간이라 예약할 수 없습니다.')
-    click(button('등록'))
-    await settle()
-    expect(calls('POST')).toHaveLength(0)
-    click(button('14:00'))
     click(button('등록'))
     await settle()
     expect(calls('POST')).toHaveLength(1)
+    expect(document.body.textContent).toContain('휴게시간이라 예약할 수 없습니다.')
+    expect(document.body.textContent).not.toContain('「사업장정보」에서 바꿀 수 있습니다')
+    expect(document.querySelector('button[aria-pressed="true"]')?.textContent.trim()).toBe('12:30')
   })
 
   it('변경: 원래 일시가 지금 쉬는 칸이어도(운영시간을 나중에 바꿈) 담당만 바꾸는 저장은 막지 않는다', async () => {

@@ -405,6 +405,8 @@ export default function HomePage() {
           onMoved={() => reloadAfterMove(move.reservation.reservationId)}
           onConflict={() => reloadAfterMove(move.reservation.reservationId)}
           onClose={() => setMove(null)}
+          hours={businessHours.data}
+          role={me?.role ?? null}
         />
       )}
 

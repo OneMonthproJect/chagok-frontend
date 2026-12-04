@@ -1,6 +1,7 @@
 // 예약 화면의 운영시간 표시·사전 확인 (P2-E1, chagok-docs#335 issuecomment-7382745373). 운영시간 값은 69 응답을 화면(pages)이 넘긴다 —
 // feature끼리 import하지 않으려고 필요한 모양만 여기 둔다. 막는 것은 서버(16·19 400 OUTSIDE_BUSINESS_HOURS)이고, 여기 판정은
-// 같은 기준으로 미리 보여 주는 표시용이다. 운영시간이 아직 없으면(configured false·null) 아무 제한도 표시하지 않는다(서버도 제한 없음).
+// 같은 기준으로 미리 보여 주는 표시용이다 — 화면은 이 판정으로 저장·드롭을 막지 않는다(값이 홈을 연 때 읽은 69라 낡을 수 있음, 08 8.14 「서버가 최종」).
+// 운영시간이 아직 없으면(configured false·null) 아무 제한도 표시하지 않는다(서버도 제한 없음).
 
 export interface BusinessDay {
   weekday: string
@@ -55,7 +56,11 @@ export function reservationOff(dateTime: string, hours: BusinessHoursView | null
   return slotOff(dateTime.slice(0, 10), dateTime.slice(11, 16), hours)
 }
 
-/** 예약 화면 안내 문구 — 서버가 거절할 시간임을 미리 알린다 */
-export function offMessage(reason: OffReason): string {
-  return `${OFF_LABEL[reason]}이라 예약할 수 없습니다. 운영시간은 정비소 설정 「사업장정보」에서 바꿀 수 있습니다.`
+/**
+ * 예약 화면 안내 문구 — 서버가 거절할 시간임을 알린다. 「설정에서 바꿀 수 있다」는 S-09에 들어갈 수 있는 사장에게만 붙인다
+ * (정비사는 사업장정보를 바꿀 수 없다, dyk816 FE#236 리뷰).
+ */
+export function offMessage(reason: OffReason, role?: string | null): string {
+  const base = `${OFF_LABEL[reason]}이라 예약할 수 없습니다.`
+  return role === 'OWNER' ? `${base} 운영시간은 정비소 설정 「사업장정보」에서 바꿀 수 있습니다.` : base
 }

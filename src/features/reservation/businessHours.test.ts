@@ -36,6 +36,9 @@ describe('운영시간 판정', () => {
   it('예약 일시(초 포함 가능)와 안내 문구', () => {
     expect(reservationOff('2026-12-07T12:00:00', HOURS)).toBe('BREAK')
     expect(reservationOff('2026-12-07', HOURS)).toBeNull()
-    expect(offMessage('BREAK')).toBe('휴게시간이라 예약할 수 없습니다. 운영시간은 정비소 설정 「사업장정보」에서 바꿀 수 있습니다.')
+    // 「설정에서 바꿀 수 있다」는 사장에게만(정비사는 S-09에 못 들어감, dyk816 FE#236 리뷰)
+    expect(offMessage('BREAK', 'OWNER')).toBe('휴게시간이라 예약할 수 없습니다. 운영시간은 정비소 설정 「사업장정보」에서 바꿀 수 있습니다.')
+    expect(offMessage('BREAK', 'MECHANIC')).toBe('휴게시간이라 예약할 수 없습니다.')
+    expect(offMessage('BREAK')).toBe('휴게시간이라 예약할 수 없습니다.')
   })
 })
