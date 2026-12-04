@@ -1,0 +1,106 @@
+/* S-09 「문자 템플릿」 탭 (P2-A2). 색·간격은 theme.css 토큰, 글자는 12px 이상(#133 R4). */
+
+.message-template {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ck-space-3);
+  max-width: 720px;
+}
+
+.message-template__title {
+  margin: 0;
+  font-size: 18px;
+}
+
+.message-template__desc,
+.message-template__state,
+.message-template__optout {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ck-text-2);
+}
+
+.message-template__loading {
+  margin: 0;
+  color: var(--ck-text-2);
+}
+
+.message-template__variables {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ck-space-2);
+}
+
+.message-template__variables-label {
+  font-size: 13px;
+  color: var(--ck-text-2);
+}
+
+.message-template__chip {
+  padding: var(--ck-space-1) var(--ck-space-3);
+  min-height: 36px;
+  font-size: 14px;
+  color: var(--ck-text-1);
+  background: var(--ck-surface);
+  border: 1px solid var(--ck-border);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.message-template__chip:hover {
+  border-color: var(--ck-text-2);
+}
+
+.message-template__variable-help {
+  margin: 0;
+  padding-left: var(--ck-space-4);
+  font-size: 13px;
+  color: var(--ck-text-2);
+}
+
+.message-template__textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--ck-space-3);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--ck-text-1);
+  background: var(--ck-surface);
+  border: 1px solid var(--ck-border);
+  border-radius: 8px;
+  resize: vertical;
+}
+
+.message-template__textarea[aria-invalid='true'] {
+  border-color: var(--ck-danger, #c0392b);
+}
+
+.message-template__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ck-space-2);
+}
+
+.message-template__preview {
+  padding: var(--ck-space-3);
+  background: var(--ck-surface-2, var(--ck-surface));
+  border: 1px solid var(--ck-border-soft);
+  border-radius: 8px;
+}
+
+.message-template__preview-title {
+  margin: 0 0 var(--ck-space-2);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.message-template__preview-text {
+  margin: 0;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}

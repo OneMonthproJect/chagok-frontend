@@ -48,6 +48,19 @@ const REPORT = (over = {}) => ({
     { id: 'R2', message: '취소 뒤 예약·방문이 확인되지 않은 차량 1대가 있습니다.', evidence: {}, link: 'CANCELED_LIST' },
     { id: 'R3', message: '최근 30일 안 마지막 연락이 부재·연락함인데 그 뒤 예약이 확인되지 않은 고객 4명이 있습니다.', evidence: {}, link: 'CONTACTED_LIST' },
   ],
+  // P2-E2 1단계: 문장·비교 판단은 서버 값 — 화면은 받은 글자만(일부러 다른 값과 어긋나게 둔 문장도 그대로 보여야 한다)
+  includesToday: true,
+  comparison: [
+    { key: 'RESERVATIONS', unit: 'COUNT', current: 24, previous: 20, currentBase: 24, previousBase: 20, change: 4, comparable: true, direction: 'UP' },
+    { key: 'CANCEL_RATE', unit: 'RATE', current: 0.125, previous: 0.1, currentBase: 24, previousBase: 20, change: 0.025, comparable: true, direction: 'SAME' },
+    { key: 'NO_SHOW_RATE', unit: 'RATE', current: null, previous: 0, currentBase: 0, previousBase: 18, change: null, comparable: false, direction: null },
+    { key: 'VISITS', unit: 'COUNT', current: 16, previous: 13, currentBase: 16, previousBase: 13, change: 3, comparable: true, direction: 'UP' },
+  ],
+  summaries: [
+    { chart: 'TREND', sentences: ['추이 첫 문장입니다.', '추이 둘째 문장입니다.'], suggestionIds: [] },
+    { chart: 'STATUS', sentences: ['상태 요약입니다.'], suggestionIds: [] },
+    { chart: 'CONTACTS', sentences: ['연락 요약입니다.', '다시 연락할지 확인해 보세요.'], suggestionIds: ['R3'] },
+  ],
   ...over,
 })
 
@@ -90,7 +103,7 @@ describe('운영 분석 (P1-보완 04)', () => {
   it('첫 화면은 요약 탭: 제안 → 주요 지표 → 예약 추이 순, 비율 null은 「—」', async () => {
     await renderPage()
     expect(urls()).toEqual(['/api/insights/report'])
-    expect(Array.from(document.querySelectorAll('[role="tab"]')).map((b) => b.textContent)).toEqual(['요약', '예약', '고객·연락', '정비·담당'])
+    expect(Array.from(document.querySelectorAll('[role="tab"]')).map((b) => b.textContent)).toEqual(['요약', '예약', '고객·연락', '정비·담당', '차량'])
     expect(tabButton('요약').getAttribute('aria-selected')).toBe('true')
     expect(sectionTitles()).toEqual(['지금 확인할 것', '주요 지표', '예약 추이'])
     expect(metric('취소율').querySelector('strong').textContent).toBe('12.5%')
@@ -120,18 +133,18 @@ describe('운영 분석 (P1-보완 04)', () => {
   it('탭 키보드(S-09와 같은 방식): Tab으로는 선택된 탭 하나만, 좌우 화살표·Home·End로 바꾸고 초점 이동', async () => {
     await renderPage()
     const tabs = () => Array.from(document.querySelectorAll('[role="tab"]'))
-    expect(tabs().map((t) => t.tabIndex)).toEqual([0, -1, -1, -1])
+    expect(tabs().map((t) => t.tabIndex)).toEqual([0, -1, -1, -1, -1])
     tabs()[0].focus()
     keyDown('ArrowRight')
     expect(location.search).toBe('?tab=reservations')
     expect(document.activeElement).toBe(tabButton('예약'))
-    expect(tabs().map((t) => t.tabIndex)).toEqual([-1, 0, -1, -1])
+    expect(tabs().map((t) => t.tabIndex)).toEqual([-1, 0, -1, -1, -1])
     keyDown('End')
-    expect(location.search).toBe('?tab=work')
+    expect(location.search).toBe('?tab=vehicles') // P2-E3 차량 탭이 끝
     keyDown('ArrowRight')
     expect(location.search).toBe('')
     keyDown('ArrowLeft')
-    expect(location.search).toBe('?tab=work')
+    expect(location.search).toBe('?tab=vehicles')
     keyDown('Home')
     expect(location.search).toBe('')
     expect(document.activeElement).toBe(tabButton('요약'))
@@ -215,6 +228,102 @@ describe('운영 분석 (P1-보완 04)', () => {
     await settle()
     expect(urls()[1]).toMatch(new RegExp(`^/api/insights/report\\?from=\\d{4}-\\d{2}-\\d{2}&to=${todaySeoul()}$`))
     expect(seven.getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('P2-E2 1단계: 차트 아래 서버 요약 문장, 주요 지표의 직전 비교, 1년 버튼·오늘 포함 안내, 연락 요약 → R3 확인하기', async () => {
+    await renderPage()
+    const trend = Array.from(document.querySelectorAll('.report-section')).find((sec) => sec.querySelector('h2').textContent === '예약 추이')
+    expect(trend.querySelector('.report-summary p').textContent).toBe('추이 첫 문장입니다. 추이 둘째 문장입니다.')
+    expect(metric('취소율').querySelector('.report-metric__compare').textContent).toBe('직전 10% → 12.5%')
+    expect(metric('노쇼율').querySelector('.report-metric__compare').textContent).toBe('직전 기간과 비교하지 않음(분모 5건 미만)')
+    expect(metric('방문').querySelector('.report-metric__compare').textContent).toBe('직전 기간 대비 +3')
+    expect(metric('재방문 고객').querySelector('.report-metric__compare')).toBeNull() // 서버 비교가 없으면 그리지 않는다
+    expect(document.querySelector('.report-period__text').textContent).toContain('오늘 포함(진행 중)')
+
+    const year = Array.from(document.querySelectorAll('.report-period__presets button')).find((b) => b.textContent === '최근 1년')
+    click(year)
+    await settle()
+    expect(urls().at(-1)).toMatch(/^\/api\/insights\/report\?from=\d{4}-\d{2}-\d{2}&to=\d{4}-\d{2}-\d{2}$/)
+
+    click(tabButton('고객·연락'))
+    await settle()
+    const contacts = Array.from(document.querySelectorAll('.report-section')).find((sec) => sec.querySelector('h2').textContent === '연락 결과')
+    expect(contacts.querySelector('.report-summary p').textContent).toBe('연락 요약입니다. 다시 연락할지 확인해 보세요.')
+    expect(contacts.querySelector('.report-summary').textContent).toContain('확인하기')
+    // 요약이 없는 차트(예전 응답)는 요약 줄을 그리지 않는다
+    const visits = Array.from(document.querySelectorAll('.report-section')).find((sec) => sec.querySelector('h2').textContent === '방문')
+    expect(visits.querySelector('.report-summary')).toBeNull()
+  })
+
+  it('P2-E2 2단계: 예약 탭 노쇼·회복(관찰 중 표시)·미회복 차량 → S-07, 취소·노쇼 히트맵, 제안 대안·새 링크(R7 → 예약 현황, R13 → 정비·담당 탭)', async () => {
+    const recovery = (observed, count, rate, pending) => ({ observed, count, rate, pending })
+    respond = () => ok(REPORT({
+      contacts: { ...REPORT().contacts, absentFollowUp: recovery(2, 1, 0.5, 1) },
+      cancellations: { ...REPORT().cancellations, visitedWithin30Days: recovery(3, 2, 0.6667, 0), repeatVehicles: 1 },
+      byWeekdayHourOutcome: [{ weekday: 'MONDAY', hour: 10, total: 5, canceled: 2, noShow: 1 }],
+      noShows: {
+        count: 1, firstVisitPlanned: 1, repeatVehicles: 2,
+        contactedWithin7Days: recovery(1, 0, 0, 0), rebookedWithin14Days: recovery(1, 0, 0, 0), visitedWithin30Days: recovery(0, 0, null, 1),
+        slotReused: 0, notRecovered: { count: 1, items: [{ vehicleId: 5, plateNumber: '78라0005', customerId: 5, customerName: '최지은', noShowDate: '2026-11-10' }] },
+      },
+      suggestions: [
+        { id: 'R6', message: '노쇼 뒤 다시 예약·방문·연락이 없는 차량 1대가 있습니다.', evidence: { alternatives: ['일정 확인 연락', '메모만 남기기'] }, link: 'NO_SHOW_LIST' },
+        { id: 'R7', message: '앞으로 7일 예약 중 반복 노쇼 차량 1대가 있습니다.', evidence: {}, link: 'UPCOMING' },
+        { id: 'R13', message: '앞으로 7일 예약의 60%가 김정비에게 배정돼 있습니다.', evidence: {}, link: 'WORK_TAB' },
+      ],
+    }))
+    await renderPage()
+    const items = Array.from(document.querySelectorAll('.report-suggestions li'))
+    expect(items[0].querySelector('.report-suggestions__alt').textContent).toBe('대안: 일정 확인 연락 · 메모만 남기기')
+    expect(items[1].querySelector('a').getAttribute('href')).toBe('/')
+    click(items[2].querySelector('button'))
+    await settle()
+    expect(tabButton('정비·담당').getAttribute('aria-selected')).toBe('true')
+
+    click(tabButton('예약'))
+    await settle()
+    expect(sectionTitles()).toContain('요일·시간대별 취소·노쇼')
+    expect(metric('노쇼').textContent).toContain('첫 방문 예정 1건')
+    expect(metric('30일 안 방문').querySelector('strong').textContent).toBe('—')
+    expect(metric('30일 안 방문').textContent).toContain('관찰 중 1건')
+    expect(metric('취소 뒤 30일 안 방문').textContent).toContain('2건 / 관찰 3건')
+    expect(metric('반복 취소 차량').querySelector('strong').textContent).toBe('1대')
+    const link = Array.from(document.querySelectorAll('.report-list a')).find((a) => a.textContent === '최지은 · 78라0005')
+    expect(link).toBeTruthy()
+  })
+
+  it('P2-E3: 정비·담당 탭(결과 비교·반복 교체 → S-07·거절 뒤 교체·재점검은 대상 목록·담당 부하), 차량 탭(모델명 그대로·제조사·연료 정보 없음·구간·누적 상위)', async () => {
+    respond = () => ok(REPORT({
+      maintenance: {
+        byType: { REPLACE: 7, INSPECT: 0, EXTERNAL: 1, DECLINE: 1 }, previousByType: { REPLACE: 3, INSPECT: 0, EXTERNAL: 0, DECLINE: 2 },
+        repeatReplacements: { count: 1, vehicles: 1, items: [{ vehicleId: 9, plateNumber: '99하9999', itemName: '엔진오일', previousDate: '2026-06-01', date: '2026-11-20' }] },
+        declineFollowUp: { observed: 2, count: 1, rate: 0.5, pending: 3 },
+      },
+      assigneeLoads: [{ staffId: 2, name: '김정비', reserved: 3, inProgress: 1, completed: 10, noShow: 1, peakDate: '2026-12-01', peakCount: 3,
+        byWeekday: { MONDAY: 4, TUESDAY: 2, WEDNESDAY: 2, THURSDAY: 3, FRIDAY: 2, SATURDAY: 2, SUNDAY: 1 } }],
+      vehicles: {
+        byModel: [{ model: '아반떼', vehicles: 2, visits: 3, records: 4 }, { model: null, vehicles: 1, visits: 1, records: 1 }], otherVisits: 0,
+        yearBands: [{ from: 2015, to: 2019, sample: 5, items: [{ itemId: 1, name: '엔진오일', count: 5 }] }], hiddenYearBands: 1, unknownYear: 2,
+        mileageBands: [], hiddenMileageBands: 0, unknownMileage: 0,
+        top: [{ vehicleId: 7, plateNumber: '77가7777', model: '아반떼', visits: 5, records: 9, lastVisit: '2026-11-28' }], makerFuel: 'NOT_AVAILABLE',
+      },
+    }))
+    await renderPage('/insights?tab=work')
+    expect(sectionTitles()).toEqual(expect.arrayContaining(['정비 결과와 후속', '담당별 예약 부하']))
+    expect(metric('거절 뒤 90일 안 교체').textContent).toContain('관찰 중 3건')
+    expect(Array.from(document.querySelectorAll('.report-list a')).find((a) => a.textContent === '99하9999 · 엔진오일').getAttribute('href'))
+      .toBe('/vehicles/9')
+    expect(Array.from(document.querySelectorAll('a')).find((a) => a.textContent === '대상 목록').getAttribute('href')).toBe('/targets')
+    expect(document.body.textContent).toContain('업무 평가 아님')
+
+    click(tabButton('차량'))
+    await settle()
+    expect(location.search).toBe('?tab=vehicles')
+    expect(document.body.textContent).toContain('제조사·연료: 정보 없음')
+    expect(Array.from(document.querySelectorAll('.viz-legend li, .viz-bars [aria-label], .report-table th')).some((n) => n.textContent === '모델명 미입력')).toBe(true)
+    expect(document.body.textContent).toContain('2015~2019년식')
+    expect(document.body.textContent).toContain('연식 미기록 교체 2건')
+    expect(Array.from(document.querySelectorAll('.report-list a')).find((a) => a.textContent === '77가7777 · 아반떼')).toBeTruthy()
   })
 
   it('표본 적음(분모 5건 미만)·제안 없음, 실패 → 다시 불러오기(자동 재요청 없음)', async () => {

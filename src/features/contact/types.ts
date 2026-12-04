@@ -23,3 +23,46 @@ export interface ContactCreateRequest {
 export interface ContactCreateResponse {
   contactId: number
 }
+
+// P2-A2 문자 템플릿 (chagok-docs#323 계약, API 62~65 — 08에는 동결 뒤 일괄 반영). 사장 전용. 필드 이름은 계약 그대로.
+
+/** 템플릿 유형. 지금은 주기 안내 하나(A1 제외). 이 밖의 값은 서버가 400 INVALID_INPUT */
+export type MessageTemplateType = 'CYCLE'
+
+/** 62 variables[] — key는 본문에 쓰는 글자 그대로({고객명}), label은 화면에 보여 주는 이름 */
+export interface TemplateVariable {
+  key: string
+  label: string
+}
+
+/** 62·63·64 한 줄. 행이 없으면 기본 문장·isDefault=true·version=0·updatedAt=null */
+export interface MessageTemplate {
+  type: MessageTemplateType
+  body: string
+  isDefault: boolean
+  /** 63에 그대로 돌려보낸다(동시 수정 확인). 행이 아직 없으면 0 */
+  version: number
+  updatedAt: string | null
+}
+
+/** 62 응답 data */
+export interface MessageTemplateList {
+  variables: TemplateVariable[]
+  items: MessageTemplate[]
+}
+
+/** 63 PUT /api/message-templates/{type} 요청 */
+export interface MessageTemplateSaveRequest {
+  body: string
+  version: number
+}
+
+/** 65 POST /api/message-templates/preview 요청·응답 */
+export interface MessageTemplatePreviewRequest {
+  type: MessageTemplateType
+  body: string
+}
+export interface MessageTemplatePreview {
+  /** 정비소명·연락처는 실제 값, 고객·차량은 서버의 고정 예시. 끝의 수신거부 줄은 서버가 붙인 것이다 */
+  text: string
+}

@@ -4,7 +4,15 @@
 // 실제 개인정보 없음.
 
 import type { MockResponse } from '@/shared/api/client'
-import type { ContactCreateRequest, ContactResult } from '../types'
+import { validateBody } from '../templateFlow'
+import type {
+  ContactCreateRequest,
+  ContactResult,
+  MessageTemplate,
+  MessageTemplatePreviewRequest,
+  MessageTemplateSaveRequest,
+  TemplateVariable,
+} from '../types'
 
 const SHOP = { name: '차곡카센터', phone: '02-0000-0001' } // 07 7.1 A 정비소
 
@@ -49,4 +57,85 @@ export function mockCreateContact(body: ContactCreateRequest): MockResponse {
   if (fieldErrors.length > 0) return fail(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', fieldErrors)
   if (!CUSTOMERS[body.customerId]) return fail(404, 'NOT_FOUND', '찾을 수 없습니다.')
   return ok({ contactId: nextContactId++ })
+}
+
+// ---- P2-A2 문자 템플릿 62~65 (chagok-docs#323 계약의 사본, 기준은 계약·서버) ----
+// 62·63·64는 이 탭을 연 동안의 메모리 상태를 가진다(행이 없으면 기본 문장, 63 첫 저장은 version 0, 64는 행 삭제). 실제 개인정보 없음.
+
+const TEMPLATE_VARIABLES: TemplateVariable[] = [
+  { key: '{정비소명}', label: '정비소명' },
+  { key: '{고객명}', label: '고객명' },
+  { key: '{정비소연락처}', label: '정비소 연락처' },
+  { key: '{차량목록}', label: '차량 목록(차량번호·항목·상태·마지막 기록일)' },
+]
+const DEFAULT_TEMPLATE_BODY =
+  '[{정비소명}] {고객명}님, 안녕하세요.\n차량 정비 시기를 안내드립니다.\n{차량목록}\n문의: {정비소연락처}'
+
+let storedTemplate: { body: string; version: number; updatedAt: string } | null = null
+
+const templateItem = (): MessageTemplate =>
+  storedTemplate
+    ? { type: 'CYCLE', body: storedTemplate.body, isDefault: false, version: storedTemplate.version, updatedAt: storedTemplate.updatedAt }
+    : { type: 'CYCLE', body: DEFAULT_TEMPLATE_BODY, isDefault: true, version: 0, updatedAt: null }
+
+/** 서버 형식의 한국 시각 문자열(2026-12-03T11:00:00). toISOString은 UTC라 9시간 어긋난다 */
+function localDateTime(): string {
+  const now = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`
+}
+
+const invalidType = (): MockResponse => fail(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', [{ field: 'type', reason: '지원하지 않는 유형입니다.' }])
+
+/** 시험·개발 화면에서 처음 상태(행 없음)로 되돌린다 */
+export function resetMockMessageTemplate(): void {
+  storedTemplate = null
+}
+
+/** 62 */
+export function mockGetMessageTemplates(): MockResponse {
+  return ok({ variables: TEMPLATE_VARIABLES, items: [templateItem()] })
+}
+
+/** 63 — 확인 순서: type(400) → body(400) → version(409) */
+export function mockSaveMessageTemplate(type: string, body: MessageTemplateSaveRequest): MockResponse {
+  if (type !== 'CYCLE') return invalidType()
+  const reason = validateBody(body.body ?? '', TEMPLATE_VARIABLES)
+  if (reason) return fail(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', [{ field: 'body', reason }])
+  if (body.version !== (storedTemplate?.version ?? 0)) return fail(409, 'CONCURRENT_MODIFICATION', '다른 직원이 먼저 수정했습니다. 최신 내용을 다시 불러와 주세요.')
+  const trimmed = body.body.trim()
+  // 서버와 같이: 본문이 지금과 같으면 아무것도 바뀌지 않아 번호도 시각도 그대로다
+  if (storedTemplate && storedTemplate.body === trimmed) return ok(templateItem())
+  storedTemplate = { body: trimmed, version: (storedTemplate?.version ?? -1) + 1, updatedAt: localDateTime() }
+  return ok(templateItem())
+}
+
+/** 64 */
+export function mockResetMessageTemplate(type: string): MockResponse {
+  if (type !== 'CYCLE') return invalidType()
+  storedTemplate = null
+  return ok(templateItem())
+}
+
+/** 65 — 정비소명·연락처는 A 정비소 값, 고객·차량은 고정 예시. 끝의 수신거부 줄은 서버가 붙인다 */
+export function mockPreviewMessageTemplate(body: MessageTemplatePreviewRequest): MockResponse {
+  if (body.type !== 'CYCLE') return invalidType()
+  const reason = validateBody(body.body ?? '', TEMPLATE_VARIABLES)
+  if (reason) return fail(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', [{ field: 'body', reason }])
+  const vehicles = '\n12가3456\n- 엔진오일: 정비 시기가 되었습니다 (마지막 기록일 2026-01-15)\n- 타이어: 정비 시기가 다가오고 있습니다 (마지막 기록일 2026-01-15)\n'
+  const text = body.body
+    .trim()
+    .replace(/\{[^{}]*\}/g, (token) => {
+      switch (token) {
+        case '{정비소명}': return SHOP.name
+        case '{고객명}': return '홍길동'
+        case '{정비소연락처}': return SHOP.phone
+        case '{차량목록}': return vehicles
+        default: return token
+      }
+    })
+  const optOut = `수신을 원하지 않으시면 ${SHOP.phone}로 알려 주세요`
+  // 서버와 같이 「맨 끝」이 기준: 본문이 이 줄로 끝날 때만 다시 붙이지 않는다(중간에 있으면 맨 끝에 한 번 더)
+  const trimmed = text.trimEnd()
+  return ok({ text: trimmed.endsWith(optOut) ? trimmed : `${text}\n\n${optOut}` })
 }

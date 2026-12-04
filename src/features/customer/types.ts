@@ -286,3 +286,16 @@ export interface VehicleModelListResponse {
   items: VehicleModelItem[]
   totalModels: number
 }
+
+/** (P2-B5) 동의 이력의 계기 — 06 등록 · 22 수정 · 49 익명화 (chagok-docs#323 계약, API 66) */
+export type ConsentSource = 'REGISTER' | 'UPDATE' | 'ANONYMIZE'
+
+/** (P2-B5) API 66 data[] — 최신순, 바뀐 뒤의 동의 값. 직원 이름은 비활성 직원도 나온다. 이력이 없으면 data는 빈 배열 */
+export interface ConsentHistoryEntry {
+  consent: boolean
+  /** 변경 시각 (08 0.1 일시) */
+  changedAt: string
+  source: ConsentSource
+  changedByStaffId: number
+  changedByName: string
+}

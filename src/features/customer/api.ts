@@ -5,6 +5,7 @@
 
 import { MOCK_ENABLED, request } from '@/shared/api/client'
 import type {
+  ConsentHistoryEntry,
   CustomerAnonymizeResponse,
   RetentionDuePage,
   RetentionDueQuery,
@@ -166,5 +167,15 @@ export function activateVehicle(vehicleId: number): Promise<VehicleActiveRespons
 export function getVehicleModels(): Promise<VehicleModelListResponse> {
   return request<VehicleModelListResponse>('GET', '/api/vehicle-models', {
     mock: MOCK_ENABLED ? () => import('./mocks').then((m) => m.mockGetVehicleModels()) : undefined,
+  })
+}
+
+/**
+ * (P2-B5) API 66 고객 동의 이력 (S-06, 사장·정비사, 최신순). 요청 본문·쿼리 없음, 쪽 나누기 없는 배열.
+ * 오류: 404 NOT_FOUND(없는 고객·다른 정비소 고객). 기록 시작 전 변경은 이력에 없다(빈 배열일 수 있음). 계약: chagok-docs#323
+ */
+export function getConsentHistory(customerId: number): Promise<ConsentHistoryEntry[]> {
+  return request<ConsentHistoryEntry[]>('GET', `/api/customers/${encodeURIComponent(customerId)}/consent-history`, {
+    mock: MOCK_ENABLED ? () => import('./mocks').then((m) => m.mockGetConsentHistory(customerId)) : undefined,
   })
 }

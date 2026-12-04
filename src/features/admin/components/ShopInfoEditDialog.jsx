@@ -7,6 +7,7 @@ import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
 import Modal from '@/shared/ui/Modal.jsx'
 import { getShopInfo, updateShopInfo } from '../api'
 import {
+  ADDRESS_MAX_ERROR,
   SHOP_EDIT_TEXT as T,
   SHOP_INFO_FIELDS,
   isShopInfoChanged,
@@ -99,6 +100,13 @@ function ShopInfoEditForm({ info, onSaved, onGone, onClose }) {
     onConflict: () => {}, // 54는 409가 없다(마지막 저장 우선, chagok-docs#301)
   })
   const changed = isShopInfoChanged(form, info)
+  // 상세주소는 주소 칸과 합친 길이로 검사하고 오류는 주소 칸에 보인다. useEditForm은 바뀐 칸만 다시 검사하므로,
+  // 주소 칸에 「200자 이하」가 보이는 동안은 상세주소를 고칠 때마다 지금 값으로 다시 검사한다(09 「보인 뒤에는 입력마다 다시 검사」).
+  const errorOf = (field) => {
+    if (!shown[field]) return undefined
+    if (field === 'shopAddress' && errors.shopAddress === ADDRESS_MAX_ERROR) return validateShopInfo(form).shopAddress
+    return errors[field]
+  }
 
   function close() {
     if (submitting) return
@@ -141,7 +149,7 @@ function ShopInfoEditForm({ info, onSaved, onGone, onClose }) {
           <ShopInfoFields
             idPrefix={idPrefix}
             values={form}
-            errorOf={(field) => (shown[field] ? errors[field] : undefined)}
+            errorOf={errorOf}
             onChange={update}
             onBlur={blur}
             inDialog
