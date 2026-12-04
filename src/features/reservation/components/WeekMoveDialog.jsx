@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { offMessage } from '../businessHours'
 import ConfirmDialog from '@/shared/ui/ConfirmDialog.jsx'
 import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
 import { updateReservation } from '../api'
@@ -60,7 +61,8 @@ export default function WeekMoveDialog({ move, onMoved, onConflict, onClose }) {
         <ErrorNotice
           error={error}
           tone={RELOAD_CODES.has(error.code) ? 'warn' : 'error'}
-          body={RELOAD_CODES.has(error.code) ? '최신 예약을 다시 불러왔습니다. 캘린더에서 확인해 주세요.' : undefined}
+          body={RELOAD_CODES.has(error.code) ? '최신 예약을 다시 불러왔습니다. 캘린더에서 확인해 주세요.'
+            : error.code === 'OUTSIDE_BUSINESS_HOURS' && error.details?.reason ? offMessage(error.details.reason) : undefined}
         />
       )}
     </ConfirmDialog>

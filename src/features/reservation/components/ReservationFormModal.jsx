@@ -146,6 +146,11 @@ export default function ReservationFormModal({
       await reloadLatest()
       return
     }
+    if (code === 'OUTSIDE_BUSINESS_HOURS') {
+      // 서버 16·19(P2-E1): 운영시간이 아닌 일시 — 시각 칸에 이유를 붙인다(입력 유지, 자동 재전송 없음)
+      setErrors((prev) => ({ ...prev, time: error.details?.reason ? offMessage(error.details.reason) : error.message }))
+      return
+    }
     if (code === 'RESERVATION_PAST_DATE') {
       setErrors((prev) => ({ ...prev, date: error.message || '오늘 이후 날짜만 예약할 수 있습니다.' }))
       return

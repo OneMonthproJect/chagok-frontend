@@ -63,10 +63,13 @@ describe('운영시간 규칙(30분 단위, 자정 넘김 없음, 휴게는 영�
   })
 
   it('오늘 글자는 서버 today 판정만 — 휴무(사유)·휴게 있음·미설정이면 null', () => {
-    const base = { date: '2026-12-04', closedReason: null, breakStart: null, breakEnd: null }
+    const base = { date: '2026-12-04', closedType: null, closedReason: null, breakStart: null, breakEnd: null }
     expect(todayText({ ...base, closed: false, openTime: '09:00', closeTime: '18:00', breakStart: '12:00', breakEnd: '13:00' }))
       .toBe('오늘 09:00~18:00 · 휴게 12:00~13:00')
-    expect(todayText({ ...base, closed: true, closedReason: '설 연휴', openTime: null, closeTime: null })).toBe('오늘 휴무(설 연휴)')
+    // closedType(BE#249): 임시 휴무는 사유 있으면 괄호, 정기 휴무는 사유 없음
+    expect(todayText({ ...base, closed: true, closedType: 'CLOSURE', closedReason: '설 연휴', openTime: null, closeTime: null })).toBe('오늘 임시 휴무(설 연휴)')
+    expect(todayText({ ...base, closed: true, closedType: 'CLOSURE', openTime: null, closeTime: null })).toBe('오늘 임시 휴무')
+    expect(todayText({ ...base, closed: true, closedType: 'REGULAR', openTime: null, closeTime: null })).toBe('오늘 정기 휴무')
     expect(todayText(null)).toBeNull()
   })
 
@@ -134,5 +137,18 @@ describe('Mock 71·72 — 서버와 같은 칸 오류·지난 날짜 (chagok-bac
   })
   it('72: 지난 날짜는 404', () => {
     expect(mockDeleteClosure('2000-01-01').status).toBe(404)
+  })
+})
+
+describe('Mock 16·19 운영시간 밖 (chagok-backend#252) — shop Mock 운영시간을 shared 자리로 나눈다', () => {
+  beforeEach(() => resetShopMock())
+  it('운영시간을 저장하면 reservation Mock이 같은 기준으로 판정할 값이 생기고, 초기화하면 지워진다(미설정 = 제한 없음)', async () => {
+    const { getMockBusinessHours } = await import('@/shared/lib/mockBusinessHours')
+    expect(getMockBusinessHours()).toBeNull()
+    const weekdays = blankWeekdays().map((d) => ({ ...d, closed: true }))
+    mockSaveBusinessHours({ weekdays, version: 0 })
+    expect(getMockBusinessHours()?.configured).toBe(true)
+    resetShopMock()
+    expect(getMockBusinessHours()).toBeNull()
   })
 })

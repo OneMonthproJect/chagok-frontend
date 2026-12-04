@@ -7,6 +7,7 @@
 //   권한별 표시·403·격리·S-01 진입은 BE(chagok-backend#232) 연결 때 확인한다.
 
 import type { MockResponse } from '@/shared/api/client'
+import { setMockBusinessHours } from '@/shared/lib/mockBusinessHours'
 import { WEEKDAYS, hoursErrors, profileFormErrors } from '../shopProfileFlow'
 import type {
   BusinessHours, BusinessHoursRequest, ClosureRequest, HoursConflict, ShopProfile, ShopProfileRequest, ShopToday, WeekdayHours,
@@ -17,6 +18,11 @@ const brnFromInput = (value: string): string => value.trim().replaceAll('-', '')
 
 function todaySeoul(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
+}
+
+function nowSeoul(): string {
+  const p = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(new Date())
+  return p.replace(' ', 'T')
 }
 
 function plusDays(date: string, days: number): string {
@@ -54,9 +60,15 @@ function initial(): State {
 
 let state: State = initial()
 
+/** reservation Mock(16·19)이 같은 운영시간으로 400 OUTSIDE_BUSINESS_HOURS를 내도록 shared 자리에 값을 옮긴다 */
+function syncHours(): void {
+  setMockBusinessHours(state.hours ? { configured: true, weekdays: state.hours, closures: state.closures } : null)
+}
+
 /** 시험용 — 처음 상태로 */
 export function resetShopMock(): void {
   state = initial()
+  syncHours()
 }
 
 function today(): ShopToday | null {
@@ -64,9 +76,9 @@ function today(): ShopToday | null {
   const date = todaySeoul()
   const closure = state.closures.find((c) => c.date === date)
   const day = state.hours.find((h) => h.weekday === weekdayOf(date))!
-  if (closure) return { date, closed: true, closedReason: closure.reason, openTime: null, closeTime: null, breakStart: null, breakEnd: null }
-  return { date, closed: day.closed, closedReason: null /* 정기 휴무는 null(서버와 같음) — 임시 휴무만 사유 */, openTime: day.openTime, closeTime: day.closeTime,
-    breakStart: day.breakStart, breakEnd: day.breakEnd }
+  if (closure) return { date, closed: true, closedType: 'CLOSURE', closedReason: closure.reason, openTime: null, closeTime: null, breakStart: null, breakEnd: null }
+  return { date, closed: day.closed, closedType: day.closed ? 'REGULAR' : null, closedReason: null /* 정기 휴무는 null(서버와 같음) */,
+    openTime: day.openTime, closeTime: day.closeTime, breakStart: day.breakStart, breakEnd: day.breakEnd }
 }
 
 function missing(): ShopProfile['missingFields'] {
@@ -138,7 +150,9 @@ function sampleReservations(): Array<{ id: number; at: string; vehicleId: number
 
 function conflictsFor(hours: WeekdayHours[], closures: Array<{ date: string }>): HoursConflict[] {
   const result: HoursConflict[] = []
+  const now = nowSeoul()
   for (const r of sampleReservations()) {
+    if (r.at < now) continue // 충돌은 지금 시각부터(BE#249 a8f7917) — 이미 지난 예약은 세지 않는다
     const date = r.at.slice(0, 10)
     const time = r.at.slice(11, 16)
     const day = hours.find((h) => h.weekday === weekdayOf(date))!
@@ -170,6 +184,7 @@ export function mockSaveBusinessHours(body: BusinessHoursRequest): MockResponse 
   if (fieldErrors.length > 0) return fail(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', fieldErrors)
   if (body.version !== state.hoursVersion) return fail(409, 'CONCURRENT_MODIFICATION', '다른 직원이 먼저 수정했습니다. 최신 내용을 다시 불러와 주세요.')
   state.hours = days.map((d) => (d.closed ? { ...d, openTime: null, closeTime: null, breakStart: null, breakEnd: null } : d))
+  syncHours()
   state.hoursVersion += 1
   state.effectiveFrom = state.effectiveFrom ?? todaySeoul()
   return ok(hoursView(conflictsFor(state.hours, state.closures)))
@@ -186,6 +201,7 @@ export function mockAddClosure(body: ClosureRequest): MockResponse {
   if (state.closures.some((c) => c.date === body.date)) return fail(409, 'CONFLICT', '이미 사용 중인 값입니다.')
   const closure = { date: body.date, reason: body.reason?.trim() || null }
   state.closures = [...state.closures, closure]
+  syncHours()
   const conflicts = state.hours ? conflictsFor(state.hours, [closure]) : []
   return ok({ ...closure, conflicts, conflictCount: conflicts.length })
 }
@@ -194,6 +210,7 @@ export function mockDeleteClosure(date: string): MockResponse {
   // 지난 날짜는 지울 수 없다(서버 72: 오늘 이후만, 지난 날짜는 404)
   if (date < todaySeoul() || !state.closures.some((c) => c.date === date)) return fail(404, 'NOT_FOUND', '찾을 수 없습니다.')
   state.closures = state.closures.filter((c) => c.date !== date)
+  syncHours()
   return ok({ date })
 }
 

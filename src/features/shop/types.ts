@@ -6,6 +6,8 @@ export type Weekday = 'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY'
 export interface ShopToday {
   date: string
   closed: boolean
+  /** 휴무 종류 — REGULAR(정기 휴무, 사유 null) · CLOSURE(임시 휴무, 사유 있거나 null) · 영업일이면 null. 임시 휴무가 정기 휴무보다 우선(BE#249 a8f7917) */
+  closedType: 'REGULAR' | 'CLOSURE' | null
   closedReason: string | null
   openTime: string | null
   closeTime: string | null

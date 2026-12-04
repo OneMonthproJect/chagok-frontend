@@ -13,6 +13,8 @@
 
 import type { MockResponse } from '@/shared/api/client'
 import { isOutsideQueryDateRange, QUERY_DATE_RANGE_ERROR } from '@/shared/lib/date'
+import { getMockBusinessHours } from '@/shared/lib/mockBusinessHours'
+import { reservationOff } from '../businessHours'
 import { maskPhone } from '@/shared/lib/phoneMask'
 import { addDays, nowSeoul, todaySeoul } from '../dates'
 import type {
@@ -142,6 +144,12 @@ function invalidSlot(value: string): MockResponse | null {
   return null
 }
 
+/** 16·19 운영시간 밖 (P2-E1, chagok-backend#252) — 운영시간이 설정된 정비소만. 서버 문구·details.reason 그대로 */
+function outsideHours(value: string): MockResponse | null {
+  const off = reservationOff(value, getMockBusinessHours())
+  return off ? fail(400, 'OUTSIDE_BUSINESS_HOURS', '운영시간이 아닌 일시입니다. 영업시간·휴무일을 확인해 주세요.', undefined, { reason: off }) : null
+}
+
 function pastDate(value: string): MockResponse | null {
   if (value.slice(0, 10) < todaySeoul()) {
     return fail(400, 'RESERVATION_PAST_DATE', '오늘 이후 날짜만 예약할 수 있습니다.')
@@ -244,7 +252,8 @@ export function mockCreateReservation(body: ReservationCreateRequest): MockRespo
   const badFormat = invalidCreateFormat(body)
   if (badFormat) return badFormat
   if (!vehicleOf(body.vehicleId)) return notFound()
-  const invalid = invalidSlot(body.reservedAt ?? '') ?? invalidAssignee(body.assigneeId) ?? pastDate(body.reservedAt)
+  // 형식 400(30분 단위·담당·지난 날짜) 뒤, 409 앞에 운영시간 400 (chagok-backend#252)
+  const invalid = invalidSlot(body.reservedAt ?? '') ?? invalidAssignee(body.assigneeId) ?? pastDate(body.reservedAt) ?? outsideHours(body.reservedAt)
   if (invalid) return invalid
   const existing = reservations().find((r) => r.vehicleId === body.vehicleId && isActive(r))
   if (existing) {
@@ -451,7 +460,9 @@ export function mockUpdate(reservationId: number, body: ReservationUpdateRequest
   const inputError =
     (body.reservedAt !== undefined ? invalidSlot(body.reservedAt) : null) ??
     (body.assigneeId !== undefined ? invalidAssignee(body.assigneeId) : null) ??
-    (body.reservedAt !== undefined ? pastDate(body.reservedAt) : null)
+    (body.reservedAt !== undefined ? pastDate(body.reservedAt) : null) ??
+    // 19는 일시가 바뀔 때만 운영시간을 본다(담당·메모만 바꾸면 막지 않음, chagok-backend#252)
+    (body.reservedAt !== undefined && body.reservedAt !== r.reservedAt ? outsideHours(body.reservedAt) : null)
   if (inputError) return inputError
   const reassign = body.assigneeId !== undefined && body.assigneeId !== r.assigneeStaffId
   if (body.assigneeId !== undefined && !reassign && body.reservedAt === undefined && body.purpose === undefined) {

@@ -160,7 +160,11 @@ export function parseHoursField(field: string): [Weekday, keyof HoursFieldError]
 /** 67 today → 「오늘 09:00~18:00 · 휴게 12:00~13:00」, 「오늘 휴무(사유)」. 운영시간 미설정이면 null(표시 안 함) */
 export function todayText(today: ShopToday | null | undefined): string | null {
   if (!today) return null
-  if (today.closed) return `오늘 휴무${today.closedReason ? `(${today.closedReason})` : ''}`
+  if (today.closed) {
+    // closedType(BE#249): 정기 휴무·임시 휴무를 글자로 나눈다(사유는 임시 휴무만)
+    const kind = today.closedType === 'REGULAR' ? '정기 휴무' : today.closedType === 'CLOSURE' ? '임시 휴무' : '휴무'
+    return `오늘 ${kind}${today.closedReason ? `(${today.closedReason})` : ''}`
+  }
   const base = `오늘 ${today.openTime}~${today.closeTime}`
   return today.breakStart && today.breakEnd ? `${base} · 휴게 ${today.breakStart}~${today.breakEnd}` : base
 }
