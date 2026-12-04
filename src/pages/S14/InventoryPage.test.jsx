@@ -56,6 +56,7 @@ function LocationProbe() {
 const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)))
 const calls = () => fetchMock.mock.calls.map(([url, init]) => `${init?.method ?? 'GET'} ${url}`)
 const buttonByText = (text, root = document) => Array.from(root.querySelectorAll('button')).find((b) => b.textContent.trim().startsWith(text))
+const topDialog = () => Array.from(document.querySelectorAll('[role="dialog"]')).at(-1)
 function type(el, value) {
   const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
   act(() => {
@@ -175,6 +176,89 @@ describe('S-14 재고관리 (P2-E4 1단계)', () => {
     expect(posts).toBe(2)
     expect(JSON.parse(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')[1][1].body).version).toBe(4)
     expect(document.body.textContent).toContain('구매 입고: 8개 → 10개')
+  })
+
+  it('입출고 상한 400(fieldErrors quantity) → 그 문구를 수량 칸에, 입력값 유지, 다시 보내지 않는다 (확정값 6)', async () => {
+    const reason = '현재고와 합쳐 99,999.99를 넘을 수 없습니다.'
+    handlers.unshift([/^POST \/api\/parts\/1\/movements$/, () => json(400, { success: false, data: null, error: { code: 'INVALID_INPUT', message: '입력값을 확인해 주세요.', fieldErrors: [{ field: 'quantity', reason }], details: null } })])
+    await renderPage('/inventory?part=1')
+    click(buttonByText('입출고'))
+    await settle()
+    type(document.getElementById('movement-quantity'), '5')
+    click(buttonByText('저장', topDialog()))
+    await settle()
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(1)
+    expect(document.getElementById('movement-quantity').value).toBe('5')
+    expect(document.getElementById('movement-quantity').getAttribute('aria-invalid')).toBe('true')
+    expect(topDialog().textContent).toContain(reason)
+  })
+
+  it('사용 안 함 부품: 정보 수정은 없고 「재고 정리」는 줄이는 유형만 (확정값 5)', async () => {
+    handlers.unshift([/^GET \/api\/parts\/1$/, () => ok(part(1, { active: false }))])
+    await renderPage('/inventory?part=1')
+    const detail = document.querySelector('[role="dialog"]')
+    expect(buttonByText('정보 수정', detail)).toBeUndefined()
+    expect(buttonByText('입출고', detail)).toBeUndefined()
+    click(buttonByText('재고 정리', detail))
+    await settle()
+    const types = Array.from(document.querySelectorAll('input[name="movement-type"]')).map((r) => r.value)
+    expect(types).toEqual(['DISPOSE', 'SUPPLIER_RETURN', 'STOCKTAKE'])
+  })
+
+  it('정보 수정(78): 바뀐 칸만 + version, 동시 수정 409면 상세를 다시 읽고 입력값을 둔 채 다시 저장한다', async () => {
+    let version = 3
+    const patches = []
+    handlers.unshift([/^GET \/api\/parts\/1$/, () => ok(part(1, { version }))])
+    handlers.unshift([/^PATCH \/api\/parts\/1$/, (url, init) => {
+      const sent = JSON.parse(init.body)
+      patches.push(sent)
+      if (sent.version !== version) return fail(409, 'CONCURRENT_MODIFICATION', '다른 직원이 먼저 수정했습니다. 최신 내용을 다시 불러와 주세요.')
+      return ok(part(1, { version: version + 1, name: sent.name }))
+    }])
+    await renderPage('/inventory?part=1')
+    version = 4 // 다른 직원이 먼저 바꿈
+    click(buttonByText('정보 수정'))
+    await settle()
+    type(document.getElementById('part-name'), '오일 필터')
+    click(buttonByText('저장', topDialog()))
+    await settle()
+    expect(patches).toEqual([{ name: '오일 필터', version: 3 }])
+    expect(calls().filter((c) => c === 'GET /api/parts/1')).toHaveLength(2)
+    expect(document.body.textContent).toContain('다른 직원이 먼저 수정했습니다.')
+    expect(document.getElementById('part-name').value).toBe('오일 필터')
+    click(buttonByText('저장', topDialog()))
+    await settle()
+    expect(patches).toHaveLength(2)
+    expect(patches[1]).toEqual({ name: '오일 필터', version: 4 })
+    expect(document.body.textContent).toContain('부품 정보를 저장했습니다.')
+    expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1) // 수정 대화상자는 닫히고 상세만
+    expect(document.querySelector('[role="dialog"]').textContent).toContain('오일 필터')
+  })
+
+  it('사용 안 함으로(79) 409 → 확인 버튼을 숨기고 상세를 다시 읽는다, 다시 쓰기(80) 성공 → 안내', async () => {
+    let active = true
+    handlers.unshift([/^GET \/api\/parts\/1$/, () => ok(part(1, { active }))])
+    handlers.unshift([/^POST \/api\/parts\/1\/deactivate$/, () => fail(409, 'INVALID_STATUS_TRANSITION', '이미 상태가 바뀌었습니다.')])
+    handlers.unshift([/^POST \/api\/parts\/1\/activate$/, (url, init) => ok(part(1, { active: true, version: JSON.parse(init.body).version + 1 }))])
+    await renderPage('/inventory?part=1')
+    active = false // 다른 직원이 먼저 사용 안 함으로 바꿈
+    click(buttonByText('사용 안 함으로'))
+    await settle()
+    click(buttonByText('사용 안 함으로', topDialog()))
+    await settle()
+    expect(calls()).toContain('POST /api/parts/1/deactivate')
+    expect(calls().filter((c) => c === 'GET /api/parts/1')).toHaveLength(2)
+    expect(buttonByText('사용 안 함으로', topDialog())).toBeUndefined()
+    expect(topDialog().textContent).toContain('이미 상태가 바뀌었습니다.')
+    click(buttonByText('돌아가기', topDialog()))
+    await settle()
+    click(buttonByText('다시 쓰기'))
+    await settle()
+    click(buttonByText('다시 쓰기', topDialog()))
+    await settle()
+    expect(calls()).toContain('POST /api/parts/1/activate')
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(2)
+    expect(document.body.textContent).toContain('다시 쓰는 부품으로 돌렸습니다.')
   })
 
   it('[부품 등록] → 77 성공이면 그 부품 상세를 연다, 품번 중복 409는 품번 칸', async () => {

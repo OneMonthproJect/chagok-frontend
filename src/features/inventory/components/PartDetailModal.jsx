@@ -44,17 +44,17 @@ export default function PartDetailModal({ partId, onClose, onChanged }) {
 
   return (
     <Modal open size="lg" title={part ? part.name : '부품 상세'} subtitle={part ? `품번 ${part.partNo}` : undefined} onClose={onClose}>
-      {detail.status === 'error' && !part && detail.error?.status === 404 && (
+      {detail.status === 'notFound' && !part && (
         // 없는 부품·다른 정비소 부품(격리 404) — 다시 불러와도 성공할 수 없으므로 닫기만(POL-128)
         <>
           <EmptyState compact title="찾을 수 없는 부품입니다." description="이미 지워졌거나 이 정비소의 부품이 아닙니다." />
           <Button variant="secondary" onClick={onClose}>닫기</Button>
         </>
       )}
-      {detail.status === 'error' && !part && detail.error?.status !== 404 && (
+      {detail.status === 'error' && !part && (
         <ErrorNotice title="부품 정보를 불러오지 못했습니다." error={detail.error} onRetry={detail.reload} retryLabel="다시 불러오기" />
       )}
-      {!part && detail.status !== 'error' && <p role="status">불러오는 중…</p>}
+      {!part && detail.status === 'loading' && <p role="status">불러오는 중…</p>}
       {part && (
         <div className="part-detail">
           {done && <ErrorNotice tone="success" title={done} />}
@@ -119,7 +119,9 @@ function MovementHistory({ partId, unit, page, onPage }) {
       {moves.status === 'error' && (
         <ErrorNotice title="이력을 불러오지 못했습니다." error={moves.error} onRetry={moves.reload} retryLabel="다시 불러오기" />
       )}
-      {!data && moves.status !== 'error' && <p role="status">불러오는 중…</p>}
+      {/* 이력 404 = 그사이 부품을 볼 수 없게 됨 — 다시 불러와도 같으므로 버튼 없음(POL-128) */}
+      {moves.status === 'notFound' && <ErrorNotice title="이력을 불러오지 못했습니다." error={moves.error} />}
+      {!data && moves.status === 'loading' && <p role="status">불러오는 중…</p>}
       {data && data.totalElements === 0 && <EmptyState compact title="이력이 없습니다." />}
       {data && data.totalElements > 0 && (
         <>

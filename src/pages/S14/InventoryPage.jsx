@@ -142,7 +142,7 @@ export default function InventoryPage() {
       </div>
 
       <section className="inventory-list" aria-label="부품 목록" aria-busy={list.status === 'loading' || undefined}>
-        {list.status === 'error' && (
+        {(list.status === 'error' || list.status === 'notFound') && (
           <ErrorNotice
             title={data ? '부품 목록을 다시 불러오지 못했습니다.' : '부품 목록을 불러오지 못했습니다.'}
             error={list.error}
@@ -150,7 +150,7 @@ export default function InventoryPage() {
             retryLabel="다시 불러오기"
           />
         )}
-        {!data && list.status !== 'error' && <p role="status">불러오는 중…</p>}
+        {!data && list.status === 'loading' && <p role="status">불러오는 중…</p>}
         {data && data.totalElements === 0 && (
           filtered
             ? <EmptyState compact title="조건에 맞는 부품이 없습니다." description="검색어나 분류·재고 상태를 바꿔 보세요." />
