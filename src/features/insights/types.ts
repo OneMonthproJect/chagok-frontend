@@ -247,9 +247,9 @@ export interface ReportResponse {
   maintenance: Maintenance
   assigneeLoads: AssigneeLoad[]
   vehicles: VehicleStats
-  /** P2-E2 3단계(계약 chagok-docs#335 issuecomment-7401267187) — 예전 응답이면 없다 */
-  cancelReasons?: CancelReasons
-  contactReservations?: ContactReservations
+  /** P2-E2 3단계(계약 chagok-docs#335 issuecomment-7401267187, 08 8.10) */
+  cancelReasons: CancelReasons
+  contactReservations: ContactReservations
 }
 
 /** 취소 사유 구성(#28). 사유는 직원이 고른 분류(선택값), 고르지 않았거나 기능 전 취소는 notRecorded */
