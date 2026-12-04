@@ -12,6 +12,42 @@ export const RETENTION_TAB_LABEL = '보관 기간 경과 고객'
 export const RETENTION_EMPTY = '보관 기간이 지난 고객이 없습니다.'
 /** 목록 머리글 — 09 S-09 「이름 · 마지막 방문일 · 기준일 · [익명화]」 */
 export const RETENTION_COLUMNS = { name: '이름', lastVisitDate: '마지막 방문일', baseDate: '기준일', action: '익명화' } as const
+/** (P2-E5) 검색 결과가 없을 때 — 경과 고객은 있는데 검색어와 맞지 않음(데이터 없음 RETENTION_EMPTY와 구분, 09 5장 S-05 문구와 같다) */
+export const RETENTION_NO_RESULTS = '검색 결과가 없습니다.'
+
+/** (P2-E5) 48 정렬 선택지 — 08 48 sort 값 그대로(chagok-docs#335 규약 3장). 첫 값이 서버 기본(기준일이 오래된 순) */
+export const RETENTION_SORT_OPTIONS = [
+  { value: 'baseDate,asc', label: '오래 지난 순' },
+  { value: 'lastVisitDate,desc', label: '최근 방문순' },
+  { value: 'createdAt,desc', label: '최근 등록순' },
+  { value: 'name,asc', label: '이름순' },
+] as const
+
+/** 48 criteria.basis → 기준일 설명. 모르는 값이면 설명하지 않는다(지어내지 않음) */
+const BASIS_TEXT: Record<string, string> = {
+  LAST_VISIT_OR_REGISTERED: '마지막 방문일(방문이 없으면 등록일)',
+}
+
+/**
+ * (P2-E5) 목록 위 선정 기준 설명 — 서버 criteria 값 그대로(날짜를 화면에서 다시 계산하지 않는다). 익명화 조건·되돌릴 수 없음은
+ * 확인 대화상자(ANONYMIZE_CONFIRM)·49 409와 같은 내용이다(04 F-CUS-11, 05 POL-42·43). criteria가 없으면(규약 이전 서버) null
+ */
+export function retentionCriteriaLines(criteria: { retentionYears: number; basis: string } | undefined): string[] | null {
+  if (!criteria) return null
+  const basis = BASIS_TEXT[criteria.basis]
+  if (!basis) return null
+  return [
+    `기준일 = ${basis}. 기준일부터 ${criteria.retentionYears}년이 지난 고객이 여기에 보입니다.`,
+    '유효한 예약이 남아 있으면 익명화할 수 없습니다. 익명화는 되돌릴 수 없습니다.',
+  ]
+}
+
+/** (P2-E5) 목록 건수 — 검색 중이고 totalAll이 있으면 「전체 N명 중 검색 결과 M명」 */
+export function retentionCountText(query: string, totalElements: number, totalAll?: number): string {
+  if (query.trim() && totalAll !== undefined) return `전체 ${totalAll}명 중 검색 결과 ${totalElements}명`
+  return `보관 기간이 지난 고객 ${totalElements}명`
+}
+
 /** 마지막 방문이 없는 고객(기준일 = 등록일, 04 F-CUS-11) */
 export const NO_VISIT = '방문 없음'
 export const ANONYMIZE_LABEL = '익명화'

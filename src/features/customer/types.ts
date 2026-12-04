@@ -13,6 +13,8 @@ export interface CustomerSearchParams {
   size?: number
   /** (P1, D-56) true면 비활성 고객도 포함. 기본 false(ACTIVE만). 익명화 고객은 어느 경우에도 안 나온다 */
   includeInactive?: boolean
+  /** (P2-E5, chagok-docs#335) `필드,방향`. 없으면 서버 기본(최근 등록순) */
+  sort?: string
 }
 
 /** 08 05 items[].vehicles[] */
@@ -41,10 +43,13 @@ export interface CustomerSearchItem {
 /** 08 05 응답 data (목록 쪽 나누기, 08 0.2) */
 export interface CustomerSearchResponse {
   items: CustomerSearchItem[]
+  /** 실제 쪽. (P2-E5) 요청 쪽이 마지막 쪽보다 크면 서버가 마지막 쪽을 준다 */
   page: number
   size: number
   totalElements: number
   totalPages: number
+  /** (P2-E5) 검색어 없이 그 목록의 전체 고객 수. 규약 이전 서버는 주지 않는다 */
+  totalAll?: number
 }
 
 /** 08 06 요청 vehicle, 08 08 요청 본문. modelYear·mileage는 선택(비우면 null) */
@@ -181,6 +186,19 @@ export interface RetentionDueItem {
   vehicles: RetentionDueVehicle[]
 }
 
+/** (P2-E5) 48 선정 기준 — 화면 설명은 이 값으로(날짜를 화면에서 다시 계산하지 않는다) */
+export interface RetentionCriteria {
+  retentionYears: number
+  /** LAST_VISIT_OR_REGISTERED = 마지막 방문일, 방문이 없으면 등록일 */
+  basis: string
+}
+
+/** (P2-E5) 48 요청 — q: 이름·연락처 일부, sort: `필드,방향` */
+export interface RetentionDueQuery {
+  q?: string
+  sort?: string
+}
+
 /** 08 8.4 48 응답 data (0.2 목록 응답) */
 export interface RetentionDuePage {
   items: RetentionDueItem[]
@@ -188,6 +206,10 @@ export interface RetentionDuePage {
   size: number
   totalElements: number
   totalPages: number
+  /** (P2-E5) 검색어 없이 보관 기간이 지난 고객 전체 수 */
+  totalAll?: number
+  /** (P2-E5) 선정 기준 */
+  criteria?: RetentionCriteria
 }
 
 /**

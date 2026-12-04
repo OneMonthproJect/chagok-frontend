@@ -10,8 +10,9 @@ import './retention.css'
 // [익명화]는 onAnonymize(item)만 부른다 — 확인 대화상자(AnonymizeConfirmDialog)를 여는 것은 조립하는 화면(S-09)이 한다.
 // onAnonymize가 없으면 버튼을 그리지 않는다(연결 안 된 버튼 없음).
 
-export default function RetentionDueList({ items, onAnonymize }) {
-  if (!items || items.length === 0) return <EmptyState title={RETENTION_EMPTY} compact />
+// (P2-E5) emptyTitle: 검색 결과가 없을 때 쓰는 쪽이 「검색 결과가 없습니다.」를 넘긴다(기본은 09 5장 빈 상태).
+export default function RetentionDueList({ items, onAnonymize, emptyTitle = RETENTION_EMPTY }) {
+  if (!items || items.length === 0) return <EmptyState title={emptyTitle} compact />
 
   return (
     <table className="retention-table">
