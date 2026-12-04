@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act } from 'react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, click, render } from '@/shared/lib/domTest'
 import ShopAdminPage from './ShopAdminPage.jsx'
@@ -38,13 +38,26 @@ const SHOPS = [
   { shopId: 3, name: '새길카센터', status: 'SUSPENDED', createdAt: '2026-11-24T10:00:00' },
 ]
 
-function renderPage() {
+// 지금 주소·state를 읽는 탐침 (목록 /admin ↔ 개설 /admin/shops/new, #187)
+function LocationProbe() {
+  const location = useLocation()
+  return <output data-testid="location" data-state={JSON.stringify(location.state ?? null)}>{location.pathname}</output>
+}
+const pathname = () => document.querySelector('[data-testid="location"]').textContent
+const navState = () => JSON.parse(document.querySelector('[data-testid="location"]').dataset.state)
+
+// 앱과 같은 모양: S-10 라우트는 /admin/* (route.jsx), 안에서 목록·개설을 나눈다
+function renderPage(entry = '/admin') {
   render(
-    <MemoryRouter>
-      <ShopAdminPage />
+    <MemoryRouter initialEntries={[entry]}>
+      <Routes>
+        <Route path="/admin/*" element={<ShopAdminPage />} />
+      </Routes>
+      <LocationProbe />
     </MemoryRouter>,
   )
 }
+const heading = () => document.querySelector('h1')?.textContent
 
 const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)))
 const button = (text) => Array.from(document.querySelectorAll('button')).find((b) => b.textContent.trim() === text)
@@ -72,37 +85,41 @@ const FORM = {
   'shop-phone': '02-0000-0003',
   'shop-brn': '123-45-67890',
   'shop-shopAddress': '서울시 새길구 새길로 1',
+  'shop-shopAddressDetail': '2층',
   'shop-owner.loginId': 'owner_new01',
   'shop-owner.name': '정사장',
   'shop-owner.temporaryPassword': 'Temp1234!',
 }
 
 describe('S-10 정비소 관리', () => {
-  it('31 목록: 정비소 · 상태(글자) · 생성일, 상태로 정한 [정지]/[재개] + [사장 비밀번호 재발급]', async () => {
+  it('31 목록(메인): 정비소 · 상태(글자) · 생성일, 기본은 최근 개설순, 상태로 정한 [정지]/[재개] + [사장 비밀번호 재발급]', async () => {
     routes['GET /api/admin/shops'] = ok(SHOPS)
     renderPage()
     await settle()
+    expect(heading()).toBe('정비소 관리')
+    expect(document.querySelector('form.shop-form')).toBeNull() // 개설 폼은 목록 화면에 없다
     const rows = Array.from(document.querySelectorAll('tbody tr')).map((tr) => Array.from(tr.children).slice(0, 3).map((c) => c.textContent))
     expect(rows).toEqual([
-      ['차곡카센터', '이용 중', '2026.11.01'],
       ['새길카센터', '정지', '2026.11.24'],
+      ['차곡카센터', '이용 중', '2026.11.01'],
     ])
     expect(rowButton('차곡카센터', '정지')).not.toBeNull()
     expect(rowButton('새길카센터', '재개')).not.toBeNull()
     expect(rowButton('새길카센터', '사장 비밀번호 재발급')).not.toBeNull()
   })
 
-  it('31 목록이 10곳을 넘으면 한 쪽 10곳 + 쪽 번호(31은 전부 주므로 화면에서 나눔, P1-보완), 서버 순서 그대로', async () => {
+  it('31 목록이 10곳을 넘으면 한 쪽 10곳 + 쪽 번호(31은 전부 주므로 화면에서 나눔, P1-보완), 같은 생성일은 큰 id 먼저', async () => {
     const many = Array.from({ length: 12 }, (_, i) => ({ shopId: i + 1, name: `정비소${i + 1}`, status: 'ACTIVE', createdAt: '2026-11-01T09:00:00' }))
     routes['GET /api/admin/shops'] = ok(many)
     renderPage()
     await settle()
     const names = () => Array.from(document.querySelectorAll('tbody tr th')).map((th) => th.textContent)
     expect(names()).toHaveLength(10)
+    expect(names()[0]).toBe('정비소12')
     expect(document.querySelector('.pager__range').textContent).toBe('12곳 중 1–10')
     click(button('다음 쪽'))
     await settle()
-    expect(names()).toEqual(['정비소11', '정비소12'])
+    expect(names()).toEqual(['정비소2', '정비소1'])
     expect(calls('GET', '/api/admin/shops')).toHaveLength(1)
   })
 
@@ -111,18 +128,18 @@ describe('S-10 정비소 관리', () => {
     const many = Array.from({ length: 11 }, (_, i) => shop(i + 1))
     let list = many
     routes['GET /api/admin/shops'] = () => ok(list)()
-    routes['POST /api/admin/shops/11/suspend'] = ok({ shopId: 11, status: 'SUSPENDED' })
     routes['POST /api/admin/shops/1/suspend'] = ok({ shopId: 1, status: 'SUSPENDED' })
+    routes['POST /api/admin/shops/11/suspend'] = ok({ shopId: 11, status: 'SUSPENDED' })
     renderPage()
     await settle()
     const names = () => Array.from(document.querySelectorAll('tbody tr th')).map((th) => th.textContent)
     click(button('다음 쪽'))
     await settle()
-    expect(names()).toEqual(['정비소11'])
+    expect(names()).toEqual(['정비소1'])
 
     // 다시 읽은 31이 10곳(한 쪽) → 1쪽
-    list = many.slice(0, 10)
-    click(rowButton('정비소11', '정지'))
+    list = many.slice(1, 11)
+    click(rowButton('정비소1', '정지'))
     await settle()
     click(dialogButton('정지'))
     await settle()
@@ -130,15 +147,59 @@ describe('S-10 정비소 관리', () => {
     expect(document.querySelector('.pager__range').textContent).toBe('10곳 중 1–10')
 
     // 다시 11곳으로 늘어도 보던 1쪽 그대로
-    list = [...many.slice(0, 10), shop(12)]
-    click(rowButton('정비소1', '정지'))
+    list = [...many.slice(1, 11), shop(12)]
+    click(rowButton('정비소11', '정지'))
     await settle()
     click(dialogButton('정지'))
     await settle()
     await settle()
     expect(calls('GET', '/api/admin/shops')).toHaveLength(3)
     expect(document.querySelector('.pager__range').textContent).toBe('11곳 중 1–10')
-    expect(names()[0]).toBe('정비소1')
+    expect(names()[0]).toBe('정비소12')
+  })
+
+  it('분류(개수)·이름 검색·정렬: 바꾸면 1쪽으로, 맞는 것이 없으면 안내, 다시 부르지 않음 (#187)', async () => {
+    const many = [
+      ...Array.from({ length: 11 }, (_, i) => ({ shopId: i + 1, name: `가나정비${i + 1}`, status: 'ACTIVE', createdAt: '2026-11-01T09:00:00' })),
+      { shopId: 20, name: '바른 카센터', status: 'SUSPENDED', createdAt: '2026-11-24T10:00:00' },
+    ]
+    routes['GET /api/admin/shops'] = ok(many)
+    renderPage()
+    await settle()
+    const names = () => Array.from(document.querySelectorAll('tbody tr th')).map((th) => th.textContent)
+    const filter = (label) => Array.from(document.querySelectorAll('.shop-list__filter-btn')).find((b) => b.textContent.startsWith(label))
+    expect(Array.from(document.querySelectorAll('.shop-list__filter-btn')).map((b) => b.textContent)).toEqual(['전체 12', '이용 중 11', '정지 1'])
+    expect(filter('전체').getAttribute('aria-pressed')).toBe('true')
+
+    click(button('다음 쪽'))
+    await settle()
+    click(filter('정지'))
+    await settle()
+    expect(filter('정지').getAttribute('aria-pressed')).toBe('true')
+    expect(names()).toEqual(['바른 카센터'])
+    expect(document.querySelector('.pager__range').textContent).toBe('1곳 중 1–1')
+
+    click(filter('전체'))
+    await settle()
+    type(document.querySelector('.shop-list__search input'), '바른카')
+    await settle()
+    expect(names()).toEqual(['바른 카센터']) // 띄어쓰기 무시
+
+    type(document.querySelector('.shop-list__search input'), '없는정비소')
+    await settle()
+    expect(document.body.textContent).toContain('조건에 맞는 정비소가 없습니다.')
+    expect(document.querySelector('tbody')).toBeNull()
+
+    type(document.querySelector('.shop-list__search input'), '')
+    const sort = document.querySelector('.list-controls select')
+    expect(sort.value).toBe('createdDesc')
+    act(() => {
+      sort.value = 'createdAsc'
+      sort.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await settle()
+    expect(names().slice(0, 2)).toEqual(['가나정비1', '가나정비2'])
+    expect(calls('GET', '/api/admin/shops')).toHaveLength(1)
   })
 
   it('31 실패: 자동으로 다시 부르지 않고 [다시 불러오기]를 누를 때만', async () => {
@@ -154,12 +215,15 @@ describe('S-10 정비소 관리', () => {
     expect(document.querySelectorAll('tbody tr')).toHaveLength(2)
   })
 
-  it('개설: blur 오류(사업자등록번호 08 문구) → 빈 칸이면 보내지 않음 → 409 CONFLICT는 아이디 칸, 값 유지 → 성공하면 안내·목록 다시·폼 닫힘', async () => {
+  it('개설: [+ 정비소 개설] → 개설 화면 → blur 오류(사업자등록번호 08 문구) → 빈 칸이면 보내지 않음 → 409 CONFLICT는 아이디 칸, 값 유지 → 성공하면 목록으로·안내(한 번)·목록 새로', async () => {
     routes['GET /api/admin/shops'] = ok(SHOPS)
     renderPage()
     await settle()
     click(button('+ 정비소 개설'))
     await settle()
+    expect(pathname()).toBe('/admin/shops/new')
+    expect(heading()).toBe('정비소 개설')
+    expect(document.querySelector('table.shop-list')).toBeNull() // 목록은 개설 화면에 없다
 
     type(input('shop-brn'), '123')
     blur(input('shop-brn'))
@@ -186,16 +250,41 @@ describe('S-10 정비소 관리', () => {
     click(button('개설'))
     await settle()
     await settle()
+    // 상세주소는 주소 뒤에 공백 하나로 합쳐 shopAddress 한 칸으로(08 32 모양 그대로)
+    const body = JSON.parse(calls('POST', '/api/admin/shops')[1][1].body)
+    expect(body.shopAddress).toBe('서울시 새길구 새길로 1 2층')
+    expect(body).not.toHaveProperty('shopAddressDetail')
+
+    expect(pathname()).toBe('/admin')
+    expect(heading()).toBe('정비소 관리')
     expect(document.body.textContent).toContain('새길카센터을(를) 개설했습니다.')
-    expect(input('shop-owner.temporaryPassword')).toBeNull() // 폼이 닫혀 임시 비밀번호를 다시 보이지 않는다
-    expect(calls('GET', '/api/admin/shops')).toHaveLength(2)
+    expect(input('shop-owner.temporaryPassword')).toBeNull() // 개설 화면을 떠나 임시 비밀번호를 다시 보이지 않는다
+    expect(calls('GET', '/api/admin/shops')).toHaveLength(2) // 목록으로 돌아오며 새로 불러옴
+    expect(navState()).toBeNull() // 안내는 한 번만 — 기록의 state를 지웠다
   })
 
-  it('개설: 두 번 눌러도 요청 한 번, 409 아이디 칸 문구, 응답 없음은 값 유지·다시 보내지 않고 목록만 한 번 다시, 저장소에 비밀번호 없음, [취소]', async () => {
+  it('개설 화면 주소로 바로 들어와도 열리고, [목록으로]는 요청 없이 목록, 모르는 하위 주소는 목록으로', async () => {
     routes['GET /api/admin/shops'] = ok(SHOPS)
-    renderPage()
+    renderPage('/admin/shops/new')
     await settle()
-    click(button('+ 정비소 개설'))
+    expect(heading()).toBe('정비소 개설')
+    expect(calls('GET', '/api/admin/shops')).toHaveLength(0) // 개설 화면은 31을 부르지 않는다
+    click(button('목록으로'))
+    await settle()
+    expect(pathname()).toBe('/admin')
+    expect(calls('GET', '/api/admin/shops')).toHaveLength(1)
+    expect(calls('POST', '/api/admin/shops')).toHaveLength(0)
+
+    cleanup()
+    renderPage('/admin/unknown')
+    await settle()
+    expect(pathname()).toBe('/admin')
+    expect(heading()).toBe('정비소 관리')
+  })
+
+  it('개설: 두 번 눌러도 요청 한 번, 409 아이디 칸 문구, 응답 없음은 값 유지·다시 보내지 않고 이 화면에서 31로 같은 이름 확인, 저장소에 비밀번호 없음, [취소]는 목록으로', async () => {
+    routes['GET /api/admin/shops'] = ok(SHOPS)
+    renderPage('/admin/shops/new')
     await settle()
     for (const [id, value] of Object.entries(FORM)) type(input(id), value)
 
@@ -217,15 +306,60 @@ describe('S-10 정비소 관리', () => {
     await settle()
     await settle()
     expect(calls('POST', '/api/admin/shops')).toHaveLength(2) // 자동으로 다시 보내지 않음
-    expect(calls('GET', '/api/admin/shops')).toHaveLength(2) // 만들어졌는지 목록에서 확인하도록 한 번만
+    // 응답 없음(POL-125): 32 [다시 시도]는 없고, 31을 한 번 불러 같은 이름(새길카센터)이 있다고 알린다. 화면은 그대로(입력 유지)
+    const warn = () => document.querySelector('.error-notice--warn')
+    expect(calls('GET', '/api/admin/shops')).toHaveLength(1)
+    expect(warn().textContent).toContain('정비소가 만들어졌는지 확인하지 못했습니다.')
+    expect(warn().textContent).toContain('목록에 「새길카센터」이(가) 있습니다.')
+    expect(button('목록에서 보기')).toBeDefined()
+    expect(button('다시 시도')).toBeUndefined()
+    expect(document.querySelectorAll('.error-notice')).toHaveLength(1) // 안내는 하나
+    expect(pathname()).toBe('/admin/shops/new')
     expect(input('shop-owner.temporaryPassword').value).toBe('Temp1234!') // 값 유지(POL-121)
+
+    // 31도 실패하면 사람이 누르는 [다시 확인] → 이번엔 없음: 입력 그대로, [개설]을 다시 누르라고 안내(32는 그대로 3번)
+    routes['GET /api/admin/shops'] = fail(500, 'INTERNAL_ERROR', '서버 오류')
+    click(button('개설'))
+    await settle()
+    await settle()
+    expect(calls('POST', '/api/admin/shops')).toHaveLength(3)
+    expect(calls('GET', '/api/admin/shops')).toHaveLength(2)
+    expect(warn().textContent).toContain('목록도 불러오지 못했습니다.')
+    routes['GET /api/admin/shops'] = ok([])
+    click(button('다시 확인'))
+    await settle()
+    await settle()
+    expect(calls('GET', '/api/admin/shops')).toHaveLength(3)
+    expect(warn().textContent).toContain('목록에 「새길카센터」이(가) 없습니다.')
+    expect(warn().querySelector('button')).toBeNull()
+    expect(calls('POST', '/api/admin/shops')).toHaveLength(3)
+    expect(input('shop-shopAddressDetail').value).toBe('2층')
 
     const stored = JSON.stringify({ ...window.localStorage }) + JSON.stringify({ ...window.sessionStorage })
     expect(stored).not.toContain('Temp1234!') // POL-148
+    expect(stored).not.toContain('owner_new02')
     click(button('취소'))
     await settle()
+    expect(pathname()).toBe('/admin')
     expect(document.querySelector('form.shop-form')).toBeNull()
     expect(button('+ 정비소 개설')).toBeDefined()
+    expect(calls('GET', '/api/admin/shops')).toHaveLength(4) // 목록에 와서 다시 부른다
+  })
+
+  it('개설 상세주소: 합친 주소가 200자를 넘으면 상세주소 칸을 벗어날 때 주소 칸에 오류, 줄이면 바로 사라짐, 32 보내지 않음 (#187)', async () => {
+    renderPage('/admin/shops/new')
+    await settle()
+    for (const [id, value] of Object.entries(FORM)) type(input(id), value)
+    type(input('shop-shopAddressDetail'), 'x'.repeat(190)) // 「서울시 새길구 새길로 1」 13 + 1 + 190 = 204자
+    blur(input('shop-shopAddressDetail'))
+    expect(input('shop-shopAddress').getAttribute('aria-invalid')).toBe('true')
+    expect(document.body.textContent).toContain('200자 이하로 입력해 주세요.')
+    click(button('개설'))
+    await settle()
+    expect(calls('POST', '/api/admin/shops')).toHaveLength(0)
+    type(input('shop-shopAddressDetail'), '2층')
+    expect(input('shop-shopAddress').getAttribute('aria-invalid')).not.toBe('true')
+    expect(document.body.textContent).not.toContain('200자 이하로 입력해 주세요.')
   })
 
   it('[정지] → 확인 대화상자(초점 [돌아가기]) → 33 한 번 → 안내·목록 다시 / 409는 안내·목록 다시', async () => {
@@ -306,8 +440,8 @@ describe('S-10 정비소 정보 수정', () => {
 
   const dialogs = () => Array.from(document.querySelectorAll('[role="dialog"]'))
   const fields = () => {
-    const [name, phone, brn, shopAddress] = Array.from(dialogs()[0].querySelectorAll('input'))
-    return { name, phone, brn, shopAddress }
+    const [name, phone, brn, shopAddress, shopAddressDetail] = Array.from(dialogs()[0].querySelectorAll('input'))
+    return { name, phone, brn, shopAddress, shopAddressDetail }
   }
   const saveButton = () => dialogButton('저장') ?? dialogButton('저장 중…')
   const buttonIn = (root, text) => Array.from(root.querySelectorAll('button')).find((b) => b.textContent.trim() === text)
@@ -370,6 +504,41 @@ describe('S-10 정비소 정보 수정', () => {
     expect(document.body.textContent).toContain('정비소 정보를 수정했습니다.')
     expect(calls('GET', '/api/admin/shops')).toHaveLength(2)
     expect(window.localStorage.length + window.sessionStorage.length).toBe(0)
+  })
+
+  it('상세주소: 저장된 주소는 전부 주소 칸, 상세주소 칸은 비어 있다 → 상세주소만 채워도 [저장]이 열리고 합쳐서 54 (#187)', async () => {
+    routes['GET /api/admin/shops'] = ok(SHOPS)
+    routes['GET /api/admin/shops/1'] = ok(INFO_1)
+    routes['PATCH /api/admin/shops/1'] = ok({ ...INFO_1, shopAddress: '서울특별시 시연구 차곡로 1 2층' })
+    await openEdit()
+    const f = fields()
+    expect(f.shopAddress.value).toBe('서울특별시 시연구 차곡로 1')
+    expect(f.shopAddressDetail.value).toBe('')
+    expect(saveButton().disabled).toBe(true)
+    type(f.shopAddressDetail, '2층')
+    expect(saveButton().disabled).toBe(false)
+    click(saveButton())
+    await settle()
+    await settle()
+    expect(JSON.parse(calls('PATCH', '/api/admin/shops/1')[0][1].body).shopAddress).toBe('서울특별시 시연구 차곡로 1 2층')
+    expect(document.body.textContent).toContain('정비소 정보를 수정했습니다.')
+  })
+
+  it('상세주소: 합친 주소가 200자를 넘으면 상세주소 칸을 벗어날 때 주소 칸에 오류 → 상세주소를 줄이면 바로 사라짐, 54 보내지 않음 (#187)', async () => {
+    routes['GET /api/admin/shops'] = ok(SHOPS)
+    routes['GET /api/admin/shops/1'] = ok(INFO_1)
+    await openEdit()
+    const f = fields()
+    type(f.shopAddressDetail, 'x'.repeat(190)) // 15 + 공백 1 + 190 = 206자
+    blur(f.shopAddressDetail)
+    expect(f.shopAddress.getAttribute('aria-invalid')).toBe('true')
+    expect(dialogs()[0].textContent).toContain('200자 이하로 입력해 주세요.')
+    click(saveButton())
+    await settle()
+    expect(calls('PATCH', '/api/admin/shops/1')).toHaveLength(0)
+    type(f.shopAddressDetail, '2층') // 칸을 벗어나지 않아도 바로 다시 검사
+    expect(f.shopAddress.getAttribute('aria-invalid')).not.toBe('true')
+    expect(dialogs()[0].textContent).not.toContain('200자 이하로 입력해 주세요.')
   })
 
   it('정지 정비소도 수정: V2 이전 빈 사업자등록번호·주소는 필수 문구 → 채우면 54(경로 shopId 3)', async () => {

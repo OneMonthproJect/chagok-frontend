@@ -51,7 +51,7 @@ function type(element, value) {
 }
 
 function Harness({ initial = {} }) {
-  const [values, setValues] = useState({ name: '', phone: '', brn: '', shopAddress: '', ...initial })
+  const [values, setValues] = useState({ name: '', phone: '', brn: '', shopAddress: '', shopAddressDetail: '', ...initial })
   const [shown, setShown] = useState({})
   return (
     <form
@@ -94,7 +94,7 @@ async function search(keyword) {
 }
 
 describe('주소 검색 (API 59)', () => {
-  it('짧은 검색어는 보내지 않고 칸 오류, 검색 → 결과 → [선택]이면 도로명주소 + 공백이 주소 칸에 들어가고 부모 폼은 제출되지 않는다', async () => {
+  it('짧은 검색어는 보내지 않고 칸 오류, 검색 → 결과 → [선택]이면 도로명주소가 주소 칸에 들어가고 초점은 상세주소 칸, 부모 폼은 제출되지 않는다', async () => {
     routes['GET /api/admin/address-search'] = () => ok(page([addr(1), addr(2)]))
     render(<Harness />)
 
@@ -113,8 +113,23 @@ describe('주소 검색 (API 59)', () => {
     click(dialog().querySelector('button[aria-label="서울특별시 시연구 차곡로 2 선택"]'))
     await settle()
     expect(dialog()).toBeNull()
-    expect(input('shop-shopAddress').value).toBe('서울특별시 시연구 차곡로 2 ')
+    expect(input('shop-shopAddress').value).toBe('서울특별시 시연구 차곡로 2')
+    await settle()
+    expect(document.activeElement).toBe(input('shop-shopAddressDetail'))
     expect(parentSubmit).not.toHaveBeenCalled()
+  })
+
+  it('상세주소 칸은 선택(필수 표시 없음)이고, 고른 주소를 다시 바꿔도 상세주소는 그대로', async () => {
+    routes['GET /api/admin/address-search'] = () => ok(page([addr(1), addr(2)]))
+    render(<Harness initial={{ shopAddressDetail: '3층' }} />)
+    expect(input('shop-shopAddressDetail').getAttribute('aria-required')).not.toBe('true')
+    expect(input('shop-shopAddressDetail').required).toBe(false)
+    await openSearch()
+    await search('차곡로')
+    click(dialog().querySelector('button[aria-label="서울특별시 시연구 차곡로 1 선택"]'))
+    await settle()
+    expect(input('shop-shopAddress').value).toBe('서울특별시 시연구 차곡로 1')
+    expect(input('shop-shopAddressDetail').value).toBe('3층')
   })
 
   it('쪽 번호를 누르면 같은 검색어로 그 쪽(0부터)을 부른다', async () => {
