@@ -245,7 +245,7 @@ function OutcomeHeatmapSection({ report }) {
   return (
     <Section title="요일·시간대별 취소·노쇼" note="진할수록 취소·노쇼가 많습니다(취소 포함 전체 예약 중). 원인은 기록만으로 알 수 없습니다.">
       {cols.length === 0 ? <p className="report-empty">기간 안 예약이 없습니다.</p> : (
-        <Heatmap ariaLabel="요일과 시간대별 취소·노쇼 수 히트맵" rows={WEEKDAYS.map((w) => ({ key: w, label: WEEKDAY_LABELS[w] }))} cols={cols} value={bad} />
+        <Heatmap ariaLabel="요일과 시간대별 취소·노쇼 수 히트맵" rows={cols.map((h) => ({ key: h, label: `${h}시` }))} cols={WEEKDAYS.map((w) => ({ key: w, label: WEEKDAY_LABELS[w] }))} value={(h, w) => bad(w, h)} />
       )}
       <TableView>
         <SimpleTable caption="요일과 시간대별 예약·취소·노쇼" head={['요일·시간', '예약(전체)', '취소', '노쇼']}
