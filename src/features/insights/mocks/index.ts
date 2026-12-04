@@ -3,7 +3,7 @@
 // 상태를 쌓지 않는다. api.ts만 동적 import()로 부른다.
 
 import type { MockResponse } from '@/shared/api/client'
-import { isValidDate } from '@/shared/lib/date'
+import { isOutsideQueryDateRange, isValidDate, QUERY_DATE_RANGE_ERROR } from '@/shared/lib/date'
 import type { BriefingResponse, ReportQuery, ReportResponse } from '../types'
 
 function todaySeoul(): string {
@@ -74,10 +74,12 @@ export function mockGetBriefing(): MockResponse {
   return ok(data)
 }
 
-/** 58 — 서버와 같은 순서: 형식(400 그 쿼리) → from > to(400 from) → 366일 초과(400 from, P2-E2). 값은 고정 예시 */
+/** 58 — 서버와 같은 순서: 형식(400 그 쿼리) → DB 날짜 범위 밖(400 그 쿼리) → from > to(400 from) → 366일 초과(400 from, P2-E2). 값은 고정 예시 */
 export function mockGetReport(query: ReportQuery = {}): MockResponse {
   if (query.from && !isValidDate(query.from)) return invalid('from', '형식이 올바르지 않습니다.')
   if (query.to && !isValidDate(query.to)) return invalid('to', '형식이 올바르지 않습니다.')
+  if (isOutsideQueryDateRange(query.from)) return invalid('from', QUERY_DATE_RANGE_ERROR)
+  if (isOutsideQueryDateRange(query.to)) return invalid('to', QUERY_DATE_RANGE_ERROR)
   const to = query.to ?? todaySeoul()
   const from = query.from ?? plusDays(to, -29)
   if (from > to) return invalid('from', '시작일은 종료일보다 늦을 수 없습니다.')
@@ -136,7 +138,8 @@ export function mockGetReport(query: ReportQuery = {}): MockResponse {
     ],
     suggestions: [
       { id: 'R2', message: '취소 뒤 예약·방문이 확인되지 않은 차량 1대가 있습니다. 방문 일정을 확인해 보세요.', evidence: { vehicles: 1 }, link: 'CANCELED_LIST' },
-      { id: 'R3', message: '최근 30일 안 마지막 연락이 부재·연락함인데 그 뒤 예약이 확인되지 않은 고객 2명이 있습니다.', evidence: { customers: 2 }, link: 'CONTACTED_LIST' },
+      // R3 수 = 57 CONTACTED_NO_RESERVATION 건수(PM 결정 chagok-docs#315 ③ — 같은 판정). 위 57 Mock의 그 업무 count(1)와 맞춘다
+      { id: 'R3', message: '최근 30일 안 마지막 연락이 부재·연락함인데 그 뒤 예약이 확인되지 않은 고객 1명이 있습니다.', evidence: { customers: 1 }, link: 'CONTACTED_LIST' },
       {
         id: 'R6', message: '노쇼 뒤 다시 예약·방문·연락이 없는 차량 1대가 있습니다.',
         evidence: { vehicles: 1, alternatives: ['일정 확인 연락', '다음 점검 시기까지 메모만 남기기'] }, link: 'NO_SHOW_LIST',
