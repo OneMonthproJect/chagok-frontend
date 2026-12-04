@@ -201,7 +201,7 @@ export function mockGetVehicle(vehicleId: number): MockResponse {
 const ACTIVE_RESERVATION_VEHICLES = new Set([2, 4, 5, 7])
 const RESERVATION_VEHICLES = new Set([2, 4, 5, 7, 10])
 const transition = () => error(409, 'INVALID_STATUS_TRANSITION', '지금 상태에서는 할 수 없는 변경입니다.')
-const hasHistory = () => error(409, 'HAS_HISTORY', '정비 기록이나 예약이 있어 삭제할 수 없습니다. 비활성화를 사용해 주세요.')
+const hasHistory = () => error(409, 'HAS_HISTORY', '정비 기록·예약·연락 기록이 있어 삭제할 수 없습니다. 비활성화를 사용해 주세요.')
 const hasActiveReservation = () => error(409, 'HAS_ACTIVE_RESERVATION', '유효한 예약이 있어 처리할 수 없습니다. 예약을 먼저 정리해 주세요.')
 const findCustomer = (customerId: number) => CUSTOMERS.find((c) => c.customerId === customerId)
 const vehicleExists = (vehicleId: number) => CUSTOMERS.some((c) => c.vehicles.some((v) => v.vehicleId === vehicleId))
