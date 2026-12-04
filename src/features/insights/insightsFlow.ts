@@ -123,7 +123,8 @@ export function deltaText(change: number): string {
  */
 export function compareText(c: Comparison | undefined): string | null {
   if (!c) return null
-  if (c.unit === 'COUNT') return `직전 기간 대비 ${deltaText(c.change ?? 0)}`
+  // COUNT 증감이 없으면(null) 0으로 바꾸지 않고 문장을 내지 않는다
+  if (c.unit === 'COUNT') return c.change == null ? null : `직전 기간 대비 ${deltaText(c.change)}`
   if (!c.comparable) return '직전 기간과 비교하지 않음(분모 5건 미만)'
   return `직전 ${rateText(c.previous)} → ${rateText(c.current)}`
 }
