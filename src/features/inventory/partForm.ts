@@ -71,13 +71,15 @@ export function partCreateBody(values: PartFormValues): PartCreateRequest {
   }
 }
 
-/** 78 본문: 바뀐 칸만 + version. 바뀐 것이 없으면 null */
+/** 78 본문: 바뀐 칸만 + version. 바뀐 것이 없으면 null. 선택 칸을 비우면 ""를 보낸다(null은 「그대로」 — #335 빈칸 확정 8) */
 export function partUpdateBody(part: Part, values: PartFormValues): PartUpdateRequest | null {
   const body: Record<string, string | number | null> = {}
   for (const field of TEXT_FIELDS) {
-    const next = field === 'partNo' || field === 'name' ? values[field].trim() : optionalText(values[field])
+    const trimmed = values[field].trim()
+    const required = field === 'partNo' || field === 'name'
+    const next = required ? trimmed : optionalText(values[field])
     const before = part[field] ?? null
-    if (next !== before) body[field] = next
+    if (next !== before) body[field] = trimmed
   }
   if (values.category !== part.category) body.category = values.category
   const safety = parseQuantity(values.safetyQuantity, part.unit).value

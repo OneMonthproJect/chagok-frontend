@@ -79,6 +79,7 @@ export interface PartCreateRequest {
 }
 
 // ---- 78 PATCH /api/parts/{partId} (사장) — 보낸 칸만, unit·initialQuantity는 없다 ----
+// 선택 칸(제조사·규격·보관 위치·공급업체): 보내지 않거나 null = 그대로, "" = 비움 (#335 빈칸 확정 8)
 export interface PartUpdateRequest {
   partNo?: string
   name?: string

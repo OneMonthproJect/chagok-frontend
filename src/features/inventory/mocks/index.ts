@@ -7,6 +7,7 @@
 // 바뀐 값은 메모리에만 둔다(새로 고치면 처음으로). api.ts만 동적 import()로 부른다.
 
 import type { MockResponse } from '@/shared/api/client'
+import { QUERY_DATE_RANGE_ERROR, isOutsideQueryDateRange, isValidDate } from '@/shared/lib/date'
 import { MANUAL_TYPES, MAX_QUANTITY, TEXT_LIMITS, isCategory, quantityValueError, textError, type TextField } from '../inventoryRules'
 import type {
   ManualMovementType,
@@ -155,7 +156,8 @@ function build(): State {
       const before = quantity
       quantity = round2(quantity + m.delta)
       const createdAt = daysAgoIso(m.daysAgo)
-      if (m.delta > 0) lastInAt = createdAt
+      // 확정 10: 마지막 입고 = 최초 재고(0보다 클 때)·구매 입고·반품 입고만
+      if (m.delta > 0 && (m.type === 'INITIAL' || m.type === 'PURCHASE_IN' || m.type === 'RETURN_IN')) lastInAt = createdAt
       if (m.type === 'MAINTENANCE_OUT') lastUsedAt = createdAt
       list.push({
         movementId: moveId++,
@@ -208,16 +210,23 @@ const notFound = () => error(404, 'NOT_FOUND', '찾을 수 없습니다.')
 const invalid = (fieldErrors: unknown[]) => error(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', fieldErrors)
 // 문구는 백엔드 ErrorCode와 같게(화면이 message를 그대로 보인다)
 const conflictVersion = () => error(409, 'CONCURRENT_MODIFICATION', '다른 직원이 먼저 수정했습니다. 최신 내용을 다시 불러와 주세요.')
-/** 08 0.2: version이 없거나 정수가 아니면 400 INVALID_INPUT(fieldErrors 빈 배열) — 형식이라 404 소유 확인보다 먼저 */
-const badVersion = (version: unknown) => !Number.isInteger(version)
+/**
+ * version 형식(#335 빈칸 확정 18) — 형식이라 404 소유 확인보다 먼저. 서버 순서대로: 숫자가 아니면 JSON 읽기 단계 400(fieldErrors 빈 배열),
+ * 빠지면 400 version 「필수 입력입니다.」(다른 칸 검사 전). 문제없으면 null
+ */
+function versionCheck(version: unknown): MockResponse | null {
+  if (version === undefined || version === null) return invalid([{ field: 'version', reason: '필수 입력입니다.' }])
+  return Number.isInteger(version) ? null : invalid([])
+}
 /** 부품을 모를 때(없는·다른 정비소 partId)는 단위와 무관한 수량 검사만 404보다 먼저 한다(L 규칙 = 소수 허용, 숫자·음수·상한) */
 const unitOrAny = (part: Part | undefined): Part['unit'] => part?.unit ?? 'L'
 
 /** 08 0.1 쪽 나누기: page < 0·size ≤ 0은 400, size > 50은 50으로 줄인다. 범위를 넘은 쪽은 빈 items(화면이 마지막 쪽으로 옮긴다) */
 function pageCheck(pageNo = 0, size = 20): MockResponse | null {
   const fieldErrors = []
-  if (!Number.isInteger(pageNo) || pageNo < 0) fieldErrors.push({ field: 'page', reason: '0 이상의 정수로 입력해 주세요.' })
-  if (!Number.isInteger(size) || size <= 0) fieldErrors.push({ field: 'size', reason: '1 이상의 정수로 입력해 주세요.' })
+  // 서버 PageLimit과 같은 문구, 첫 번째 칸 하나만
+  if (!Number.isInteger(pageNo) || pageNo < 0) fieldErrors.push({ field: 'page', reason: '0 이상이어야 합니다.' })
+  else if (!Number.isInteger(size) || size <= 0) fieldErrors.push({ field: 'size', reason: '1 이상이어야 합니다.' })
   return fieldErrors.length > 0 ? invalid(fieldErrors) : null
 }
 function page<T>(all: T[], pageNo = 0, rawSize = 20) {
@@ -261,9 +270,14 @@ function partNoTaken(partNo: string, exceptId?: number): boolean {
 /** 75 */
 export function mockListParts(params: PartListParams = {}): MockResponse {
   const q = params.q?.trim().toLowerCase() ?? ''
-  if (q.length > 50) return invalid([{ field: 'q', reason: '50자 이하로 입력해 주세요.' }])
   const bad = pageCheck(params.page, params.size)
   if (bad) return bad
+  // 서버와 같은 순서: 쪽 → 검색어·분류·재고 상태를 모아 한 번에
+  const listErrors: Array<{ field: string; reason: string }> = []
+  if (q.length > 50) listErrors.push({ field: 'q', reason: '50자 이하로 입력해 주세요.' })
+  if (params.category && !isCategory(params.category)) listErrors.push({ field: 'category', reason: MSG_CATEGORY })
+  if (params.stock && !['OUT', 'LOW', 'OK'].includes(params.stock)) listErrors.push({ field: 'stock', reason: '재고 상태를 골라 주세요.' })
+  if (listErrors.length > 0) return invalid(listErrors)
   const active = params.active ?? true
   const list = state.parts
     .filter((p) => p.active === active)
@@ -346,6 +360,8 @@ function replace(next: Part): Part {
 /** 78 — 확인 순서: 400 형식 → 404 → 409 version → 409 품번 중복 */
 export function mockUpdatePart(partId: number, body: PartUpdateRequest): MockResponse {
   const raw = body as unknown as Record<string, unknown>
+  const versionBad = versionCheck(raw.version)
+  if (versionBad) return versionBad
   if ('unit' in raw || 'initialQuantity' in raw) return invalid([{ field: 'unit' in raw ? 'unit' : 'initialQuantity', reason: '바꿀 수 없는 칸입니다.' }])
   const fieldErrors = textErrors(raw, UPDATE_TEXT, true)
   if ('category' in raw && !isCategory(raw.category)) fieldErrors.push({ field: 'category', reason: MSG_CATEGORY })
@@ -354,7 +370,7 @@ export function mockUpdatePart(partId: number, body: PartUpdateRequest): MockRes
     const safetyError = quantityValueError(body.safetyQuantity, unitOrAny(part0))
     if (safetyError) fieldErrors.push({ field: 'safetyQuantity', reason: safetyError })
   }
-  if (fieldErrors.length > 0 || badVersion(raw.version)) return invalid(fieldErrors)
+  if (fieldErrors.length > 0) return invalid(fieldErrors)
   const part = part0
   if (!part) return notFound()
   if (body.version !== part.version) return conflictVersion()
@@ -365,7 +381,8 @@ export function mockUpdatePart(partId: number, body: PartUpdateRequest): MockRes
   if (body.name !== undefined) next.name = body.name.trim()
   if (body.category !== undefined) next.category = body.category
   for (const field of ['manufacturer', 'spec', 'location', 'supplierName'] as const) {
-    if (field in raw) next[field] = trimOrNull(raw[field])
+    // "" = 비움, null·보내지 않음 = 그대로 (확정 8)
+    if (field in raw && raw[field] !== null) next[field] = trimOrNull(raw[field])
   }
   if (body.safetyQuantity !== undefined) next.safetyQuantity = body.safetyQuantity
   next.stockStatus = judge(next.currentQuantity, next.safetyQuantity)
@@ -374,7 +391,8 @@ export function mockUpdatePart(partId: number, body: PartUpdateRequest): MockRes
 
 /** 79·80 */
 export function mockSetPartActive(partId: number, active: boolean, body: PartVersionRequest): MockResponse {
-  if (badVersion(body.version)) return invalid([])
+  const versionBad = versionCheck(body.version)
+  if (versionBad) return versionBad
   const part = find(partId)
   if (!part) return notFound()
   if (body.version !== part.version) return conflictVersion()
@@ -384,6 +402,8 @@ export function mockSetPartActive(partId: number, active: boolean, body: PartVer
 
 /** 81 — 확인 순서: 400 형식 → 404 → 409 version → 409 사용 안 함(들이는 유형만) → 409 INSUFFICIENT_STOCK·400 상한(현재고 기준) */
 export function mockCreateMovement(partId: number, body: MovementCreateRequest): MockResponse {
+  const versionBad = versionCheck(body.version)
+  if (versionBad) return versionBad
   const kind = MANUAL_TYPES.find((t) => t.value === body.type)
   const part0 = find(partId)
   const fieldErrors: Array<{ field: string; reason: string }> = []
@@ -395,7 +415,7 @@ export function mockCreateMovement(partId: number, body: MovementCreateRequest):
   if (typeof body.memo === 'string' && body.memo.trim().length > TEXT_LIMITS.memo) {
     fieldErrors.push({ field: 'memo', reason: `${TEXT_LIMITS.memo}자 이하로 입력해 주세요.` })
   }
-  if (fieldErrors.length > 0 || badVersion(body.version)) return invalid(fieldErrors)
+  if (fieldErrors.length > 0) return invalid(fieldErrors)
   const part = part0
   if (!part || !kind) return notFound()
   if (body.version !== part.version) return conflictVersion()
@@ -405,7 +425,7 @@ export function mockCreateMovement(partId: number, body: MovementCreateRequest):
   const before = part.currentQuantity
   const after = kind.sign === 0 ? body.quantity : round2(before + kind.sign * body.quantity)
   if (after < 0) {
-    return error(409, 'INSUFFICIENT_STOCK', '현재고가 부족합니다.', [], { partId, available: before })
+    return error(409, 'INSUFFICIENT_STOCK', '재고가 부족합니다. 현재고를 확인해 주세요.', [], { partId, available: before })
   }
   // 확정값 6: 현재고를 알아야 판정하므로 재고 부족과 같은 자리에서 본다
   if (after > MAX_QUANTITY) return invalid([{ field: 'quantity', reason: '현재고와 합쳐 99,999.99를 넘을 수 없습니다.' }])
@@ -428,7 +448,8 @@ export function mockCreateMovement(partId: number, body: MovementCreateRequest):
     ...part,
     currentQuantity: after,
     stockStatus: judge(after, part.safetyQuantity),
-    lastInAt: movement.delta > 0 ? now : part.lastInAt,
+    // 확정 10: 구매 입고·반품 입고만 마지막 입고를 바꾼다(실사 조정으로 늘어도 그대로)
+    lastInAt: body.type === 'PURCHASE_IN' || body.type === 'RETURN_IN' ? now : part.lastInAt,
     version: part.version + 1,
   })
   return ok({ part: next, movement })
@@ -436,8 +457,17 @@ export function mockCreateMovement(partId: number, body: MovementCreateRequest):
 
 /** 82 — 최신순 → movementId 내림차순 */
 export function mockListMovements(partId: number, params: MovementListParams = {}): MockResponse {
+  // 서버 순서: 날짜 형식(쿼리 읽기) → 쪽 → from > to → 404
+  for (const field of ['from', 'to'] as const) {
+    const value = params[field]
+    if (value !== undefined && !isValidDate(value)) return invalid([{ field, reason: '형식이 올바르지 않습니다.' }])
+  }
   const bad = pageCheck(params.page, params.size)
   if (bad) return bad
+  for (const field of ['from', 'to'] as const) {
+    if (isOutsideQueryDateRange(params[field])) return invalid([{ field, reason: QUERY_DATE_RANGE_ERROR }])
+  }
+  if (params.from && params.to && params.from > params.to) return invalid([{ field: 'from', reason: '시작일은 종료일보다 늦을 수 없습니다.' }])
   if (!find(partId)) return notFound()
   const day = (iso: string) => iso.slice(0, 10)
   const list = [...(state.moves.get(partId) ?? [])]

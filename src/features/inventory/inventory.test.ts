@@ -86,7 +86,7 @@ describe('부품 폼 본문', () => {
     const values = initialValues(p)
     expect(partUpdateBody(p, values)).toBeNull()
     expect(partUpdateBody(p, { ...values, location: 'Z-9', safetyQuantity: '25' })).toEqual({ location: 'Z-9', safetyQuantity: 25, version: p.version })
-    expect(partUpdateBody(p, { ...values, spec: '' })).toEqual({ spec: null, version: p.version })
+    expect(partUpdateBody(p, { ...values, spec: '' })).toEqual({ spec: '', version: p.version }) // "" = 비움, null = 그대로 (확정 8)
     expect(partUpdateBody(p, { ...values, category: 'ETC' })).toEqual({ category: 'ETC', version: p.version })
     expect(partFieldError('initialQuantity', values, true)).toBeUndefined()
   })
@@ -237,6 +237,42 @@ describe('Mock 75~82 (계약대로)', () => {
     expect(mockListParts({ page: -1 }).status).toBe(400)
     expect(mockListMovements(1, { size: 0 }).status).toBe(400)
     expect(body(mockUpdatePart(1, { name: 'x', version: 9 })).error).toMatchObject({ code: 'CONCURRENT_MODIFICATION', message: '다른 직원이 먼저 수정했습니다. 최신 내용을 다시 불러와 주세요.' })
+  })
+
+  it('계약 점검 반영: version이 빠지면 400 version 칸(숫자가 아니면 빈 배열), 재고 부족 문구는 서버와 같다', () => {
+    expect(body(mockSetPartActive(900, false, {} as never)).error?.fieldErrors).toEqual([{ field: 'version', reason: '필수 입력입니다.' }])
+    expect(body(mockUpdatePart(1, { name: 'x' } as never)).error?.fieldErrors).toEqual([{ field: 'version', reason: '필수 입력입니다.' }])
+    expect(body(mockCreateMovement(1, { type: 'DISPOSE', quantity: 1 } as never)).error?.fieldErrors).toEqual([{ field: 'version', reason: '필수 입력입니다.' }])
+    const p = body<Part>(mockGetPart(5)).data
+    expect(body(mockCreateMovement(5, { type: 'DISPOSE', quantity: p.currentQuantity + 1, version: p.version })).error)
+      .toMatchObject({ code: 'INSUFFICIENT_STOCK', message: '재고가 부족합니다. 현재고를 확인해 주세요.' })
+  })
+
+  it('계약 점검 반영: 78 선택 칸 null은 그대로, ""는 비움(확정 8)', () => {
+    const p = body<Part>(mockGetPart(1)).data
+    expect(p.manufacturer).not.toBeNull()
+    const kept = body<Part>(mockUpdatePart(1, { manufacturer: null, name: '이름만', version: p.version })).data
+    expect(kept.manufacturer).toBe(p.manufacturer)
+    const cleared = body<Part>(mockUpdatePart(1, { manufacturer: '', version: kept.version })).data
+    expect(cleared.manufacturer).toBeNull()
+  })
+
+  it('계약 점검 반영: 실사 조정으로 늘어도 마지막 입고는 그대로, 구매 입고만 바꾼다(확정 10)', () => {
+    const p = body<Part>(mockGetPart(5)).data
+    const counted = body<{ part: Part }>(mockCreateMovement(5, { type: 'STOCKTAKE', quantity: p.currentQuantity + 3, version: p.version })).data.part
+    expect(counted.lastInAt).toBe(p.lastInAt)
+    const bought = body<{ part: Part; movement: Movement }>(mockCreateMovement(5, { type: 'PURCHASE_IN', quantity: 1, version: counted.version })).data
+    expect(bought.part.lastInAt).toBe(bought.movement.createdAt)
+  })
+
+  it('계약 점검 반영: 75 목록 밖 분류·재고 상태, 82 날짜 형식·범위·from > to는 400 그 칸, 쪽 문구는 서버와 같다', () => {
+    expect(body(mockListParts({ category: 'oil' as never, stock: 'MANY' as never })).error?.fieldErrors)
+      .toEqual([{ field: 'category', reason: '분류를 골라 주세요.' }, { field: 'stock', reason: '재고 상태를 골라 주세요.' }])
+    expect(body(mockListMovements(1, { from: '2026-13-01' })).error?.fieldErrors).toEqual([{ field: 'from', reason: '형식이 올바르지 않습니다.' }])
+    expect(body(mockListMovements(1, { to: '9999-12-31' })).error?.fieldErrors?.[0]?.field).toBe('to')
+    expect(body(mockListMovements(1, { from: '2026-12-05', to: '2026-12-01' })).error?.fieldErrors)
+      .toEqual([{ field: 'from', reason: '시작일은 종료일보다 늦을 수 없습니다.' }])
+    expect(body(mockListParts({ page: -1 })).error?.fieldErrors).toEqual([{ field: 'page', reason: '0 이상이어야 합니다.' }])
   })
 
   it('82: 최신순', () => {
