@@ -18,6 +18,8 @@ import type {
   CustomerUpdateRequest,
   VehicleDetail,
   VehicleInput,
+  VehicleListItem,
+  VehicleListParams,
   VehicleModelItem,
   VehicleUpdateRequest,
 } from '../types'
@@ -119,10 +121,14 @@ const MOCK_SORTS: Record<string, boolean> = {
 }
 
 function parseMockSort(raw: string | undefined): { field: string; desc: boolean } | null {
+  return parseSortWith(raw, MOCK_SORTS)
+}
+
+function parseSortWith(raw: string | undefined, allowed: Record<string, boolean>): { field: string; desc: boolean } | null {
   if (!raw) return { field: 'createdAt', desc: true }
   const [field, dir, extra] = raw.split(',')
-  if (extra !== undefined || !(field in MOCK_SORTS)) return null
-  if (dir === undefined) return { field, desc: MOCK_SORTS[field] }
+  if (extra !== undefined || !Object.prototype.hasOwnProperty.call(allowed, field)) return null
+  if (dir === undefined) return { field, desc: allowed[field] }
   if (dir !== 'asc' && dir !== 'desc') return null
   return { field, desc: dir === 'desc' }
 }
@@ -142,6 +148,82 @@ function compareMock(a: string | number | null, b: string | number | null, desc:
   if (a === null || b === null) return a === b ? 0 : a === null ? 1 : -1
   const c = a < b ? -1 : a > b ? 1 : 0
   return desc ? -c : c
+}
+
+const MOCK_VEHICLE_SORTS: Record<string, boolean> = {
+  createdAt: true,
+  lastVisitDate: true,
+  modelYear: true,
+  latestMileage: true,
+  visitCount: true,
+  nextDueDate: false,
+  plateNumber: false,
+}
+
+/** 시드 차량을 차량 목록 줄로. 방문 값은 고객의 첫 차량에만 고객 값을 싣는다(Mock 근사 — 차량별 방문 시드가 없음), 다음 정비일은 없음 */
+function vehicleRows(includeInactive: boolean): VehicleListItem[] {
+  return CUSTOMERS.filter((c) => c.status === 'ACTIVE' || includeInactive).flatMap((c) =>
+    c.vehicles.map((v, i) => {
+      const spec = VEHICLE_SPECS[v.vehicleId]
+      return {
+        vehicleId: v.vehicleId,
+        plateNumber: v.plateNumber,
+        model: spec?.model ?? null,
+        modelYear: spec?.modelYear ?? null,
+        latestMileage: spec?.latestMileage ?? null,
+        active: true,
+        customerId: c.customerId,
+        customerName: c.name,
+        customerStatus: c.status,
+        phone: c.phone,
+        lastVisitDate: i === 0 ? (c.lastVisitDate ?? null) : null,
+        visitCount: i === 0 ? (c.visitCount ?? 0) : 0,
+        nextDueDate: null,
+      }
+    }),
+  )
+}
+
+function vehicleSortKey(v: VehicleListItem, field: string): string | number | null {
+  switch (field) {
+    case 'createdAt': return v.vehicleId
+    case 'plateNumber': return v.plateNumber
+    case 'modelYear': return v.modelYear
+    case 'latestMileage': return v.latestMileage
+    case 'lastVisitDate': return v.lastVisitDate
+    case 'visitCount': return v.visitCount
+    default: return v.nextDueDate
+  }
+}
+
+/** (P2-E5) 차량 목록 — 서버(BE 차량 목록)와 같은 규칙: q(차량번호·차종·고객 이름, 공백·하이픈·대소문자 무시), sort, 마지막 쪽, totalAll */
+export function mockListVehicles(params: VehicleListParams = {}): MockResponse {
+  const page = params.page ?? 0
+  const requested = params.size ?? DEFAULT_SIZE
+  if (!Number.isInteger(page) || page < 0) return invalid([{ field: 'page', reason: '0 이상이어야 합니다.' }])
+  if (!Number.isInteger(requested) || requested <= 0) return invalid([{ field: 'size', reason: '1 이상이어야 합니다.' }])
+  const size = Math.min(requested, MAX_SIZE)
+  const sort = parseSortWith(params.sort, MOCK_VEHICLE_SORTS)
+  if (sort === null) return invalid([{ field: 'sort', reason: '허용하지 않는 정렬입니다.' }])
+
+  const all = vehicleRows(params.includeInactive === true)
+  const keyword = searchKey(params.q ?? '').toLowerCase()
+  const matched = keyword
+    ? all.filter((v) => [v.plateNumber, v.model ?? '', v.customerName].some((text) => searchKey(text).toLowerCase().includes(keyword)))
+    : all
+  const sorted = [...matched].sort(
+    (a, b) => compareMock(vehicleSortKey(a, sort.field), vehicleSortKey(b, sort.field), sort.desc) || b.vehicleId - a.vehicleId,
+  )
+  const totalPages = Math.ceil(sorted.length / size)
+  const shown = Math.min(page, Math.max(totalPages - 1, 0))
+  return ok({
+    items: sorted.slice(shown * size, shown * size + size).map((v) => ({ ...v, phone: maskPhone(v.phone) })),
+    page: shown,
+    size,
+    totalElements: sorted.length,
+    totalPages,
+    totalAll: all.length,
+  })
 }
 
 /** 08 06 차량 칸 검사 (서버 검증 문구와 같게). prefix: 06은 `vehicle.`, 08은 없음 */

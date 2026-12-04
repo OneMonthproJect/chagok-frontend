@@ -53,21 +53,13 @@
 
 .stats-card__body { padding: 16px 20px; display: grid; gap: 16px; }
 
-.stats-card__range {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 12px;
-}
-.stats-card__range .form-field { flex: 1 1 160px; }
-.stats-card__range > button { margin-top: 26px; }
-
 .stats-card__numbers {
   margin: 0;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
+
 .stats-card__number {
   padding: 14px 16px;
   border-radius: var(--ck-radius-md, 12px);

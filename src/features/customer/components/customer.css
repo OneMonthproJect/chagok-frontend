@@ -414,3 +414,34 @@
   justify-content: space-between;
   gap: var(--ck-space-2);
 }
+
+/* (P2-E5) S-05 「차량」 보기 표: 좁은 화면에서도 표 그대로 두고 카드 안에서 가로로 민다(.customer-results overflow-x) */
+.vehicle-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--ck-fs-body);
+}
+.vehicle-table th,
+.vehicle-table td {
+  padding: var(--ck-space-3) var(--ck-space-4);
+  border-bottom: 1px solid var(--ck-border-soft);
+  text-align: left;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.vehicle-table thead th {
+  background: var(--ck-surface-muted);
+  color: var(--ck-text-3);
+  font-size: var(--ck-fs-meta);
+  font-weight: var(--ck-fw-semibold);
+}
+.vehicle-table td {
+  color: var(--ck-text-2);
+}
+.vehicle-table__plate {
+  color: var(--ck-text-1);
+  font-weight: var(--ck-fw-bold);
+}
+.vehicle-table .customer-inactive {
+  margin-left: var(--ck-space-2);
+}
