@@ -62,6 +62,8 @@ export default function ReservationFormModal({
   )
   const [errors, setErrors] = useState({})
   const [notice, setNotice] = useState(null)
+  // P2-E2 3단계: 연락 연결이 400이면 사람이 「연결 없이 등록」을 고를 수 있다(같은 contactLogId로 다시 보내지 않게)
+  const [linkOff, setLinkOff] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   /** 서버가 409 ASSIGNEE_CHANGE_CLOSED로 막았으면 그 문구. 이 뒤로는 담당 칸을 잠근다 */
   const [closedByServer, setClosedByServer] = useState(null)
@@ -102,7 +104,7 @@ export default function ReservationFormModal({
     try {
       const saved = isEdit
         ? await updateReservation(editTarget.reservationId, changes)
-        : await createReservation(contactLogId ? { ...createRequest(current), contactLogId } : createRequest(current))
+        : await createReservation(contactLogId && !linkOff ? { ...createRequest(current), contactLogId } : createRequest(current))
       onSaved?.(saved)
     } catch (error) {
       await handleError(error)
@@ -136,6 +138,11 @@ export default function ReservationFormModal({
     }
     if (code === 'RESERVATION_PAST_DATE') {
       setErrors((prev) => ({ ...prev, date: error.message || '오늘 이후 날짜만 예약할 수 있습니다.' }))
+      return
+    }
+    const linkError = code === 'INVALID_INPUT' ? error.fieldErrors?.find((f) => f.field === 'contactLogId') : null
+    if (linkError) {
+      setNotice({ kind: 'link', message: linkError.reason })
       return
     }
     if (code === 'INVALID_INPUT' && error.fieldErrors?.length) {
@@ -225,6 +232,12 @@ export default function ReservationFormModal({
           />
         )}
         {notice?.kind === 'error' && <ErrorNotice title="저장하지 못했습니다." error={notice.error} onRetry={() => submit()} />}
+        {notice?.kind === 'link' && (
+          <div className="rsv-form__notice rsv-form__notice--warn" role="alert">
+            <p>{`연락 기록과 연결하지 못했습니다: ${notice.message}`}</p>
+            <button type="button" className="rsv-form__link" onClick={() => { setLinkOff(true); setNotice(null) }}>연락 연결 없이 등록하기</button>
+          </div>
+        )}
 
         <section className="rsv-form__section">
           <p className="rsv-form__label" id={`${idPrefix}-vehicle-label`}>차량{!isEdit && <span aria-hidden="true"> *</span>}</p>

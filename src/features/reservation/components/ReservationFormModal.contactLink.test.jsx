@@ -38,3 +38,30 @@ describe('M-02 연락 연결 (16 contactLogId)', () => {
     expect(posts()[0].contactLogId).toBe(sent)
   })
 })
+
+describe('M-02 연락 연결 400', () => {
+  it('400 contactLogId면 서버 문구를 보이고, 「연락 연결 없이 등록하기」 뒤 저장은 contactLogId 없이 보낸다', async () => {
+    let first = true
+    fetchMock.mockImplementation((url) => {
+      if (url === '/api/staff/assignees') return ok({ items: [{ staffId: 1, name: '박사장', role: 'OWNER', colorIndex: 0 }] })
+      if (first) {
+        first = false
+        return Promise.resolve(new Response(JSON.stringify({ success: false, data: null, error: { code: 'INVALID_INPUT', message: '입력값을 확인해 주세요.',
+          fieldErrors: [{ field: 'contactLogId', reason: '이미 다른 예약과 연결된 연락 기록입니다.' }], details: null } }), { status: 400, headers: { 'Content-Type': 'application/json' } }))
+      }
+      return ok({ reservationId: 9, status: 'RESERVED', reservedAt: '2026-12-04T10:00:00', vehicleId: 4, version: 0 })
+    })
+    render(<ReservationFormModal mode="create" initialDate="2026-12-04" initialVehicle={VEHICLE} items={[]} login={{ staffId: 1, role: 'OWNER' }}
+      contactLogId={77} onSaved={vi.fn()} onClose={vi.fn()} onOpenExisting={vi.fn()} />)
+    await settle()
+    click(button('10:00'))
+    click(button('등록'))
+    await settle()
+    expect(document.body.textContent).toContain('이미 다른 예약과 연결된 연락 기록입니다.')
+    click(button('연락 연결 없이 등록하기'))
+    click(button('등록'))
+    await settle()
+    expect(posts()).toHaveLength(2)
+    expect(posts()[1].contactLogId).toBeUndefined()
+  })
+})

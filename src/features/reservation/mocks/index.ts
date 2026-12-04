@@ -239,6 +239,8 @@ function invalidCreateFormat(body: ReservationCreateRequest): MockResponse | nul
   return { status: 400, body: { success: false, data: null, error: { code: 'INVALID_INPUT', message: '입력값을 확인해 주세요.', fieldErrors, details: null } } }
 }
 
+const linkedContacts = new Set<number>()
+
 /** 08 16 (P0-나머지): 형식(400) → 소유(404) → 30분 단위 → assigneeId(400) → 날짜(400) → 같은 차량 유효 예약(409) → 담당 중복(409) */
 export function mockCreateReservation(body: ReservationCreateRequest): MockResponse {
   const badFormat = invalidCreateFormat(body)
@@ -252,6 +254,11 @@ export function mockCreateReservation(body: ReservationCreateRequest): MockRespo
   }
   const conflict = slotConflict(body.assigneeId, body.reservedAt)
   if (conflict) return conflict
+  // P2-E2 3단계: 연락 하나에 예약 하나(서버 400 contactLogId 중 「이미 연결됨」만 흉내 — 연락 기록은 contact Mock에 있어 다른 셋은 서버에서 확인)
+  if (body.contactLogId != null && linkedContacts.has(body.contactLogId)) {
+    return fail(400, 'INVALID_INPUT', '이미 다른 예약과 연결된 연락 기록입니다.', 'contactLogId')
+  }
+  if (body.contactLogId != null) linkedContacts.add(body.contactLogId)
   const created: MockReservation = {
     reservationId: nextId++,
     reservedAt: body.reservedAt,
