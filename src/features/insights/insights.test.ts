@@ -3,8 +3,9 @@ import { parseResponse } from '@/shared/api/client'
 import { getBriefing, getReport, reportQuery } from './api'
 import {
   LEAD_TIME_LABELS, PERIOD_PRESETS, alternativesOf, bandItemsText, mileageBandText, yearBandText, averageText, compareText, deltaText, noTimeNote, presetLabel, presetQuery, rateText, recoverySub,
-  relativeDay, sampleNote, taskCountText,
+  sampleNote, taskCountText,
 } from './insightsFlow'
+import { relativeDay } from './insightsFlow' // 브리핑 상대 기한(#226) — 위 목록과 따로 두어 다른 #226 PR과 겹치지 않게
 import { mockGetBriefing, mockGetReport } from './mocks'
 import type { BriefingResponse, ReportResponse } from './types'
 
