@@ -230,6 +230,30 @@ describe('S-04 연락 결과 기록 (F-CON-02, 08 29)', () => {
     expect(dialog().querySelector('.rsv-form__vehicle').textContent).toContain('12가0001')
   })
 
+  it('예약함 → M-02 등록 요청(16)에 저장한 연락 id를 contactLogId로 싣는다 (P2-E2 3단계, 연결 지표의 근거)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-03T00:10:00Z')) // 서울 09:10 — 오늘 10:00 칸을 고를 수 있다
+    try {
+      const base = fetchMock.getMockImplementation()
+      fetchMock.mockImplementation((url, init = {}) => (url === '/api/reservations' && init.method === 'POST'
+        ? Promise.resolve(ok({ reservationId: 9, status: 'RESERVED', reservedAt: '2026-12-03T10:00:00', vehicleId: 1, version: 0 }))
+        : base(url, init)))
+      renderPage()
+      await settle()
+      await recordResult('예약함')
+      await settle()
+      click(button('10:00', dialog()))
+      click(button('등록', dialog()))
+      await settle()
+      await settle()
+      const posts = calls('/api/reservations', 'POST')
+      expect(posts).toHaveLength(1)
+      expect(JSON.parse(posts[0][1].body).contactLogId).toBe(7)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('이미 정비함 → 저장 뒤 S-08(/visits/new?vehicleId=)', async () => {
     renderPage()
     await settle()

@@ -38,7 +38,7 @@ export default function ShopInfoFields({ idPrefix, values, errorOf, onChange, on
   return (
     <>
       {SHOP_INFO_INPUTS.map(({ field, label, hint, ...inputProps }) => (
-        <div key={field} className="shop-info-field">
+        <div key={field} className={`shop-info-field shop-info-field--${field}`}>
           <FormField id={`${idPrefix}-${field}`} label={label} required hint={hint} error={errorOf(field)}>
             <input
               type="text"

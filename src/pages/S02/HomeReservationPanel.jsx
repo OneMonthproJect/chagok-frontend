@@ -21,8 +21,8 @@ export default function HomeReservationPanel({ reservationId, items, login, hour
   }
 
   /** [취소]·[노쇼] 확인 뒤 (#31). 패널은 hook이 다시 읽고, 목록·요약은 바뀌었거나(성공) 어긋났을 수 있어(409) 다시 부른다 */
-  async function changeStatus(action) {
-    const result = await panel.changeStatus(action)
+  async function changeStatus(action, cancelReason) {
+    const result = await panel.changeStatus(action, cancelReason)
     if (result.kind === 'changed') onStatusChanged()
     else if (result.kind === 'conflict') onConflict()
   }

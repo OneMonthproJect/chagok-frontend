@@ -1,174 +1,23 @@
-/* 04 운영 지원(사장 전용) — 홈 「오늘 운영 브리핑」 카드와 「운영 분석」 본문. 색·크기는 theme 토큰만 */
-.briefing {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ck-space-3);
-  padding: var(--ck-space-5);
-  border: 1px solid var(--ck-border-soft);
-  border-radius: var(--ck-radius-xl);
-  background: var(--ck-surface);
-}
-.briefing__header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--ck-space-2);
-}
-.briefing__title {
-  margin: 0;
-  color: var(--ck-text-1);
-  font-size: var(--ck-fs-section);
-  font-weight: var(--ck-fw-bold);
-}
-.briefing__summary {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--ck-space-2);
-  align-items: baseline;
-  margin: var(--ck-space-1) 0 0;
-  color: var(--ck-text-1);
-}
-.briefing__note {
-  margin: 0;
-  color: var(--ck-text-3);
-  font-size: var(--ck-fs-meta);
-}
-.briefing__report,
+/* 04 운영 지원(사장 전용) — 「운영 분석」 본문. 브리핑(S-13)은 briefing.css. 색·크기는 theme 토큰만 */
 .report-suggestions a,
-.report-list a,
-.briefing-task__items a {
+.report-list a {
   color: var(--ck-text-2);
   font-weight: var(--ck-fw-semibold);
   text-decoration: none;
 }
-.briefing__report:hover,
 .report-suggestions a:hover,
-.report-list a:hover,
-.briefing-task__items a:hover {
+.report-list a:hover {
   color: var(--ck-text-1);
   text-decoration: underline;
 }
-.briefing a:focus-visible,
 .report a:focus-visible,
 .report button:focus-visible {
   outline: 2px solid var(--ck-brand);
   outline-offset: 2px;
 }
-.briefing__body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--ck-space-4);
-}
-@media (min-width: 1100px) {
-  .briefing__body {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  }
-}
-.briefing__body.is-loading,
 .report.is-loading {
   opacity: 0.6;
   transition: opacity 0.15s;
-}
-.briefing__tasks {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: var(--ck-space-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.briefing-task {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: var(--ck-space-3);
-  border: 1px solid var(--ck-border-soft);
-  border-radius: var(--ck-radius-lg);
-}
-.briefing-task.is-empty {
-  background: var(--ck-surface-muted);
-}
-.briefing-task__head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: var(--ck-space-2);
-}
-.briefing-task__label {
-  color: var(--ck-text-2);
-  font-size: var(--ck-fs-small);
-  font-weight: var(--ck-fw-semibold);
-}
-.briefing-task__count {
-  color: var(--ck-text-1);
-  font-size: var(--ck-fs-body);
-  white-space: nowrap;
-}
-.briefing-task.is-empty .briefing-task__count {
-  color: var(--ck-text-3);
-  font-weight: var(--ck-fw-medium);
-}
-.briefing-task__reason {
-  margin: 0;
-  color: var(--ck-text-3);
-  font-size: var(--ck-fs-meta);
-}
-.briefing-task__items {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: var(--ck-space-1) 0 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--ck-fs-small);
-}
-.briefing-slots {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ck-space-2);
-}
-.briefing-slots__title {
-  margin: 0;
-  color: var(--ck-text-1);
-  font-size: var(--ck-fs-body);
-  font-weight: var(--ck-fw-bold);
-}
-.briefing-slots__days {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-  gap: var(--ck-space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.briefing-slots__days li {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: var(--ck-space-2);
-  border: 1px solid var(--ck-border-soft);
-  border-radius: var(--ck-radius-md);
-  font-size: var(--ck-fs-small);
-}
-.briefing-slots__days li.is-low {
-  border-color: var(--ck-text-2);
-}
-.briefing-slots__date {
-  color: var(--ck-text-3);
-}
-.briefing-slots__tag {
-  align-self: flex-start;
-  padding: 0 6px;
-  border: 1px solid var(--ck-text-2);
-  border-radius: var(--ck-radius-pill);
-  color: var(--ck-text-2);
-  font-size: var(--ck-fs-caption);
-}
-.briefing-slots__hint {
-  margin: 0;
-  color: var(--ck-text-1);
-  font-size: var(--ck-fs-small);
 }
 
 /* 운영 분석 */
@@ -236,6 +85,33 @@
   grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
   gap: var(--ck-space-3) var(--ck-space-5);
   margin: 0;
+}
+/* 요약 「주요 지표」 6개: 모바일 2개씩 3줄 · 태블릿 3개씩 2줄 · PC 한 줄 6개 — 빈 여백을 줄인다 */
+.report-metrics--summary {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (min-width: 641px) {
+  .report-metrics--summary {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1100px) {
+  .report-metrics--summary {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+/* 고객·연락 「방문」 3개(방문 고객·재방문 고객·연락 후 예약)는 어느 폭에서나 한 줄 */
+.report-metrics--three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--ck-space-3);
+}
+.report-metrics--three .report-metric strong {
+  white-space: nowrap;
+}
+@media (max-width: 480px) {
+  .report-metrics--three .report-metric strong {
+    font-size: clamp(1.125rem, 6vw, var(--ck-fs-number));
+  }
 }
 .report-metric dt {
   color: var(--ck-text-3);
@@ -522,6 +398,38 @@
   white-space: nowrap;
 }
 
+/* 겹친 막대(담당별 배정): 배정(긴 막대)을 뒤에, 방문 완료를 앞에 한 줄로 */
+.viz-bars--overlay .viz-bars__row {
+  grid-template-columns: minmax(150px, 230px) minmax(0, 1fr);
+}
+.viz-bars__detail {
+  margin-left: var(--ck-space-2);
+  color: var(--ck-text-2);
+  font-size: var(--ck-fs-caption);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .viz-bars--overlay .viz-bars__row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ck-space-1);
+  }
+}
+.viz-bars__track--overlay {
+  position: relative;
+  display: block;
+  min-height: 18px;
+  border-radius: 0 4px 4px 0;
+  background: transparent;
+}
+.viz-bars__fill--layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 18px;
+  border-radius: 0 4px 4px 0;
+}
+
 /* 운영 분석 탭 */
 .report-tabs {
   display: flex;
@@ -547,6 +455,33 @@
 .report-tabs button:focus-visible {
   outline: 2px solid var(--ck-brand);
   outline-offset: -2px;
+}
+/* 요약 탭(넓은 화면): 「지금 확인할 것」을 제목·기간 줄 오른쪽 위 빈자리로 올려 통계가 한 화면에 더 들어오게 한다.
+   좁은 화면은 flex 세로 쌓기 그대로(제목 → 기간 → 탭 → 지금 확인할 것 → 본문) */
+.report-section--suggestions {
+  background: var(--ck-brand-tint);
+}
+.report-section--suggestions .report-suggestions li {
+  border-bottom-color: var(--ck-border);
+}
+@media (min-width: 1100px) {
+  .report--with-suggestions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 36rem);
+    grid-template-areas:
+      'head aside'
+      'period aside'
+      'tabs tabs'
+      'panel panel';
+    align-items: start;
+    gap: var(--ck-space-4) var(--ck-space-5);
+  }
+  .report--with-suggestions > .page-header { grid-area: head; margin-bottom: 0; }
+  .report--with-suggestions > .report-period { grid-area: period; }
+  .report--with-suggestions > .report-tabs { grid-area: tabs; }
+  .report--with-suggestions > .report-suggestions-slot { grid-area: aside; }
+  .report--with-suggestions > .report-panel { grid-area: panel; }
+  .report--with-suggestions .report-section--suggestions { padding: var(--ck-space-4); }
 }
 .report-grid {
   display: grid;
@@ -640,3 +575,7 @@
   font-size: var(--ck-fs-body, 1rem);
   font-weight: var(--ck-fw-bold);
 }
+
+/* P2-E2 3단계: 섹션 안 작은 묶음(취소 사유) */
+.report-subblock { display: grid; gap: var(--ck-space-2); margin-top: var(--ck-space-3); }
+.report-subblock__title { margin: 0; font-size: var(--ck-fs-body); }

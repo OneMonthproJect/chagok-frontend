@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import ReservationListPanel from '@/features/reservation/components/ReservationListPanel.jsx'
 import WeekMoveDialog from '@/features/reservation/components/WeekMoveDialog.jsx'
@@ -75,10 +75,50 @@ const LIST_DAY = 'day'
 /** 패널을 목록에서 열었는지(이때만 닫기 = 뒤로 가기). 주소로 바로 들어왔으면 쿼리만 지운다 */
 const PANEL_FROM_LIST = 'panelFromList'
 
+// 요약 줄 축소(PC): 아래로 내려가면 세로 여백이 줄어 낮아지고 맨 위로 오면 원래 높이. 두 문턱(내려갈 때 120px, 올라올 때 60px)을 달리 둬서
+// 문턱 근처에서 스크롤이 조금 흔들려도 켜졌다 꺼졌다 하지 않는다. 낮아진 만큼 아래 내용 위에 여백을 둬 문서 높이는 그대로(아래 effect) — 스크롤 길이가 안 바뀌어 떨리지 않는다.
+const COMPACT_ENTER_Y = 120
+const COMPACT_EXIT_Y = 60
+
 export default function HomePage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const location = useLocation()
   const navigate = useNavigate()
+  const [summaryCompact, setSummaryCompact] = useState(false)
+  const summaryRowRef = useRef(null)
+  useEffect(() => {
+    const onScroll = () => {
+      const y = window.scrollY
+      setSummaryCompact((prev) => (prev ? y > COMPACT_EXIT_Y : y > COMPACT_ENTER_Y))
+    }
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+  // 요약 줄 높이: 보통(펼친) 높이와 줄어든 높이를 재서 CSS 변수로 넘긴다(HomePage.css).
+  // --home-summary-delta = 줄어든 만큼(줄어든 동안 .home-main 위 여백 → 문서 높이가 그대로라 스크롤이 떨리지 않음),
+  // --home-summary-c = 줄어든 줄 높이(주 캘린더 날짜 머리줄이 붙는 높이). 클래스를 잠깐 뗐다 붙여 재지만 같은 동기 구간이라 화면에는 안 보인다.
+  // 좁은 화면(CSS가 줄이지 않음)은 두 높이가 같아 delta 0. 줄어드는 순간 그려지기 전에 맞추려고 layout effect.
+  useLayoutEffect(() => {
+    const row = summaryRowRef.current
+    const layout = row?.parentElement
+    if (!row || !layout) return undefined
+    const measure = () => {
+      const wasCompact = row.classList.contains('is-compact')
+      row.classList.add('is-compact')
+      const compactHeight = row.offsetHeight
+      row.classList.remove('is-compact')
+      const fullHeight = row.offsetHeight
+      if (wasCompact) row.classList.add('is-compact')
+      layout.style.setProperty('--home-summary-c', `${compactHeight}px`)
+      layout.style.setProperty('--home-summary-delta', wasCompact ? `${Math.max(0, fullHeight - compactHeight)}px` : '0px')
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return undefined
+    const observer = new ResizeObserver(measure)
+    observer.observe(row)
+    return () => observer.disconnect()
+  }, [summaryCompact])
   const today = todaySeoul()
   const queryDate = searchParams.get(QUERY.DATE)
   const date = isValidDate(queryDate) ? queryDate : today
@@ -269,7 +309,7 @@ export default function HomePage() {
       {/* 요약 줄(요약 카드 + 고객 집계)과 우측 패널은 같은 그리드의 첫 행에서 시작한다(#144). 둘 다 sticky top이 같아서
           요약 줄 높이(줄바꿈·폭·배율)가 바뀌어도 패널을 고정 높이만큼 내려 붙일 필요가 없다 */}
       <div className="home-layout">
-        <div className="home-summary-row">
+        <div ref={summaryRowRef} className={`home-summary-row${summaryCompact ? ' is-compact' : ''}`}>
           <SummaryCards
             state={summary.state}
             onReload={summary.reload}
