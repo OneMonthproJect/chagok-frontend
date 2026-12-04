@@ -201,6 +201,45 @@ describe('DateRangePopover', () => {
     expect(document.activeElement).toBe(close)
   })
 
+  it('팝업 안 빈 곳을 눌러 초점이 패널에 있어도 Esc로 닫히고 Tab은 팝업 안으로 (#228 리뷰)', () => {
+    render(<Harness />)
+    expect(popup().getAttribute('aria-modal')).toBe('true') // Tab을 가두므로
+    expect(popup().getAttribute('tabindex')).toBe('-1')
+    const close = popup().querySelector('.range-pop__close') // 팝업 안 첫 칸
+    act(() => popup().focus())
+    key(popup(), 'Tab')
+    expect(document.activeElement).toBe(close)
+    act(() => popup().focus())
+    key(popup(), 'Tab', { shiftKey: true })
+    expect(document.activeElement).toBe(button('적용하기'))
+    act(() => popup().focus())
+    key(popup(), 'Escape')
+    expect(props.onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('달력은 08 0.1 범위의 달(1000-01 ~ 9999-12)에서 멈춘다 — 10000년 달을 만들지 않는다 (#228 리뷰)', () => {
+    render(<Harness value={{ from: '9999-12-01', to: '9999-12-30' }} />)
+    expect(monthTitles()).toEqual(['9999년 11월', '9999년 12월'])
+    const next = popup().querySelectorAll('[aria-label="다음 달 보기"]')[1]
+    expect(next.getAttribute('aria-disabled')).toBe('true')
+    click(next)
+    expect(monthTitles()).toEqual(['9999년 11월', '9999년 12월'])
+    act(() => day('9999-12-31').focus())
+    key(day('9999-12-31'), 'ArrowRight')
+    expect(document.activeElement).toBe(day('9999-12-31'))
+    cleanup()
+
+    render(<Harness value={{ from: '1000-01-01', to: '1000-01-05' }} />)
+    expect(monthTitles()).toEqual(['1000년 1월', '1000년 2월'])
+    const prev = popup().querySelector('[aria-label="이전 달 보기"]')
+    expect(prev.getAttribute('aria-disabled')).toBe('true')
+    click(prev)
+    expect(monthTitles()).toEqual(['1000년 1월', '1000년 2월'])
+    act(() => day('1000-01-01').focus())
+    key(day('1000-01-01'), 'ArrowLeft')
+    expect(document.activeElement).toBe(day('1000-01-01'))
+  })
+
   it('적용·취소 뒤 초점은 연 버튼으로', () => {
     render(<Harness />)
     click(button('취소'))

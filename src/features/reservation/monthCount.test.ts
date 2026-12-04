@@ -24,6 +24,16 @@ describe('countByDate', () => {
     expect(byDate['2030-04-01'].total).toBe(1)
   })
 
+  it('08 0.4 밖의 상태 값은 total에도 상태별에도 세지 않는다 (#228 리뷰)', () => {
+    const byDate = countByDate([
+      { reservedAt: '2030-03-14T10:00:00', status: 'RESERVED' },
+      { reservedAt: '2030-03-14T11:00:00', status: 'UNKNOWN' as never },
+      { reservedAt: '2030-03-15T11:00:00', status: 'UNKNOWN' as never },
+    ])
+    expect(byDate['2030-03-14']).toEqual({ date: '2030-03-14', total: 1, reserved: 1, inProgress: 0, completed: 0, canceled: 0, noShow: 0 })
+    expect(byDate['2030-03-15']).toBeUndefined()
+  })
+
   it('빈 목록이면 빈 객체', () => {
     expect(countByDate([])).toEqual({})
   })

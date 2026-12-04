@@ -1403,6 +1403,14 @@ describe('S-02 "내 담당만" 토글 (F-RSV-05, #36, 월 보기 P2-E6 #225)', (
     expect(panel()).not.toBeNull() // 닫히지 않고 「오늘 예약」으로
   })
 
+  it('월 보기 「내 담당」에서도 [오늘 예약] 카드는 카드 숫자와 같은 정비소 전체 목록(04)을 연다 — 오늘 15(assigneeId)를 부르지 않는다 (#228 리뷰, 의도)', async () => {
+    const today = todaySeoul()
+    renderHome('/?view=month&mine=1&list=today') // [오늘 예약] 카드로 연 상태(openTodayList는 list=today만 둔다)
+    await settle()
+    expect(document.querySelector('#rsv-list-panel-title').textContent).toBe('오늘 예약')
+    expect(listUrls()).not.toContain(`/api/reservations?from=${today}&to=${today}&assigneeId=2`)
+  })
+
   it('오늘이 아닌 날의 목록 패널·주 보기의 「오늘 예약」은 토글해도 패널 쿼리를 바꾸지 않는다', async () => {
     renderHome('/?date=2030-03-14&view=month&list=day')
     await settle()

@@ -141,6 +141,9 @@ export default function HomePage() {
    * "내 담당만" 켜기·끄기 (주·월, #225). 날짜·보기는 그대로.
    * 월 보기에서 오늘의 목록 패널이 열려 있으면 selectMonthDate와 같은 규칙으로 패널을 바꾼다:
    * 켜면 「오늘 예약」(정비소 전체) → 그날 목록(내 담당), 끄면 그날 목록 → 「오늘 예약」. 그대로 두면 칸 건수와 어긋나거나 패널이 닫힌다
+   * 의도(chagok-frontend#228 리뷰): 위쪽 [오늘 예약] 카드는 정비소 전체 요약(04 todayReservations)이라, 「내 담당」이 켜져 있어도
+   * 카드로 연 패널은 카드 숫자와 같은 정비소 전체다(openTodayList). 칸 건수와 맞춘 목록은 오늘 칸을 눌러 연다(selectMonthDate).
+   * 토글은 「지금 보는 오늘 목록을 새 필터에 맞춘다」로 정했다 — URL에 카드·칸 중 어디서 열었는지 남기지 않으므로 둘을 가르지 않는다
    */
   function toggleMine() {
     const params = new URLSearchParams(searchParams)
