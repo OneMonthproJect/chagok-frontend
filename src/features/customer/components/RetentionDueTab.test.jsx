@@ -193,12 +193,12 @@ describe('RetentionDueTab — 검색·정렬·선정 기준 (P2-E5, chagok-front
     })
   }
 
-  it('목록 위에 선정 기준(서버 criteria 그대로)·건수, criteria가 없으면 설명하지 않는다', async () => {
+  it('목록 위에 선정 기준(서버 criteria 그대로)·건수, 모르는 basis면 설명하지 않는다(08 8.4)', async () => {
     await renderTab(pageOf([A, B], { criteria: CRITERIA, totalAll: 2 }))
     expect($('[aria-label="선정 기준"]').textContent).toContain('기준일 = 마지막 방문일(방문이 없으면 등록일). 기준일부터 5년이 지난 고객')
     expect(document.body.textContent).toContain('보관 기간이 지난 고객 2명')
     cleanup()
-    await renderTab(pageOf([A]))
+    await renderTab(pageOf([A], { criteria: { retentionYears: 5, basis: 'OTHER' }, totalAll: 1 }))
     expect($('[aria-label="선정 기준"]')).toBeNull()
   })
 

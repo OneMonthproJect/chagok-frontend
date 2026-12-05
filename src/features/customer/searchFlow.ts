@@ -58,8 +58,8 @@ export function emptyState(query: string): { title: string; description: string;
 }
 
 /**
- * 화면 머리 아래 건수 (디자인 v3.0 S-05). (P2-E5) 검색 중이고 서버가 totalAll을 주면 「전체 N명 중 ‘q’ 검색 결과 M명」으로
- * 전체와 검색 결과를 함께 보인다(데이터 없음과 검색 결과 없음 구분, chagok-frontend#224).
+ * 화면 머리 아래 건수 (디자인 v3.0 S-05). (P2-E5) 검색 중이면 「전체 N명 중 ‘q’ 검색 결과 M명」으로
+ * 전체와 검색 결과를 함께 보인다(데이터 없음과 검색 결과 없음 구분, chagok-frontend#224). 05는 totalAll을 항상 주고, 없으면 응답 전이라 검색 건수만.
  */
 export function countText(query: string, totalElements: number, totalAll?: number): string {
   const q = query.trim()

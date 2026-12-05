@@ -30,7 +30,7 @@ const BASIS_TEXT: Record<string, string> = {
 
 /**
  * (P2-E5) 목록 위 선정 기준 설명 — 서버 criteria 값 그대로(날짜를 화면에서 다시 계산하지 않는다). 익명화 조건·되돌릴 수 없음은
- * 확인 대화상자(ANONYMIZE_CONFIRM)·49 409와 같은 내용이다(04 F-CUS-11, 05 POL-42·43). criteria가 없으면(규약 이전 서버) null
+ * 확인 대화상자(ANONYMIZE_CONFIRM)·49 409와 같은 내용이다(04 F-CUS-11, 05 POL-42·43). criteria가 없으면(응답 전 data 없음) null
  */
 export function retentionCriteriaLines(criteria: { retentionYears: number; basis: string } | undefined): string[] | null {
   if (!criteria) return null
@@ -42,7 +42,7 @@ export function retentionCriteriaLines(criteria: { retentionYears: number; basis
   ]
 }
 
-/** (P2-E5) 목록 건수 — 검색 중이고 totalAll이 있으면 「전체 N명 중 검색 결과 M명」 */
+/** (P2-E5) 목록 건수 — 검색 중이면 「전체 N명 중 검색 결과 M명」(48은 totalAll을 항상 준다. 없으면 응답 전이라 검색 건수만) */
 export function retentionCountText(query: string, totalElements: number, totalAll?: number): string {
   if (query.trim() && totalAll !== undefined) return `전체 ${totalAll}명 중 검색 결과 ${totalElements}명`
   return `보관 기간이 지난 고객 ${totalElements}명`
