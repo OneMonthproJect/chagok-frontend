@@ -62,7 +62,8 @@ export type VehicleListParams = CustomerSearchParams
 export interface VehicleListItem {
   vehicleId: number
   plateNumber: string
-  model: string | null
+  /** 08 74 — 서버 검증으로 필수(D-58)라 값이 있다(09와 같은 값) */
+  model: string
   modelYear: number | null
   latestMileage: number | null
   /** 차량 자신의 활성 여부(08 07·09 active와 같은 뜻) */
