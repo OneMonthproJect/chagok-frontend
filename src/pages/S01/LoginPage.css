@@ -1,98 +1,239 @@
-/* S-01 화면 배치 — 디자인 v3.0 S-01 (login-page·login-visual·login-form-side). 900px 이하는 카드만 */
+/* S-01 화면 배치 — 플랫 스플릿 스크린(#144 후속, 사용자 요청 2026-12-02).
+   그림자(box-shadow) 없이 1px 보더와 면 색 차이로만 계층을 나눈다. 왼쪽 브랜드 패널과 오른쪽 로그인 카드는 같은 높이(--login-h)다.
+   1023px 이하는 카드만 보인다(09 0장 넓은/좁은 화면 기준 1024px, #144). 색은 이 화면 전용 값이다(공통 토큰에 같은 값이 없음). */
 .login-page {
-  display: grid;
-  grid-template-columns: minmax(520px, 1.2fr) minmax(480px, 0.8fr);
+  --login-bg: #f8fafc;
+  --login-panel: #eef2f6;
+  --login-panel-line: #dce4ee;
+  --login-card-line: #e2e8f0;
+  --login-accent: var(--ck-ahead-dot, #3b82f6); /* 요청한 블루 #3B82F6과 같은 값의 공통 토큰 */
+  --login-ink: #0f172a;
+  --login-sub: #475569;
+  /* 패널·카드 높이: 보기 영역에서 위아래 여백과 저작권 줄을 뺀 값, 560~760px */
+  --login-h: clamp(560px, calc(100dvh - 128px), 760px);
+  box-sizing: border-box;
   min-height: 100vh;
-  background: var(--ck-bg, #f2f3f6);
+  min-height: 100dvh;
+  padding: 40px 32px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center; /* safe를 모르는 브라우저용 */
+  justify-content: safe center;
+  background: var(--login-bg);
   font-family: var(--ck-font, Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif);
 }
+.login-page__frame {
+  width: min(1180px, 100%);
+  height: var(--login-h);
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(400px, 0.75fr);
+  gap: 44px; /* 왼쪽 패널과 오른쪽 카드 사이 간격 */
+}
 
+/* 왼쪽 브랜드 쇼케이스 패널: 위에서부터 배지 → 영문 소제목 → 헤드라인 → 설명, 정비소 그림은 아래에 둔다 */
 .login-visual {
   position: relative;
-  min-height: 100vh;
+  box-sizing: border-box;
+  min-height: 0;
+  padding: 36px 40px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   overflow: hidden;
-  background: radial-gradient(circle at 52% 43%, #fffffff2, #ffffff47 35%, #0000 57%), #edf0f3;
-}
-.login-visual::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  opacity: 0.34;
-  background-image: linear-gradient(#c3c7ce66 1px, #0000 1px), linear-gradient(90deg, #c3c7ce66 1px, #0000 1px);
-  background-size: 38px 38px;
-  -webkit-mask-image: radial-gradient(circle at 50% 45%, #000, #0000 70%);
-  mask-image: radial-gradient(circle at 50% 45%, #000, #0000 70%);
-}
-.login-visual__image {
-  position: absolute;
-  top: 48%;
-  left: 50%;
-  z-index: 2;
-  width: min(760px, 86%);
-  transform: translate(-50%, -50%);
-  mix-blend-mode: multiply;
+  background: var(--login-panel);
+  border: 1px solid var(--login-panel-line);
+  border-radius: 16px;
 }
 .login-visual__note {
-  position: absolute;
-  top: 34px;
-  left: 38px;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 8px;
-  color: #686d76;
+  padding: 6px 12px 6px 10px;
+  border: 1px solid var(--login-panel-line);
+  border-radius: 999px;
+  background: var(--ck-surface, #fff);
+  color: var(--login-sub);
   font-size: var(--ck-fs-caption, 12px);
   font-weight: 600;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.02em;
 }
 .login-visual__note i {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--ck-brand, #1f2bff);
-  box-shadow: 0 0 0 4px var(--ck-brand-ring);
+  background: var(--login-accent);
 }
-.login-visual__copy {
-  position: absolute;
-  left: 42px;
-  bottom: 38px;
-}
+.login-visual__copy { position: relative; z-index: 1; margin-top: 28px; }
 .login-visual__copy span {
-  color: var(--ck-brand, #1f2bff);
+  display: block;
+  color: var(--login-accent);
   font-size: var(--ck-fs-caption, 12px);
   font-weight: 800;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
 }
 .login-visual__copy h2 {
-  margin: 10px 0 0;
-  color: #1f2228;
-  font-size: clamp(24px, 2.4vw, 36px);
-  font-weight: 700;
+  margin: 12px 0 0;
+  color: var(--login-ink);
+  font-size: clamp(26px, 2.5vw, 38px);
+  font-weight: 800;
   line-height: 1.22;
   letter-spacing: -0.04em;
 }
 .login-visual__copy p {
-  margin: 10px 0 0;
-  color: var(--ck-text-4, #626770);
-  font-size: var(--ck-fs-meta, 13px);
+  margin: 12px 0 0;
+  color: var(--login-sub);
+  font-size: var(--ck-fs-body, 15px);
 }
 
+/* 정비소 그림: 상자 없이 패널 바탕에 녹인다(가장자리를 마스크로 흐리게). 아래에 붙여 남는 높이를 채운다 */
+.login-visual__shop {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  margin-top: calc(var(--login-h) * -0.11); /* 그림 위쪽 빈 바탕은 문구 뒤로 겹쳐 그림을 키운다 */
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+/* 그림 상자는 원본 비율 1280×1024. 조명 겹침 층은 이 상자 안의 퍼센트 좌표로 놓는다 */
+.login-visual__art {
+  position: relative;
+  transform: translateY(7%); /* 그림 아래 빈 바탕만큼 내려 차고를 패널 아래쪽에 앉힌다(넘친 부분은 패널이 자른다) */
+  aspect-ratio: 1280 / 1024;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+}
+.login-visual__image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  -webkit-mask-image: radial-gradient(ellipse 54% 52% at 50% 52%, #000 78%, #0000 100%);
+  mask-image: radial-gradient(ellipse 54% 52% at 50% 52%, #000 78%, #0000 100%);
+}
+
+/* 조명 켜짐/꺼짐 루프(3초, ease-in-out, alternate): 꺼진 상태는 정비소 안쪽을 어둡게 눌러 두고(--dim),
+   켜지면 안쪽이 밝아지며 처마 조명 아래·천장 조명·작업 공간에 따뜻한 흰 빛(--glow)이 번진다. 이미지 한 장 위에 opacity만 바꿔 이질감이 없다 */
+.login-visual__dim,
+.login-visual__glow { position: absolute; pointer-events: none; }
+.login-visual__dim {
+  inset: 0;
+  /* 차고 열린 면(원본 1280×1024 기준 좌표를 %로) */
+  clip-path: polygon(37.7% 38.7%, 74.4% 37.1%, 74.4% 65.6%, 37.7% 67.4%);
+  background: #1e2a5acc;
+  mix-blend-mode: multiply;
+  opacity: 0.55;
+  animation: login-lights-off 3s ease-in-out infinite alternate;
+}
+.login-visual__glow {
+  mix-blend-mode: screen;
+  opacity: 0;
+  animation: login-lights-on 3s ease-in-out infinite alternate;
+}
+/* 차고 안 전체: 차·리프트·파란 공구함 쪽을 환하게 */
+.login-visual__glow--room {
+  left: 36%; top: 36%; width: 40%; height: 34%;
+  background: radial-gradient(ellipse at 52% 48%, #fff3d6b8, #fff3d65c 42%, #fff3d600 74%);
+  filter: blur(6px);
+}
+/* 천장 형광등(왼쪽·오른쪽)과 창가 */
+.login-visual__glow--strip {
+  width: 11%; height: 6%;
+  background: radial-gradient(ellipse at 50% 50%, #fffbead9, #fffbea66 48%, #fffbea00 80%);
+  filter: blur(3px);
+}
+.login-visual__glow--strip-l { left: 35%; top: 38.6%; }
+.login-visual__glow--strip-r { left: 57.2%; top: 38.2%; }
+/* 처마 스포트라이트 3개: 조명 바로 아래로 퍼지는 빛 */
+.login-visual__glow--eave {
+  width: 9%; height: 13%;
+  background: radial-gradient(ellipse at 50% 0%, #fff7dfbf, #fff7df70 38%, #fff7df00 80%);
+  filter: blur(2px);
+}
+.login-visual__glow--eave-1 { left: 40.1%; top: 34%; }
+.login-visual__glow--eave-2 { left: 52.5%; top: 32.3%; }
+.login-visual__glow--eave-3 { left: 65%; top: 30.7%; }
+/* 건물 양옆(왼쪽 문·창, 오른쪽 창): 켜지면 차가운 흰 빛이 은은하게 비친다(켜진 참고 화면 기준) */
+.login-visual__glow--side {
+  background: radial-gradient(ellipse at 50% 50%, #e0efffb3, #e0efff59 48%, #e0efff00 82%);
+  filter: blur(4px);
+}
+.login-visual__glow--side-l { left: 15%; top: 44%; width: 18%; height: 18%; }
+.login-visual__glow--side-r { left: 74%; top: 42%; width: 11%; height: 12%; }
+@keyframes login-lights-on { from { opacity: 0; } to { opacity: 1; } }
+@keyframes login-lights-off { from { opacity: 0.55; } to { opacity: 0; } }
+/* 움직임을 줄인 설정에서는 켜진 모습으로 멈춘다 */
+@media (prefers-reduced-motion: reduce) {
+  .login-visual__dim { animation: none; opacity: 0; }
+  .login-visual__glow { animation: none; opacity: 0.85; }
+}
+
+/* 오른쪽: 카드가 패널과 같은 높이(내용은 카드 안 세로 가운데). 안내 문구·오류로 길어지면 그만큼 늘어난다 */
 .login-page__form {
-  min-height: 100vh;
+  min-height: 0;
   box-sizing: border-box;
-  padding: 38px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center; /* safe를 모르는 브라우저용 */
+  justify-content: safe center;
+  align-items: stretch;
+}
+.login-page__form > form.login-card,
+.login-page__form > .login-card {
+  width: 100%;
+  max-width: none;
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  align-items: center;
 }
+/* (P1) 단계 화면: 위 오류 안내, 카드 아래 로그아웃(단계 도중 항상 가능, 09 S-01), 남은 단계 없음 안내 */
+.login-page__error {
+  width: 100%;
+  margin-bottom: 16px;
+}
+.login-page__notice {
+  display: grid;
+  gap: 16px;
+  justify-items: center;
+  text-align: center;
+}
+.login-page__notice p { margin: 0; }
+.login-page__logout {
+  align-self: center;
+  margin-top: 16px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: var(--ck-text-3, #5f646d);
+  font: inherit;
+  font-size: var(--ck-fs-small, 14px);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.login-page__logout:focus-visible { outline: 3px solid var(--ck-brand-ring, #1f2bff52); border-radius: 6px; }
+
+/* 저작권 줄: 카드 바깥 맨 아래 가운데 */
 .login-page__footer {
   margin: 20px 0 0;
   color: var(--ck-text-4, #626770);
   font-size: var(--ck-fs-caption, 12px);
+  text-align: center;
 }
 
-@media (max-width: 900px) {
-  .login-page { grid-template-columns: 1fr; }
+/* 1023px 이하: 카드만(#144). 패널은 감추고 카드는 내용 높이 */
+@media (max-width: 1023px) {
+  .login-page { padding: 24px; }
+  .login-page__frame {
+    height: auto;
+    grid-template-columns: minmax(0, 1fr);
+    width: min(480px, 100%);
+  }
   .login-visual { display: none; }
-  .login-page__form { padding: 24px; }
+  .login-page__form > form.login-card,
+  .login-page__form > .login-card { flex: none; }
 }

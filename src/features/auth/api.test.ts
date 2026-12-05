@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, NETWORK_ERROR, onUnauthorized, parseResponse } from '@/shared/api/client'
-import { getToken, setToken } from '@/shared/lib/tokenStore'
-import { ROLE_LABEL, getMe, login, logout } from './api'
+import { getAccountKind, getToken, setToken } from '@/shared/lib/tokenStore'
+import { ROLE_LABEL, adminLogin, agreeTerms, changePassword, getMe, login, logout } from './api'
 import {
-  EXPIRED_MESSAGE, LOGIN_FAILED_MESSAGE, LOGIN_NETWORK_MESSAGE,
-  emptyFieldErrors, isExpired, loginErrorMessage, loginNotice, returnPath,
+  EXPIRED_MESSAGE, LOGIN_FAILED_MESSAGE, LOGIN_NETWORK_MESSAGE, SUSPENDED_MESSAGE,
+  emptyFieldErrors, isAdminReturn, isExpired, loginErrorMessage, loginNotice, returnPath,
 } from './loginFlow'
-import { mockLogin, mockMe } from './mocks'
+import { mockAdminLogin, mockLogin, mockMe } from './mocks'
+import adminLoginOk from './mocks/admin-login.json'
 import loginOk from './mocks/login.json'
 import meOk from './mocks/me.json'
 
@@ -87,6 +88,67 @@ describe('login (08 01)', () => {
   })
 })
 
+describe('adminLogin (08 02, P1 #128 31-b)', () => {
+  it('성공하면 토큰을 서비스 관리자 종류로 저장하고 08 02 응답 그대로 돌려준다', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, adminLoginOk))
+    const res = await adminLogin({ loginId: 'admin', password: '1234' })
+
+    expect(res).toEqual(adminLoginOk.data)
+    expect(res.admin).toEqual({ adminId: 1, name: '운영관리자', role: 'ADMIN' })
+    expect(getToken()).toBe(adminLoginOk.data.accessToken)
+    expect(getAccountKind()).toBe('admin')
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('/api/admin/auth/login')
+    expect(init.method).toBe('POST')
+    expect(JSON.parse(init.body)).toEqual({ loginId: 'admin', password: '1234' })
+  })
+
+  it('01 login은 사장·정비사 종류로 저장한다 — 앞서 관리자로 로그인했어도 바뀐다', async () => {
+    setToken('admin-token', 'admin')
+    fetchMock.mockResolvedValue(jsonResponse(200, loginOk))
+    await login({ loginId: 'owner_a', password: '1234' })
+    expect(getAccountKind()).toBe('staff')
+  })
+
+  it('LOGIN_FAILED(401)는 토큰을 저장하지 않고 로그인 화면 이동 알림도 없다 (01과 같음)', async () => {
+    const listener = vi.fn()
+    const unsubscribe = onUnauthorized(listener)
+    fetchMock.mockResolvedValue(jsonResponse(401, errorBody('LOGIN_FAILED', '아이디 또는 비밀번호를 확인해 주세요.')))
+
+    const error = await caught(adminLogin({ loginId: 'admin', password: 'wrong' }))
+    unsubscribe()
+
+    expect(error.code).toBe('LOGIN_FAILED')
+    expect(loginErrorMessage(error)).toBe(LOGIN_FAILED_MESSAGE)
+    expect(getToken()).toBeNull()
+    expect(getAccountKind()).toBeNull()
+    expect(listener).not.toHaveBeenCalled()
+  })
+
+  it('Mock: 시드 admin + 1234만 성공(08 02 예시), 정비소 계정은 LOGIN_FAILED, 빈 칸은 INVALID_INPUT', () => {
+    const ok = mockAdminLogin({ loginId: 'admin', password: '1234' })
+    expect(ok).toEqual({ status: 200, body: adminLoginOk })
+    expect(mockAdminLogin({ loginId: 'ADMIN', password: '1234' }).status).toBe(200) // 아이디 대소문자 무시(08 0.1 D-72)
+    const owner = mockAdminLogin({ loginId: 'owner_a', password: '1234' })
+    expect(owner.status).toBe(401)
+    expect(owner).toEqual(mockAdminLogin({ loginId: 'admin', password: 'x' }))
+    expect((mockAdminLogin({ loginId: '', password: '' }).body as { error: { code: string } }).error.code).toBe('INVALID_INPUT')
+    // 01 Mock은 관리자 아이디를 받지 않는다(다른 표)
+    expect(mockLogin({ loginId: 'admin', password: '1234' }).status).toBe(401)
+  })
+
+  it('isAdminReturn: 돌아갈 곳이 관리자 화면일 때만 관리자 로그인으로 연다', () => {
+    expect(isAdminReturn({ from: '/admin' }, '/login', '/admin')).toBe(true)
+    expect(isAdminReturn({ from: '/admin?x=1' }, '/login', '/admin')).toBe(true)
+    expect(isAdminReturn({ from: '/admin/shops' }, '/login', '/admin')).toBe(true)
+    expect(isAdminReturn({ from: '/administrator' }, '/login', '/admin')).toBe(false)
+    expect(isAdminReturn({ from: '/customers' }, '/login', '/admin')).toBe(false)
+    expect(isAdminReturn({ reason: 'logout' }, '/login', '/admin')).toBe(false)
+    expect(isAdminReturn(null, '/login', '/admin')).toBe(false)
+    expect(isAdminReturn({ from: '//evil.example/admin' }, '/login', '/admin')).toBe(false)
+  })
+})
+
 describe('getMe (08 03)', () => {
   it('토큰을 붙여 부르고 08 응답 data를 돌려준다', async () => {
     setToken('token-abc')
@@ -109,6 +171,22 @@ describe('getMe (08 03)', () => {
     expect(getToken()).toBeNull()
     expect(listener).toHaveBeenCalledTimes(1)
   })
+
+  it('(P1) 단계 403을 받아도 S-01로 보내지 않는 것은 03(getMe)뿐 — 24·52는 그대로 onboarding으로 알린다 (08 0.6 순서 3·4)', async () => {
+    setToken('step-token')
+    const listener = vi.fn()
+    const unsubscribe = onUnauthorized(listener)
+    fetchMock.mockImplementation(() => Promise.resolve(jsonResponse(403, errorBody('PASSWORD_CHANGE_REQUIRED', '비밀번호를 먼저 변경해 주세요.'))))
+
+    await caught(getMe())
+    expect(listener).not.toHaveBeenCalled()
+    await caught(changePassword({ currentPassword: 'temp!234', newPassword: 'newpass1!' }))
+    await caught(agreeTerms({ termsVersion: '2026-11-23' }))
+    unsubscribe()
+
+    expect(listener.mock.calls).toEqual([['onboarding'], ['onboarding']])
+    expect(getToken()).toBe('step-token')
+  })
 })
 
 describe('loginFlow (09 S-01)', () => {
@@ -118,6 +196,10 @@ describe('loginFlow (09 S-01)', () => {
     expect(loginErrorMessage(new ApiError(0, NETWORK_ERROR, '서버에 연결하지 못했습니다.'))).toBe(LOGIN_NETWORK_MESSAGE)
     expect(loginErrorMessage(new ApiError(500, 'INTERNAL_ERROR', '일시적인 오류가 발생했습니다.'))).toBe('일시적인 오류가 발생했습니다.')
     expect(loginErrorMessage(null)).toContain('일시적인 오류')
+    // (P1) 비활성 계정은 폼 문구 없이 — 로그인 화면 위 안내로 한 번만 (08 0.2 표)
+    expect(loginErrorMessage(new ApiError(403, 'ACCOUNT_INACTIVE', '사용할 수 없는 계정입니다.'))).toBeNull()
+    // (P2 S6) 정지 정비소도 같다 — 인라인 문구를 비우고 notice 한 곳으로 (계약 확정본 ⓔ)
+    expect(loginErrorMessage(new ApiError(403, 'SHOP_SUSPENDED', '정지된 정비소입니다.'))).toBeNull()
   })
 
   it('빈 칸: 칸별 문구, 로그인 칸에는 신규 아이디·비밀번호 규칙을 적용하지 않는다(1234 허용)', () => {
@@ -129,6 +211,11 @@ describe('loginFlow (09 S-01)', () => {
   it('안내: 401 만료 또는 로그아웃', () => {
     expect(loginNotice({ reason: 'expired' })).toEqual({ kind: 'expired', message: EXPIRED_MESSAGE })
     expect(loginNotice({ reason: 'logout' })?.message).toBe('로그아웃했습니다.')
+    expect(loginNotice({ reason: 'other-tab-logout' })).toEqual({ kind: 'logout', message: '다른 탭에서 로그아웃했습니다.' }) // D-90
+    expect(loginNotice({ reason: 'inactive' })).toEqual({ kind: 'inactive', message: '사용할 수 없는 계정입니다. 사장에게 문의해 주세요.' })
+    expect(loginNotice({ reason: 'suspended' })).toEqual({ kind: 'suspended', message: SUSPENDED_MESSAGE })
+    expect(SUSPENDED_MESSAGE).toBe('정지된 정비소입니다. 서비스 관리자에게 문의해 주세요.')
+    expect(loginNotice({ reason: 'onboarding' })).toBeNull()
     expect(loginNotice({})).toBeNull()
     expect(loginNotice(null)).toBeNull()
   })

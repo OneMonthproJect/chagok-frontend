@@ -1,0 +1,194 @@
+/* S-09 항목 기준표 탭 (#115). 색·크기는 theme.css 토큰만 쓴다 */
+.item-cycle {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ck-space-3);
+  padding: var(--ck-space-5);
+  border: 1px solid var(--ck-border-soft);
+  border-radius: var(--ck-radius-lg);
+  background: var(--ck-surface);
+}
+.item-cycle__title {
+  margin: 0;
+  font-size: var(--ck-fs-card-title);
+  color: var(--ck-text-1);
+}
+.item-cycle__desc,
+.item-cycle__loading {
+  margin: 0;
+  font-size: var(--ck-fs-small);
+  color: var(--ck-text-2);
+}
+.item-cycle__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item-cycle__row {
+  display: grid;
+  grid-template-columns: minmax(180px, 1.4fr) minmax(120px, 1fr) minmax(140px, 1fr) auto;
+  align-items: start;
+  gap: var(--ck-space-4);
+  padding: var(--ck-space-4) 0;
+  border-bottom: 1px solid var(--ck-border-soft);
+}
+.item-cycle__row:last-child {
+  border-bottom: 0;
+}
+
+.item-cycle__name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 26px;
+}
+.item-cycle__switch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ck-space-2);
+  min-height: 24px;
+  cursor: pointer;
+}
+.item-cycle__switch input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--ck-brand);
+}
+.item-cycle__label {
+  font-size: var(--ck-fs-body);
+  font-weight: var(--ck-fw-semibold);
+  color: var(--ck-text-1);
+}
+.item-cycle__state {
+  padding-left: 26px;
+  font-size: var(--ck-fs-meta);
+  color: var(--ck-text-2);
+}
+.item-cycle__row.is-off .item-cycle__label {
+  color: var(--ck-text-2);
+}
+
+.item-cycle__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.item-cycle__field label {
+  font-size: var(--ck-fs-small);
+  font-weight: var(--ck-fw-semibold);
+  color: var(--ck-text-2);
+}
+.item-cycle__input {
+  display: flex;
+  align-items: center;
+  gap: var(--ck-space-2);
+}
+.item-cycle__input input {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--ck-control-h);
+  padding: 0 12px;
+  border: 1px solid var(--ck-border);
+  border-radius: var(--ck-radius-md);
+  background: var(--ck-surface);
+  color: var(--ck-text-1);
+  font: inherit;
+  font-size: var(--ck-fs-body);
+  text-align: right;
+  outline: none;
+}
+.item-cycle__input input:focus-visible {
+  border-color: var(--ck-select-border);
+  box-shadow: 0 0 0 3px var(--ck-brand-ring);
+}
+.item-cycle__field.is-error input {
+  border-color: var(--ck-due-fg);
+}
+.item-cycle__input span {
+  font-size: var(--ck-fs-small);
+  color: var(--ck-text-2);
+}
+.item-cycle__error {
+  margin: 0;
+  font-size: var(--ck-fs-meta);
+  color: var(--ck-due-fg);
+}
+
+.item-cycle__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--ck-space-2);
+  padding-top: 24px;
+}
+.item-cycle__done {
+  font-size: var(--ck-fs-meta);
+  color: var(--ck-tone-ok-fg);
+  white-space: nowrap;
+}
+.item-cycle__notice {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 720px) {
+  .item-cycle {
+    padding: var(--ck-space-4);
+  }
+  .item-cycle__row {
+    grid-template-columns: 1fr 1fr;
+    gap: var(--ck-space-3);
+  }
+  .item-cycle__name {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 0;
+  }
+  .item-cycle__state {
+    padding-left: 0;
+  }
+  .item-cycle__actions {
+    grid-column: 1 / -1;
+    padding-top: 0;
+  }
+}
+
+/* 항목 추가 (P1-보완 03-4, chagok-docs#316) — 표 아래 칸 줄 하나. 좁으면 위아래로 */
+.item-cycle__add {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ck-space-2);
+  padding-top: var(--ck-space-4);
+  border-top: 1px solid var(--ck-border-soft);
+}
+.item-cycle__add-title {
+  margin: 0;
+  font-size: var(--ck-fs-body);
+  font-weight: var(--ck-fw-bold);
+  color: var(--ck-text-1);
+}
+/* 12개가 되어 칸이 잠길 때 코드가 옮기는 제목 초점 — 예약 패널 제목(.rsv-panel__title)과 같은 표시 */
+.item-cycle__add-title:focus { outline: none; }
+.item-cycle__add-title:focus-visible { outline: 2px solid var(--ck-brand-ring); outline-offset: 2px; }
+/* 이름 칸은 글자라 왼쪽 정렬(개월·km 숫자 칸만 오른쪽) */
+.item-cycle__add .item-cycle__input--text input {
+  text-align: left;
+}
+.item-cycle__add-full {
+  margin: 0;
+  font-size: var(--ck-fs-small);
+  font-weight: var(--ck-fw-semibold);
+  color: var(--ck-text-1);
+}
+.item-cycle__add-fields {
+  display: grid;
+  grid-template-columns: minmax(180px, 1.4fr) minmax(120px, 1fr) minmax(140px, 1fr) auto;
+  align-items: start;
+  gap: var(--ck-space-4);
+}
+@media (max-width: 720px) {
+  .item-cycle__add-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

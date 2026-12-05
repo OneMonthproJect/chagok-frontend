@@ -46,6 +46,7 @@ const visitsPage = (records, mileage = 50000) => ({ // 방문 주행거리(50000
   size: 20,
   totalElements: 1,
   totalPages: 1,
+  visitCount: records.some((r) => r.type !== 'EXTERNAL') ? 1 : 0,
 })
 
 let fetchMock
@@ -64,7 +65,7 @@ beforeEach(() => {
     if (path === '/api/me') return me ? ok(me) : fail(500, 'INTERNAL_ERROR', '일시적인 오류가 발생했습니다.')
     if (path === '/api/vehicles/10') return ok(VEHICLE)
     if (path === '/api/vehicles/10/item-status') return ok({ vehicleId: 10, asOf: TODAY, inputMileage: null, items: [] })
-    if (path === '/api/vehicles/10/visits') {
+    if (path === '/api/vehicles/10/visits?page=0&size=10') {
       const data = visitResponses[Math.min(visitIndex, visitResponses.length - 1)]
       visitIndex += 1
       return data === 'fail' ? fail(500, 'INTERNAL_ERROR', '일시적인 오류가 발생했습니다.') : ok(data)
@@ -112,7 +113,7 @@ const editButton = () => document.querySelector('.visit-record__edit')
 const button = (text, root = document) => Array.from(root.querySelectorAll('button')).find((b) => b.textContent.trim() === text)
 const calls = (match) => fetchMock.mock.calls.filter(([url, init]) => match(url, init))
 const patchBodies = () => calls((url, init) => url === '/api/records/16' && init.method === 'PATCH').map(([, init]) => JSON.parse(init.body))
-const visitCalls = () => calls((url) => url === '/api/vehicles/10/visits')
+const visitCalls = () => calls((url) => url === '/api/vehicles/10/visits?page=0&size=10')
 
 function field(labelText) {
   const label = Array.from(dialog().querySelectorAll('label')).find((l) => l.textContent.replace('*', '').trim() === labelText)
@@ -403,7 +404,7 @@ describe('다른 차량으로 바뀔 때 (릴리스 리뷰, frontend#97)', () =>
     fetchMock.mockImplementation((path, init) => {
       if (path === '/api/vehicles/11') return ok({ ...VEHICLE, vehicleId: 11, plateNumber: '99가0011' })
       if (path === '/api/vehicles/11/item-status') return ok({ vehicleId: 11, asOf: TODAY, inputMileage: null, items: [] })
-      if (path === '/api/vehicles/11/visits') return ok({ items: [], page: 0, size: 20, totalElements: 0, totalPages: 0 })
+      if (path === '/api/vehicles/11/visits?page=0&size=10') return ok({ items: [], page: 0, size: 20, totalElements: 0, totalPages: 0, visitCount: 0 })
       return base(path, init)
     })
     render(

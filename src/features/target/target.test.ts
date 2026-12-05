@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { parseResponse } from '@/shared/api/client'
 import { getTargets } from './api'
 import { mockGetTargets } from './mocks'
-import { activeReservationText, dotDate, itemRows, reservationQuery, statusCounts, vehicleOf } from './targetFlow'
+import { activeReservationText, contactedText, itemRows, recommendNote, recommendedVehicles, reservationQuery, statusCounts, vehicleOf } from './targetFlow'
 import type { Target, TargetListResponse } from './types'
 
 // S-04 재점검 대상 (08 14, 09 S-04, 07 7.5, chagok-frontend#27): 표시 규칙·API 호출·Mock (화면 없이)
@@ -15,6 +15,7 @@ const target: Target = {
     { itemId: 4, name: '브레이크패드', status: 'DUE', nextDueDate: '2026-11-20', baseDate: '2025-11-20', lastDecline: { date: '2026-10-24', memo: null }, lastCaution: null },
   ],
   activeReservation: { reservationId: 3, reservedAt: '2026-11-26T10:00:00' },
+  contactedAt: null,
 }
 
 describe('targetFlow', () => {
@@ -43,11 +44,49 @@ describe('targetFlow', () => {
     })
   })
 
+  it('「연락함(날짜)」 꼬리표 글자 (04 F-CON-02, 08 14 contactedAt)', () => {
+    expect(contactedText('2026-11-21')).toBe('연락함(11/21)')
+    expect(contactedText('2026-01-05')).toBe('연락함(1/5)')
+  })
+
   it('"예약 있음 · 11/26 10:00", S-02 패널 쿼리, M-02 차량', () => {
     expect(activeReservationText(target.activeReservation!)).toBe('예약 있음 · 11/26 10:00')
     expect(reservationQuery(target.activeReservation!)).toEqual({ date: '2026-11-26', reservation: '3' })
     expect(vehicleOf(target)).toEqual({ vehicleId: 2, plateNumber: '34나0002', customerName: '이영희' })
-    expect(dotDate('2026-01-05')).toBe('2026.01.05')
+  })
+})
+
+describe('M-02 재점검 추천 차량 (chagok-frontend#252)', () => {
+  const t = (vehicleId: number, customerId: number, extra: Partial<Target> = {}): Target => ({
+    ...target, vehicleId, customerId, plateNumber: `00가${vehicleId}`, customerName: `고객${customerId}`, phone: '010-****-0002',
+    activeReservation: null, ...extra,
+  })
+
+  it('14 서버 순서 그대로 앞 2대, 유효 예약 있는 차량은 뺀다', () => {
+    const list = [t(1, 1, { activeReservation: { reservationId: 9, reservedAt: '2026-12-10T10:00:00' } }), t(2, 2), t(3, 3), t(4, 4)]
+    expect(recommendedVehicles(list).map((v) => v.vehicleId)).toEqual([2, 3])
+  })
+
+  it('대상 0·1대면 그만큼만, 다 예약이면 빈 배열', () => {
+    expect(recommendedVehicles([])).toEqual([])
+    expect(recommendedVehicles([t(1, 1)]).map((v) => v.vehicleId)).toEqual([1])
+    const reserved = { activeReservation: { reservationId: 1, reservedAt: '2026-12-10T10:00:00' } }
+    expect(recommendedVehicles([t(1, 1, reserved), t(2, 2, reserved)])).toEqual([])
+  })
+
+  it('같은 고객의 차량 두 대는 차량마다 따로 나온다(차량 단위), 선택지 칸 + note', () => {
+    expect(recommendedVehicles([t(1, 5), t(2, 5)])).toEqual([
+      { vehicleId: 1, plateNumber: '00가1', customerId: 5, customerName: '고객5', phone: '010-****-0002', note: '엔진오일 외 2 · 도래 · 다음 정비일 2026.11.14' },
+      { vehicleId: 2, plateNumber: '00가2', customerId: 5, customerName: '고객5', phone: '010-****-0002', note: '엔진오일 외 2 · 도래 · 다음 정비일 2026.11.14' },
+    ])
+  })
+
+  it('대표 항목 = 다음 정비일이 가장 이른 것(같으면 서버 순서), 하나면 「외」 없음', () => {
+    expect(recommendNote([target.targetItems[1]])).toBe('배터리 · 임박 · 다음 정비일 2026.12.14')
+    expect(recommendNote([target.targetItems[1], target.targetItems[2]])).toBe('브레이크패드 외 1 · 도래 · 다음 정비일 2026.11.20')
+    const same = { ...target.targetItems[2], itemId: 7, name: '타이어' }
+    expect(recommendNote([target.targetItems[2], same])).toBe('브레이크패드 외 1 · 도래 · 다음 정비일 2026.11.20')
+    expect(recommendNote([])).toBeNull()
   })
 })
 
@@ -89,5 +128,15 @@ describe('mock (07 7.5 재점검 대상 6대)', () => {
     expect(byPlate['33아0008'].lastCaution?.memo).toBe('타이어 트레드 마모 진행, 다음 방문 때 교체 권장')
     expect(byPlate['33아0008'].lastDecline).toBeNull()
     expect(byPlate['34나0002']).toMatchObject({ lastDecline: null, lastCaution: null })
+  })
+
+  it('P1 contactedAt (08 14, chagok-docs#263): 11바0006은 3일 전·56다0003은 29일 전 날짜, 나머지는 null — 모든 줄에 필드가 있다', () => {
+    const data = parseResponse<TargetListResponse>(mockGetTargets().status, mockGetTargets().body)
+    expect(data.items.every((t) => 'contactedAt' in t)).toBe(true)
+    const byPlate = Object.fromEntries(data.items.map((t) => [t.plateNumber, t.contactedAt]))
+    const daysBefore = (n: number) => new Date(Date.parse(`${data.asOf}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10)
+    expect(byPlate['11바0006']).toBe(daysBefore(3))
+    expect(byPlate['56다0003']).toBe(daysBefore(29))
+    expect(Object.values(byPlate).filter((v) => v === null)).toHaveLength(4)
   })
 })

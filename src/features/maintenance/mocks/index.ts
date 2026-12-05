@@ -15,11 +15,15 @@
 // api.ts만 동적 import()로 부른다. 화면·pages는 import하지 않는다.
 
 import type { FieldError, MockResponse } from '@/shared/api/client'
-import type { ItemStatusItem, ItemStatusResponse, RecordUpdateRequest, Visit, VisitListParams, VisitSaveRequest } from '../types'
+import type { ItemCreateRequest, ItemStatusItem, ItemStatusResponse, ItemUpdateRequest, RecordUpdateRequest, Visit, VisitListParams, VisitSaveRequest } from '../types'
 import itemStatusPreviewFixture from './item-status-preview.json'
 import itemStatusFixture from './item-status.json'
 import itemsOk from './items.json'
 import visitsFixture from './visits.json'
+// 07 3.7 visit_key CHAR(36) 형식 — 화면(parseVisitKey)과 같은 한 벌, 서버 MaintenanceService.VISIT_KEY와 같은 UUID 8-4-4-4-12
+import { VISIT_KEY_PATTERN } from '../visitDetailFlow'
+import { ITEM_LIMIT } from '../itemCycleForm'
+import { partsBeanErrors, partsUsageError } from './visitParts'
 
 const ITEM_STATUS = itemStatusFixture as Record<string, ItemStatusResponse>
 /** 차량 id → mileage → 바뀌는 항목만 (itemId로 item-status.json 위에 덮어쓴다) */
@@ -57,6 +61,7 @@ const M = {
   TYPE_MISMATCH: '형식이 올바르지 않습니다.',
   MILEAGE_RANGE: '0 이상 2,000,000 이하로 입력해 주세요.',
   MECHANIC_NOT_IN_SHOP: '담당 정비사를 확인해 주세요.', // chagok-backend MaintenanceService.resolveMechanic (#102)
+  VISIT_KEY_FORMAT: '방문 식별자 형식이 올바르지 않습니다.', // chagok-backend MaintenanceService.getVisit (55)
 } as const
 
 /** 07 7.1 A 정비소의 사장·정비사 id (08 36 예시와 같음). B 정비소 최사장(3)·없는 id는 X13 400 */
@@ -96,7 +101,7 @@ export function mockGetItemStatus(vehicleId: number, mileage?: number | null): M
   return ok({ ...base, inputMileage: mileage ?? null, items })
 }
 
-/** 08 11 — 서버처럼 쪽 나누기 검사(컨트롤러의 PageLimit)를 먼저, 그다음 차량 소속(404, X2) */
+/** 08 11 — 서버와 같은 순서: 쿼리 형식(page·size·itemId·from·to) → from>to(400 from) → 차량 소속(404, X2) (chagok-docs#317 03-2) */
 export function mockGetVisits(vehicleId: number, params: VisitListParams = {}): MockResponse {
   const page = params.page ?? 0
   const requested = params.size ?? DEFAULT_SIZE
@@ -105,16 +110,50 @@ export function mockGetVisits(vehicleId: number, params: VisitListParams = {}): 
   if (page < 0) return invalid([{ field: 'page', reason: '0 이상이어야 합니다.' }])
   if (requested <= 0) return invalid([{ field: 'size', reason: '1 이상이어야 합니다.' }])
   const size = Math.min(requested, MAX_SIZE)
+  // 형식 오류는 서버처럼 그 쿼리 이름의 400(0.3 타입 불일치)
+  if (params.itemId !== undefined && !Number.isInteger(params.itemId)) return invalid([{ field: 'itemId', reason: '형식이 올바르지 않습니다.' }])
+  if (params.from && !isIsoDate(params.from)) return invalid([{ field: 'from', reason: '형식이 올바르지 않습니다.' }])
+  if (params.to && !isIsoDate(params.to)) return invalid([{ field: 'to', reason: '형식이 올바르지 않습니다.' }])
+  if (params.from && params.to && params.from > params.to) return invalid([{ field: 'from', reason: '시작일은 종료일보다 늦을 수 없습니다.' }])
   if (!isOwnedVehicle(vehicleId)) return notFound()
 
   const all = VISITS[String(vehicleId)] ?? []
+  // 서버처럼 필터(03-2): 방문일 기준 기간, 항목은 그 항목 기록이 있는 방문만·기록도 그 항목만(방문 머리 값은 그대로)
+  const matched = all
+    .filter((visit) => (!params.from || visit.visitDate >= params.from) && (!params.to || visit.visitDate <= params.to))
+    .map((visit) => (params.itemId === undefined ? visit : { ...visit, records: visit.records.filter((r) => r.itemId === params.itemId) }))
+    .filter((visit) => visit.records.length > 0)
+  // 서버처럼 범위 밖 쪽은 마지막 쪽(P2-E5 공통 목록 규약 chagok-docs#335, 응답 page가 실제 쪽)
+  const totalPages = Math.ceil(matched.length / size)
+  const shown = Math.min(page, Math.max(totalPages - 1, 0))
   return ok({
-    items: all.slice(page * size, page * size + size),
-    page,
+    items: matched.slice(shown * size, shown * size + size),
+    page: shown,
     size,
-    totalElements: all.length,
-    totalPages: Math.ceil(all.length / size),
+    totalElements: matched.length,
+    totalPages,
+    // 서버처럼 외부 기록만 있는 방문은 방문 횟수에서 뺀다(05 POL-45, chagok-docs#317 ⑳). 필터와 무관
+    visitCount: all.filter((visit) => visit.records.some((r) => r.type !== 'EXTERNAL')).length,
+    recordCount: matched.reduce((sum, visit) => sum + visit.records.length, 0),
   })
+}
+
+/**
+ * 08 55 방문 한 건 (P1-보완 03-3) — 서버와 같은 순서: visitKey 형식 400(field visitKey) → 차량 소속 404(X2) →
+ * 그 차량에 그 방문이 없으면 404(다른 차량의 방문 포함). 응답은 visits.json의 그 방문(11 items[] 한 건) 그대로.
+ */
+export function mockGetVisit(vehicleId: number, visitKey: string): MockResponse {
+  if (!VISIT_KEY_PATTERN.test(visitKey)) return invalid([{ field: 'visitKey', reason: M.VISIT_KEY_FORMAT }])
+  if (!isOwnedVehicle(vehicleId)) return notFound()
+  const visit = (VISITS[String(vehicleId)] ?? []).find((v) => v.visitKey === visitKey)
+  return visit ? ok(visit) : notFound()
+}
+
+/** YYYY-MM-DD이고 실제 있는 날짜인지 (서버 ISO.DATE 바인딩과 같게 2026-13-01·20261231은 거부) */
+function isIsoDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const date = new Date(`${value}T00:00:00Z`)
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value
 }
 
 /** 08 12 요청을 형식 검사 전에 느슨하게 읽기 위한 모양 (빠진 필드·null이 올 수 있음) */
@@ -124,7 +163,8 @@ type LooseVisitSave = Partial<VisitSaveRequest> & {
 
 /**
  * 08 12 — 검사 순서는 서버(chagok-backend#32·#102)와 같다: 형식(필수·길이) → 차량 소속(404, X5) → 방문일·외부 정비일 →
- * 항목 중복 → 쓰는 항목(X11) → 담당 정비사(X13, #62) → 차량이 비어 있을 때 필수(D-58, 교체·점검이 있을 때만) → 연식·주행거리 범위.
+ * 항목 중복 → 쓰는 항목(X11) → 담당 정비사(X13, #62) → 차량이 비어 있을 때 필수(D-58, 교체·점검이 있을 때만) → 연식·주행거리 범위
+ * → (P2-E4 2단계) 사용 부품 `parts`(visitParts.ts — 400 형식·404 부품·400 사용 안 함·409 INSUFFICIENT_STOCK).
  * P0-나머지: 외부·거절·점검 결과(#29)와 담당 지정 mechanicId(#62)를 받는다.
  * 구분과 맞지 않는 값은 서버와 같이 400이다(chagok-docs#176): externalDate·externalMileage는 외부일 때만, inspectResult는 점검일 때만 보낼 수 있고,
  * inspectResult 값은 GOOD·CAUTION만 받는다. 틀린 필드는 모두 모아 알린다(`records[i].<필드>`).
@@ -147,6 +187,8 @@ export function mockSaveVisit(vehicleId: number, body: VisitSaveRequest): MockRe
     if (r.type == null) format.push({ field: `records[${i}].type`, reason: M.REQUIRED })
     if (typeof r.memo === 'string' && r.memo.length > 200) format.push({ field: `records[${i}].memo`, reason: M.MEMO_MAX })
   })
+  // P2-E4 2단계 `parts`의 @Valid 형식도 같은 단계에서 모아 알린다(visitParts.ts)
+  format.push(...partsBeanErrors(request.parts))
   if (format.length > 0) return invalid(format)
 
   // 2. 차량 소속
@@ -215,12 +257,63 @@ export function mockSaveVisit(vehicleId: number, body: VisitSaveRequest): MockRe
     return invalid([{ field: 'mileage', reason: M.MILEAGE_RANGE }])
   }
 
+  // 9. 사용 부품 (P2-E4 2단계) — 서버는 기록을 저장한 같은 트랜잭션에서 차감하고, 걸리면 기록까지 모두 되돌린다
+  const partsFailure = partsUsageError(request.parts)
+  if (partsFailure) return partsFailure
+
   return ok({ vehicleId, visitKey: SAVED_VISIT_KEY, savedCount: records.length })
 }
 
 /** 08 13 — 로그인한 정비소(A)의 항목만 */
 export function mockGetItems(): MockResponse {
   return { status: 200, body: itemsOk }
+}
+
+/**
+ * 08 56 새 항목 추가 (P1-보완 03-4) — 서버와 같은 순서: 형식·범위(400, 필드마다) → 상한 12개(400 name) → 같은 이름(409 CONFLICT).
+ * 상태를 쌓지 않는다: 늘 items.json 6개 기준으로 판단하고 CUSTOM_1·순서 7을 돌려준다(다시 불러도 목록에 남지 않음 — 개발용 LIMIT).
+ */
+export function mockCreateItem(body: ItemCreateRequest): MockResponse {
+  const name = typeof body.name === 'string' ? body.name.trim() : ''
+  const fieldErrors: FieldError[] = []
+  if (!name) fieldErrors.push({ field: 'name', reason: M.REQUIRED })
+  else if (name.length > 30) fieldErrors.push({ field: 'name', reason: '30자 이하로 입력해 주세요.' })
+  for (const field of ['cycleMonths', 'cycleKm'] as const) {
+    const value = body[field]
+    if (value == null) fieldErrors.push({ field, reason: M.REQUIRED })
+    else if (value < 1) fieldErrors.push({ field, reason: '1 이상이어야 합니다.' })
+    else if (field === 'cycleMonths' && value > 32767) fieldErrors.push({ field, reason: '32767 이하여야 합니다.' })
+  }
+  if (fieldErrors.length > 0) return invalid(fieldErrors)
+  if (itemsOk.data.length >= MAX_ITEMS) return invalid([{ field: 'name', reason: `항목은 ${MAX_ITEMS}개까지 만들 수 있습니다.` }])
+  if (itemsOk.data.some((item) => item.name === name)) return error(409, 'CONFLICT', '이미 사용 중인 값입니다.')
+  return ok({ itemId: 7, code: 'CUSTOM_1', name, cycleMonths: body.cycleMonths, cycleKm: body.cycleKm, active: true, sortOrder: 7 })
+}
+
+/** 08 56 항목 수 상한 — 화면 상수(itemCycleForm ITEM_LIMIT, 서버 ItemService.MAX_ITEMS와 같음) 한 곳을 쓴다 */
+const MAX_ITEMS = ITEM_LIMIT
+
+/**
+ * 08 27 (P1, #115) — 검사만 하고 바뀐 항목 하나를 돌려준다. 위 원칙대로 상태를 쌓지 않아, 13을 다시 부르면 처음 값이다
+ * (화면은 27 응답으로 그 줄을 바꾼다). 검사·문구는 백엔드 27(chagok-backend#174 ItemUpdateRequest·ItemService)과 같다:
+ * 개월 1~32767·km 1 이상, 보낸 값이 하나도 없으면 400(field body), 없는 항목 404.
+ * LIMIT: Mock은 로그인 계정을 모른다 — 정비사 토큰의 403 FORBIDDEN은 백엔드 연결로 확인한다.
+ */
+export function mockUpdateItem(itemId: number, body: ItemUpdateRequest): MockResponse {
+  if (body.cycleMonths === undefined && body.cycleKm === undefined && body.active === undefined) {
+    return invalid([{ field: 'body', reason: '바꿀 값을 하나 이상 보내야 합니다.' }])
+  }
+  const fieldErrors: FieldError[] = []
+  for (const field of ['cycleMonths', 'cycleKm'] as const) {
+    const value = body[field]
+    if (value === undefined) continue
+    if (value < 1) fieldErrors.push({ field, reason: '1 이상이어야 합니다.' })
+    else if (field === 'cycleMonths' && value > 32767) fieldErrors.push({ field, reason: '32767 이하여야 합니다.' })
+  }
+  if (fieldErrors.length > 0) return invalid(fieldErrors)
+  const item = itemsOk.data.find((i) => i.itemId === itemId)
+  if (!item) return notFound()
+  return ok({ ...item, ...body })
 }
 
 // ---- 37·38 정비 기록 수정·수정 이력 (P0-나머지 #34, 08 7.1 37·38) ----

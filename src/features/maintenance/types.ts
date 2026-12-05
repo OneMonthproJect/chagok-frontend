@@ -18,8 +18,11 @@ export type RecordSource = 'SHOP' | 'CUSTOMER_STATEMENT'
 /** 08 0.4 점검 결과 (P0-나머지) */
 export type InspectResult = 'GOOD' | 'CAUTION'
 
-/** 08 0.4 항목 code */
-export type ItemCode = 'ENGINE_OIL' | 'AIR_CLEANER' | 'AC_FILTER' | 'BRAKE_PAD' | 'TIRE' | 'BATTERY'
+/** 08 0.4 기본 항목 code — 정비소 개설 때 만드는 6행(07 3.6 D-01). 약식 도면 위치는 이 6개에만 있다 */
+export type BaseItemCode = 'ENGINE_OIL' | 'AIR_CLEANER' | 'AC_FILTER' | 'BRAKE_PAD' | 'TIRE' | 'BATTERY'
+
+/** 08 0.4 항목 code — 기본 6개 + 정비소가 추가한 항목 `CUSTOM_n`(P1-보완 03-4, 56, chagok-docs#316). 도면에는 기본 6개만 */
+export type ItemCode = BaseItemCode | `CUSTOM_${number}`
 
 /** 08 10 items[].baseRecord — 기준 기록 */
 export interface BaseRecord {
@@ -62,6 +65,12 @@ export interface ItemStatusResponse {
 export interface VisitListParams {
   page?: number
   size?: number
+  /** P1-보완(chagok-docs#317 03-2). 선택 필터 — 그 항목 기록이 있는 방문만(방문 안 기록도 그 항목만) */
+  itemId?: number
+  /** P1-보완 03-2. YYYY-MM-DD, 방문일(visitDate) 기준 이 날 이후(포함) */
+  from?: string
+  /** P1-보완 03-2. YYYY-MM-DD, 방문일 기준 이 날까지(포함) */
+  to?: string
 }
 
 /** 08 11 items[].records[] — memo는 null 가능 */
@@ -92,7 +101,7 @@ export interface StaffRef {
   name: string
 }
 
-/** 08 11 items[] — 방문 한 번(같은 visitKey의 기록 묶음) */
+/** 08 11 items[] — 방문 한 번(같은 visitKey의 기록 묶음). 08 55(방문 한 건, P1-보완 03-3)의 응답 data도 이 모양 그대로 */
 export interface Visit {
   visitKey: string
   visitDate: string
@@ -101,13 +110,17 @@ export interface Visit {
   records: VisitRecord[]
 }
 
-/** 08 11 응답 data (목록 쪽 나누기, 08 0.2). totalElements는 방문 묶음 수 */
+/** 08 11 응답 data (목록 쪽 나누기, 08 0.2). totalElements는 방문 묶음 수(외부 기록만 있는 묶음 포함, 쪽 나누기용) */
 export interface VisitListResponse {
   items: Visit[]
   page: number
   size: number
   totalElements: number
   totalPages: number
+  /** P1-보완(chagok-docs#317 ⑳). 차량 전체 방문 횟수 — 외부 기록만 있는 방문 제외(05 POL-45), 17 totalVisitCount와 같은 정의. 쪽·필터와 무관, 없으면 0 */
+  visitCount: number
+  /** P1-보완 03-2. 필터에 맞는 기록 행 수(필터 없으면 차량 전체 기록 행 수, 외부 포함). totalElements·totalPages도 필터 결과 기준 */
+  recordCount: number
 }
 
 /** 08 12 요청 records[] — P0-나머지부터 EXTERNAL·DECLINE도 입력한다 */
@@ -136,6 +149,15 @@ export interface VisitSaveRequest {
   /** P0-나머지. 담당 정비사 id(그 정비소의 사장·정비사, X13). 보내지 않으면 서버가 저장한 계정으로 둔다 */
   mechanicId?: number
   records: VisitRecordInput[]
+  /** P2-E4 2단계(chagok-docs#335 계약 2장). 이 방문에 쓴 부품 0~20개 — 없으면 보내지 않는다. STOCK만 같은 트랜잭션에서 재고를 줄인다 */
+  parts?: VisitPartInput[]
+}
+
+/** 08 12 요청 parts[] (P2-E4 2단계 계약 `UsageInput`). 고르는 칸·줄 변환은 features/inventory가 맡고 pages에서 넣는다 */
+export interface VisitPartInput {
+  partId: number
+  quantity: number
+  source: 'STOCK' | 'EXTERNAL' | 'CUSTOMER'
 }
 
 /** 08 12 응답 data */
@@ -154,6 +176,22 @@ export interface ServiceItem {
   cycleKm: number
   active: boolean
   sortOrder: number
+}
+
+// ---- 27 PATCH /api/items/{itemId} — 항목 기준표 수정 (P1, F-ITEM-01, 08 8장 27, #115) ----
+/** 보낸 필드만 바꾼다. 응답 data는 13의 항목 하나(ServiceItem). 새 항목 추가는 56(ItemCreateRequest) */
+export interface ItemUpdateRequest {
+  cycleMonths?: number
+  cycleKm?: number
+  active?: boolean
+}
+
+// ---- 56 POST /api/items — 새 항목 추가 (P1-보완 03-4, 사장, chagok-docs#316, 계약 #317 issuecomment-7343768480) ----
+/** 모두 필수. code·순서·사용 여부는 서버가 정한다(CUSTOM_n, 맨 뒤, 사용). 응답 data는 13의 항목 하나(ServiceItem) */
+export interface ItemCreateRequest {
+  name: string
+  cycleMonths: number
+  cycleKm: number
 }
 
 // ---- 37 PATCH /api/records/{recordId} — 정비 기록 수정 (P0-나머지 #34, F-MNT-04, 08 7.1 37) ----

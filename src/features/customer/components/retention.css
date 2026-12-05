@@ -1,0 +1,125 @@
+/* S-09 보관 기간 경과 고객 목록·익명화 확인 대화상자 (#134). 색·간격은 theme.css 토큰, 글자는 12px 이상(#133 R4). */
+
+.retention-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.retention-table__caption {
+  text-align: left;
+  font-weight: 600;
+  padding-bottom: var(--ck-space-2);
+  color: var(--ck-text-1);
+}
+
+.retention-table thead th {
+  text-align: left;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ck-text-2);
+  padding: var(--ck-space-2) var(--ck-space-3);
+  border-bottom: 1px solid var(--ck-border);
+}
+
+.retention-row th,
+.retention-row td {
+  padding: var(--ck-space-3);
+  border-bottom: 1px solid var(--ck-border-soft);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.retention-row__name {
+  font-weight: 600;
+  color: var(--ck-text-1);
+}
+
+.retention-row__action {
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* 좁은 화면: 줄을 카드처럼 쌓고 머리글 대신 칸 이름을 붙인다 */
+@media (max-width: 640px) {
+  .retention-table thead {
+    display: none;
+  }
+  .retention-row,
+  .retention-row th,
+  .retention-row td {
+    display: block;
+  }
+  .retention-row {
+    padding: var(--ck-space-3) 0;
+    border-bottom: 1px solid var(--ck-border-soft);
+  }
+  .retention-row th,
+  .retention-row td {
+    padding: var(--ck-space-1) 0;
+    border-bottom: none;
+  }
+  .retention-row td[data-label]::before {
+    content: attr(data-label) ' ';
+    color: var(--ck-text-2);
+    font-size: 13px;
+  }
+  .retention-row__action {
+    text-align: left;
+    padding-top: var(--ck-space-2);
+  }
+}
+
+.retention-confirm__target {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--ck-text-2);
+}
+
+.retention-confirm__target strong {
+  color: var(--ck-text-1);
+}
+
+.retention-confirm__changes {
+  margin: var(--ck-space-3) 0 0;
+  padding-left: var(--ck-space-5);
+  color: var(--ck-text-2);
+  font-size: 14px;
+  display: grid;
+  gap: var(--ck-space-1);
+}
+
+
+/* S-09 보관 기간 탭 조립 (#134 34-5-b) */
+.retention-tab { display: grid; gap: var(--ck-space-3); }
+.retention-tab__loading { min-height: 80px; color: var(--ck-text-2); }
+.retention-tab__pager { margin-top: var(--ck-space-3); }
+.retention-confirm__result { display: grid; gap: var(--ck-space-2); margin-top: var(--ck-space-3); }
+.retention-confirm__reloaded { margin: 0; color: var(--ck-text-2); font-size: var(--ck-fs-small); }
+
+/* (P2-E5) 선정 기준 설명·검색·정렬·건수 */
+.retention-tab__criteria {
+  margin: 0 0 var(--ck-space-3);
+  padding: var(--ck-space-3) var(--ck-space-4) var(--ck-space-3) calc(var(--ck-space-4) + 16px);
+  border-radius: var(--ck-radius-md);
+  background: var(--ck-surface-muted);
+  color: var(--ck-text-2);
+  font-size: var(--ck-fs-meta);
+  line-height: 1.6;
+}
+.retention-tab__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--ck-space-3);
+  margin-bottom: var(--ck-space-2);
+}
+.retention-tab__toolbar .customer-search { flex: 1 1 260px; min-width: 0; }
+.retention-tab__count {
+  margin: 0 0 var(--ck-space-2);
+  color: var(--ck-text-3);
+  font-size: var(--ck-fs-meta);
+}

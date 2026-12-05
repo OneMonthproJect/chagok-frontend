@@ -26,7 +26,7 @@ import './recordEdit.css'
 //   최신 값으로 바뀐다(shared/lib/useEditForm). 자동으로 다시 보내지 않는다(POL-124·125).
 // - 403 FORBIDDEN·EDIT_PERIOD_EXPIRED·404·500은 서버 문구를 그대로 위에 보이고 입력은 유지한다.
 // - 저장 성공은 onSaved — 화면이 11·10을 다시 불러온다(수정 즉시 상태·다음 정비일에 반영, H2).
-// missing: 409 뒤 다시 받은 11 첫 쪽에 이 기록이 없음(더 보기 뒤쪽이었거나 그사이 바뀜). reloadFailed: 11 다시 부르기 실패.
+// missing: 409 뒤 다시 받은 11 지금 쪽에 이 기록이 없음(지금 쪽에서 밀려났거나 그사이 바뀜). reloadFailed: 11 다시 부르기 실패.
 //   둘 다 최신 version을 모르는 상태라 409 뒤에는 저장을 막고 닫았다 다시 열게 안내한다(같은 409 반복 방지, POL-124).
 // - 403은 다시 보내도 같은 결과라 "다시 시도"를 두지 않는다(POL-127).
 // props: record(11 records[]) · vehicleLabel(차량번호 표시) · items(08 13 [{ itemId, name }]) ·

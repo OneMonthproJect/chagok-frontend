@@ -1,6 +1,7 @@
 // 예약 상세 패널(S-02, F-RSV-03·04·07~10, 08 17·18·20·21·39~41, 09 S-02 「예약 상세 패널」)의 판단 규칙·문구. 화면 없이 테스트하도록 순수 함수로 둔다.
 // 상태(점검 주기·예약)는 서버 값 그대로 쓴다. 여기서 날짜로 상태를 계산하지 않는다(CONVENTIONS 7장).
 
+import { dateDotText } from '@/shared/lib/date'
 import { itemNoteTag } from '@/shared/lib/noteTag'
 import { formatDayLabel, formatTime } from './dates'
 import { reservationStatusLabel } from './status'
@@ -82,6 +83,16 @@ export function canNoShow(status: ReservationStatus, needsAction: boolean): bool
 export type ConfirmAction = 'cancel' | 'noShow'
 
 /** 확인 대화상자 문구 (디자인 v3.0 Home-Confirm-Cancel·NoShow) */
+/** 취소 사유 고르기 (P2-E2 3단계, 선택) — 값은 서버 20 cancelReason 그대로, 글자는 화면 */
+export const CANCEL_REASON_OPTIONS: { value: string; label: string }[] = [
+  { value: '', label: '고르지 않음' },
+  { value: 'CUSTOMER_SCHEDULE', label: '고객 일정 변경' },
+  { value: 'DONE_ELSEWHERE', label: '다른 곳에서 정비' },
+  { value: 'NOT_NEEDED', label: '정비가 필요 없어짐' },
+  { value: 'SHOP_SCHEDULE', label: '정비소 사정' },
+  { value: 'OTHER', label: '기타' },
+]
+
 export const CONFIRM_TEXT: Record<ConfirmAction, { title: string; description: string; confirmLabel: string; done: string }> = {
   cancel: {
     title: '예약을 취소할까요?',
@@ -248,7 +259,7 @@ export function revisionChangeText(change: ReservationRevisionChange): string {
 
 /** "2026.11.25 09:10" — 일시 문자열을 자를 뿐 바꾸지 않는다(08 0.1) */
 export function revisionTimeText(changedAt: string): string {
-  return `${visitDateText(changedAt.slice(0, 10))} ${changedAt.slice(11, 16)}`
+  return `${dateDotText(changedAt.slice(0, 10))} ${changedAt.slice(11, 16)}`
 }
 
 export function canOpenVehicleDetail(totalVisitCount: number): boolean {
@@ -281,11 +292,6 @@ export function mileageText(mileage: number | null): string {
 
 export function recordTypeLabel(type: string): string {
   return RECORD_TYPE_LABEL[type as VisitRecord['type']] ?? type
-}
-
-/** "2026-10-24" → "2026.10.24" (문자열을 자를 뿐 바꾸지 않는다) */
-export function visitDateText(date: string): string {
-  return date.replaceAll('-', '.')
 }
 
 /** 예약 목적으로 고른 항목의 꼬리표 */

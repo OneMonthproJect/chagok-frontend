@@ -72,6 +72,60 @@ const button = (text, root = document) => Array.from(root.querySelectorAll('butt
 const rows = () => Array.from(document.querySelectorAll('.target-row'))
 
 describe('S-04 재점검 대상', () => {
+  it('행동 순서: [점검 이력] → 문자 초안 → 결과 기록 → 예약 → 펼치기 (P1-보완 03)', async () => {
+    renderPage()
+    await settle()
+    const action = rows()[1].querySelector('.target-row__action')
+    const labels = Array.from(action.querySelectorAll('button')).map((b) => b.textContent.trim() || b.getAttribute('aria-label'))
+    expect(labels[0]).toBe('점검 이력')
+    expect(labels.slice(-2)).toEqual(['예약 등록', '12가0001 대상 항목 펼치기'])
+    expect(labels.indexOf('점검 이력')).toBeLessThan(labels.indexOf('예약 등록'))
+    expect(action.querySelector('button').getAttribute('aria-label')).toBe('12가0001 점검 이력')
+  })
+
+  it('[점검 이력] → 그 차량의 공통 정비 이력(09로 차종·연식 채움, 재점검 대상 항목 꼬리표), 닫아도 펼침·위치 그대로 (P1-보완 03)', async () => {
+    const extra = {
+      '/api/vehicles/1': { vehicleId: 1, plateNumber: '12가0001', model: '아반떼', modelYear: 2019, latestMileage: 60000, version: 0, active: true, customer: { customerId: 1, name: '김민수', phone: '010-0000-0001', consent: true } },
+      '/api/vehicles/1/visits?page=0&size=10': {
+        items: [{
+          visitKey: '5eed0000-0000-4000-8000-000000000001', visitDate: '2026-05-17', mileage: 52000, staffName: '김정비',
+          records: [
+            { recordId: 1, itemId: 1, itemName: '엔진오일', type: 'REPLACE', date: '2026-05-17', memo: null, source: 'SHOP', inspectResult: null, version: 0, edited: false, staff: { staffId: 2, name: '김정비' }, mileage: null },
+            { recordId: 2, itemId: 2, itemName: '에어클리너', type: 'INSPECT', date: '2026-05-17', memo: null, source: 'SHOP', inspectResult: 'GOOD', version: 0, edited: false, staff: { staffId: 2, name: '김정비' }, mileage: null },
+          ],
+        }],
+        page: 0, size: 20, totalElements: 1, totalPages: 1, visitCount: 1,
+      },
+    }
+    const base = fetchMock.getMockImplementation()
+    fetchMock.mockImplementation((url) => (url in extra ? Promise.resolve(ok(extra[url])) : base(url)))
+    renderPage()
+    await settle()
+
+    click(rows()[0].querySelector('.target-row__toggle')) // 첫 줄을 펼쳐 둔다
+    click(button('점검 이력', rows()[1]))
+    await settle()
+    await settle()
+
+    const dialog = document.querySelector('[role="dialog"]')
+    expect(dialog.textContent).toContain('12가0001')
+    expect(dialog.textContent).toContain('김민수')
+    expect(dialog.textContent).not.toContain('010-0000-0001') // 대화상자에는 연락처를 넣지 않는다
+    expect(Array.from(dialog.querySelectorAll('.history-dialog__facts dd')).map((dd) => dd.textContent)).toEqual(['아반떼 · 2019년식', '60,000 km', '1회'])
+    const tagged = Array.from(dialog.querySelectorAll('.visit-record')).filter((li) => li.querySelector('.visit-record__target'))
+    expect(tagged.map((li) => li.querySelector('.visit-record__item').textContent)).toEqual(['엔진오일'])
+    expect(dialog.querySelector('.visit-record__edit')).toBeNull()
+
+    click(dialog.querySelector('.modal__close'))
+    await settle()
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+    expect(location.pathname).toBe('/targets')
+    expect(rows()[0].querySelector('.target-row__toggle').getAttribute('aria-expanded')).toBe('true')
+    expect(rows()[1].querySelector('.target-row__toggle').getAttribute('aria-expanded')).toBe('false')
+    // 대상 목록(14)은 다시 부르지 않는다 — 목록 순서·위치가 바뀌지 않음
+    expect(fetchMock.mock.calls.filter((c) => c[0] === '/api/targets')).toHaveLength(1)
+  })
+
   it('P0-나머지 꼬리표 (#29, F-CYC-02): 펼치면 항목 옆에 "지난 방문 거절"·"지난 점검 주의(메모)", 상태는 서버 값 그대로', async () => {
     const withNotes = structuredClone(EXAMPLE)
     withNotes.items[0].targetItems[0].lastDecline = { date: '2026-10-24', memo: null }

@@ -1,7 +1,11 @@
 // 모든 HTTP 요청은 이 파일에서만 보낸다 (CONVENTIONS 7장). 화면은 features/*/api.ts를 거친다.
 // 응답 해석: 08 0.2 공통 응답 { success, data, error }. 오류 처리: 05 POL-120~129, 08 0.2 표.
 // - 성공이면 data를 돌려주고, 실패면 ApiError를 던진다. 화면은 ApiError.code로 갈라 처리한다.
-// - 401 AUTH_REQUIRED: 토큰을 지우고 onUnauthorized 구독자(app의 로그인 가드)에게 알린다. 라우터는 모른다.
+// - 401 AUTH_REQUIRED: 토큰을 지우고 onUnauthorized 구독자(app의 로그인 가드)에게 'expired'로 알린다. 라우터는 모른다.
+// - (P1) 계정 상태 403 세 가지 (08 0.2 표·0.6, 09 S-01 「단계 가드」). 공통 403 안내가 아니라 S-01로 보낸다:
+//   ACCOUNT_INACTIVE → 토큰을 지우고 'inactive'. (P2 S6) SHOP_SUSPENDED(정지 정비소) → 토큰을 지우고 'suspended'. PASSWORD_CHANGE_REQUIRED·TERMS_AGREEMENT_REQUIRED·(P2-E1) SHOP_PROFILE_REQUIRED → 토큰은 그대로 두고 'onboarding'
+//   (같은 토큰으로 03을 다시 불러 남은 단계를 보인다). 어느 경우든 ApiError는 그대로 던진다(화면의 입력값 유지, POL-122).
+//   단, 03 자신(onboardingAllowed)의 단계 403은 보내지 않는다 — S-01↔03 반복 이동 방지(RequestOptions.onboardingAllowed).
 // - 자동으로 다시 보내지 않는다 (POL-125). 재시도는 사람이 한다.
 // - 응답 없음·시간 초과(REQUEST_TIMEOUT_MS)·본문 읽기 실패는 ApiError{status 0, NETWORK_ERROR} (POL-125, #14).
 // - 일시 문자열("2026-11-24T10:00:00")은 바꾸지 않고 그대로 넘긴다 (08 0.1).
@@ -68,11 +72,26 @@ export class ApiError extends Error {
   }
 }
 
-// ---- 401 알림 (app의 로그인 가드가 구독) ----
-type UnauthorizedListener = () => void
+// ---- 로그인 화면(S-01)으로 보내는 알림 (app의 로그인 가드가 구독) ----
+/** expired: 401 AUTH_REQUIRED · inactive: 403 ACCOUNT_INACTIVE · suspended: 403 SHOP_SUSPENDED · onboarding: 403 PASSWORD_CHANGE_REQUIRED·TERMS_AGREEMENT_REQUIRED·SHOP_PROFILE_REQUIRED */
+export type AuthRedirectReason = 'expired' | 'inactive' | 'suspended' | 'onboarding'
+type UnauthorizedListener = (reason: AuthRedirectReason) => void
 const unauthorizedListeners = new Set<UnauthorizedListener>()
 
-/** 401 AUTH_REQUIRED가 오면 부른다. 반환값을 부르면 구독을 끊는다. */
+/** 08 0.6 계정 상태 확인에서 남은 단계를 알리는 403 코드 */
+// (P2-E1) SHOP_PROFILE_REQUIRED = 08 0.6 새 5번(사장 사업장 필수정보 미완료, chagok-docs#335 issuecomment-7382745373) — 같은 방식으로 S-01 단계로
+const ONBOARDING_CODES: ReadonlySet<string> = new Set(['PASSWORD_CHANGE_REQUIRED', 'TERMS_AGREEMENT_REQUIRED', 'SHOP_PROFILE_REQUIRED'])
+
+/** S-01로 보낼 응답이면 그 이유, 아니면 null. LOGIN_FAILED(401)·FORBIDDEN(403)은 화면이 직접 보여 준다 (08 0.3) */
+function authRedirectReason(status: number, code: ErrorCode): AuthRedirectReason | null {
+  if (status === 401 && code === 'AUTH_REQUIRED') return 'expired'
+  if (status === 403 && code === 'ACCOUNT_INACTIVE') return 'inactive'
+  if (status === 403 && code === 'SHOP_SUSPENDED') return 'suspended'
+  if (status === 403 && ONBOARDING_CODES.has(code)) return 'onboarding'
+  return null
+}
+
+/** 401 AUTH_REQUIRED·(P1) 계정 상태 403 세 가지가 오면 이유와 함께 부른다. 반환값을 부르면 구독을 끊는다. */
 export function onUnauthorized(listener: UnauthorizedListener): () => void {
   unauthorizedListeners.add(listener)
   return () => {
@@ -111,7 +130,17 @@ export interface RequestOptions {
   body?: unknown
   /** 개발용 Mock 응답. MOCK_ENABLED일 때만 쓰인다 (CONVENTIONS 7장) */
   mock?: () => MockResponse | Promise<MockResponse>
+  /**
+   * (P1) 08 0.6에서 남은 단계가 있어도 부를 수 있는 03 `GET /api/me`만 켠다(features/auth의 getMe).
+   * 켜면 403 PASSWORD_CHANGE_REQUIRED·TERMS_AGREEMENT_REQUIRED·SHOP_PROFILE_REQUIRED가 와도 S-01로 보내지 않고 ApiError만 던진다.
+   * 03은 단계를 읽는 API라 여기서 단계 403이 오면 서버 응답이 엇갈린 것이고, S-01로 보내면 S-01이 03을 다시 불러
+   * 이동이 끝없이 반복된다. 401 AUTH_REQUIRED·403 ACCOUNT_INACTIVE·SHOP_SUSPENDED는 켜도 그대로 처리한다.
+   */
+  onboardingAllowed?: boolean
 }
+
+/** parseResponse가 쓰는 요청 정보 (RequestOptions 중 응답 해석에 필요한 것만) */
+export type ParseOptions = Pick<RequestOptions, 'onboardingAllowed'>
 
 interface RequestConfig {
   /** 테스트에서만 바꾼다. 기본은 MOCK_ENABLED */
@@ -121,7 +150,7 @@ interface RequestConfig {
 export type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
 
 /** 응답 하나를 해석한다. 실제 응답과 Mock 응답이 모두 이 함수를 거친다. */
-export function parseResponse<T>(status: number, body: unknown): T {
+export function parseResponse<T>(status: number, body: unknown, options: ParseOptions = {}): T {
   const envelope = isEnvelope(body) ? body : null
 
   if (status >= 200 && status < 300 && envelope?.success === true) {
@@ -134,10 +163,12 @@ export function parseResponse<T>(status: number, body: unknown): T {
   const fieldErrors = Array.isArray(error?.fieldErrors) ? error.fieldErrors : []
   const details = error?.details ?? null
 
-  // 토큰 없음·만료·위조만 로그인 화면으로. LOGIN_FAILED(401)는 로그인 화면이 직접 보여 준다 (08 0.3)
-  if (status === 401 && code === 'AUTH_REQUIRED') {
-    clearToken()
-    unauthorizedListeners.forEach((listener) => listener())
+  // 토큰 없음·만료·위조, (P1) 계정 상태 403만 로그인 화면으로. 남은 단계(onboarding)는 같은 토큰을 계속 쓰므로 지우지 않는다 (08 0.6)
+  // 03(onboardingAllowed)의 단계 403은 알리지 않는다 — 위 RequestOptions.onboardingAllowed 설명(반복 이동 방지)
+  const redirect = authRedirectReason(status, code)
+  if (redirect !== null && !(redirect === 'onboarding' && options.onboardingAllowed === true)) {
+    if (redirect !== 'onboarding') clearToken()
+    unauthorizedListeners.forEach((listener) => listener(redirect))
   }
 
   throw new ApiError(status, code, message, fieldErrors, details)
@@ -156,7 +187,7 @@ export async function request<T>(
   const mockEnabled = config.mockEnabled ?? MOCK_ENABLED
   if (options.mock && mockEnabled) {
     const { status, body } = await options.mock()
-    return parseResponse<T>(status, body)
+    return parseResponse<T>(status, body, options)
   }
 
   const headers: Record<string, string> = { Accept: 'application/json' }
@@ -169,7 +200,7 @@ export async function request<T>(
     headers,
     body: options.body === undefined ? undefined : JSON.stringify(options.body),
   })
-  return parseResponse<T>(status, body)
+  return parseResponse<T>(status, body, options)
 }
 
 /** 서버 확인용 (`/actuator/health`는 08 공통 응답이 아니라 { status }만 준다). 인증 없이 부른다. */

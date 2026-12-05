@@ -1,19 +1,26 @@
 import { Outlet, RouterProvider, createBrowserRouter } from 'react-router-dom'
 import RequireAuth from '@/app/RequireAuth.jsx'
+import RequireAdmin from '@/app/RequireAdmin.jsx'
+import RequireRole from '@/app/RequireRole.jsx'
 import UnauthorizedRedirect from '@/app/UnauthorizedRedirect.jsx'
 import AppLayout from '@/app/AppLayout.jsx'
+import AdminLayout from '@/app/AdminLayout.jsx'
 import NotFoundPage from '@/app/NotFoundPage.jsx'
-import { appRoutes, publicRoutes } from '@/app/routes'
+import RouteErrorPage from '@/app/RouteErrorPage.jsx'
+import { adminRoutes, appRoutes, publicRoutes } from '@/app/routes'
 
 // 라우팅 (chagok-frontend#17, FRONTEND_STRUCTURE 2장·11-1).
 // - data router(createBrowserRouter): 이탈 확인(useBlocker)·스크롤 복원을 쓸 수 있게 골랐다 (설계 Q3). 둘 다 09에 없어 지금은 쓰지 않는다.
 // - 화면은 pages/Sxx/route.jsx 를 routes.js가 모은다. 화면 이슈는 이 파일을 고치지 않는다.
 //
-//   Root (UnauthorizedRedirect: 401 → /login, from·reason)
-//   ├─ 공개 라우트 (S-01)
-//   └─ RequireAuth (토큰 없으면 /login, from)
+//   Root (UnauthorizedRedirect: 401·(P1) 계정 상태 403 → /login, from·reason) — errorElement: 화면을 그리다 예외가 나면 RouteErrorPage (#133 R2)
+//   ├─ 공개 라우트 (S-01 — P1 단계 화면·서비스 관리자 로그인 전환 포함)
+//   ├─ (P1) RequireAdmin (토큰 없으면 /login, from. 사장·정비사면 /) — #128 31-b
+//   │  └─ AdminLayout (정비소 메뉴 없음, 위쪽 줄 + Outlet)
+//   │     └─ 서비스 관리자 라우트 (S-10)
+//   └─ RequireAuth (서비스 관리자 토큰이면 S-10) (토큰 없으면 /login, from. (P1) 03에 남은 단계가 있으면 /login)
 //      └─ AppLayout (사이드바·위쪽 탭 + Outlet)
-//         ├─ 화면 라우트 (S-02 …)
+//         ├─ 화면 라우트 (S-02 …) — roles가 있으면 RequireRole(다른 역할 → /, #134)
 //         └─ *  NotFoundPage (로그인한 상태의 없는 주소)
 
 function Root() {
@@ -25,13 +32,22 @@ function Root() {
   )
 }
 
-const toRoute = ({ path, element }) => ({ path, element })
+// roles가 있는 화면(S-09 사장 전용)은 RequireRole로 감싼다 — 다른 역할이 주소로 열면 S-02 (#134, 06 「메뉴·라우팅으로도」)
+const toRoute = ({ path, element, roles }) => ({
+  path,
+  element: roles ? <RequireRole roles={roles}>{element}</RequireRole> : element,
+})
 
 const router = createBrowserRouter([
   {
     element: <Root />,
+    errorElement: <RouteErrorPage />,
     children: [
       ...publicRoutes.map(toRoute),
+      {
+        element: <RequireAdmin />,
+        children: [{ element: <AdminLayout />, children: adminRoutes.map(toRoute) }],
+      },
       {
         element: <RequireAuth />,
         children: [

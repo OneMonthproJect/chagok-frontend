@@ -58,7 +58,7 @@
 }
 .date-picker__day.is-outside { color: var(--ck-text-disabled, #9a9ea5); }
 .date-picker__day.is-today { border-color: var(--ck-brand, #1f2bff); color: var(--ck-brand, #1f2bff); font-weight: 700; }
-.date-picker__day.is-selected { background: var(--ck-brand, #1f2bff); border-color: var(--ck-brand, #1f2bff); color: #fff; font-weight: 700; }
+.date-picker__day.is-selected { background: var(--ck-brand, #1f2bff); border-color: var(--ck-brand, #1f2bff); color: var(--ck-text-inverse, #fff); font-weight: 700; }
 .date-picker__foot {
   display: flex;
   justify-content: space-between;

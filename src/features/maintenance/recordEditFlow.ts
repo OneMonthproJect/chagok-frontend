@@ -4,7 +4,7 @@
 // - 요청에는 11에서 읽은 version을 함께 보내고, 사람이 바꾼 칸만 담는다(08 37 "보낸 필드만"). 바꾼 칸이 없으면 요청하지 않는다.
 // - 409 CONCURRENT_MODIFICATION이면 화면이 11을 다시 불러 최신 값·version을 보이고 입력은 지우지 않는다(POL-124, shared/lib/useEditForm).
 
-import { isValidDate } from '@/shared/lib/date'
+import { dateDotText, isValidDate } from '@/shared/lib/date'
 import { MILEAGE_MAX } from '@/shared/lib/mileage'
 import { INSPECT_RESULT_LABELS, RECORD_TYPE_LABELS } from './maintenanceFlow'
 import type {
@@ -94,6 +94,27 @@ export function editPermission(
   if (record.type !== 'EXTERNAL' && today > plusDays(record.date, MECHANIC_EDIT_DAYS)) {
     return { enabled: false, reason: EDIT_DISABLED_REASON.PERIOD_EXPIRED }
   }
+  return { enabled: true, reason: null }
+}
+
+/**
+ * S-11 「사용 부품 고치기」(84, P2-E4 2단계) 활성 — 서버 MaintenanceService.replaceVisitParts와 같은 37 규칙을 방문 단위로 쓴다
+ * (chagok-docs#335 2차 계획 7398845126 1번): 사장은 늘, 정비사는 그 방문 기록 중 하나라도 본인 담당이고 기준일 + 3일 이내.
+ * 기준일은 기록들 중 가장 늦은 날이다. 외부 기록은 저장일이 기준인데 화면이 모르므로 외부 기록이 있으면 기간으로 막지 않는다(editPermission과 같음).
+ * 화면은 편의이고 서버가 최종이다(403 FORBIDDEN·EDIT_PERIOD_EXPIRED 안내를 그대로 보인다).
+ */
+export function visitPartsPermission(
+  visit: { records: Array<Pick<VisitRecord, 'type' | 'date' | 'staff'>> },
+  me: { staffId: number; role: string } | null,
+  today: string,
+  meFailed = false,
+): EditPermission {
+  if (!me) return { enabled: false, reason: meFailed ? EDIT_DISABLED_REASON.ME_FAILED : EDIT_DISABLED_REASON.LOADING }
+  if (me.role === 'OWNER') return { enabled: true, reason: null }
+  if (!visit.records.some((r) => r.staff.staffId === me.staffId)) return { enabled: false, reason: EDIT_DISABLED_REASON.NOT_ASSIGNEE }
+  if (visit.records.some((r) => r.type === 'EXTERNAL')) return { enabled: true, reason: null }
+  const base = visit.records.map((r) => r.date).sort().at(-1)
+  if (base && today > plusDays(base, MECHANIC_EDIT_DAYS)) return { enabled: false, reason: EDIT_DISABLED_REASON.PERIOD_EXPIRED }
   return { enabled: true, reason: null }
 }
 
@@ -220,7 +241,7 @@ function revisionValueText(field: RecordRevisionField, value: RecordRevisionChan
   if (typeof value === 'object') return value.name
   switch (field) {
     case 'recordDate':
-      return String(value).replaceAll('-', '.')
+      return dateDotText(String(value))
     case 'mileage':
       return `${Number(value).toLocaleString('ko-KR')} km`
     case 'type':
@@ -240,7 +261,7 @@ export function revisionChangeText(change: RecordRevisionChange): string {
 
 /** "2026-11-25T10:05:00" → "2026.11.25 10:05" (글자만 바꾼다, 시간대 변환 없음) */
 export function revisionTimeText(changedAt: string): string {
-  return `${changedAt.slice(0, 10).replaceAll('-', '.')} ${changedAt.slice(11, 16)}`
+  return `${dateDotText(changedAt.slice(0, 10))} ${changedAt.slice(11, 16)}`
 }
 
 /** 수정 이력 한 건의 머리: "2026.11.25 10:05 · 박사장" */
