@@ -169,7 +169,7 @@ function vehicleRows(includeInactive: boolean): VehicleListItem[] {
       return {
         vehicleId: v.vehicleId,
         plateNumber: v.plateNumber,
-        model: spec?.model ?? null,
+        model: spec?.model ?? '',
         modelYear: spec?.modelYear ?? null,
         latestMileage: spec?.latestMileage ?? null,
         active: true,
@@ -210,7 +210,7 @@ export function mockListVehicles(params: VehicleListParams = {}): MockResponse {
   const all = vehicleRows(params.includeInactive === true)
   const keyword = searchKey(params.q ?? '').toLowerCase()
   const matched = keyword
-    ? all.filter((v) => [v.plateNumber, v.model ?? '', v.customerName].some((text) => searchKey(text).toLowerCase().includes(keyword)))
+    ? all.filter((v) => [v.plateNumber, v.model, v.customerName].some((text) => searchKey(text).toLowerCase().includes(keyword)))
     : all
   const sorted = [...matched].sort(
     (a, b) => compareMock(vehicleSortKey(a, sort.field), vehicleSortKey(b, sort.field), sort.desc) || b.vehicleId - a.vehicleId,
