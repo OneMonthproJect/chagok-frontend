@@ -234,18 +234,6 @@ describe('오늘 운영 브리핑 P2-E2 확장 (57, chagok-docs#335 issuecomment
     expect(document.body.textContent).not.toContain('재고 품절')
   })
 
-  it('LIMIT: BE#233 머지 전 응답(today·inventory·closed 없음)이어도 화면이 깨지지 않고 그 칸만 숨긴다', async () => {
-    const old = { ...BRIEFING, slots: { ...BRIEFING.slots, days: BRIEFING.slots.days.map((d) => ({ date: d.date, count: d.count })) } }
-    delete old.today
-    delete old.inventory
-    briefing = () => ok(old)
-    await renderPage()
-    expect(document.querySelector('.briefing-bar__status')).toBeNull()
-    expect(document.querySelector('.briefing-bar__inventory')).toBeNull()
-    expect(document.querySelector('.briefing-slots__days li.is-closed')).toBeNull()
-    expect(document.querySelectorAll('.briefing-slots__days li')).toHaveLength(7)
-  })
-
   it('향후 7일: closed 날은 「휴무」 글자, 「적음」은 서버 lowest 그대로(휴무 날엔 없음)', async () => {
     await renderPage()
     const closed = Array.from(document.querySelectorAll('.briefing-slots__days li.is-closed'))
