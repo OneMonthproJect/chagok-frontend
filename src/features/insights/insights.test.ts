@@ -5,6 +5,7 @@ import {
   LEAD_TIME_LABELS, PERIOD_PRESETS, alternativesOf, assigneeProgressText, bandItemsText, mileageBandText, yearBandText, averageText, compareText, deltaText, noTimeNote, presetLabel, presetQuery, rateText, recoverySub,
   sampleNote, taskCountText,
 } from './insightsFlow'
+import { parsePresetDays } from './insightsFlow' // 기간 주소 유지(#221)
 import { relativeDay } from './insightsFlow' // 브리핑 상대 기한(#226) — 위 목록과 따로 두어 다른 #226 PR과 겹치지 않게
 import { mockGetBriefing, mockGetReport } from './mocks'
 import type { BriefingResponse, ReportResponse } from './types'
@@ -67,6 +68,14 @@ describe('표시 규칙', () => {
     expect(presetQuery(30, '2026-12-03')).toEqual({})
     expect(presetQuery(7, '2026-12-03')).toEqual({ from: '2026-11-27', to: '2026-12-03' })
     expect(presetQuery(90, '2026-12-03')).toEqual({ from: '2026-09-05', to: '2026-12-03' })
+  })
+
+  it('주소 ?days= → 기간 버튼: 7·30·90·365만, 없거나 모르는 값이면 30일(#221)', () => {
+    expect(parsePresetDays('7')).toBe(7)
+    expect(parsePresetDays('90')).toBe(90)
+    expect(parsePresetDays('365')).toBe(365)
+    expect(parsePresetDays(null)).toBe(30)
+    for (const bad of ['', '14', '366', '7.0', ' 7', 'abc']) expect(parsePresetDays(bad)).toBe(30)
   })
 })
 

@@ -98,6 +98,13 @@ export const SERIES = ['var(--viz-1)', 'var(--viz-2)', 'var(--viz-3)', 'var(--vi
 
 /** 기간 버튼(P2-E2: 1년 추가, 서버 상한 366일). 「직접 선택」은 공통 기간 팝업(chagok-frontend#225) 뒤 */
 export const PERIOD_PRESETS = [7, 30, 90, 365] as const
+export type PeriodPreset = (typeof PERIOD_PRESETS)[number]
+export const DEFAULT_PERIOD_PRESET: PeriodPreset = 30
+
+/** 주소의 ?days= 값 → 기간 버튼(모르는 값·없으면 30일, chagok-frontend#221 「상세 이동·복귀 상태 유지」). 30일은 주소에 넣지 않는다 */
+export function parsePresetDays(value: string | null): PeriodPreset {
+  return PERIOD_PRESETS.find((d) => String(d) === value) ?? DEFAULT_PERIOD_PRESET
+}
 
 /** 기간 버튼 글자 — 365일은 「최근 1년」 */
 export function presetLabel(days: number): string {

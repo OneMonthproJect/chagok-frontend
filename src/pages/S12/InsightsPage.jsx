@@ -1,17 +1,19 @@
-import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { PATHS, QUERY, vehiclePath } from '@/app/paths'
 import { todaySeoul } from '@/shared/lib/date'
 import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
 import Skeleton from '@/shared/ui/Skeleton.jsx'
 import ReportView from '@/features/insights/components/ReportView.jsx'
-import { DEFAULT_REPORT_TAB, REPORT_TEXT, parseReportTab, presetQuery } from '@/features/insights/insightsFlow'
+import {
+  DEFAULT_PERIOD_PRESET, DEFAULT_REPORT_TAB, REPORT_TEXT, parsePresetDays, parseReportTab, presetQuery,
+} from '@/features/insights/insightsFlow'
 import { useReport } from '@/features/insights/useInsights'
 import './InsightsPage.css'
 
 // 「운영 분석」 (P1-보완 04, API 58, 사장 전용 — 계약 chagok-docs#317 issuecomment-7344348004·7344703034). 09 화면 ID는 문서 일괄 때(❓, 가안 S-12).
 // - 탭 5개(요약·예약·고객·연락·정비·담당·차량(P2-E3), 중요도 순 — 사용자 결정 2026-12-03). 탭은 주소 ?tab=(요약이면 뺌)이라 새로 고침·뒤로 가기·주소 공유가 된다.
-// - 기간은 최근 7·30(기본)·90일·1년(최대 366일, P2-E2). 화면 안 상태로만 두고 바꾸면 58을 다시 부른다. 받는 동안 이전 값을 흐리게 둔다.
+// - 기간은 최근 7·30(기본)·90일·1년(최대 366일, P2-E2). 주소 ?days=(30일이면 뺌)에 두어 상세(S-07 등)에 갔다 돌아와도 유지된다
+//   (chagok-frontend#221). 바꾸면 58을 다시 부른다. 받는 동안 이전 값을 흐리게 둔다.
 // - 제안은 사실 기반 R2·R3만(PM 결정 5장 ⑥, chagok-docs#315 issuecomment-7368697732 ①): R2 취소 후 미재예약 → 고객·연락 탭,
 //   R3 연락 후 미예약 → 오늘 운영 브리핑(R3 수 = 브리핑 「연락 후 미예약」 수, 둘 다 오늘 기준 최근 30일 연락 — ③).
 //   이동만 하고 예약·연락을 저절로 하지 않는다. 실패하면 안내 + 다시 불러오기(POL-125). 사장만 — 라우트 roles, 막는 것은 서버 403.
@@ -29,15 +31,18 @@ const SUGGESTION_TARGETS = {
 export default function InsightsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const tab = parseReportTab(searchParams.get(QUERY.TAB))
-  const [presetDays, setPresetDays] = useState(30)
+  const presetDays = parsePresetDays(searchParams.get(QUERY.DAYS))
   const report = useReport(presetQuery(presetDays, todaySeoul()))
 
-  const changeTab = (next) => {
+  // 탭·기간은 서로의 주소 값을 지우지 않는다. 기본값(요약·30일)이면 주소에서 뺀다
+  const setQuery = (key, value, defaultValue) => {
     const params = new URLSearchParams(searchParams)
-    if (next === DEFAULT_REPORT_TAB) params.delete(QUERY.TAB)
-    else params.set(QUERY.TAB, next)
+    if (value === defaultValue) params.delete(key)
+    else params.set(key, String(value))
     setSearchParams(params)
   }
+  const changeTab = (next) => setQuery(QUERY.TAB, next, DEFAULT_REPORT_TAB)
+  const changePreset = (days) => setQuery(QUERY.DAYS, days, DEFAULT_PERIOD_PRESET)
 
   const header = (
     <header className="page-header">
@@ -62,7 +67,7 @@ export default function InsightsPage() {
           tab={tab}
           onChangeTab={changeTab}
           presetDays={presetDays}
-          onChangePreset={setPresetDays}
+          onChangePreset={changePreset}
           suggestionTarget={(s) => SUGGESTION_TARGETS[s.link] ?? null}
           vehicleLink={vehiclePath}
           targetLink={PATHS.TARGETS}

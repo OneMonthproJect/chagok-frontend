@@ -42,6 +42,7 @@ export const QUERY = {
   STOCK: 'stock', // S-14 재고 상태 필터(75와 같은 이름, 값 OUT·LOW·OK)
   INACTIVE: 'inactive', // S-14 「사용 안 함 부품 보기」(값 'true' → 75 active=false)
   PART: 'part', // S-14 열어 둔 부품 상세(partId)
+  DAYS: 'days', // S-12 기간 버튼 7·90·365(기본 30은 URL에서 뺀다, chagok-frontend#221)
 }
 
 /** 화면 사이에 넘기는 location.state 키 (URL에 남기지 않는 일회성 요청) */
