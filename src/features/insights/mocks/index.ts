@@ -66,7 +66,7 @@ export function mockGetBriefing(): MockResponse {
       {
         key: 'NO_SHOW_NOT_FOLLOWED', count: 1, targetCount: 1, unit: 'VEHICLE',
         reason: '최근 30일 안 노쇼였는데 그 뒤 예약·방문·연락이 확인되지 않은 차량',
-        items: [{ reservationId: null, customerId: 10, customerName: '윤아름', vehicleId: 10, plateNumber: '55차0010', date: plusDays(today, -6) }],
+        items: [{ reservationId: null, customerId: 10, customerName: '오세훈', vehicleId: 10, plateNumber: '55차0010', date: plusDays(today, -6) }],
       },
       { key: 'TODAY_RESERVATIONS', count: 3, targetCount: 0, unit: 'RESERVATION', reason: '오늘 예약(취소 제외)', items: [] },
     ],

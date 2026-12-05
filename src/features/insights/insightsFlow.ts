@@ -27,7 +27,7 @@ export const BRIEFING_TEXT = {
   TODAY: (n: number) => `오늘 정상 예약: ${n}건`,
   TODAY_MORE: '자세히 보기',
   // P2-E2 57 확장 (계약 chagok-docs#335 issuecomment-7406155741) — 숫자는 서버 today·inventory 그대로
-  FIRST: '오늘 먼저',
+  FIRST: '오늘 먼저:',
   FIRST_TASK: (label: string, n: number) => `${label} ${n}건`,
   TODAY_STATUS: '오늘 예약 상태',
   TODAY_CONTACTS: (n: number) => `연락 ${n}건`,

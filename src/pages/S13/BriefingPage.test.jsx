@@ -87,7 +87,7 @@ describe('오늘 운영 브리핑 (P1-보완 04, 배치 #226)', () => {
     expect(document.querySelector('.briefing-page__summary').textContent).toContain('지금 바로 확인해야 할 고객이 6명 있습니다. (중복 제외)')
     expect(document.querySelector('.briefing-page__summary [role="tooltip"]').textContent).toContain('오늘 먼저 확인할 업무를 급한 순서대로')
     expect(document.querySelector('.briefing__total').textContent).toBe('전체 9건')
-    // 도래 미연락이 1건 이상이면 2×2 위 전체 폭 카드, 나머지 4종은 서버 순서 그대로 2×2
+    // 도래 미연락이 1건 이상이면 2×2 위 전체 폭 카드, 나머지 5종은 서버 순서 그대로 2열(홀수면 마지막 카드가 한 줄 전체)
     expect(Array.from(document.querySelectorAll('.briefing-task')).map((el) => el.dataset.key)).toEqual([
       'DUE_NOT_CONTACTED', 'PAST_DUE_RESERVATION', 'SOON_NOT_CONTACTED', 'CONTACTED_NO_RESERVATION', 'CANCELED_NOT_REBOOKED',
       'NO_SHOW_NOT_FOLLOWED',
@@ -172,7 +172,7 @@ describe('오늘 운영 브리핑 P2-E2 확장 (57, chagok-docs#335 issuecomment
     await renderPage()
     const first = document.querySelector('.briefing-first')
     expect(first.dataset.key).toBe('PAST_DUE_RESERVATION')
-    expect(first.textContent).toContain('오늘 먼저')
+    expect(first.textContent).toContain('오늘 먼저:')
     expect(first.textContent).toContain('미처리 예약 (방문/노쇼 확인) 1건')
     // 업무 카드보다 먼저 보인다
     expect(first.compareDocumentPosition(taskEl('DUE_NOT_CONTACTED')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -204,7 +204,10 @@ describe('오늘 운영 브리핑 P2-E2 확장 (57, chagok-docs#335 issuecomment
   it('요약 바: 오늘 상태별 건수·연락 수는 today 그대로, 재고 품절·부족 + 재고관리(S-14)', async () => {
     await renderPage()
     const status = document.querySelector('.briefing-bar__status')
-    expect(status.textContent).toBe('예약 1 · 진행중 1 · 방문 완료 0 · 취소 1 · 노쇼 0 · 연락 3건')
+    // 화면 읽기용 머리 「오늘 예약 상태:」는 숨은 글자(role 없는 span에 aria-label을 달지 않음, ARIA 1.2)
+    expect(status.querySelector('.visually-hidden').textContent).toBe('오늘 예약 상태: ')
+    expect(status.hasAttribute('aria-label')).toBe(false)
+    expect(status.textContent).toBe('오늘 예약 상태: 예약 1 · 진행중 1 · 방문 완료 0 · 취소 1 · 노쇼 0 · 연락 3건')
     const inv = document.querySelector('.briefing-bar__inventory')
     expect(inv.textContent).toContain('재고 품절 1 · 부족 2')
     expect(inv.querySelector('a').getAttribute('href')).toBe('/inventory')
@@ -215,6 +218,16 @@ describe('오늘 운영 브리핑 P2-E2 확장 (57, chagok-docs#335 issuecomment
     await renderPage()
     expect(document.querySelector('.briefing-bar__inventory')).toBeNull()
     expect(document.body.textContent).not.toContain('재고 품절')
+  })
+
+  it('LIMIT: BE#233 머지 전 응답(today·inventory·closed 없음)이어도 화면이 깨지지 않고 그 칸만 숨긴다', async () => {
+    const { today: _today, inventory: _inventory, ...old } = BRIEFING
+    briefing = () => ok({ ...old, slots: { ...BRIEFING.slots, days: BRIEFING.slots.days.map(({ closed: _closed, ...d }) => d) } })
+    await renderPage()
+    expect(document.querySelector('.briefing-bar__status')).toBeNull()
+    expect(document.querySelector('.briefing-bar__inventory')).toBeNull()
+    expect(document.querySelector('.briefing-slots__days li.is-closed')).toBeNull()
+    expect(document.querySelectorAll('.briefing-slots__days li')).toHaveLength(7)
   })
 
   it('향후 7일: closed 날은 「휴무」 글자, 「적음」은 서버 lowest 그대로(휴무 날엔 없음)', async () => {

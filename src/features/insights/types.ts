@@ -22,8 +22,8 @@ export interface BriefingTaskItem {
   customerName: string
   vehicleId: number | null
   plateNumber: string
-  /** 그 업무의 기준 날짜(예약 날짜·다음 정비일·연락일·취소된 예약의 날짜) */
-  date: string | null
+  /** 그 업무의 기준 날짜(예약 날짜·다음 정비일·연락일·취소·노쇼된 예약의 날짜). null 없음(08 8.9, BE#256) */
+  date: string
 }
 
 /** 57 tasks[] — 우선순위 순, 0건도 있다 */

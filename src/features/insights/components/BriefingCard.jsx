@@ -8,8 +8,8 @@ import './briefing.css'
 
 // 「오늘 운영 브리핑」 본문 (P1-보완 04, API 57, 사장 전용 — 계약 chagok-docs#317 issuecomment-7344348004). 화면(pages/S13)이 놓는다.
 // 배치는 chagok-frontend#226 목업(2026-12-04):
-// - 업무 카드 2×2: 미처리 예약·재점검 임박·연락 후 미예약·취소 후 미예약(서버 순서 그대로 골라 놓음). 판정 문구는 제목 옆 (?) 툴팁.
-//   재점검 도래·미연락은 1건 이상이면 2×2 위 전체 폭 카드(서버 우선순위 2번째라 묻지 않음), 0건이면 아래 요약 바에 「해당 없음」.
+// - 업무 카드 2열: 미처리 예약·재점검 임박·연락 후 미예약·취소 후 미예약·노쇼 후 미예약(서버 순서 그대로 골라 놓음, 5장이라 마지막 카드는 한 줄 전체). 판정 문구는 제목 옆 (?) 툴팁.
+//   재점검 도래·미연락은 1건 이상이면 카드 묶음 위 전체 폭 카드(서버 우선순위 2번째라 묻지 않음), 0건이면 아래 요약 바에 「해당 없음」.
 // - 카드 목록은 늘 3줄 높이, 한 쪽 3건, 4건 이상이면 카드 머리에 쪽넘김. 서버가 준 줄(최대 20)보다 건수가 많으면 「외 n건」.
 // - 건수·판정 문구·순서는 서버 값 그대로(화면이 다시 세지 않음). 상대 기한 뱃지는 서버 오늘과 기준 날짜의 차이를 글자로 바꾼 것.
 // - 「향후 7일」: 날짜별 등록 예약 수와 수에 비례한 막대, 가장 적은 날 글자 「적음」(색만으로 구분하지 않음). 「예약 가능」이 아니라는 안내.
@@ -95,12 +95,12 @@ function TaskCard({ task, today, itemLink, taskLink, wide = false }) {
         {task.count === 0 && <li className="briefing-task__none">{BRIEFING_TEXT.EMPTY_TASK}</li>}
         {rows.map((item, index) => {
           const to = itemLink(task, item)
-          const badge = item.date ? relativeDay(task.key, item.date, today) : null
+          const badge = relativeDay(task.key, item.date, today)
           const body = (
             <>
               <PersonIcon />
               <span className="briefing-row__who">{[item.customerName, item.plateNumber].filter(Boolean).join(' · ')}</span>
-              {item.date && <span className="briefing-row__date">{monthDay(item.date)}</span>}
+              <span className="briefing-row__date">{monthDay(item.date)}</span>
               {badge && <span className={`briefing-badge tone-${badge.tone}`}>{badge.text}</span>}
               {to && <Chevron />}
             </>
@@ -166,8 +166,11 @@ function SummaryBar({ due, todayTask, today, inventory, taskLink, inventoryLink 
             <path d="M3 8.5h14M7 3v3M13 3v3" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
           </svg>
           <span>{BRIEFING_TEXT.TODAY(todayTask.count)}</span>
+          {/* LIMIT: chagok-backend#233(57 확장) 머지 전 서버 응답에는 today·inventory·days[].closed가 없다 — 그동안 칸을 숨기고(closed는 휴무 아님),
+              BE#233 머지 뒤 이 가드를 지운다(타입은 계약대로 필수, PR 본문 「단순화 기록」) */}
           {today && (
-            <span className="briefing-bar__status" aria-label={BRIEFING_TEXT.TODAY_STATUS}>
+            <span className="briefing-bar__status">
+              <span className="visually-hidden">{`${BRIEFING_TEXT.TODAY_STATUS}: `}</span>
               {STATUS_ORDER.map((key) => `${STATUS_LABELS[key]} ${today.byStatus[key]}`).join(' · ')}
               {` · ${BRIEFING_TEXT.TODAY_CONTACTS(today.contacts)}`}
             </span>
