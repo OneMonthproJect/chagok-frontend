@@ -32,6 +32,10 @@ export const NO_RESULTS_MESSAGE = '검색 결과가 없습니다.'
 export const LOAD_FAILED_MESSAGE = '불러오지 못했습니다.'
 export const RELOAD_LABEL = '다시 불러오기'
 
+/** VehiclePicker 빈 검색 제목 (M-02, chagok-frontend#252) — 재점검 추천이 있으면 앞, 없거나 실패면 뒤 */
+export const FEATURED_TITLE = '재점검 추천 차량'
+export const RECENT_TITLE = '최근 등록 차량'
+
 /** 검색어 입력이 멈춘 뒤 검색까지 (디자인 PAGE_API_MAPPING 05: 0.3초) */
 export const SEARCH_DELAY_MS = 300
 
