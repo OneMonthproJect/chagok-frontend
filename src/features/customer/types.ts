@@ -62,7 +62,7 @@ export type VehicleListParams = CustomerSearchParams
 export interface VehicleListItem {
   vehicleId: number
   plateNumber: string
-  /** 08 74 — 서버 검증으로 필수(D-58)라 값이 있다(09와 같은 값) */
+  /** 08 74 — 서버 검증으로 필수(D-58)라 값이 있다(09와 같은 값). DB는 NULL 허용(07 3.5)이라 화면은 dash()로 빈 값을 '-'로 보인다 */
   model: string
   modelYear: number | null
   latestMileage: number | null
