@@ -1,3 +1,4 @@
+import { OFF_LABEL, dayOff, slotOff } from '../businessHours'
 import { useEffect, useRef, useState } from 'react'
 import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
 import { holidaysOn, uncoveredHolidayNotice } from '@/shared/lib/holidays'
@@ -82,10 +83,11 @@ function ReservationCard({ reservation, selected, onSelect, drag }) {
  * 한 칸(시각 × 날짜 또는 맨 위·맨 아래 줄)의 카드들. nowOffset: 현재 시각선의 칸 안 위치(0~1, 위에서 아래).
  * drop: 끄는 중일 때만 { ok, over, onOver, onLeave, onDrop } — ok면 놓을 수 있는 칸, over면 지금 그 위.
  */
-function Cell({ items, selectedId, onSelect, nowOffset = null, isToday = false, drag, drop = null }) {
+function Cell({ items, selectedId, onSelect, nowOffset = null, isToday = false, drag, drop = null, off = null }) {
   const line = nowOffset === null ? null : <span className="wcal__now" style={{ top: `${nowOffset * 100}%` }} aria-hidden="true" />
   const classes = ['wcal__cell']
   if (isToday) classes.push('is-today')
+  if (off) classes.push('is-off') // P2-E1: 영업시간 밖·휴게·휴무 칸 음영 + 화면 읽기 글자
   if (drop) classes.push(drop.ok ? 'is-drop-ok' : 'is-drop-blocked')
   if (drop?.ok && drop.over) classes.push('is-drop-over')
   const dropProps = drop?.ok
@@ -105,7 +107,8 @@ function Cell({ items, selectedId, onSelect, nowOffset = null, isToday = false, 
       }
     : {}
   return (
-    <td className={classes.join(' ')} {...dropProps}>
+    <td className={classes.join(' ')} title={off ? OFF_LABEL[off] : undefined} {...dropProps}>
+      {off && <span className="visually-hidden">{OFF_LABEL[off]}</span>}
       {line}
       {items && items.length > 0 && (
         <ul className="wcal__cards">
@@ -128,6 +131,7 @@ export default function WeekCalendar({
   onSelectReservation,
   onReload,
   onMoveReservation,
+  hours = null, // P2-E1 69(선택) — 영업시간 밖·휴게·휴무 칸 표시. 막는 것은 서버 16·19
 }) {
   const [dragging, setDragging] = useState(null) // 끄는 중인 예약(15 목록 항목)
   const [overKey, setOverKey] = useState(null) // 지금 끌고 있는 칸 "날짜 시각"
@@ -183,6 +187,7 @@ export default function WeekCalendar({
   function dropOf(day, slot) {
     if (!drag || !dragging) return null
     const key = `${day} ${slot}`
+    // P2-E1: 쉬는 칸(음영)에도 놓을 수 있다 — hours는 홈을 연 때 읽은 69라 낡을 수 있어 막지 않고, 확인창 안내 + 서버 19(400 OUTSIDE_BUSINESS_HOURS)가 판정한다
     const ok = slot !== undefined && canDropAt(dragging, day, slot, now)
     return {
       ok,
@@ -209,6 +214,7 @@ export default function WeekCalendar({
       isToday={day === today}
       drag={drag}
       drop={dropOf(day, slot)}
+      off={slot ? slotOff(day, slot, hours) : dayOff(day, hours)}
     />
   )
 
@@ -255,7 +261,9 @@ export default function WeekCalendar({
                       {holidays.map((h) => (
                         <span key={h.name} className="wcal__holiday">{h.name}</span>
                       ))}
+                      {dayOff(day, hours) && <span className="wcal__off">{OFF_LABEL[dayOff(day, hours)]}</span>}
                     </span>
+                    {dayOff(day, hours) && <span className="visually-hidden">{`, ${OFF_LABEL[dayOff(day, hours)]}`}</span>}
                   </th>
                 )
               })}

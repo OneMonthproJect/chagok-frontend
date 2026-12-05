@@ -11,6 +11,8 @@ import CustomerStatsCard from '@/features/home/components/CustomerStatsCard.jsx'
 import { useHomeSummary } from '@/features/home/useHomeSummary'
 import { useHomeSummaryContext } from '@/features/home/homeSummaryContext'
 import { useMe } from '@/features/auth/useMe'
+import ShopTodayInfo from '@/features/shop/components/ShopTodayInfo.jsx'
+import { useBusinessHours, useShopProfile } from '@/features/shop/useShopData'
 import { NAV_STATE, PATHS, QUERY, vehiclePath } from '@/app/paths'
 import MenuIcon from '@/app/menuIcons.jsx'
 import { emptyDayMessage, listTitle } from './homeText'
@@ -46,7 +48,8 @@ import './HomePage.css'
 //   요약 숫자와 같은 응답 — 따로 부르지 않음). 목록·캘린더에서 예약을 누르면 ?reservation=으로 같은 패널이 예약 상세로 바뀐다(list는 지움).
 //   카드를 다시 누르면 목록으로 돌아온다. 닫기는 두 쿼리를 함께 지운다. 날짜·보기·선택은 그대로 둔다.
 //   주·달 이동(이전·다음·오늘로)은 날짜만 바꾼다 — 패널을 저절로 열지 않고, 열린 「오늘 예약」도 그대로 둔다(그날 목록 패널이 오늘에 오면 「오늘 예약」으로).
-// - 머리 가운데 정비소명(08 03 shopName, #110 4절). 영업 상태·영업시간은 00 범위에서 P2라 보이지 않는다.
+// - 머리 가운데 정비소명(08 03 shopName, #110 4절) + 그 옆 오늘 운영시간·정비소 전화·대표자 전화(사장만)(P2-E1 67, chagok-frontend#220).
+//   캘린더는 운영시간(69)으로 쉬는 날·영업시간 밖 칸을 표시한다. 운영시간이 없거나 못 읽으면 표시만 빠진다.
 // - 사이드바 개선(#144 후속): 메뉴 이름이 「예약 현황」이라 제목도 같다. [+ 예약 등록]은 사이드바(좁은 화면은 위쪽 줄) 하나로 옮겼다 —
 //   다른 화면에서 누르면 홈으로 오면서 location.state(NAV_STATE.OPEN_CREATE)로 M-02를 연다(URL·쿼리는 늘리지 않음).
 //   요약 숫자(04)는 앱 틀의 공유 요약을 쓴다(사이드바 건수와 같은 값, 한 번만 부름). 틀 밖(단독 테스트)이면 스스로 부른다.
@@ -122,6 +125,9 @@ export default function HomePage() {
   const isMonth = searchParams.get(QUERY.VIEW) === VIEW_MONTH
   // 정정 상태 선택(#33)·M-02 담당 기본값·재배정 가능 구간(#37)·"내 담당만"(#36) — 08 03 staffId·role. 한 번만 부른다
   const { me, error: meError } = useMe()
+  // P2-E1(67·69): 머리의 오늘 운영 정보와 캘린더 쉬는 칸. 실패하면 그 표시만 빠진다(홈의 다른 칸은 그대로, 오류 안내 없음 — 부가 정보)
+  const shopProfile = useShopProfile(me !== null)
+  const businessHours = useBusinessHours(me !== null)
   const meFailed = me === null && meError !== null
   const mine = searchParams.get(QUERY.MINE) === MINE_ON && !meFailed // 주·월 모두(#225)
   const reservationId = parseReservationId(searchParams.get(QUERY.RESERVATION)) // undefined면 상세 아님
@@ -295,6 +301,7 @@ export default function HomePage() {
           <div className="home-shop" aria-label="정비소">
             <MenuIcon name="shop" size={18} />
             <b>{me.shopName}</b>
+            <ShopTodayInfo profile={shopProfile.data} />
           </div>
         )}
       </header>
@@ -316,6 +323,7 @@ export default function HomePage() {
 
         <div className="home-main">
           <HomeCalendarCard
+            hours={businessHours.data}
             isMonth={isMonth}
             mine={mine}
             meLoaded={me !== null}
@@ -369,6 +377,7 @@ export default function HomePage() {
               <HomeReservationPanel
                 key={panelKey}
                 reservationId={reservationId}
+                hours={businessHours.data}
                 items={items}
                 login={me}
                 onClose={closePanel}
@@ -396,6 +405,8 @@ export default function HomePage() {
           onMoved={() => reloadAfterMove(move.reservation.reservationId)}
           onConflict={() => reloadAfterMove(move.reservation.reservationId)}
           onClose={() => setMove(null)}
+          hours={businessHours.data}
+          role={me?.role ?? null}
         />
       )}
 
@@ -404,6 +415,7 @@ export default function HomePage() {
           initialDate={date}
           items={items}
           login={me}
+          hours={businessHours.data}
           onSaved={handleCreated}
           onClose={() => setCreateOpen(false)}
           onOpenExisting={openExisting}

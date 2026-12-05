@@ -98,3 +98,7 @@
   .mcal-day__counts { flex-direction: column; gap: 0; }
   .mcal-count { font-size: var(--ck-fs-caption); }
 }
+
+/* P2-E1 쉬는 날(정기·임시 휴무) — 음영 + 「휴무」 글자(색만으로 알리지 않음) */
+.mcal-day.is-off-day { background: var(--ck-surface-muted); }
+.mcal-day__off { color: var(--ck-text-3); font-size: var(--ck-fs-caption); }

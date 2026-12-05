@@ -6,15 +6,19 @@ import { isValidNewPassword, NEW_PASSWORD_ERROR, PASSWORD_CONFIRM_ERROR } from '
 import type { Me } from './types'
 
 /** S-01 안의 P1 단계 (09 S-01) */
-export type OnboardingStep = 'password' | 'terms'
+export type OnboardingStep = 'password' | 'terms' | 'shopProfile'
 
 /**
- * 03 응답이 남겼다고 한 단계 하나. 09 S-01 순서대로 읽기만 한다: passwordChangeRequired → termsAgreementRequired → 없음.
+ * 03 응답이 남겼다고 한 단계 하나. 09 S-01·08 0.6 순서대로 읽기만 한다:
+ * passwordChangeRequired → termsAgreementRequired → shopProfileRequired(P2-E1 새 5번, 사장만) → 없음.
  * 값이 true일 때만 단계다 — P1 필드를 아직 보내지 않는 서버(chagok-backend#151 전)에서는 단계 없음(P0 동작 그대로).
  */
-export function nextOnboardingStep(me: Pick<Me, 'passwordChangeRequired' | 'termsAgreementRequired'> | null | undefined): OnboardingStep | null {
+export function nextOnboardingStep(
+  me: Pick<Me, 'passwordChangeRequired' | 'termsAgreementRequired' | 'shopProfileRequired'> | null | undefined,
+): OnboardingStep | null {
   if (me?.passwordChangeRequired === true) return 'password'
   if (me?.termsAgreementRequired === true) return 'terms'
+  if (me?.shopProfileRequired === true) return 'shopProfile'
   return null
 }
 

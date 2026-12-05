@@ -149,3 +149,6 @@
   .rsv-form__when { grid-template-columns: 1fr; }
   .time-slots__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+
+/* P2-E1 고른 일시가 쉬는 시간일 때 미리 알림(저장은 막지 않음 — 서버 16·19 400이면 시각 칸 오류) */
+.rsv-form__hint { margin: 0; color: var(--ck-tone-warn-fg); font-size: var(--ck-fs-meta); }

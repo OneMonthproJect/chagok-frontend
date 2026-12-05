@@ -25,6 +25,7 @@ export default function HomeCalendarCard({
   onReloadMonth,
   onReloadWeek,
   onMoveReservation,
+  hours = null, // P2-E1 69 — 쉬는 날·영업시간 밖 표시(없으면 표시 안 함)
 }) {
   return (
     <section className="home-card" aria-labelledby="home-calendar-title">
@@ -53,7 +54,7 @@ export default function HomeCalendarCard({
       </div>
       <div className="home-card__body">
         {isMonth ? (
-          <MonthCalendar date={date} today={today} state={monthState} onSelectDate={onSelectDate} onPickDay={onPickDay} onReload={onReloadMonth} />
+          <MonthCalendar date={date} today={today} state={monthState} onSelectDate={onSelectDate} onPickDay={onPickDay} onReload={onReloadMonth} hours={hours} />
         ) : (
           <WeekCalendar
             date={date}
@@ -64,6 +65,7 @@ export default function HomeCalendarCard({
             onSelectReservation={onSelectReservation}
             onReload={onReloadWeek}
             onMoveReservation={onMoveReservation}
+            hours={hours}
           />
         )}
       </div>

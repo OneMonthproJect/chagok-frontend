@@ -1,3 +1,4 @@
+import { dayOff, offMessage, reservationOff } from '../businessHours'
 import { useId, useRef, useState } from 'react'
 import Modal from '@/shared/ui/Modal.jsx'
 import FormField from '@/shared/ui/FormField.jsx'
@@ -50,6 +51,8 @@ export default function ReservationFormModal({
   onSaved,
   onClose,
   onOpenExisting,
+  hours = null, // P2-E1 69(선택) — 영업시간 밖·휴게·휴무면 안내(role="status")만 보인다. 저장은 막지 않고 서버 16·19의 400 OUTSIDE_BUSINESS_HOURS가 판정한다
+  // (hours는 홈을 연 때 읽은 69라 다른 탭에서 운영시간을 바꾸면 낡을 수 있다 — 낡은 값으로 합법 예약을 막지 않게, 08 8.14 「서버가 최종」).
 }) {
   const idPrefix = useId()
   const formId = `${idPrefix}-form`
@@ -89,6 +92,12 @@ export default function ReservationFormModal({
       return next
     })
   }
+
+  // P2-E1 미리 알림: 날짜만 골랐으면 그날 휴무, 시각까지 골랐으면 그 시각(변경에서 원래 일시 그대로면 알리지 않음)
+  const pickedValue = values.date && values.time ? `${values.date}T${values.time}` : ''
+  const pickedOff = pickedValue
+    ? (isEdit && editTarget?.reservedAt?.startsWith(pickedValue) ? null : reservationOff(pickedValue, hours))
+    : (values.date ? dayOff(values.date, hours) : null)
 
   async function submit(event) {
     event?.preventDefault()
@@ -134,6 +143,11 @@ export default function ReservationFormModal({
     }
     if (code === 'CONCURRENT_MODIFICATION' && isEdit) {
       await reloadLatest()
+      return
+    }
+    if (code === 'OUTSIDE_BUSINESS_HOURS') {
+      // 서버 16·19(P2-E1): 운영시간이 아닌 일시 — 시각 칸에 이유를 붙인다(입력 유지, 자동 재전송 없음)
+      setErrors((prev) => ({ ...prev, time: error.details?.reason ? offMessage(error.details.reason, login?.role) : error.message }))
       return
     }
     if (code === 'RESERVATION_PAST_DATE') {
@@ -279,6 +293,7 @@ export default function ReservationFormModal({
               describedBy={errors.time ? `${idPrefix}-time-error` : undefined}
             />
             {errors.time && <p id={`${idPrefix}-time-error`} className="rsv-form__error">⚠ {errors.time}</p>}
+            {!errors.time && pickedOff && <p className="rsv-form__hint" role="status">{offMessage(pickedOff, login?.role)}</p>}
           </div>
         </div>
 

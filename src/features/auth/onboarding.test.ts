@@ -87,6 +87,14 @@ describe('mock 24·52', () => {
     expect(nextOnboardingStep(meNow())).toBeNull()
   })
 
+  it('(P2-E1 0.6 새 5번) 비밀번호 → 약관 → 사업장정보 순서로 하나씩, false면 단계 없음(서버 판정만 읽음)', () => {
+    const base = { passwordChangeRequired: false, termsAgreementRequired: false, shopProfileRequired: false }
+    expect(nextOnboardingStep({ ...base, passwordChangeRequired: true, termsAgreementRequired: true, shopProfileRequired: true })).toBe('password')
+    expect(nextOnboardingStep({ ...base, termsAgreementRequired: true, shopProfileRequired: true })).toBe('terms')
+    expect(nextOnboardingStep({ ...base, shopProfileRequired: true })).toBe('shopProfile')
+    expect(nextOnboardingStep(base)).toBeNull()
+  })
+
   it('(단계 가드) 새 정비사: 비밀번호 단계만, 약관 단계 없음 (D-61)', () => {
     mockLogin({ loginId: 'mech_new', password: '1234' })
     expect(nextOnboardingStep(meNow())).toBe('password')
@@ -104,9 +112,9 @@ describe('mock 24·52', () => {
 
 describe('nextOnboardingStep (09 S-01 순서, 단계는 03이 정함)', () => {
   it('비밀번호 → 약관 → 없음. true일 때만 단계(P1 필드가 없는 서버는 단계 없음)', () => {
-    expect(nextOnboardingStep({ passwordChangeRequired: true, termsAgreementRequired: true })).toBe('password')
-    expect(nextOnboardingStep({ passwordChangeRequired: false, termsAgreementRequired: true })).toBe('terms')
-    expect(nextOnboardingStep({ passwordChangeRequired: false, termsAgreementRequired: false })).toBeNull()
+    expect(nextOnboardingStep({ passwordChangeRequired: true, termsAgreementRequired: true, shopProfileRequired: false })).toBe('password')
+    expect(nextOnboardingStep({ passwordChangeRequired: false, termsAgreementRequired: true, shopProfileRequired: false })).toBe('terms')
+    expect(nextOnboardingStep({ passwordChangeRequired: false, termsAgreementRequired: false, shopProfileRequired: false })).toBeNull()
     expect(nextOnboardingStep({} as Me)).toBeNull()
     expect(nextOnboardingStep(null)).toBeNull()
   })

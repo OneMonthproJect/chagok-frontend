@@ -1,3 +1,4 @@
+import { OFF_LABEL, dayOff } from '../businessHours'
 import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
 import { holidaysOn, uncoveredHolidayNotice } from '@/shared/lib/holidays'
 import { WEEKDAYS, formatDayLabel, formatMonthLabel, monthGrid, shiftMonth } from '../dates'
@@ -45,7 +46,8 @@ function dayLabel(date, today, summary, counts, holidays) {
   return parts.join(', ')
 }
 
-export default function MonthCalendar({ date, today, state, onSelectDate, onPickDay = onSelectDate, onReload }) {
+// hours(P2-E1 69, 선택): 쉬는 날(정기·임시 휴무)에 「휴무」 글자와 음영 — 색만으로 알리지 않는다. 없으면 표시 안 함
+export default function MonthCalendar({ date, today, state, onSelectDate, onPickDay = onSelectDate, onReload, hours = null }) {
   const { month, days } = monthGrid(date)
   const todayMonth = today.slice(0, 7)
   const byDate = state.kind === 'ok' ? state.byDate : {}
@@ -91,13 +93,15 @@ export default function MonthCalendar({ date, today, state, onSelectDate, onPick
           if (day.slice(0, 7) !== month) classes.push('is-outside')
           if (day === today) classes.push('is-today')
           if (selected) classes.push('is-selected')
+          const off = dayOff(day, hours)
+          if (off) classes.push('is-off-day')
           return (
             <li key={day}>
               <button
                 type="button"
                 className={classes.join(' ')}
                 aria-pressed={selected}
-                aria-label={dayLabel(day, today, summary, counts, holidays)}
+                aria-label={`${dayLabel(day, today, summary, counts, holidays)}${off ? `, ${OFF_LABEL[off]}` : ''}`}
                 data-date={day}
                 onClick={() => onPickDay(day)}
               >
@@ -105,6 +109,7 @@ export default function MonthCalendar({ date, today, state, onSelectDate, onPick
                 {holidays.map((h) => (
                   <span key={h.name} className="mcal-day__holiday">{h.name}</span>
                 ))}
+                {off && <span className="mcal-day__off">{OFF_LABEL[off]}</span>}
                 {summary && summary.total > 0 && <strong className="mcal-day__total">{summary.total}건</strong>}
                 {counts.length > 0 && (
                   <span className="mcal-day__counts">

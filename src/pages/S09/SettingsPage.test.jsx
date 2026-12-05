@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { MemoryRouter, useLocation } from 'react-router-dom'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, click, keyDown, render } from '@/shared/lib/domTest'
 import SettingsPage from './SettingsPage.jsx'
 import route from './route.jsx'
@@ -30,7 +30,10 @@ function renderAt(entry) {
 const tabs = () => Array.from(document.querySelectorAll('[role="tab"]'))
 const panel = () => document.querySelector('[data-testid="panel"]').textContent
 
-afterEach(() => cleanup())
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals() // 단언이 실패해도 fetch 대체가 다음 시험으로 새지 않게
+})
 
 describe('SettingsPage (S-09)', () => {
   it('route: /settings, 사장 전용(라우트 roles OWNER — 메뉴도 물려받음, #134), 메뉴 「정비소 설정」 정비소 관리 묶음(#144 후속)', () => {
@@ -82,5 +85,17 @@ describe('SettingsPage (S-09)', () => {
     expect(panel()).toBe('alert')
     keyDown('Home')
     expect(panel()).toBe('staff')
+  })
+
+  it('(P2-E1) 기본 탭 순서: 사업장정보(첫 탭 — 정비사 계정 앞) / 그 뒤는 develop 순서(정비사 계정·항목 기준표·아침 알림·보관 기간 경과 고객·문자 템플릿)', () => {
+    // 첫 탭(사업장정보)이 67·69를 부르므로 응답하지 않는 fetch로 두고 탭 이름만 본다
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
+    render(
+      <MemoryRouter initialEntries={['/settings']}>
+        <SettingsPage />
+      </MemoryRouter>,
+    )
+    expect(tabs().map((t) => t.textContent)).toEqual(['사업장정보', '정비사 계정', '항목 기준표', '아침 알림', '보관 기간 경과 고객', '문자 템플릿'])
+    expect(tabs()[0].getAttribute('aria-selected')).toBe('true')
   })
 })

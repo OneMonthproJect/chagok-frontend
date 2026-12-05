@@ -9,7 +9,7 @@ import { useReservationPanel } from '@/features/reservation/useReservationPanel'
  * [변경] → M-02 변경 모드: 패널이 읽은 예약(version·담당 포함)으로 열고, 저장되면 패널·목록을 다시 불러온다.
  * M-02의 409(같은 차량 유효 예약·담당 중복)에서 [기존/겹친 예약 보기] → 그 예약의 패널로 바꾼다(#37).
  */
-export default function HomeReservationPanel({ reservationId, items, login, onClose, onConflict, onStatusChanged, onCompleted, onEdited, onOpenVehicle, onOpenReservation }) {
+export default function HomeReservationPanel({ reservationId, items, login, hours = null, onClose, onConflict, onStatusChanged, onCompleted, onEdited, onOpenVehicle, onOpenReservation }) {
   const role = login?.role ?? null // 정정 대화상자의 상태 선택(#33)
   const panel = useReservationPanel(reservationId)
   const [editTarget, setEditTarget] = useState(null)
@@ -72,6 +72,7 @@ export default function HomeReservationPanel({ reservationId, items, login, onCl
           target={editTarget}
           items={items}
           login={login}
+          hours={hours}
           onSaved={(saved) => {
             setEditTarget(null)
             panel.reload()

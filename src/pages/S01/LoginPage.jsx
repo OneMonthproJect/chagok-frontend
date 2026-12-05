@@ -3,6 +3,7 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import LoginForm from '@/features/auth/components/LoginForm.jsx'
 import PasswordChangeStep from '@/features/auth/components/PasswordChangeStep.jsx'
 import TermsAgreementStep from '@/features/auth/components/TermsAgreementStep.jsx'
+import ShopOnboardingStep from '@/features/shop/components/ShopOnboardingStep.jsx'
 import { logout } from '@/features/auth/api'
 import { isAdminReturn, isOnboardingRedirect, loginNotice, returnPath } from '@/features/auth/loginFlow'
 import { nextOnboardingStep } from '@/features/auth/onboardingFlow'
@@ -89,6 +90,16 @@ export default function LoginPage() {
         draftNotice={TERMS_DRAFT_NOTICE}
         onAgreed={() => navigate(PATHS.HOME, { replace: true })}
         onVersionMismatch={onboarding.reload}
+      />
+    )
+  } else if (step === 'shopProfile') {
+    // P2-E1 08 0.6 새 5번(사장만): 사업장 필수정보·운영시간을 저장해 서버가 완료라고 하면 [시작하기] → 03 다시 읽기 → 단계 없음이면 S-02
+    content = (
+      <ShopOnboardingStep
+        onDone={() => {
+          setPassedKey(sessionKey)
+          onboarding.reload()
+        }}
       />
     )
   } else if (onboarding.status !== 'success') {

@@ -9,13 +9,14 @@ import adminLoginOk from './admin-login.json'
 import loginOk from './login.json'
 import meOk from './me.json'
 
-type AccountState = Pick<Me, 'passwordChangeRequired' | 'termsAgreementRequired' | 'termsVersion'>
+type AccountState = Pick<Me, 'passwordChangeRequired' | 'termsAgreementRequired' | 'termsVersion' | 'shopProfileRequired'>
 
 /** 08 03·52 예시의 현재 약관 버전 */
 export const MOCK_TERMS_VERSION = '2026-11-23'
 
-const OWNER_P1: AccountState = { passwordChangeRequired: false, termsAgreementRequired: true, termsVersion: MOCK_TERMS_VERSION }
-const MECHANIC_P1: AccountState = { passwordChangeRequired: false, termsAgreementRequired: false, termsVersion: null }
+// shopProfileRequired는 늘 false — Mock은 사업장정보 단계(0.6 5번)를 흉내 내지 않는다(shop Mock 머리 주석 LIMIT)
+const OWNER_P1: AccountState = { passwordChangeRequired: false, termsAgreementRequired: true, termsVersion: MOCK_TERMS_VERSION, shopProfileRequired: false }
+const MECHANIC_P1: AccountState = { passwordChangeRequired: false, termsAgreementRequired: false, termsVersion: null, shopProfileRequired: false }
 
 // 07 7.1 사장·정비사 계정 (A 정비소 2명, B 정비소 1명)
 const ACCOUNTS: Record<string, Me> = {
@@ -25,9 +26,9 @@ const ACCOUNTS: Record<string, Me> = {
   owner_b: { staffId: 3, name: '최사장', role: 'OWNER', shopId: 2, shopName: '바른카센터', ...OWNER_P1 },
   // ── Mock 전용 가상 계정 (07 시드에 없음). S-01 단계 가드(09 S-01)를 개발 서버에서 확인하려고 둔다
   // 임시 비밀번호로 막 개설된 정비소(S-10)의 사장: 비밀번호 변경 → 약관 동의 (D-60·D-61). 다른 feature Mock은 정비소를 가리지 않는다
-  owner_new: { staffId: 101, name: '새사장', role: 'OWNER', shopId: 3, shopName: '새정비소', passwordChangeRequired: true, termsAgreementRequired: true, termsVersion: MOCK_TERMS_VERSION },
+  owner_new: { staffId: 101, name: '새사장', role: 'OWNER', shopId: 3, shopName: '새정비소', passwordChangeRequired: true, termsAgreementRequired: true, termsVersion: MOCK_TERMS_VERSION, shopProfileRequired: false },
   // 임시 비밀번호를 받은 정비사: 비밀번호 변경만(정비사에게 약관 단계 없음, D-61)
-  mech_new: { staffId: 102, name: '새정비', role: 'MECHANIC', shopId: 1, shopName: '차곡카센터', passwordChangeRequired: true, termsAgreementRequired: false, termsVersion: null },
+  mech_new: { staffId: 102, name: '새정비', role: 'MECHANIC', shopId: 1, shopName: '차곡카센터', passwordChangeRequired: true, termsAgreementRequired: false, termsVersion: null, shopProfileRequired: false },
 }
 /** Mock 전용: 비활성 정비사(staff.active = false). 01 로그인이 403 ACCOUNT_INACTIVE (08 01·0.6, D-57) */
 const INACTIVE_LOGIN_IDS: ReadonlySet<string> = new Set(['mech_off'])
