@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Button from '@/shared/ui/Button.jsx'
 import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
 import FormField from '@/shared/ui/FormField.jsx'
@@ -21,11 +21,19 @@ export default function PartUsageEditor({ idPrefix, rows, errors, disabled = fal
   const full = rows.length >= MAX_USAGE_ROWS
   const chosen = new Set(rows.map((r) => r.partId))
   const results = search.data?.items ?? []
+  // 「추가」 버튼은 누르면 바로 꺼져 초점이 사라진다 — 새 줄의 수량 칸으로 옮긴다(WCAG 2.4.3)
+  const focusNext = useRef(null)
+  useEffect(() => {
+    if (focusNext.current == null) return
+    document.getElementById(`${idPrefix}-${focusNext.current}-quantity`)?.focus()
+    focusNext.current = null
+  }, [rows, idPrefix])
 
   const update = (partId, patch) => onChange(rows.map((r) => (r.partId === partId ? { ...r, ...patch } : r)), partId)
   const remove = (partId) => onChange(rows.filter((r) => r.partId !== partId), partId)
   const add = (part) => {
     if (full || chosen.has(part.partId)) return
+    focusNext.current = part.partId
     onChange([...rows, rowFromPart(part)], part.partId)
   }
 
@@ -54,7 +62,7 @@ export default function PartUsageEditor({ idPrefix, rows, errors, disabled = fal
                     </p>
                   )}
                 </div>
-                <FormField id={`${base}-quantity`} label={`수량(${row.unit === 'EA' ? '개' : 'L'})`} required error={rowErrors.quantity}>
+                <FormField id={`${base}-quantity`} label={`${row.name} 수량(${row.unit === 'EA' ? '개' : 'L'})`} required error={rowErrors.quantity}>
                   <input
                     inputMode="decimal"
                     autoComplete="off"
@@ -63,7 +71,7 @@ export default function PartUsageEditor({ idPrefix, rows, errors, disabled = fal
                     onChange={(e) => update(row.partId, { quantity: e.target.value })}
                   />
                 </FormField>
-                <FormField id={`${base}-source`} label="출처" required error={rowErrors.source}>
+                <FormField id={`${base}-source`} label={`${row.name} 출처`} required error={rowErrors.source}>
                   <select disabled={disabled} value={row.source} onChange={(e) => update(row.partId, { source: e.target.value })}>
                     {SOURCES.map((s) => (
                       <option key={s} value={s}>
@@ -92,6 +100,7 @@ export default function PartUsageEditor({ idPrefix, rows, errors, disabled = fal
             type="search"
             autoComplete="off"
             placeholder="품번·이름·제조사 검색"
+            maxLength={50} // 75 q 1~50자(계약 2장) — 넘으면 서버 400
             disabled={disabled || full}
             value={query}
             onChange={(e) => setQuery(e.target.value)}

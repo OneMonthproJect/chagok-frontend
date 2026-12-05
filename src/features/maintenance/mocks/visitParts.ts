@@ -2,6 +2,7 @@
 // A 정비소 부품의 처음 값은 features/inventory/mocks 시드(1단계 S-14)의 사본이다. 다른 feature의 Mock을 import하지 않으므로 여기 따로 적는다.
 // LIMIT: 상태를 쌓지 않는다(이 Mock의 원칙) — 12로 저장해도 S-14 재고(inventory Mock)와 83(방문 사용 부품)은 바뀌지 않는다.
 //   재고 부족(409)은 아래 처음 현재고로 판정한다. 실제 차감·보정은 백엔드 연결로 확인한다.
+// LIMIT: 처음 현재고와 수량 검사·문구는 inventory/mocks SEED·inventoryRules의 사본이다 — 그쪽을 바꾸면 여기도 함께 고친다(사본을 맞추는 시험 없음).
 
 import type { FieldError, MockResponse } from '@/shared/api/client'
 

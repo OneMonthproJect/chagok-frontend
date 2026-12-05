@@ -579,6 +579,7 @@ export function mockGetVisitParts(vehicleId: number, visitKey: string): MockResp
  * 84 — 서버 순서: 본문 형식(@Valid: parts 필수·20개·줄 필수 칸) → visitKey 형식 → 차량 404 → 방문 404 → (권한 403은 LIMIT — 사장으로 봄)
  * → 출처·수량(단위와 무관)·같은 partId → 부품 404 → EA 정수 → 사용 안 함 부품(새 줄·바뀐 줄만 400) → partId 오름차순으로 재고 부족 409·상한 400.
  * 하나라도 걸리면 아무것도 바꾸지 않는다(한 트랜잭션). 정비 보정은 Part.version을 올리지 않는다(확정값 4).
+ * LIMIT: 고객 상태를 모른다 — 익명화 고객 차량의 409 INVALID_STATUS_TRANSITION(계약 4장)은 흉내 내지 않는다(화면 처리는 fetch 모킹 시험, 실제는 서버).
  */
 export function mockReplaceVisitParts(vehicleId: number, visitKey: string, body: VisitPartsRequest): MockResponse {
   const raw = (body ?? {}) as { parts?: unknown }
