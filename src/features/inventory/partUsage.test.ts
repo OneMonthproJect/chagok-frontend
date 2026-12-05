@@ -100,6 +100,14 @@ describe('Mock 83·84 (계약 2·3장, BE PartUsageService와 같은 순서)', (
     expect(put([], 4).status).toBe(404)
   })
 
+  it('84: 출처·수량·중복 형식 400이 차량·방문 404보다 먼저 (계약 4장·08 0.1, BE#255 f1369ec)', () => {
+    const bad = [{ partId: 1, quantity: 1, source: 'BAD' }]
+    expect(body(put(bad, 12)).error).toMatchObject({ code: 'INVALID_INPUT', fieldErrors: [{ field: 'parts[0].source', reason: USAGE_MSG.SOURCE }] })
+    expect(put(bad, 4).status).toBe(400)
+    // visitKey 형식은 그보다 먼저
+    expect(body(put(bad, 12, 'abc')).error?.fieldErrors).toEqual([{ field: 'visitKey', reason: USAGE_MSG.VISIT_KEY }])
+  })
+
   it('84: 이전 목록과 비교해 정비소 재고 차이만 MAINTENANCE_CORRECTION, version은 그대로, 같은 요청 두 번은 차이 0', () => {
     const before1 = part(1)
     const before2 = part(2)
