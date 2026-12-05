@@ -1,0 +1,42 @@
+/* S-09 설정 (#115). 머리는 다른 화면(S-04)과 같은 크기, 탭 선택 색은 --ck-tab-active */
+.settings-page { max-width: 1080px; }
+.settings-page__header {
+  margin-bottom: 20px;
+}
+.settings-page__header h1 {
+  margin: 0;
+  font-size: var(--ck-fs-page);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.25;
+}
+
+.settings-tabs {
+  display: flex;
+  gap: var(--ck-space-1);
+  margin-bottom: var(--ck-space-5);
+  border-bottom: 1px solid var(--ck-border);
+  overflow-x: auto;
+}
+.settings-tabs__tab {
+  min-height: 44px;
+  padding: 0 var(--ck-space-4);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--ck-text-2);
+  font: inherit;
+  font-size: var(--ck-fs-body);
+  font-weight: var(--ck-fw-semibold);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.settings-tabs__tab.is-active {
+  border-bottom-color: var(--ck-tab-active);
+  color: var(--ck-tab-active);
+}
+.settings-tabs__tab:focus-visible {
+  outline: 2px solid var(--ck-brand-ring);
+  outline-offset: -2px;
+  border-radius: var(--ck-radius-sm) var(--ck-radius-sm) 0 0;
+}

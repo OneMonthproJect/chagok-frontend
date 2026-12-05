@@ -1,0 +1,177 @@
+/* S-10 정비소 관리 (09 S-10). 색은 theme.css 토큰만 쓴다. */
+.shop-list {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--ck-fs-body);
+}
+.shop-list th,
+.shop-list td {
+  padding: var(--ck-space-3) var(--ck-space-4);
+  border-bottom: 1px solid var(--ck-border-soft);
+  text-align: left;
+  vertical-align: middle;
+}
+.shop-list thead th {
+  color: var(--ck-text-2);
+  font-size: var(--ck-fs-meta);
+  font-weight: var(--ck-fw-semibold);
+}
+.shop-list__name { font-weight: var(--ck-fw-semibold); color: var(--ck-text-1); }
+.shop-list__date { color: var(--ck-text-2); white-space: nowrap; }
+.shop-list__actions { display: flex; flex-wrap: wrap; gap: var(--ck-space-2); }
+
+/* 상태: 색만이 아니라 글자(「이용 중」·「정지」)로 구분 */
+.shop-status {
+  display: inline-flex;
+  padding: 3px 10px;
+  border-radius: var(--ck-radius-pill);
+  border: 1px solid var(--ck-border);
+  font-size: var(--ck-fs-meta);
+  font-weight: var(--ck-fw-semibold);
+  white-space: nowrap;
+  color: var(--ck-text-1);
+}
+.shop-status--suspended {
+  background: var(--ck-surface-muted);
+  color: var(--ck-text-2);
+}
+
+.shop-form { display: grid; gap: var(--ck-space-4); }
+.shop-form__title { margin: 0; font-size: var(--ck-fs-card-title); }
+.shop-form__group {
+  display: grid;
+  gap: var(--ck-space-3);
+  margin: 0;
+  padding: var(--ck-space-4);
+  border: 1px solid var(--ck-border-soft);
+  border-radius: var(--ck-radius-md);
+}
+.shop-form__group legend { padding: 0 var(--ck-space-2); font-weight: var(--ck-fw-semibold); }
+.shop-form__toggle {
+  justify-self: start;
+  min-height: 40px;
+  padding: 0 var(--ck-space-3);
+  border: 1px solid var(--ck-border);
+  border-radius: var(--ck-radius-md);
+  background: transparent;
+  color: var(--ck-text-1);
+  cursor: pointer;
+}
+.shop-form__notice { margin: 0; color: var(--ck-text-2); font-size: var(--ck-fs-meta); }
+.shop-form__actions { display: flex; justify-content: flex-end; gap: var(--ck-space-2); }
+/* PC·태블릿: 두 묶음 모두 입력칸 2열. 정비소 정보 = 이름·연락처 / 사업자등록번호·주소(공공 API 버튼이 붙는 두 칸을 둘째 줄에 모아 높이를 맞춘다), 사장 계정 = 아이디·임시 비밀번호 / 사장 이름·보기.
+   DOM 순서는 모바일 1열 그대로 두고 order로만 바꾼다. 모바일(640px 이하)은 1열 */
+@media (min-width: 641px) {
+  .shop-form__group {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    column-gap: var(--ck-space-4);
+  }
+  .shop-form__group > legend { grid-column: 1 / -1; }
+  .shop-form__group .shop-info-field--name { order: 1; }
+  .shop-form__group .shop-info-field--brn { order: 3; }
+  .shop-form__group .shop-info-field--phone { order: 2; }
+  .shop-form__group .shop-info-field--shopAddress { order: 4; }
+  .shop-form__cell--owner-loginId { order: 1; }
+  .shop-form__cell--owner-password { order: 2; }
+  .shop-form__cell--owner-name { order: 3; }
+  .shop-form__toggle { order: 4; }
+  .shop-form__notice { order: 5; grid-column: 1 / -1; }
+}
+.shop-dialog__target { margin: 0 0 var(--ck-space-3); }
+/* 정비소 정보 수정 모달 (chagok-docs#301) */
+.shop-edit { display: grid; gap: var(--ck-space-3); }
+
+@media (max-width: 640px) {
+  .shop-list thead { display: none; }
+  .shop-list tr { display: grid; gap: var(--ck-space-1); padding: var(--ck-space-3) 0; border-bottom: 1px solid var(--ck-border-soft); }
+  .shop-list th,
+  .shop-list td { padding: 0 var(--ck-space-3); border: 0; }
+}
+/* 쪽 나누기 (P1-보완 chagok-docs#317, shared/ui/Pagination) */
+.shop-list__pager { margin-top: var(--ck-space-3); padding: 0 var(--ck-space-4) var(--ck-space-3); }
+
+/* 목록 분류·검색·정렬 (chagok-frontend#187, 2026-12-04) — S-05 보기 전환과 같은 모양 */
+.shop-list__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ck-space-3);
+  padding: var(--ck-space-4);
+  border-bottom: 1px solid var(--ck-border-soft);
+}
+.shop-list__filter {
+  display: inline-flex;
+  gap: var(--ck-space-1);
+  padding: 3px;
+  border-radius: var(--ck-radius-pill, 999px);
+  background: var(--ck-border-soft);
+}
+.shop-list__filter-btn {
+  min-height: 36px;
+  padding: 0 var(--ck-space-4);
+  border: 0;
+  border-radius: var(--ck-radius-pill, 999px);
+  background: transparent;
+  color: var(--ck-text-2);
+  font: inherit;
+  font-size: var(--ck-fs-small);
+  cursor: pointer;
+}
+.shop-list__filter-btn[aria-pressed='true'] {
+  background: var(--ck-surface);
+  color: var(--ck-brand);
+  font-weight: var(--ck-fw-bold);
+}
+.shop-list__filter-btn:focus-visible {
+  outline: 2px solid var(--ck-brand-ring);
+  outline-offset: 2px;
+}
+.shop-list__filter-count { margin-left: 2px; font-variant-numeric: tabular-nums; }
+.shop-list__options { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ck-space-2) var(--ck-space-3); }
+.shop-list__search input {
+  min-height: var(--ck-control-h);
+  min-width: 200px;
+  padding: 0 var(--ck-space-3);
+  border: 1px solid var(--ck-border);
+  border-radius: var(--ck-radius-md);
+  background: var(--ck-surface);
+  color: var(--ck-text-1);
+  font: inherit;
+}
+.shop-list__search input:focus {
+  outline: none;
+  border-color: var(--ck-brand);
+  box-shadow: 0 0 0 3px var(--ck-brand-ring);
+}
+
+/* 외부 공공데이터 조회 (P1-보완 02-2, chagok-docs#317): 정비소 정보 칸 아래 보조 동작 */
+.shop-info-field { display: grid; gap: var(--ck-space-2); }
+.shop-info-field__action { justify-self: start; }
+.brn-check { display: grid; gap: var(--ck-space-2); }
+.brn-check__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ck-space-2); }
+.brn-check__hint { color: var(--ck-text-2); font-size: var(--ck-fs-meta); }
+.brn-check__result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ck-space-2);
+  margin: 0;
+  padding: var(--ck-space-2) var(--ck-space-3);
+  border-radius: var(--ck-radius-sm);
+  font-size: var(--ck-fs-meta);
+}
+.brn-check__result--ok { background: var(--ck-tone-ok-bg); color: var(--ck-tone-ok-fg); }
+.brn-check__result--warn { background: var(--ck-tone-warn-bg); color: var(--ck-tone-warn-fg); }
+.brn-check__result--unknown { background: var(--ck-tone-muted-bg); color: var(--ck-tone-muted-fg); }
+.brn-check__result--demo { background: var(--ck-tone-muted-bg); color: var(--ck-text-1); }
+.brn-check__tag {
+  padding: 0 var(--ck-space-2);
+  border: 1px solid var(--ck-border);
+  border-radius: var(--ck-radius-sm);
+  background: var(--ck-surface);
+  font-weight: var(--ck-fw-semibold);
+}
+
+/* 주소 검색 대화상자 스타일은 shared/ui/AddressSearchDialog.css */

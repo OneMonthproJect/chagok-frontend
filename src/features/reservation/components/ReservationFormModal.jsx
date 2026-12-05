@@ -1,3 +1,4 @@
+import { dayOff, offMessage, reservationOff } from '../businessHours'
 import { useId, useRef, useState } from 'react'
 import Modal from '@/shared/ui/Modal.jsx'
 import FormField from '@/shared/ui/FormField.jsx'
@@ -43,12 +44,15 @@ export default function ReservationFormModal({
   initialVehicle = null,
   targetItems = null,
   targetItemIds = [],
+  contactLogId = null, // P2-E2 3단계: 「예약함」 연락에서 열었으면 그 연락 id(16 contactLogId로 보냄)
   items = [],
   login = null,
   vehiclePicker,
   onSaved,
   onClose,
   onOpenExisting,
+  hours = null, // P2-E1 69(선택) — 영업시간 밖·휴게·휴무면 안내(role="status")만 보인다. 저장은 막지 않고 서버 16·19의 400 OUTSIDE_BUSINESS_HOURS가 판정한다
+  // (hours는 홈을 연 때 읽은 69라 다른 탭에서 운영시간을 바꾸면 낡을 수 있다 — 낡은 값으로 합법 예약을 막지 않게, 08 8.14 「서버가 최종」).
 }) {
   const idPrefix = useId()
   const formId = `${idPrefix}-form`
@@ -61,6 +65,8 @@ export default function ReservationFormModal({
   )
   const [errors, setErrors] = useState({})
   const [notice, setNotice] = useState(null)
+  // P2-E2 3단계: 연락 연결이 400이면 사람이 「연결 없이 등록」을 고를 수 있다(같은 contactLogId로 다시 보내지 않게)
+  const [linkOff, setLinkOff] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   /** 서버가 409 ASSIGNEE_CHANGE_CLOSED로 막았으면 그 문구. 이 뒤로는 담당 칸을 잠근다 */
   const [closedByServer, setClosedByServer] = useState(null)
@@ -87,6 +93,12 @@ export default function ReservationFormModal({
     })
   }
 
+  // P2-E1 미리 알림: 날짜만 골랐으면 그날 휴무, 시각까지 골랐으면 그 시각(변경에서 원래 일시 그대로면 알리지 않음)
+  const pickedValue = values.date && values.time ? `${values.date}T${values.time}` : ''
+  const pickedOff = pickedValue
+    ? (isEdit && editTarget?.reservedAt?.startsWith(pickedValue) ? null : reservationOff(pickedValue, hours))
+    : (values.date ? dayOff(values.date, hours) : null)
+
   async function submit(event) {
     event?.preventDefault()
     if (lockRef.current) return
@@ -101,7 +113,7 @@ export default function ReservationFormModal({
     try {
       const saved = isEdit
         ? await updateReservation(editTarget.reservationId, changes)
-        : await createReservation(createRequest(current))
+        : await createReservation(contactLogId && !linkOff ? { ...createRequest(current), contactLogId } : createRequest(current))
       onSaved?.(saved)
     } catch (error) {
       await handleError(error)
@@ -133,8 +145,18 @@ export default function ReservationFormModal({
       await reloadLatest()
       return
     }
+    if (code === 'OUTSIDE_BUSINESS_HOURS') {
+      // 서버 16·19(P2-E1): 운영시간이 아닌 일시 — 시각 칸에 이유를 붙인다(입력 유지, 자동 재전송 없음)
+      setErrors((prev) => ({ ...prev, time: error.details?.reason ? offMessage(error.details.reason, login?.role) : error.message }))
+      return
+    }
     if (code === 'RESERVATION_PAST_DATE') {
       setErrors((prev) => ({ ...prev, date: error.message || '오늘 이후 날짜만 예약할 수 있습니다.' }))
+      return
+    }
+    const linkError = code === 'INVALID_INPUT' ? error.fieldErrors?.find((f) => f.field === 'contactLogId') : null
+    if (linkError) {
+      setNotice({ kind: 'link', message: linkError.reason })
       return
     }
     if (code === 'INVALID_INPUT' && error.fieldErrors?.length) {
@@ -224,6 +246,12 @@ export default function ReservationFormModal({
           />
         )}
         {notice?.kind === 'error' && <ErrorNotice title="저장하지 못했습니다." error={notice.error} onRetry={() => submit()} />}
+        {notice?.kind === 'link' && (
+          <div className="rsv-form__notice rsv-form__notice--warn" role="alert">
+            <p>{`연락 기록과 연결하지 못했습니다: ${notice.message}`}</p>
+            <button type="button" className="rsv-form__link" onClick={() => { setLinkOff(true); setNotice(null) }}>연락 연결 없이 등록하기</button>
+          </div>
+        )}
 
         <section className="rsv-form__section">
           <p className="rsv-form__label" id={`${idPrefix}-vehicle-label`}>차량{!isEdit && <span aria-hidden="true"> *</span>}</p>
@@ -265,6 +293,7 @@ export default function ReservationFormModal({
               describedBy={errors.time ? `${idPrefix}-time-error` : undefined}
             />
             {errors.time && <p id={`${idPrefix}-time-error`} className="rsv-form__error">⚠ {errors.time}</p>}
+            {!errors.time && pickedOff && <p className="rsv-form__hint" role="status">{offMessage(pickedOff, login?.role)}</p>}
           </div>
         </div>
 

@@ -4,6 +4,7 @@ import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
 import { LOAD_FAILED_MESSAGE, RELOAD_LABEL, emptyState } from '../searchFlow'
 import CustomerRow from './CustomerRow.jsx'
 import './customer.css'
+import Skeleton from '@/shared/ui/Skeleton.jsx'
 
 // S-05 결과 영역: 불러오는 중 · 조회 실패 · 빈 상태 · 목록 (09 S-05·5장, 디자인 v3.0 Customer-List-*).
 // search: useCustomerSearch 결과. 처음 불러올 때만 자리 표시를 보이고, 다시 검색하는 동안에는 이전 목록을 흐리게 둔다.
@@ -25,13 +26,7 @@ export default function CustomerResultList({ search, onRegister, rowLink }) {
   }
 
   if (!data) {
-    return (
-      <div className="customer-results__skeleton" role="status" aria-label="불러오는 중">
-        {Array.from({ length: SKELETON_ROWS }, (_, i) => (
-          <span key={i} className="customer-results__skeleton-row" />
-        ))}
-      </div>
-    )
+    return <Skeleton className="customer-results__state" sizes={Array.from({ length: SKELETON_ROWS }, () => 44)} />
   }
 
   if (data.items.length === 0) {
@@ -54,6 +49,9 @@ export default function CustomerResultList({ search, onRegister, rowLink }) {
             <th scope="col">고객명</th>
             <th scope="col">연락처</th>
             <th scope="col">안내 수신</th>
+            <th scope="col">최근 방문</th>
+            <th scope="col">방문 횟수</th>
+            <th scope="col">점검 예정</th>
             <th scope="col">차량</th>
           </tr>
         </thead>

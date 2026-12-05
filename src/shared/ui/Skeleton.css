@@ -1,0 +1,41 @@
+/* 공용 불러오는 중 표시 (#133 R9). 색은 theme.css 토큰만 쓴다. 높이는 쓰는 곳이 sizes로 준다 */
+.skeleton {
+  display: flex;
+  flex-direction: column;
+}
+.skeleton__block {
+  display: block;
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+/* 회색 줄: 목록·영역 자리 (예전 S-05 목록·S-07·S-08 영역 자리와 같은 모양) */
+.skeleton--rows {
+  gap: var(--ck-space-3);
+}
+.skeleton--rows .skeleton__block {
+  border-radius: var(--ck-radius-md);
+  background: var(--ck-surface-muted);
+}
+
+/* 테두리 카드: 화면 전체 자리 (예전 S-06·S-07·S-08 카드 자리와 같은 모양) */
+.skeleton--cards {
+  gap: var(--ck-space-5);
+}
+.skeleton--cards .skeleton__block {
+  border-radius: var(--ck-radius-xl);
+  border: 1px solid var(--ck-border-soft);
+  background: var(--ck-surface);
+}
+
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* 움직임 줄이기를 켠 사용자에게는 깜빡이지 않는다 */
+@media (prefers-reduced-motion: reduce) {
+  .skeleton__block {
+    animation: none;
+  }
+}

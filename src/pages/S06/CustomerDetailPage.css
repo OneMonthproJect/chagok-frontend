@@ -44,22 +44,6 @@
 .s06__card--padded {
   padding: var(--ck-space-5);
 }
-.s06__skeleton {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ck-space-5);
-}
-.s06__skeleton-block {
-  border-radius: var(--ck-radius-xl);
-  border: 1px solid var(--ck-border-soft);
-  background: var(--ck-surface);
-}
-.s06__skeleton-block--info {
-  height: 104px;
-}
-.s06__skeleton-block--vehicles {
-  height: 260px;
-}
 
 /* 고객 정보 카드 + [수정] (#32) */
 .s06__info-row {
@@ -67,6 +51,13 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--ck-space-3);
+}
+/* [수정] · (P1, 사장) [비활성화][삭제] 또는 [활성화] — 좁은 화면에서는 줄을 바꾼다 */
+.s06__info-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--ck-space-2);
 }
 .s06__edit {
   margin-top: var(--ck-space-4);

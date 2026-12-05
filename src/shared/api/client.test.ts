@@ -102,6 +102,118 @@ describe('request — 오류 (05 POL-121~129, 08 0.2)', () => {
     expect(e.code).toBe('AUTH_REQUIRED')
     expect(getToken()).toBeNull()
     expect(listener).toHaveBeenCalledTimes(1)
+    expect(listener).toHaveBeenCalledWith('expired')
+  })
+
+  it('(P1) 403 ACCOUNT_INACTIVE: 토큰을 지우고 inactive로 알린다, 오류는 그대로 던진다 (08 0.2 표·0.6)', async () => {
+    setToken('inactive-token')
+    const listener = vi.fn()
+    const unsubscribe = onUnauthorized(listener)
+    fetchMock.mockResolvedValue(jsonResponse(403, errorBody('ACCOUNT_INACTIVE', '사용할 수 없는 계정입니다.')))
+    const e = await caught(request('GET', '/api/customers'))
+    unsubscribe()
+    expect([e.status, e.code]).toEqual([403, 'ACCOUNT_INACTIVE'])
+    expect(getToken()).toBeNull()
+    expect(listener.mock.calls).toEqual([['inactive']])
+  })
+
+  it('(P2 S6) 403 SHOP_SUSPENDED: 토큰을 지우고 suspended로 한 번만 알린다, 오류는 그대로 던진다 (08 0.6 1b)', async () => {
+    setToken('suspended-token')
+    const listener = vi.fn()
+    const unsubscribe = onUnauthorized(listener)
+    fetchMock.mockResolvedValue(jsonResponse(403, errorBody('SHOP_SUSPENDED', '정지된 정비소입니다. 서비스 관리자에게 문의해 주세요.')))
+    const e = await caught(request('GET', '/api/customers'))
+    unsubscribe()
+    expect([e.status, e.code]).toEqual([403, 'SHOP_SUSPENDED'])
+    expect(getToken()).toBeNull()
+    expect(listener.mock.calls).toEqual([['suspended']])
+    expect(fetchMock).toHaveBeenCalledTimes(1) // 자동 재시도 없음 (POL-125)
+  })
+
+  it.each(['PASSWORD_CHANGE_REQUIRED', 'TERMS_AGREEMENT_REQUIRED', 'SHOP_PROFILE_REQUIRED'])(
+    '(P1) 403 %s: 토큰은 그대로 두고 onboarding으로 알린다 — 같은 토큰으로 03·24·52를 부른다 (08 0.6)',
+    async (code) => {
+      setToken('step-token')
+      const listener = vi.fn()
+      const unsubscribe = onUnauthorized(listener)
+      fetchMock.mockResolvedValue(jsonResponse(403, errorBody(code, '먼저 마칠 단계가 있습니다.')))
+      const e = await caught(request('POST', '/api/customers', { body: { name: '정우성' } }))
+      unsubscribe()
+      expect([e.status, e.code]).toEqual([403, code])
+      expect(getToken()).toBe('step-token')
+      expect(listener.mock.calls).toEqual([['onboarding']])
+      expect(fetchMock).toHaveBeenCalledTimes(1) // 다시 보내지 않는다 (POL-125)
+    },
+  )
+
+  it.each(['PASSWORD_CHANGE_REQUIRED', 'TERMS_AGREEMENT_REQUIRED', 'SHOP_PROFILE_REQUIRED'])(
+    '(P1) onboardingAllowed(03)의 403 %s: 알리지 않고 토큰 유지, 오류만 던진다 — S-01↔03 반복 이동 방지 (08 0.6)',
+    async (code) => {
+      setToken('step-token')
+      const listener = vi.fn()
+      const unsubscribe = onUnauthorized(listener)
+      fetchMock.mockResolvedValue(jsonResponse(403, errorBody(code, '먼저 마칠 단계가 있습니다.')))
+      const e = await caught(request('GET', '/api/me', { onboardingAllowed: true }))
+      unsubscribe()
+      expect([e.status, e.code]).toEqual([403, code])
+      expect(getToken()).toBe('step-token')
+      expect(listener).not.toHaveBeenCalled()
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+    },
+  )
+
+  it.each([
+    [401, 'AUTH_REQUIRED', 'expired'],
+    [403, 'ACCOUNT_INACTIVE', 'inactive'],
+    [403, 'SHOP_SUSPENDED', 'suspended'],
+  ])('(P1) onboardingAllowed여도 %i %s는 그대로 토큰을 지우고 %s로 알린다 (인증·비활성 처리는 바꾸지 않음)', async (status, code, reason) => {
+    setToken('some-token')
+    const listener = vi.fn()
+    const unsubscribe = onUnauthorized(listener)
+    fetchMock.mockResolvedValue(jsonResponse(status, errorBody(code, '오류')))
+    const e = await caught(request('GET', '/api/me', { onboardingAllowed: true }))
+    unsubscribe()
+    expect(e.code).toBe(code)
+    expect(getToken()).toBeNull()
+    expect(listener.mock.calls).toEqual([[reason]])
+  })
+
+  it('(P1) Mock 응답도 onboardingAllowed를 따른다 (실제 응답과 같은 해석)', async () => {
+    setToken('step-token')
+    const listener = vi.fn()
+    const unsubscribe = onUnauthorized(listener)
+    const mock = () => ({ status: 403, body: errorBody('PASSWORD_CHANGE_REQUIRED', '먼저 마칠 단계가 있습니다.') })
+    const allowed = await caught(request('GET', '/api/me', { mock, onboardingAllowed: true }, { mockEnabled: true }))
+    expect(listener).not.toHaveBeenCalled()
+    const other = await caught(request('GET', '/api/customers', { mock }, { mockEnabled: true }))
+    unsubscribe()
+    expect([allowed.code, other.code]).toEqual(['PASSWORD_CHANGE_REQUIRED', 'PASSWORD_CHANGE_REQUIRED'])
+    expect(listener.mock.calls).toEqual([['onboarding']])
+    expect(getToken()).toBe('step-token')
+  })
+
+  it('403 FORBIDDEN·그 밖의 403은 알리지 않고 토큰도 그대로 (공통 403 안내, POL-127)', async () => {
+    setToken('keep')
+    const listener = vi.fn()
+    const unsubscribe = onUnauthorized(listener)
+    fetchMock.mockResolvedValueOnce(jsonResponse(403, errorBody('FORBIDDEN', '권한이 없습니다.')))
+    fetchMock.mockResolvedValueOnce(jsonResponse(403, errorBody('EDIT_PERIOD_EXPIRED', '수정 기간이 지났습니다.')))
+    await caught(request('GET', '/api/customers'))
+    await caught(request('PATCH', '/api/records/1', { body: {} }))
+    unsubscribe()
+    expect(getToken()).toBe('keep')
+    expect(listener).not.toHaveBeenCalled()
+  })
+
+  it('계정 상태 코드라도 상태가 403이 아니면(예: 400 PASSWORD_CHANGE_REQUIRED) 알리지 않는다 — 08 0.3의 상태·코드 짝만', async () => {
+    setToken('keep')
+    const listener = vi.fn()
+    const unsubscribe = onUnauthorized(listener)
+    fetchMock.mockResolvedValue(jsonResponse(400, errorBody('PASSWORD_CHANGE_REQUIRED', 'x')))
+    await caught(request('GET', '/api/x'))
+    unsubscribe()
+    expect(getToken()).toBe('keep')
+    expect(listener).not.toHaveBeenCalled()
   })
 
   it('401 LOGIN_FAILED: 토큰·이동 신호를 건드리지 않고 화면에 넘긴다 (08 0.3)', async () => {

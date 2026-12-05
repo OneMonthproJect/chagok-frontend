@@ -61,6 +61,7 @@ beforeEach(() => {
     if (url === '/api/reservations/4/start' && init.method === 'POST') return Promise.resolve(routes.start(init))
     if (url === '/api/reservations/4/correct' && init.method === 'POST') return Promise.resolve(routes.correct(init))
     if (url === '/api/reservations/4/revisions') return Promise.resolve(routes.revisions())
+    if (url.startsWith('/api/stats/customers?')) return Promise.resolve(ok({ newCustomers: 3, returningCustomers: 5 }))
     return Promise.resolve(fail(404, 'NOT_FOUND', '찾을 수 없습니다.'))
   })
   vi.stubGlobal('fetch', fetchMock)

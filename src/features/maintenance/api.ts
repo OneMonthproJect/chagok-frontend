@@ -5,11 +5,14 @@
 
 import { MOCK_ENABLED, request } from '@/shared/api/client'
 import type {
+  ItemCreateRequest,
   ItemStatusResponse,
+  ItemUpdateRequest,
   RecordRevisionListResponse,
   RecordUpdateRequest,
   RecordUpdateResponse,
   ServiceItem,
+  Visit,
   VisitListParams,
   VisitListResponse,
   VisitSaveRequest,
@@ -23,11 +26,14 @@ export function itemStatusQuery(mileage?: number | null): string {
   return mileage == null ? '' : `?mileage=${encodeURIComponent(mileage)}`
 }
 
-/** 11 쿼리 문자열. 정하지 않은 쪽은 빼서 서버 기본값(page 0·size 20)을 쓴다 */
+/** 11 쿼리 문자열. 정하지 않은 쪽은 빼서 서버 기본값(page 0·size 20)을 쓴다. 필터(03-2)도 값이 있을 때만 넣는다 */
 export function visitListQuery(params: VisitListParams = {}): string {
   const query = new URLSearchParams()
   if (params.page !== undefined) query.set('page', String(params.page))
   if (params.size !== undefined) query.set('size', String(params.size))
+  if (params.itemId !== undefined) query.set('itemId', String(params.itemId))
+  if (params.from) query.set('from', params.from)
+  if (params.to) query.set('to', params.to)
   const text = query.toString()
   return text ? `?${text}` : ''
 }
@@ -46,6 +52,16 @@ export function getVisits(vehicleId: number, params: VisitListParams = {}): Prom
   })
 }
 
+/**
+ * 08 55 방문 한 건 (S-11, P1-보완 03-3 chagok-docs#317). 응답은 11 items[] 한 건과 같은 모양.
+ * 형식이 틀린 visitKey는 400(field visitKey), 없거나 남의 차량·그 차량에 없는 방문은 404 NOT_FOUND.
+ */
+export function getVisit(vehicleId: number, visitKey: string): Promise<Visit> {
+  return request<Visit>('GET', `${vehicleBase(vehicleId)}/visits/${encodeURIComponent(visitKey)}`, {
+    mock: MOCK_ENABLED ? () => import('./mocks').then((m) => m.mockGetVisit(vehicleId, visitKey)) : undefined,
+  })
+}
+
 /** 08 12 방문·정비 기록 저장 (S-08) */
 export function saveVisit(vehicleId: number, body: VisitSaveRequest): Promise<VisitSaveResponse> {
   return request<VisitSaveResponse>('POST', `${vehicleBase(vehicleId)}/visits`, {
@@ -58,6 +74,25 @@ export function saveVisit(vehicleId: number, body: VisitSaveRequest): Promise<Vi
 export function getItems(): Promise<ServiceItem[]> {
   return request<ServiceItem[]>('GET', '/api/items', {
     mock: MOCK_ENABLED ? () => import('./mocks').then((m) => m.mockGetItems()) : undefined,
+  })
+}
+
+/** 08 27 항목 기준표 수정 (P1, 사장, F-ITEM-01, #115). 보낸 필드만 바꾸고 13의 항목 하나를 돌려준다 */
+export function updateItem(itemId: number, body: ItemUpdateRequest): Promise<ServiceItem> {
+  return request<ServiceItem>('PATCH', `/api/items/${encodeURIComponent(itemId)}`, {
+    body,
+    mock: MOCK_ENABLED ? () => import('./mocks').then((m) => m.mockUpdateItem(itemId, body)) : undefined,
+  })
+}
+
+/**
+ * 08 56 새 항목 추가 (P1-보완 03-4, 사장, chagok-docs#316). 응답은 13의 항목 하나(code CUSTOM_n, 맨 뒤, 사용).
+ * 같은 이름은 409 CONFLICT, 항목 12개면 400 INVALID_INPUT(name). 자동으로 다시 보내지 않는다(POL-125).
+ */
+export function createItem(body: ItemCreateRequest): Promise<ServiceItem> {
+  return request<ServiceItem>('POST', '/api/items', {
+    body,
+    mock: MOCK_ENABLED ? () => import('./mocks').then((m) => m.mockCreateItem(body)) : undefined,
   })
 }
 

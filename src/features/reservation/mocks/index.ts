@@ -12,6 +12,9 @@
 // api.ts만 동적 import()로 부른다. 화면·pages는 import하지 않는다.
 
 import type { MockResponse } from '@/shared/api/client'
+import { isOutsideQueryDateRange, QUERY_DATE_RANGE_ERROR } from '@/shared/lib/date'
+import { getMockBusinessHours } from '@/shared/lib/mockBusinessHours'
+import { reservationOff } from '../businessHours'
 import { maskPhone } from '@/shared/lib/phoneMask'
 import { addDays, nowSeoul, todaySeoul } from '../dates'
 import type {
@@ -58,6 +61,8 @@ let nextId = 100
 let vehicleFills = new Map<number, { modelYear?: number; latestMileage?: number }>()
 /** 40 정정·19 재배정 이력 (reservationId → 오래된 것부터, 08 41) */
 let revisions = new Map<number, ReservationRevision[]>()
+/** P2-E2 3단계: 이미 예약과 연결된 연락 기록 id (연락 하나에 예약 하나) */
+const linkedContacts = new Set<number>()
 
 function reservations(): MockReservation[] {
   if (store === null) {
@@ -83,6 +88,7 @@ export function resetReservationMocks(): void {
   nextId = 100
   vehicleFills = new Map()
   revisions = new Map()
+  linkedContacts.clear()
 }
 
 const ok = (data: unknown, status = 200): MockResponse => ({ status, body: { success: true, data, error: null } })
@@ -141,6 +147,12 @@ function invalidSlot(value: string): MockResponse | null {
   return null
 }
 
+/** 16·19 운영시간 밖 (P2-E1, chagok-backend#252) — 운영시간이 설정된 정비소만. 서버 문구·details.reason 그대로 */
+function outsideHours(value: string): MockResponse | null {
+  const off = reservationOff(value, getMockBusinessHours())
+  return off ? fail(400, 'OUTSIDE_BUSINESS_HOURS', '운영시간이 아닌 일시입니다. 영업시간·휴무일을 확인해 주세요.', undefined, { reason: off }) : null
+}
+
 function pastDate(value: string): MockResponse | null {
   if (value.slice(0, 10) < todaySeoul()) {
     return fail(400, 'RESERVATION_PAST_DATE', '오늘 이후 날짜만 예약할 수 있습니다.')
@@ -148,12 +160,18 @@ function pastDate(value: string): MockResponse | null {
   return null
 }
 
-/** 15·42 기간 위반의 fieldErrors 필드 (08 15·7.1 42): 누락은 그 파라미터, from > to는 from, 42일 초과는 to. 위반이 없으면 null */
-function periodErrorField(from: string, to: string): 'from' | 'to' | null {
-  if (!from) return 'from'
-  if (!to) return 'to'
-  if (from > to) return 'from'
-  return addDays(from, MAX_DAYS - 1) < to ? 'to' : null
+/** 15·42 기간 위반 (08 15·7.1 42) — 서버(ReservationService#validatePeriod, 누락은 GlobalExceptionHandler)와 같은 필드·문구·순서:
+ *  누락은 그 파라미터 「필수 입력입니다.」 → DB 날짜 범위 밖(08 0.1, 1000-01-01 ~ 9999-12-30)은 그 파라미터 「날짜를 확인해 주세요.」
+ *  → from > to는 from 「시작일은 종료일보다 늦을 수 없습니다.」 → 42일 초과는 to 「조회 기간은 최대 42일입니다.」. 위반이 없으면 null */
+function periodError(from: string, to: string): { field: 'from' | 'to'; reason: string } | null {
+  if (!from) return { field: 'from', reason: '필수 입력입니다.' }
+  if (!to) return { field: 'to', reason: '필수 입력입니다.' }
+  if (isOutsideQueryDateRange(from)) return { field: 'from', reason: QUERY_DATE_RANGE_ERROR }
+  if (isOutsideQueryDateRange(to)) return { field: 'to', reason: QUERY_DATE_RANGE_ERROR }
+  if (from > to) return { field: 'from', reason: '시작일은 종료일보다 늦을 수 없습니다.' }
+  // 날짜 수는 숫자로 센다 — addDays 결과를 글자로 비교하면 9999년 끝에서 「10000-…」이 되어 뒤집힌다(범위 상한 시험에서 발견)
+  const days = (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000 + 1
+  return days > MAX_DAYS ? { field: 'to', reason: `조회 기간은 최대 ${MAX_DAYS}일입니다.` } : null
 }
 
 /** X13: 없음·그 정비소의 사장·정비사가 아님 → 400 assigneeId (R19·R20) */
@@ -179,8 +197,8 @@ const savedOf = (r: MockReservation) => ({
 /** 08 15. assigneeId(P0-나머지)가 있으면 그 담당만 — 없는 id·다른 정비소 직원 id도 오류가 아니라 200 + 빈 items */
 export function mockGetReservations(query: ReservationPeriodQuery): MockResponse {
   const { from, to, assigneeId } = query
-  const invalidField = periodErrorField(from, to)
-  if (invalidField) return fail(400, 'INVALID_INPUT', '조회 기간을 확인해 주세요.', invalidField)
+  const invalid = periodError(from, to)
+  if (invalid) return fail(400, 'INVALID_INPUT', invalid.reason, invalid.field)
   const items = reservations()
     .filter((r) => r.reservedAt.slice(0, 10) >= from && r.reservedAt.slice(0, 10) <= to)
     .filter((r) => assigneeId === undefined || r.assigneeStaffId === assigneeId)
@@ -192,8 +210,8 @@ export function mockGetReservations(query: ReservationPeriodQuery): MockResponse
 /** 08 42 — 날짜별 건수. total은 취소만 제외(진행중·노쇼 포함). 예약이 하나도 없는 날은 넣지 않는다. 기간 규칙은 15와 같다 */
 export function mockGetReservationSummary(query: ReservationSummaryQuery): MockResponse {
   const { from, to } = query
-  const invalidField = periodErrorField(from, to)
-  if (invalidField) return fail(400, 'INVALID_INPUT', '조회 기간을 확인해 주세요.', invalidField)
+  const invalid = periodError(from, to)
+  if (invalid) return fail(400, 'INVALID_INPUT', invalid.reason, invalid.field)
   const byDate = new Map<string, ReservationDaySummary>()
   for (const r of reservations()) {
     const date = r.reservedAt.slice(0, 10)
@@ -232,12 +250,14 @@ function invalidCreateFormat(body: ReservationCreateRequest): MockResponse | nul
   return { status: 400, body: { success: false, data: null, error: { code: 'INVALID_INPUT', message: '입력값을 확인해 주세요.', fieldErrors, details: null } } }
 }
 
+
 /** 08 16 (P0-나머지): 형식(400) → 소유(404) → 30분 단위 → assigneeId(400) → 날짜(400) → 같은 차량 유효 예약(409) → 담당 중복(409) */
 export function mockCreateReservation(body: ReservationCreateRequest): MockResponse {
   const badFormat = invalidCreateFormat(body)
   if (badFormat) return badFormat
   if (!vehicleOf(body.vehicleId)) return notFound()
-  const invalid = invalidSlot(body.reservedAt ?? '') ?? invalidAssignee(body.assigneeId) ?? pastDate(body.reservedAt)
+  // 형식 400(30분 단위·담당·지난 날짜) 뒤, 409 앞에 운영시간 400 (chagok-backend#252)
+  const invalid = invalidSlot(body.reservedAt ?? '') ?? invalidAssignee(body.assigneeId) ?? pastDate(body.reservedAt) ?? outsideHours(body.reservedAt)
   if (invalid) return invalid
   const existing = reservations().find((r) => r.vehicleId === body.vehicleId && isActive(r))
   if (existing) {
@@ -245,6 +265,11 @@ export function mockCreateReservation(body: ReservationCreateRequest): MockRespo
   }
   const conflict = slotConflict(body.assigneeId, body.reservedAt)
   if (conflict) return conflict
+  // P2-E2 3단계: 연락 하나에 예약 하나(서버 400 contactLogId 중 「이미 연결됨」만 흉내 — 연락 기록은 contact Mock에 있어 다른 셋은 서버에서 확인)
+  if (body.contactLogId != null && linkedContacts.has(body.contactLogId)) {
+    return fail(400, 'INVALID_INPUT', '이미 다른 예약과 연결된 연락 기록입니다.', 'contactLogId')
+  }
+  if (body.contactLogId != null) linkedContacts.add(body.contactLogId)
   const created: MockReservation = {
     reservationId: nextId++,
     reservedAt: body.reservedAt,
@@ -339,7 +364,14 @@ export function mockGetPanel(reservationId: number): MockResponse {
       purpose: { items: r.itemIds.map((id) => ({ itemId: id, name: itemOf(id)?.name ?? '' })), other: r.other, memo: r.memo },
       assignee: assigneeOf(r.assigneeStaffId), // P0-나머지 (패널 담당 표시 #33, M-02 변경 모드의 지금 담당 #37)
     },
-    customer: { customerId: customer.customerId, name: customer.name, phone: customer.phone, consent: customer.consent },
+    // 노쇼 횟수(P2-B2a): Mock은 같은 고객 차량의 노쇼 예약 수(12개월 계산은 서버의 일). 노쇼 처리(21)를 하면 늘어난다
+    customer: {
+      customerId: customer.customerId,
+      name: customer.name,
+      phone: customer.phone,
+      consent: customer.consent,
+      noShowCount: reservations().filter((x) => x.status === 'NO_SHOW' && vehicleOf(x.vehicleId)?.customerId === customer.customerId).length,
+    },
     vehicle: { vehicleId: vehicle.vehicleId, plateNumber: vehicle.plateNumber, model: vehicle.model, modelYear: vehicle.modelYear, latestMileage: vehicle.latestMileage },
     recentVisits: visits.slice(0, 2),
     // 외부 기록만 있는 방문은 세지 않는다 (08 17, 05 POL-45)
@@ -390,10 +422,16 @@ export function mockComplete(reservationId: number, body: ReservationCompleteReq
   return ok({ reservationId: r.reservationId, status: r.status, vehicleId: r.vehicleId, version: r.version })
 }
 
+const CANCEL_REASONS = ['CUSTOMER_SCHEDULE', 'DONE_ELSEWHERE', 'NOT_NEEDED', 'SHOP_SCHEDULE', 'OTHER']
+
 /** 08 20 — 형식(400) → 소유(404) → 상태(RESERVED·IN_PROGRESS) → version 순. 시각 전·후 모두 */
 export function mockCancel(reservationId: number, body: ReservationStatusChangeRequest): MockResponse {
   const invalid = invalidVersion(body?.version)
   if (invalid) return invalid
+  // P2-E2 3단계: 취소 사유(선택) — 모르는 값은 400 cancelReason, 소유 확인보다 먼저(서버와 같은 순서)
+  if (body.cancelReason && !CANCEL_REASONS.includes(body.cancelReason)) {
+    return fail(400, 'INVALID_INPUT', '허용하지 않는 값입니다.', 'cancelReason')
+  }
   const r = reservations().find((x) => x.reservationId === reservationId)
   if (!r) return notFound()
   if (r.status !== 'RESERVED' && r.status !== 'IN_PROGRESS') return fail(409, 'INVALID_STATUS_TRANSITION', STATUS_TRANSITION_MESSAGE)
@@ -437,7 +475,9 @@ export function mockUpdate(reservationId: number, body: ReservationUpdateRequest
   const inputError =
     (body.reservedAt !== undefined ? invalidSlot(body.reservedAt) : null) ??
     (body.assigneeId !== undefined ? invalidAssignee(body.assigneeId) : null) ??
-    (body.reservedAt !== undefined ? pastDate(body.reservedAt) : null)
+    (body.reservedAt !== undefined ? pastDate(body.reservedAt) : null) ??
+    // 19는 일시가 바뀔 때만 운영시간을 본다(담당·메모만 바꾸면 막지 않음, chagok-backend#252)
+    (body.reservedAt !== undefined && body.reservedAt !== r.reservedAt ? outsideHours(body.reservedAt) : null)
   if (inputError) return inputError
   const reassign = body.assigneeId !== undefined && body.assigneeId !== r.assigneeStaffId
   if (body.assigneeId !== undefined && !reassign && body.reservedAt === undefined && body.purpose === undefined) {

@@ -6,25 +6,23 @@ import { todaySeoul } from '@/shared/lib/date'
 import Button from '@/shared/ui/Button.jsx'
 import EmptyState from '@/shared/ui/EmptyState.jsx'
 import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
-import { ROLE_LABEL } from '@/features/auth/api'
-import { useMe } from '@/features/auth/useMe'
 import VehicleCustomerHeader from '@/features/customer/components/VehicleCustomerHeader.jsx'
 import VehiclePicker from '@/features/customer/components/VehiclePicker.jsx'
 import { GO_HOME_LABEL, NOT_FOUND_DESCRIPTION, NOT_FOUND_TITLE, parseVehicleId } from '@/features/customer/detailFlow'
 import { LOAD_FAILED_MESSAGE, RELOAD_LABEL } from '@/features/customer/searchFlow'
 import { useVehicleDetail } from '@/features/customer/useVehicleDetail'
+import {
+  NO_USAGE_ERRORS,
+  clearRowError,
+  hasUsageErrors,
+  toUsageInputs,
+  usageFailure,
+  validateUsageRows,
+} from '@/features/inventory/partUsageForm'
 import { saveVisit } from '@/features/maintenance/api'
-import ItemRecordRows from '@/features/maintenance/components/ItemRecordRows.jsx'
-import MechanicSelect from '@/features/maintenance/components/MechanicSelect.jsx'
 import VisitInfoForm from '@/features/maintenance/components/VisitInfoForm.jsx'
 import VisitPreview from '@/features/maintenance/components/VisitPreview.jsx'
-import {
-  MECHANIC_MESSAGES,
-  defaultMechanic,
-  splitMechanicFieldErrors,
-  validateMechanic,
-  withMechanic,
-} from '@/features/maintenance/mechanicFlow'
+import { splitMechanicFieldErrors, validateMechanic, withMechanic } from '@/features/maintenance/mechanicFlow'
 import { useServiceItems } from '@/features/maintenance/useServiceItems'
 import {
   VISIT_MESSAGES as M,
@@ -44,10 +42,13 @@ import {
   vehicleMissing,
 } from '@/features/maintenance/visitRecordFlow'
 import { parseReservationId } from '@/features/reservation/panelFlow'
-import { useAssignees } from '@/features/reservation/useAssignees'
-import { useReservationPanel } from '@/features/reservation/useReservationPanel'
 import { VISIT_SAVED_STATE } from '@/features/maintenance/maintenanceFlow'
+import { useVisitMechanic } from './useVisitMechanic'
+import VisitMechanicSection from './VisitMechanicSection.jsx'
+import VisitPartsSection from './VisitPartsSection.jsx'
+import VisitRecordsSection from './VisitRecordsSection.jsx'
 import './VisitRecordPage.css'
+import Skeleton from '@/shared/ui/Skeleton.jsx'
 
 // S-08 방문·정비 기록 (09 S-08·5장, 04 F-MNT-01~03, 08 09·12·13, 05 POL-30·120~125, D-58, 디자인 v3.0 S-08-visit-record).
 // - 주소 `/visits/new?vehicleId=&reservationId=`. vehicleId가 있으면 09로 차량을 불러 채우고, 없으면 VehiclePicker로 검색해 고른다
@@ -67,6 +68,10 @@ import './VisitRecordPage.css'
 //   "지난 방문 거절"·"지난 점검 주의" 꼬리표(F-CYC-02)도 미리보기 줄에 서버 값 그대로 붙는다.
 // - 구분 거절·외부·점검 결과(F-MNT-02·03, #29)는 ItemRecordRows. 연식·주행거리 필수(D-58)는 교체·점검을 골랐을 때만(requiredVehicleInfo).
 // - 넣지 않은 것: 디자인의 이탈 확인 대화상자·저장 토스트·관련 예약 표시는 09에 없어 넣지 않았다.
+// - 담당 정비사 상태는 useVisitMechanic, 「항목 기록」·「담당 정비사」 카드는 같은 폴더의 하위 컴포넌트가 그린다(#133 R12, 동작 그대로).
+// - 사용 부품(P2-E4 2단계, chagok-docs#335 계약 5장, chagok-frontend#223): 「항목 기록」 아래 선택 카드(VisitPartsSection, 고르기는 inventory).
+//   고른 줄이 있을 때만 12에 `parts`를 넣는다. 수량 형식은 저장 전에 그 줄에, 서버의 400 `parts[i].*`·409 INSUFFICIENT_STOCK은
+//   그 줄 칸에(「현재고 n보다 많습니다.」) 보이고 입력값은 둔다 — 재고 부족이면 기록도 저장되지 않으니(한 트랜잭션) 다시 누르면 된다(자동 재전송 없음).
 
 const INFO_FIELDS = ['visitDate', 'mileage', 'modelYear']
 /** D-58 "비어 있음" 오류 (구분을 바꾸면 필수 여부가 달라져 지운다) */
@@ -86,18 +91,16 @@ export default function VisitRecordPage() {
   const reservationId = fromReservation ? parseReservationId(params.get(QUERY.RESERVATION_ID)) : null
   const vehicle = useVehicleDetail(vehicleId)
   const items = useServiceItems()
-  const assignees = useAssignees()
-  const { me, error: meError } = useMe()
-  // 예약에서 왔을 때만 17을 부른다(reservationId가 null이면 부르지 않음). 담당 기본값을 읽는 데만 쓴다
-  const reservation = useReservationPanel(reservationId ?? null)
+  const mechanic = useVisitMechanic({ fromReservation, reservationId })
+  const mechanicId = mechanic.mechanicId
+  const setMechanicError = mechanic.setError
 
   const [today] = useState(() => todaySeoul())
   const [form, setForm] = useState(() => initialVisitRecordForm(today))
   const [errors, setErrors] = useState({})
   const [saveError, setSaveError] = useState(null)
-  /** 사람이 고른 담당. null이면 기본값을 쓴다 */
-  const [mechanicChoice, setMechanicChoice] = useState(null)
-  const [mechanicError, setMechanicError] = useState(null)
+  const [partRows, setPartRows] = useState([])
+  const [partErrors, setPartErrors] = useState(NO_USAGE_ERRORS)
 
   const rows = items.data ? recordItems(items.data) : []
   const vehicleData = vehicle.status === 'ready' || vehicle.status === 'loading' ? vehicle.data : null
@@ -105,22 +108,8 @@ export default function VisitRecordPage() {
   const required = requiredVehicleInfo(form, rows, missing)
   const selected = selectedRows(form, rows).length
 
-  // 담당 기본값은 후보(36)·로그인 계정(03)·예약(17, 예약에서 왔을 때)을 모두 읽은 뒤에 정한다(실패도 읽은 것으로 본다)
-  const candidates = assignees.data ?? []
-  const defaultsSettled = (me != null || meError != null) && (!fromReservation || reservation.status !== 'loading')
-  const mechanicStatus =
-    assignees.status === 'error' ? 'error' : assignees.status === 'ready' && defaultsSettled ? 'ready' : 'loading'
-  const mechanicDefault = defaultMechanic({
-    candidateIds: candidates.map((c) => c.staffId),
-    fromReservation,
-    reservationAssigneeId: reservation.data?.reservation.assignee?.staffId ?? null,
-    loginStaffId: me?.staffId ?? null,
-  })
-  const mechanicId = mechanicStatus === 'ready' ? (mechanicChoice ?? mechanicDefault.mechanicId) : null
-  const mechanicOptions = candidates.map((c) => ({ staffId: c.staffId, label: `${c.name} (${ROLE_LABEL[c.role] ?? c.role})` }))
-
   const canSave =
-    vehicleData != null && vehicleData.vehicleId === vehicleId && rows.length > 0 && selected > 0 && mechanicStatus === 'ready'
+    vehicleData != null && vehicleData.vehicleId === vehicleId && rows.length > 0 && selected > 0 && mechanic.status === 'ready'
 
   function setVehicle(nextId) {
     setParams(
@@ -136,6 +125,8 @@ export default function VisitRecordPage() {
     setForm(initialVisitRecordForm(today))
     setErrors({})
     setSaveError(null)
+    setPartRows([])
+    setPartErrors(NO_USAGE_ERRORS)
     // 담당은 차량과 관계없어 고른 값을 그대로 두고, 칸 오류만 지운다
     setMechanicError(null)
   }
@@ -186,26 +177,38 @@ export default function VisitRecordPage() {
     })
   }
 
+  function changeParts(nextRows, partId) {
+    setPartRows(nextRows)
+    setPartErrors((prev) => clearRowError(prev, partId))
+  }
+
   async function save() {
     if (!canSave) return
     setSaveError(null)
     const found = validateVisitRecordForm(form, rows, missing, today)
     const mechanicMessage = validateMechanic(mechanicId)
+    const partFound = validateUsageRows(partRows)
     setErrors(found)
     setMechanicError(mechanicMessage ?? null)
-    if (hasVisitErrors(found) || mechanicMessage) return
+    setPartErrors(partFound)
+    if (hasVisitErrors(found) || mechanicMessage || hasUsageErrors(partFound)) return
+    const sentParts = partRows
     const body = withMechanic(toVisitSaveRequest(form, rows, missing), mechanicId)
+    if (sentParts.length > 0) body.parts = toUsageInputs(sentParts)
     try {
       await saveVisit(vehicleId, body)
       // 성공 응답을 받았을 때만 S-07에 저장 완료 안내(#110 21절). 실패·응답 미확인(네트워크)은 아래 catch — 안내 없음
       navigate(vehiclePath(vehicleId), { replace: true, state: { [VISIT_SAVED_STATE]: true } })
     } catch (error) {
+      // 사용 부품 몫(parts[i].*·parts·재고 부족 409)은 그 줄로, 나머지 400은 아래 기존 칸으로
+      const parts = usageFailure(error, sentParts)
+      setPartErrors(parts.errors)
       if (error?.code === 'INVALID_INPUT' && error.fieldErrors?.length > 0) {
         // mechanicId(X13: 없음·남의 것·비활성)는 담당 칸 옆, 나머지는 방문 정보·항목 칸으로
-        const { mechanic, rest } = splitMechanicFieldErrors(error.fieldErrors)
+        const { mechanic, rest } = splitMechanicFieldErrors(parts.rest)
         setErrors(fieldErrorsToVisitForm(rest, body.records.map((record) => record.itemId)))
         setMechanicError(mechanic ?? null)
-      } else {
+      } else if (!parts.handled) {
         setSaveError(error)
       }
     }
@@ -255,12 +258,10 @@ export default function VisitRecordPage() {
           <ErrorNotice title={LOAD_FAILED_MESSAGE} error={vehicle.error} onRetry={vehicle.reload} retryLabel={RELOAD_LABEL} />
         </section>
       ) : !vehicleData ? (
-        <div className="s08__skeleton" role="status" aria-label="불러오는 중">
-          <span className="s08__skeleton-block" />
-        </div>
+        <Skeleton shape="cards" sizes={[360]} />
       ) : (
         <>
-          {(hasVisitErrors(errors) || mechanicError || saveError) && (
+          {(hasVisitErrors(errors) || mechanic.error || saveError || hasUsageErrors(partErrors)) && (
             <ErrorNotice
               title={saveError ? M.SAVE_FAILED : M.CHECK_INPUT}
               error={saveError ?? undefined}
@@ -306,51 +307,11 @@ export default function VisitRecordPage() {
             <VisitPreview key={vehicleData.vehicleId} vehicleId={vehicleData.vehicleId} mileage={form.mileage} />
           </section>
 
-          <section className="s08__card s08__card--padded" aria-labelledby="s08-records-title">
-            <h2 id="s08-records-title" className="s08__section-title">
-              {M.RECORDS_TITLE}
-            </h2>
-            <p className="s08__section-meta">{M.RECORDS_DESCRIPTION}</p>
-            <div className="s08__section-body">
-              {items.status === 'error' ? (
-                <ErrorNotice title={M.ITEMS_FAILED} error={items.error} onRetry={items.reload} retryLabel={RELOAD_LABEL} />
-              ) : !items.data ? (
-                <span className="s08__section-loading" role="status" aria-label="불러오는 중" />
-              ) : (
-                <ItemRecordRows items={rows} form={form} errors={errors} today={today} onChange={changeRow} />
-              )}
-            </div>
-          </section>
+          <VisitRecordsSection items={items} rows={rows} form={form} errors={errors} today={today} onChange={changeRow} />
 
-          <section className="s08__card s08__card--padded" aria-labelledby="s08-mechanic-title">
-            <h2 id="s08-mechanic-title" className="s08__section-title">
-              {MECHANIC_MESSAGES.TITLE}
-            </h2>
-            <div className="s08__section-body">
-              {mechanicStatus === 'ready' && mechanicChoice == null && mechanicDefault.reservationFallback && (
-                <ErrorNotice
-                  tone="info"
-                  title={
-                    mechanicDefault.mechanicId != null
-                      ? MECHANIC_MESSAGES.RESERVATION_FALLBACK
-                      : MECHANIC_MESSAGES.RESERVATION_FALLBACK_EMPTY
-                  }
-                />
-              )}
-              <MechanicSelect
-                status={mechanicStatus}
-                options={mechanicOptions}
-                value={mechanicId}
-                error={mechanicError ?? undefined}
-                loadError={assignees.error ?? undefined}
-                onChange={(staffId) => {
-                  setMechanicChoice(staffId)
-                  setMechanicError(null)
-                }}
-                onRetry={assignees.reload}
-              />
-            </div>
-          </section>
+          <VisitPartsSection rows={partRows} errors={partErrors} onChange={changeParts} />
+
+          <VisitMechanicSection mechanic={mechanic} />
 
           <div className="s08__footer">
             <p className="s08__summary" aria-live="polite">
