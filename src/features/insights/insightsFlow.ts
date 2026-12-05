@@ -3,8 +3,7 @@
 
 import { dateDotText } from '@/shared/lib/date'
 import type {
-  Band, BriefingTaskKey, BriefingUnit, ChartSummary, Comparison, ContactResultKey, RecordTypeKey, Recovery, ReportResponse, ReservationStatusKey,
-  Suggestion, SummaryChart, Weekday,
+  Band, BriefingTaskKey, BriefingUnit, BusinessHours, BusinessSlot, ChartSummary, Comparison, ContactResultKey, RecordTypeKey, Recovery, ReportResponse, ReservationStatusKey, Suggestion, SummaryChart, Weekday,
 } from './types'
 
 export const BRIEFING_TEXT = {
@@ -84,7 +83,10 @@ export const REPORT_TEXT = {
   DESC: '정비소에 쌓인 예약·방문·연락·정비 기록으로 센 숫자입니다. 추정값은 없고, 계산할 수 없는 비율은 「—」로 보입니다.',
   LOAD_FAILED: '운영 분석을 불러오지 못했습니다.',
   NO_SUGGESTION: '지금 조건에 맞는 제안이 없습니다.',
-  WEEKDAY_NOTE: '하루 평균 = 그 요일 예약 수 ÷ 기간 안 그 요일 날짜 수(휴무일도 포함 — 영업일 정보 없음).',
+  WEEKDAY_NOTE: '하루 평균 = 그 요일 예약 수 ÷ 기간 안 그 요일 날짜 수(휴무일 포함). 영업일만 센 평균은 「영업시간 기준」에 있습니다.',
+  HOURS_NOTE: '예약마다 그날 적용된 운영시간으로 봅니다 — 운영시간을 바꿔도 지난 날짜는 그때 운영시간 기준입니다. 예약 가능 수·가동률은 계산하지 않습니다.',
+  HOURS_NOT_CONFIGURED: '운영시간이 설정되지 않아 영업일 기준으로 보지 않았습니다. 정비소 설정의 운영시간을 저장하면 그날부터 반영됩니다.',
+  HEATMAP_CLOSED_NOTE: '빗금 칸은 운영시간을 아는 날 중 한 번도 영업하지 않은 시간입니다.',
   ASSIGNEE_NOTE: '담당별 배정 건수입니다. 소요 시간·난이도 정보가 없어 업무 평가에 쓰지 않습니다.',
   ITEM_NOTE: '기록일이 기간 안인 정비 기록 수입니다(방문 횟수가 아님).',
   CANCEL_NOTE: '취소한 예약을 등록한 뒤 새로 등록된 예약(취소·노쇼 제외)도, 취소된 예약 날짜 이후 방문도 없는 차량입니다. 같은 정비 목적의 재예약인지는 알 수 없습니다.',
@@ -104,6 +106,18 @@ export const DEFAULT_PERIOD_PRESET: PeriodPreset = 30
 /** 주소의 ?days= 값 → 기간 버튼(모르는 값·없으면 30일, chagok-frontend#221 「상세 이동·복귀 상태 유지」). 30일은 주소에 넣지 않는다 */
 export function parsePresetDays(value: string | null): PeriodPreset {
   return PERIOD_PRESETS.find((d) => String(d) === value) ?? DEFAULT_PERIOD_PRESET
+}
+
+/** 예약의 그날 운영시간 판정(E1 연동) — 서버 6개 키, 이 순서로 보인다 */
+export const BUSINESS_SLOT_LABELS: Record<BusinessSlot, string> = {
+  IN_HOURS: '영업시간 안', BREAK: '휴게', OUTSIDE_HOURS: '영업시간 밖', CLOSED_DAY: '정기 휴무일', CLOSURE: '임시 휴무일', UNKNOWN: '운영시간 저장 전',
+}
+
+/** 영업일 구성 글자 — 서버 날짜 수 그대로(모르는 날이 없으면 그 칸을 뺌) */
+export function businessDaysText(b: Pick<BusinessHours, 'openDays' | 'regularClosedDays' | 'closureDays' | 'unknownDays'>): string {
+  const parts = [`영업일 ${b.openDays}일`, `정기 휴무 ${b.regularClosedDays}일`, `임시 휴무 ${b.closureDays}일`]
+  if (b.unknownDays > 0) parts.push(`운영시간 저장 전 ${b.unknownDays}일(빼고 셈)`)
+  return parts.join(' · ')
 }
 
 /** 기간 버튼 글자 — 365일은 「최근 1년」 */

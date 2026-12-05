@@ -4,7 +4,7 @@
 
 import type { MockResponse } from '@/shared/api/client'
 import { isOutsideQueryDateRange, isValidDate, QUERY_DATE_RANGE_ERROR } from '@/shared/lib/date'
-import type { BriefingResponse, ReportQuery, ReportResponse } from '../types'
+import type { BriefingResponse, BusinessHours, ReportQuery, ReportResponse, Weekday } from '../types'
 
 function todaySeoul(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
@@ -178,6 +178,7 @@ export function mockGetReport(query: ReportQuery = {}): MockResponse {
       { chart: 'MAINTENANCE', sentences: ['정비 기록 15건 중 교체가 7건, 거절이 1건입니다.', '180일 안에 같은 항목을 다시 교체한 기록이 1건 있어 차량별 정비 이력을 확인해 보세요.'], suggestionIds: [] },
       { chart: 'VEHICLE_MODELS', sentences: ['방문이 가장 많은 차종은 아반떼(6회)입니다.', '제조사·연료 정보가 차량 기록에 없어 차종은 입력한 모델명 그대로 묶었습니다.'], suggestionIds: [] },
       { chart: 'VEHICLE_BANDS', sentences: ['교체 기록이 가장 많은 연식 구간은 2015~2019년식(5건)입니다.', '정비소에 쌓인 사례일 뿐 제조사 권장 주기나 고장률이 아닙니다.'], suggestionIds: [] },
+      { chart: 'BUSINESS_HOURS', sentences: ['영업일 기준 하루 평균 예약은 월요일이 가장 많습니다.', '그날 운영시간 밖에 잡힌 예약이 3건 있습니다(영업시간 밖 1건 · 휴게 1건 · 휴무일 1건).'], suggestionIds: [] },
     ],
     // P2-E2 2단계(계약 chagok-docs#335 issuecomment-7373056467) — 위 예약 수와 맞춘 예시
     // 칸 total 합 = reservations.total 24, 취소 합 = 3, 노쇼 합 = 1 (계약 점검)
@@ -225,6 +226,51 @@ export function mockGetReport(query: ReportQuery = {}): MockResponse {
     cancelReasons: { canceled: 3, recorded: 2, notRecorded: 1,
       byReason: { CUSTOMER_SCHEDULE: 1, DONE_ELSEWHERE: 1, NOT_NEEDED: 0, SHOP_SCHEDULE: 0, OTHER: 0 } },
     contactReservations: { reservedContacts: 3, linked: 1, linkedRate: 0.3333, visited: 0, pending: 1 },
+    businessHours: mockBusinessHours(from, to, days),
   }
   return ok(data)
+}
+
+const MOCK_WEEKDAYS: Weekday[] = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY']
+
+/**
+ * E1 연동 Mock (chagok-backend#233): 운영시간은 20일 전에 처음 저장(그 전은 「모름」), 월~금 09~18 휴게 12~13·토 09~14·일 휴무, 6일 전 임시 휴무.
+ * 서버처럼 날짜마다 센다. 예약 판정 건수는 고정 예시(합 = byWeekday 합 21).
+ */
+function mockBusinessHours(from: string, to: string, days: number): BusinessHours {
+  const effectiveFrom = plusDays(to, -20)
+  const closure = plusDays(to, -6)
+  const openByWeekday: Partial<Record<Weekday, number>> = {}
+  let known = 0
+  let regular = 0
+  let closures = 0
+  for (let i = 0; i < days; i += 1) {
+    const date = plusDays(from, i)
+    if (date < effectiveFrom) continue
+    known += 1
+    const weekday = MOCK_WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()]
+    if (date === closure) closures += 1
+    else if (weekday === 'SUNDAY') regular += 1
+    else openByWeekday[weekday] = (openByWeekday[weekday] ?? 0) + 1
+  }
+  const counts: Record<Weekday, number> = { MONDAY: 5, TUESDAY: 3, WEDNESDAY: 2, THURSDAY: 3, FRIDAY: 4, SATURDAY: 2, SUNDAY: 0 }
+  const order: Weekday[] = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY']
+  const hoursOf = (w: Weekday) => (w === 'SUNDAY' ? [] : w === 'SATURDAY' ? [9, 10, 11, 12, 13] : [9, 10, 11, 13, 14, 15, 16, 17])
+  return {
+    configured: true,
+    effectiveFrom,
+    knownDays: known,
+    unknownDays: days - known,
+    openDays: known - regular - closures,
+    regularClosedDays: regular,
+    closureDays: closures,
+    reservationsBySlot: { IN_HOURS: 17, BREAK: 1, OUTSIDE_HOURS: 1, CLOSED_DAY: 0, CLOSURE: 1, UNKNOWN: 1 },
+    byWeekday: order.map((weekday) => {
+      const openDays = openByWeekday[weekday] ?? 0
+      const count = openDays === 0 ? 0 : counts[weekday]
+      return { weekday, openDays, count, average: openDays === 0 ? null : Math.round((count / openDays) * 100) / 100 }
+    }),
+    openHours: order.flatMap((weekday) => ((openByWeekday[weekday] ?? 0) === 0 ? []
+      : hoursOf(weekday).map((hour) => ({ weekday, hour, openDays: openByWeekday[weekday] ?? 0 })))),
+  }
 }
