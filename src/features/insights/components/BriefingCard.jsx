@@ -166,15 +166,11 @@ function SummaryBar({ due, todayTask, today, inventory, taskLink, inventoryLink 
             <path d="M3 8.5h14M7 3v3M13 3v3" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
           </svg>
           <span>{BRIEFING_TEXT.TODAY(todayTask.count)}</span>
-          {/* LIMIT: chagok-backend#233(57 확장) 머지 전 서버 응답에는 today·inventory·days[].closed가 없다 — 그동안 칸을 숨기고(closed는 휴무 아님),
-              BE#233 머지 뒤 이 가드를 지운다(타입은 계약대로 필수, PR 본문 「단순화 기록」) */}
-          {today && (
-            <span className="briefing-bar__status">
-              <span className="visually-hidden">{`${BRIEFING_TEXT.TODAY_STATUS}: `}</span>
-              {STATUS_ORDER.map((key) => `${STATUS_LABELS[key]} ${today.byStatus[key]}`).join(' · ')}
-              {` · ${BRIEFING_TEXT.TODAY_CONTACTS(today.contacts)}`}
-            </span>
-          )}
+          <span className="briefing-bar__status">
+            <span className="visually-hidden">{`${BRIEFING_TEXT.TODAY_STATUS}: `}</span>
+            {STATUS_ORDER.map((key) => `${STATUS_LABELS[key]} ${today.byStatus[key]}`).join(' · ')}
+            {` · ${BRIEFING_TEXT.TODAY_CONTACTS(today.contacts)}`}
+          </span>
           {todayLink && (
             <Link className="briefing-bar__more" to={todayLink}>
               {BRIEFING_TEXT.TODAY_MORE} <span aria-hidden="true">→</span>
@@ -182,7 +178,7 @@ function SummaryBar({ due, todayTask, today, inventory, taskLink, inventoryLink 
           )}
         </p>
       )}
-      {inventory && inventory.total > 0 && (
+      {inventory.total > 0 && (
         <p className="briefing-bar__item briefing-bar__inventory">
           <span>{BRIEFING_TEXT.INVENTORY(inventory.out, inventory.low)}</span>
           {inventoryLink && (
