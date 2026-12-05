@@ -12,11 +12,11 @@ import type { BriefingResponse, ReportResponse } from './types'
 // 04 운영 지원(P1-보완 04, 57·58): 표시 규칙(계산 없음 — 받은 값을 글자로만), API 주소, Mock의 서버와 같은 검사 순서.
 
 describe('담당별 배정 글자', () => {
-  it('방문 완료 / 배정건 (퍼센트%) — 반올림, 배정 0이면 퍼센트 대신 「—」', () => {
-    expect(assigneeProgressText(5, 6)).toBe('5 / 6건 (83%)')
-    expect(assigneeProgressText(2, 4)).toBe('2 / 4건 (50%)')
-    expect(assigneeProgressText(0, 3)).toBe('0 / 3건 (0%)')
-    expect(assigneeProgressText(0, 0)).toBe('0 / 0건 (—)')
+  it('방문 완료 / 배정건 — 서버 건수만, 화면에서 비율을 나누지 않는다', () => {
+    expect(assigneeProgressText(5, 6)).toBe('5 / 6건')
+    expect(assigneeProgressText(0, 3)).toBe('0 / 3건')
+    expect(assigneeProgressText(0, 0)).toBe('0 / 0건')
+    expect(assigneeProgressText(5, 6)).not.toMatch(/%/)
   })
 })
 
@@ -49,6 +49,7 @@ describe('표시 규칙', () => {
     expect(deltaText(0)).toBe('변화 없음')
     expect(taskCountText('DUE_NOT_CONTACTED', 3, 2, 'CUSTOMER')).toBe('3대 · 2명')
     expect(taskCountText('CANCELED_NOT_REBOOKED', 2, 2, 'VEHICLE')).toBe('2대')
+    expect(taskCountText('NO_SHOW_NOT_FOLLOWED', 1, 1, 'VEHICLE')).toBe('1대')
     expect(taskCountText('PAST_DUE_RESERVATION', 1, 1, 'RESERVATION')).toBe('1건')
   })
 
@@ -58,6 +59,7 @@ describe('표시 규칙', () => {
     expect(relativeDay('SOON_NOT_CONTACTED', '2026-12-23', '2026-12-04')).toEqual({ text: 'D-19', tone: 'warn' })
     expect(relativeDay('CONTACTED_NO_RESERVATION', '2026-11-30', '2026-12-04')).toEqual({ text: '4일 전', tone: 'caution' })
     expect(relativeDay('CANCELED_NOT_REBOOKED', '2026-12-03', '2026-12-04')).toEqual({ text: '어제', tone: 'muted' })
+    expect(relativeDay('NO_SHOW_NOT_FOLLOWED', '2026-11-28', '2026-12-04')).toEqual({ text: '6일 전', tone: 'muted' })
     expect(relativeDay('DUE_NOT_CONTACTED', '2026-02-28', '2026-03-01')).toEqual({ text: 'D+1 경과', tone: 'danger' })
   })
 
@@ -95,11 +97,33 @@ describe('Mock (서버와 같은 검사 순서)', () => {
     throw new Error('should fail')
   }
 
-  it('57: 업무 6종이 우선순위 순, 공백 7일', () => {
+  it('57: 업무 7종이 우선순위 순(노쇼 후속은 취소 후 미재예약 다음·오늘 예약 앞), 공백 7일', () => {
     const data = parseResponse<BriefingResponse>(mockGetBriefing().status, mockGetBriefing().body)
     expect(data.tasks.map((t) => t.key)).toEqual(['PAST_DUE_RESERVATION', 'DUE_NOT_CONTACTED', 'SOON_NOT_CONTACTED',
-      'CONTACTED_NO_RESERVATION', 'CANCELED_NOT_REBOOKED', 'TODAY_RESERVATIONS'])
+      'CONTACTED_NO_RESERVATION', 'CANCELED_NOT_REBOOKED', 'NO_SHOW_NOT_FOLLOWED', 'TODAY_RESERVATIONS'])
     expect(data.slots.days).toHaveLength(7)
+  })
+
+  it('57 P2-E2 확장: 계약(chagok-docs#335 issuecomment-7406155741)과 같은 칸·순서·서로 맞는 고정값', () => {
+    const data = parseResponse<BriefingResponse>(mockGetBriefing().status, mockGetBriefing().body)
+    expect(Object.keys(data)).toEqual(['date', 'today', 'tasks', 'topTask', 'distinctCustomerCount', 'inventory', 'slots'])
+    // today: 5개 상태 모두(0 포함) + 연락 수, 오늘 예약 = 합계 − 취소
+    expect(Object.keys(data.today.byStatus)).toEqual(['RESERVED', 'IN_PROGRESS', 'COMPLETED', 'CANCELED', 'NO_SHOW'])
+    expect(typeof data.today.contacts).toBe('number')
+    const sum = Object.values(data.today.byStatus).reduce((a, b) => a + b, 0)
+    expect(data.tasks.find((t) => t.key === 'TODAY_RESERVATIONS')?.count).toBe(sum - data.today.byStatus.CANCELED)
+    // 노쇼 후속: VEHICLE 단위, reservationId null
+    const noShow = data.tasks.find((t) => t.key === 'NO_SHOW_NOT_FOLLOWED')
+    expect(noShow?.unit).toBe('VEHICLE')
+    expect(noShow?.items.every((i) => i.reservationId === null)).toBe(true)
+    // topTask: 오늘 예약을 뺀 업무 가운데 count > 0인 첫 업무
+    expect(data.topTask).toBe(data.tasks.find((t) => t.key !== 'TODAY_RESERVATIONS' && t.count > 0)?.key)
+    expect(Object.keys(data.inventory)).toEqual(['total', 'out', 'low'])
+    // closed: 모든 날에 boolean, 쉬는 날은 lowest에 없다
+    expect(data.slots.days.every((d) => typeof d.closed === 'boolean')).toBe(true)
+    const closed = data.slots.days.filter((d) => d.closed).map((d) => d.date)
+    expect(closed.length).toBeGreaterThan(0)
+    expect(data.slots.lowest.some((d) => closed.includes(d))).toBe(false)
   })
 
   it('58: 형식 400(그 쿼리) → from > to 400(from) → 366일 초과 400(from, P2-E2), 정상이면 기간 일수', () => {

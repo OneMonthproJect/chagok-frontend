@@ -12,7 +12,7 @@ export const BRIEFING_TEXT = {
   // 머리 (i) 툴팁 안 — 예전 머리 안내·고객 수 설명 (chagok-frontend#226)
   DESC: '오늘 먼저 확인할 업무를 급한 순서대로 모았습니다. 숫자는 정비소에 쌓인 예약·연락·정비 기록으로 센 값입니다.',
   CUSTOMERS: (n: number) => `지금 바로 확인해야 할 고객이 ${n}명 있습니다. (중복 제외)`,
-  CUSTOMERS_NOTE: '재점검 미연락·연락 후 미예약·취소 후 미재예약 고객을 한 번씩만 센 수입니다.',
+  CUSTOMERS_NOTE: '재점검 미연락·연락 후 미예약·취소 후 미재예약·노쇼 후 미예약 고객을 한 번씩만 센 수입니다.',
   ABOUT: '브리핑 안내',
   TASKS_TITLE: '확인할 업무',
   TOTAL: (n: number) => `전체 ${n}건`,
@@ -26,10 +26,19 @@ export const BRIEFING_TEXT = {
   DUE_SOME: (text: string) => `재점검 도래·미연락: ${text}`,
   TODAY: (n: number) => `오늘 정상 예약: ${n}건`,
   TODAY_MORE: '자세히 보기',
+  // P2-E2 57 확장 (계약 chagok-docs#335 issuecomment-7406155741) — 숫자는 서버 today·inventory 그대로
+  FIRST: '오늘 먼저:',
+  // 건수 글자는 그 업무 카드와 같은 단위(taskCountText) — 계약 6장 「n건」에서 바꿈(사용자 결정 2026-12-05, 차량 업무의 「n대」와 맞춤)
+  FIRST_TASK: (label: string, countText: string) => `${label} ${countText}`,
+  TODAY_STATUS: '오늘 예약 상태',
+  TODAY_CONTACTS: (n: number) => `연락 ${n}건`,
+  INVENTORY: (out: number, low: number) => `재고 품절 ${out} · 부족 ${low}`,
+  INVENTORY_MORE: '재고관리',
   SLOTS_TITLE: '향후 7일 등록 예약 현황',
   SLOTS_BASIS: '*등록된 예약 건수 기준',
-  SLOTS_NOTE: '영업시간·작업 가능 대수 정보가 없어 「예약 가능」이 아니라 등록된 예약 수만 보입니다.',
+  SLOTS_NOTE: '작업 가능 대수 정보가 없어 「예약 가능」이 아니라 등록된 예약 수만 보입니다. 정기 휴무·임시 휴무 날은 「휴무」로 보입니다.',
   SLOTS_LOW: '적음',
+  SLOTS_CLOSED: '휴무',
   OPEN_REPORT: '운영 분석 보기',
 } as const
 
@@ -39,6 +48,7 @@ export const TASK_LABELS: Record<BriefingTaskKey, string> = {
   SOON_NOT_CONTACTED: '재점검 임박 · 미연락',
   CONTACTED_NO_RESERVATION: '연락 후 미예약',
   CANCELED_NOT_REBOOKED: '취소 후 미예약',
+  NO_SHOW_NOT_FOLLOWED: '노쇼 후 미예약',
   TODAY_RESERVATIONS: '오늘 예약',
 }
 
@@ -57,7 +67,7 @@ export type DayTone = 'danger' | 'warn' | 'caution' | 'today' | 'muted'
 
 /**
  * 대상 줄의 상대 기한 글자 — 기준 날짜(서버 `items[].date`)와 서버 오늘(`date`)의 날짜 차이를 글자로 바꾸기만 한다(판정 아님).
- * 오늘 → 「오늘」, 앞날 → 「D-n」, 지난날 → 예약·재점검 도래는 「D+n 경과」, 연락·취소는 「어제」·「n일 전」.
+ * 오늘 → 「오늘」, 앞날 → 「D-n」, 지난날 → 예약·재점검 도래는 「D+n 경과」, 연락·취소·노쇼는 「어제」·「n일 전」.
  */
 export function relativeDay(key: BriefingTaskKey, date: string, today: string): { text: string; tone: DayTone } {
   const diff = Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000)
@@ -135,10 +145,12 @@ export function rateText(rate: number | null): string {
   return `${Math.round(rate * 1000) / 10}%`
 }
 
-/** 담당별 「방문 완료 / 배정건 (퍼센트%)」 — 예: 「5 / 6건 (83%)」. 배정이 0이면 퍼센트 대신 「—」(0%가 아님) */
+/**
+ * 담당별 「방문 완료 / 배정건」 — 예: 「5 / 6건」. 서버 건수만 그대로 쓴다.
+ * 비율은 화면에서 나누지 않는다(09 S-12 「서버 값 그대로」). 58 byAssignee에 비율 필드가 생기면 rateText로 붙인다.
+ */
 export function assigneeProgressText(completed: number, reservations: number): string {
-  const percent = reservations > 0 ? `${Math.round((completed / reservations) * 100)}%` : '—'
-  return `${completed} / ${reservations}건 (${percent})`
+  return `${completed} / ${reservations}건`
 }
 
 /** 하루 평균 → 「1.5건」, null(그 요일 날짜 없음) → 「—」 */

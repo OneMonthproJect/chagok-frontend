@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ApiError } from '@/shared/api/client'
-import { getMovements, getPart, getParts } from './api'
-import type { MovementListResponse, Part, PartListParams, PartListResponse } from './types'
+import { getMovements, getPart, getParts, getVisitParts } from './api'
+import type { MovementListResponse, Part, PartListParams, PartListResponse, VisitPartsResponse } from './types'
 
 // 75·76·82 조회 훅 (CONVENTIONS 7장 D-91 모양): useEffect 안에서 요청, 늦은 응답 무시, { status, data, error, reload }.
 // 실패해도 자동으로 다시 부르지 않는다 — reload는 사람이 누를 때만(05 POL-125). 다시 부르는 동안 이전 값을 그대로 보인다.
@@ -54,4 +54,21 @@ export function usePart(partId: number | null): LoadState<Part> {
 /** 82 이동 이력 한 쪽. partId가 null이면 부르지 않는다 */
 export function useMovements(partId: number | null, page: number, size: number): LoadState<MovementListResponse> {
   return useLoad(partId == null ? null : () => getMovements(partId, { page, size }), `${partId}:${page}:${size}`)
+}
+
+/** 83 방문 사용 부품. 둘 중 하나라도 null(주소 형식이 아님)이면 부르지 않는다. 404 = 'notFound' */
+export function useVisitParts(vehicleId: number | null, visitKey: string | null): LoadState<VisitPartsResponse> {
+  return useLoad(vehicleId == null || visitKey == null ? null : () => getVisitParts(vehicleId, visitKey), `${vehicleId}|${visitKey}`)
+}
+
+/** 부품 고르기 검색 — 입력이 멈춘 뒤 0.3초에 75(활성만, 10개)를 부른다. 검색어가 비면 부르지 않는다(idle) */
+export const PART_SEARCH_SIZE = 10
+export function usePartSearch(query: string): LoadState<PartListResponse> & { query: string } {
+  const [debounced, setDebounced] = useState(query.trim())
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(query.trim()), 300)
+    return () => clearTimeout(timer)
+  }, [query])
+  const state = useLoad(debounced === '' ? null : () => getParts({ q: debounced, size: PART_SEARCH_SIZE }), debounced)
+  return { ...state, query: debounced }
 }

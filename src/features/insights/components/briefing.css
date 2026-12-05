@@ -139,6 +139,48 @@
   .briefing__grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  /* 업무 카드가 홀수(P2-E2: 노쇼 후 미예약 추가로 5장)면 마지막 카드는 한 줄 전체 — 빈 칸을 남기지 않음 */
+  .briefing__grid > .briefing-task:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .briefing__grid > .briefing-task:last-child:nth-child(odd) .briefing-task__items {
+    min-height: 0;
+  }
+}
+
+/* 오늘 먼저 (서버 topTask) */
+.briefing-first {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ck-space-2);
+  margin: 0;
+  padding: var(--ck-space-3) var(--ck-space-4);
+  border: 1px solid var(--ck-border-soft);
+  border-left: 4px solid var(--ck-accent);
+  border-radius: var(--ck-radius-md);
+  background: var(--ck-surface);
+  font-size: var(--ck-fs-body);
+}
+.briefing-first__label {
+  color: var(--ck-text-2);
+  font-weight: var(--ck-fw-semibold);
+}
+.briefing-first__go {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ck-text-1);
+  font: inherit;
+  font-weight: var(--ck-fw-bold);
+  cursor: pointer;
+}
+.briefing-first__go:hover {
+  text-decoration: underline;
+}
+.briefing-task:focus-visible {
+  outline: 2px solid var(--ck-accent);
+  outline-offset: 2px;
 }
 
 .briefing-task {
@@ -331,6 +373,13 @@
 .briefing-bar__today .briefing-icon {
   color: var(--ck-text-3);
 }
+.briefing-bar__today {
+  flex-wrap: wrap;
+}
+.briefing-bar__status {
+  color: var(--ck-text-2);
+  font-size: var(--ck-fs-meta);
+}
 .briefing-bar .briefing-bar__more {
   margin-left: auto;
   color: var(--ck-accent);
@@ -417,6 +466,16 @@
   background: var(--ck-tone-ok-bg);
   color: var(--ck-tone-ok-fg);
   font-size: var(--ck-fs-caption);
+}
+.briefing-slots__tag.is-closed {
+  background: var(--ck-tone-muted-bg);
+  color: var(--ck-tone-muted-fg);
+}
+.briefing-slots__days li.is-closed {
+  background: var(--ck-surface-muted);
+}
+.briefing-slots__days li.is-closed .briefing-slots__count strong {
+  color: var(--ck-text-3);
 }
 .briefing-slots__bar {
   display: block;
