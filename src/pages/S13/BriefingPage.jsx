@@ -13,6 +13,7 @@ import '@/features/insights/components/briefing.css'
 // - 대상 줄 이동: 처리 필요 → 그 날짜·그 예약 패널(S-02), 재점검 미연락·취소 후 미재예약 → S-07, 연락 후 미예약 → S-06,
 //   재점검의 「외 n건」·도래 미연락 요약 → S-04, 오늘 예약 → S-02. 이동만 하고 예약·연락을 저절로 하지 않는다.
 // - 들어올 때 한 번 부르고, 실패하면 안내 + 다시 불러오기(POL-125). 사장만 — 라우트 roles, 막는 것은 서버 403.
+// - P2-E2 57 확장(chagok-docs#335 issuecomment-7406155741): 노쇼 후 미예약 줄 → S-07(취소 후 미재예약과 같음), 재고 요약 → S-14(사장 전용 화면).
 
 function itemLink(task, item) {
   if (task.key === 'PAST_DUE_RESERVATION' && item.reservationId != null) {
@@ -45,7 +46,7 @@ export default function BriefingPage() {
           {BRIEFING_TEXT.OPEN_REPORT} <span aria-hidden="true">→</span>
         </Link>
       </header>
-      <BriefingCard state={briefing} itemLink={itemLink} taskLink={taskLink} />
+      <BriefingCard state={briefing} itemLink={itemLink} taskLink={taskLink} inventoryLink={PATHS.INVENTORY} />
     </div>
   )
 }
