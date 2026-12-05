@@ -276,3 +276,113 @@
   font-size: var(--ck-fs-card-title);
   color: var(--ck-text-1);
 }
+
+/* 사용 부품 고르기 (P2-E4 2단계 — S-08·S-11, PartUsageEditor) */
+.part-usage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ck-space-3);
+}
+.part-usage__empty {
+  margin: 0;
+  color: var(--ck-text-2);
+  font-size: var(--ck-fs-small);
+}
+.part-usage__rows,
+.part-usage__results {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ck-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.part-usage__row {
+  display: grid;
+  grid-template-columns: minmax(160px, 1.4fr) minmax(110px, 0.8fr) minmax(130px, 1fr) auto;
+  align-items: start;
+  gap: var(--ck-space-3);
+  padding: var(--ck-space-3);
+  border: 1px solid var(--ck-border-soft);
+  border-radius: var(--ck-radius-md);
+}
+@media (max-width: 720px) {
+  .part-usage__row {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.part-usage__name {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ck-space-1);
+  min-width: 0;
+}
+.part-usage__name small,
+.part-usage__result small {
+  color: var(--ck-text-2);
+  font-size: var(--ck-fs-meta);
+}
+.part-usage__stock {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ck-space-1);
+  color: var(--ck-text-2);
+  font-size: var(--ck-fs-meta);
+}
+.part-usage__row select,
+.part-usage__row input,
+.part-usage__search input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--ck-space-3);
+  border: 1px solid var(--ck-border);
+  border-radius: var(--ck-radius-sm);
+  background: var(--ck-surface);
+  color: var(--ck-text-1);
+  font: inherit;
+}
+.part-usage__error {
+  margin: 0;
+  color: var(--ck-due-fg);
+  font-size: var(--ck-fs-small);
+}
+.part-usage__result {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ck-space-3);
+  min-height: 44px;
+  padding: var(--ck-space-2) var(--ck-space-3);
+  border: 1px solid var(--ck-border-soft);
+  border-radius: var(--ck-radius-sm);
+  background: var(--ck-surface);
+  color: var(--ck-text-1);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.part-usage__result:disabled {
+  color: var(--ck-text-disabled);
+  cursor: default;
+}
+.part-usage__result i {
+  font-style: normal;
+  font-size: var(--ck-fs-meta);
+}
+.part-usage__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ck-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.part-usage__list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--ck-space-2);
+  padding: var(--ck-space-2) 0;
+  border-bottom: 1px solid var(--ck-border-soft);
+}

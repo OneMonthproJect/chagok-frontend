@@ -23,6 +23,7 @@ import visitsFixture from './visits.json'
 // 07 3.7 visit_key CHAR(36) 형식 — 화면(parseVisitKey)과 같은 한 벌, 서버 MaintenanceService.VISIT_KEY와 같은 UUID 8-4-4-4-12
 import { VISIT_KEY_PATTERN } from '../visitDetailFlow'
 import { ITEM_LIMIT } from '../itemCycleForm'
+import { partsBeanErrors, partsUsageError } from './visitParts'
 
 const ITEM_STATUS = itemStatusFixture as Record<string, ItemStatusResponse>
 /** 차량 id → mileage → 바뀌는 항목만 (itemId로 item-status.json 위에 덮어쓴다) */
@@ -162,7 +163,8 @@ type LooseVisitSave = Partial<VisitSaveRequest> & {
 
 /**
  * 08 12 — 검사 순서는 서버(chagok-backend#32·#102)와 같다: 형식(필수·길이) → 차량 소속(404, X5) → 방문일·외부 정비일 →
- * 항목 중복 → 쓰는 항목(X11) → 담당 정비사(X13, #62) → 차량이 비어 있을 때 필수(D-58, 교체·점검이 있을 때만) → 연식·주행거리 범위.
+ * 항목 중복 → 쓰는 항목(X11) → 담당 정비사(X13, #62) → 차량이 비어 있을 때 필수(D-58, 교체·점검이 있을 때만) → 연식·주행거리 범위
+ * → (P2-E4 2단계) 사용 부품 `parts`(visitParts.ts — 400 형식·404 부품·400 사용 안 함·409 INSUFFICIENT_STOCK).
  * P0-나머지: 외부·거절·점검 결과(#29)와 담당 지정 mechanicId(#62)를 받는다.
  * 구분과 맞지 않는 값은 서버와 같이 400이다(chagok-docs#176): externalDate·externalMileage는 외부일 때만, inspectResult는 점검일 때만 보낼 수 있고,
  * inspectResult 값은 GOOD·CAUTION만 받는다. 틀린 필드는 모두 모아 알린다(`records[i].<필드>`).
@@ -185,6 +187,8 @@ export function mockSaveVisit(vehicleId: number, body: VisitSaveRequest): MockRe
     if (r.type == null) format.push({ field: `records[${i}].type`, reason: M.REQUIRED })
     if (typeof r.memo === 'string' && r.memo.length > 200) format.push({ field: `records[${i}].memo`, reason: M.MEMO_MAX })
   })
+  // P2-E4 2단계 `parts`의 @Valid 형식도 같은 단계에서 모아 알린다(visitParts.ts)
+  format.push(...partsBeanErrors(request.parts))
   if (format.length > 0) return invalid(format)
 
   // 2. 차량 소속
@@ -252,6 +256,10 @@ export function mockSaveVisit(vehicleId: number, body: VisitSaveRequest): MockRe
   if (mileage != null && (!Number.isInteger(mileage) || mileage < 0 || mileage > MAX_MILEAGE)) {
     return invalid([{ field: 'mileage', reason: M.MILEAGE_RANGE }])
   }
+
+  // 9. 사용 부품 (P2-E4 2단계) — 서버는 기록을 저장한 같은 트랜잭션에서 차감하고, 걸리면 기록까지 모두 되돌린다
+  const partsFailure = partsUsageError(request.parts)
+  if (partsFailure) return partsFailure
 
   return ok({ vehicleId, visitKey: SAVED_VISIT_KEY, savedCount: records.length })
 }

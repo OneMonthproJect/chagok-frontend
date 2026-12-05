@@ -174,12 +174,18 @@ describe('Mock 75~82 (계약대로)', () => {
     expect(body(r).error?.fieldErrors).toEqual([{ field: 'initialQuantity', reason: MSG.EA_FORMAT }])
   })
 
-  it('(08 8.13) 1단계 Mock에는 정비 사용 이동이 없다 — 이동 유형에 MAINTENANCE_* 없음, lastUsedAt·차량·방문 값은 늘 null', () => {
+  it('(2단계) 시드의 정비 사용 이동은 방문 한 건(55차0010)의 정비소 재고분뿐 — 그 밖 이동은 차량·방문 값이 null, lastUsedAt은 그 부품만', () => {
     const parts = body<PartListResponse>(mockListParts({ size: 50 })).data.items
-    expect(parts.every((p) => p.lastUsedAt === null)).toBe(true)
+    expect(parts.filter((p) => p.lastUsedAt !== null).map((p) => p.partNo).sort()).toEqual(['FLT-OIL-01', 'OIL-5W30'])
     for (const p of parts) {
       const moves = body<{ items: Movement[] }>(mockListMovements(p.partId, {})).data.items
-      expect(moves.every((m) => !m.type.startsWith('MAINTENANCE') && m.vehicleId === null && m.plateNumber === null && m.visitKey === null)).toBe(true)
+      for (const m of moves) {
+        if (m.type.startsWith('MAINTENANCE')) {
+          expect([m.vehicleId, m.plateNumber, m.visitKey]).toEqual([10, '55차0010', '5eed0000-0000-4000-8000-000000000015'])
+        } else {
+          expect([m.vehicleId, m.plateNumber, m.visitKey]).toEqual([null, null, null])
+        }
+      }
     }
   })
 
