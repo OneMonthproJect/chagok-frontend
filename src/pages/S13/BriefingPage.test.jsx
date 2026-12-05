@@ -168,7 +168,7 @@ describe('오늘 운영 브리핑 (P1-보완 04, 배치 #226)', () => {
 })
 
 describe('오늘 운영 브리핑 P2-E2 확장 (57, chagok-docs#335 issuecomment-7406155741)', () => {
-  it('머리 「오늘 먼저: {업무 이름} n건」은 서버 topTask 그대로, 누르면 그 업무 카드로 초점', async () => {
+  it('머리 「오늘 먼저: {업무 이름} {카드와 같은 건수 글자}」는 서버 topTask 그대로, 누르면 그 업무 카드로 초점', async () => {
     await renderPage()
     const first = document.querySelector('.briefing-first')
     expect(first.dataset.key).toBe('PAST_DUE_RESERVATION')
@@ -178,6 +178,20 @@ describe('오늘 운영 브리핑 P2-E2 확장 (57, chagok-docs#335 issuecomment
     expect(first.compareDocumentPosition(taskEl('DUE_NOT_CONTACTED')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     click(first.querySelector('button'))
     expect(document.activeElement).toBe(taskEl('PAST_DUE_RESERVATION'))
+  })
+
+  it('건수 글자는 그 업무 카드와 같은 단위 — 차량 업무 「n대」, 재점검 「n대 · n명」(사용자 결정 2026-12-05)', async () => {
+    briefing = () => ok({ ...BRIEFING, topTask: 'NO_SHOW_NOT_FOLLOWED' })
+    await renderPage()
+    const first = document.querySelector('.briefing-first')
+    expect(first.textContent).toContain('노쇼 후 미예약 1대')
+    expect(first.textContent).toContain(taskEl('NO_SHOW_NOT_FOLLOWED').querySelector('.briefing-task__count').textContent)
+    cleanup()
+    briefing = () => ok({ ...BRIEFING, topTask: 'DUE_NOT_CONTACTED' })
+    await renderPage()
+    const due = taskEl('DUE_NOT_CONTACTED').querySelector('.briefing-task__count').textContent
+    expect(due).toMatch(/대 · \d+명$/)
+    expect(document.querySelector('.briefing-first').textContent).toContain(due)
   })
 
   it('topTask가 null이면 「오늘 먼저」 줄이 없다(화면이 다시 고르지 않음)', async () => {

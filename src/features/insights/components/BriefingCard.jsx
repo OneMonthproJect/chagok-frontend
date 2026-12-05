@@ -16,7 +16,7 @@ import './briefing.css'
 // - 각 줄·「외 n건」 주소는 화면이 넘기는 함수로 만든다(features는 app/paths를 모름). 이동만 하고 예약 등록·연락을 저절로 하지 않는다.
 // - 실패하면 안내 + 사람이 누르는 다시 불러오기(POL-125).
 // P2-E2 57 확장(계약 chagok-docs#335 issuecomment-7406155741, 확정):
-// - 머리 「오늘 먼저: {업무 이름} n건」 = 서버 topTask(null이면 줄 없음). 누르면 그 업무 카드로 스크롤·초점.
+// - 머리 「오늘 먼저: {업무 이름} {카드와 같은 건수 글자}」(사용자 결정 2026-12-05) = 서버 topTask(null이면 줄 없음). 누르면 그 업무 카드로 스크롤·초점.
 // - 업무 카드에 「노쇼 후 미예약」(서버 순서 그대로 취소 후 미예약 다음). 카드 수가 홀수면 마지막 카드가 한 줄 전체.
 // - 요약 바: 오늘 상태별 건수·오늘 연락 수(today 그대로, 다시 세지 않음), 재고 품절·부족(inventory.total 0이면 숨김) + 재고관리(S-14).
 // - 향후 7일: closed 날은 「휴무」 글자(색만으로 구분하지 않음). 「적음」은 서버 lowest 그대로(서버가 휴무를 뺌).
@@ -129,7 +129,7 @@ function FirstTask({ task }) {
     <p className="briefing-first" data-key={task.key}>
       <span className="briefing-first__label">{BRIEFING_TEXT.FIRST}</span>
       <button type="button" className="briefing-first__go" onClick={go}>
-        {BRIEFING_TEXT.FIRST_TASK(TASK_LABELS[task.key], task.count)} <span aria-hidden="true">↓</span>
+        {BRIEFING_TEXT.FIRST_TASK(TASK_LABELS[task.key], taskCountText(task.key, task.count, task.targetCount, task.unit))} <span aria-hidden="true">↓</span>
       </button>
     </p>
   )

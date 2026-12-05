@@ -28,7 +28,8 @@ export const BRIEFING_TEXT = {
   TODAY_MORE: '자세히 보기',
   // P2-E2 57 확장 (계약 chagok-docs#335 issuecomment-7406155741) — 숫자는 서버 today·inventory 그대로
   FIRST: '오늘 먼저:',
-  FIRST_TASK: (label: string, n: number) => `${label} ${n}건`,
+  // 건수 글자는 그 업무 카드와 같은 단위(taskCountText) — 계약 6장 「n건」에서 바꿈(사용자 결정 2026-12-05, 차량 업무의 「n대」와 맞춤)
+  FIRST_TASK: (label: string, countText: string) => `${label} ${countText}`,
   TODAY_STATUS: '오늘 예약 상태',
   TODAY_CONTACTS: (n: number) => `연락 ${n}건`,
   INVENTORY: (out: number, low: number) => `재고 품절 ${out} · 부족 ${low}`,
