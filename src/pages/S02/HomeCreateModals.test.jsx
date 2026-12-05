@@ -19,8 +19,16 @@ vi.mock('@/features/reservation/components/ReservationFormModal.jsx', () => ({
   },
 }))
 vi.mock('@/features/customer/components/VehiclePicker.jsx', () => ({
-  default: ({ onRegister }) => <button type="button" data-testid="register" onClick={() => onRegister('12가')}>신규 등록</button>,
+  default: ({ onRegister, featured }) => (
+    <>
+      <button type="button" data-testid="register" onClick={() => onRegister('12가')}>신규 등록</button>
+      <p data-testid="featured">{featured ? `${featured.status} ${featured.options.map((o) => o.vehicleId).join(',')}` : '없음'}</p>
+    </>
+  ),
 }))
+// 14 재점검 대상(chagok-frontend#252) — 실제 fetch 대신 상태만 바꿔 넣는다
+const targetsState = vi.hoisted(() => ({ current: { kind: 'loading' } }))
+vi.mock('@/features/target/useTargets', () => ({ useTargets: () => ({ state: targetsState.current, reload: () => {} }) }))
 vi.mock('@/features/customer/components/CustomerVehicleFormModal.jsx', () => ({
   default: ({ initialQuery, onCreated, onClose }) => (
     <div role="dialog" aria-label="신규 고객·차량 등록">
@@ -31,7 +39,16 @@ vi.mock('@/features/customer/components/CustomerVehicleFormModal.jsx', () => ({
   ),
 }))
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  targetsState.current = { kind: 'loading' }
+})
+
+const target = (vehicleId, activeReservation = null) => ({
+  customerId: vehicleId, customerName: `고객${vehicleId}`, phone: '010-****-0001', vehicleId, plateNumber: `00가${vehicleId}`,
+  targetItems: [{ itemId: 1, name: '엔진오일', status: 'DUE', nextDueDate: '2026-11-14', baseDate: '2026-05-14', lastDecline: null, lastCaution: null }],
+  activeReservation, contactedAt: null,
+})
 
 const $ = (id) => document.querySelector(`[data-testid="${id}"]`)
 const m01Open = () => document.querySelector('[aria-label="신규 고객·차량 등록"]') !== null
@@ -61,5 +78,18 @@ describe('HomeCreateModals (S-02 M-02 + M-01 조립)', () => {
     click($('m01-close'))
     expect(m01Open()).toBe(false)
     expect($('vehicle').textContent).toBe('없음')
+  })
+
+  it('14 결과로 추천을 골라 차량 선택기에 넘긴다(정렬 앞, 유효 예약 제외), 불러오는 중·실패도 그대로 전한다', () => {
+    renderModals()
+    expect($('featured').textContent).toBe('loading ')
+    cleanup()
+    targetsState.current = { kind: 'ok', data: { asOf: '2026-12-06', items: [target(1, { reservationId: 5, reservedAt: '2026-12-08T10:00:00' }), target(2), target(3), target(4)] } }
+    renderModals()
+    expect($('featured').textContent).toBe('ready 2,3')
+    cleanup()
+    targetsState.current = { kind: 'error', error: new Error('x') }
+    renderModals()
+    expect($('featured').textContent).toBe('error ')
   })
 })

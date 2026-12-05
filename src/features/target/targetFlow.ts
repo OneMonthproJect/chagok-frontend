@@ -53,6 +53,39 @@ export function reservationQuery(active: ActiveReservation): { date: string; res
   return { date: active.reservedAt.slice(0, 10), reservation: String(active.reservationId) }
 }
 
+/** M-02 「재점검 추천 차량」 수 (chagok-frontend#252) */
+export const RECOMMEND_COUNT = 2
+
+/**
+ * M-02 빈 검색의 「재점검 추천 차량」 (chagok-frontend#252, 사용자 결정 2026-12-06): 14 서버 정렬(도래 먼저 → 다음 정비일 이른 순) 그대로
+ * 앞에서부터, 유효 예약(activeReservation, D-22 — 목적 무관)이 있는 차량은 뺀다. 무작위가 아니다(D-98 ⑥ 사실 기반). 대상 판정은 서버 값 그대로.
+ * 반환 모양은 VehiclePicker 선택지(customer feature)와 같은 칸 + note(대표 항목 글자) — 조립은 pages가 한다.
+ */
+export function recommendedVehicles(targets: Target[], count = RECOMMEND_COUNT) {
+  return targets
+    .filter((t) => t.activeReservation === null)
+    .slice(0, count)
+    .map((t) => ({
+      vehicleId: t.vehicleId,
+      plateNumber: t.plateNumber,
+      customerId: t.customerId,
+      customerName: t.customerName,
+      phone: t.phone,
+      note: recommendNote(t.targetItems),
+    }))
+}
+
+/**
+ * 대표 재점검 항목 글자 「엔진오일 외 1 · 도래 · 다음 정비일 2026.11.20」 — 대표 = 다음 정비일이 가장 이른 항목(같으면 서버 순서).
+ * 항목이 많아도 한 줄로 줄인다(모달 높이). 상태·날짜는 14 값 그대로.
+ */
+export function recommendNote(items: TargetItem[]): string | null {
+  if (items.length === 0) return null
+  const first = items.reduce((a, b) => (b.nextDueDate < a.nextDueDate ? b : a))
+  const more = items.length > 1 ? ` 외 ${items.length - 1}` : ''
+  return `${first.name}${more} · ${STATUS_WORD[first.status]} · 다음 정비일 ${dateDotText(first.nextDueDate)}`
+}
+
 /** M-02에 채울 차량 */
 export function vehicleOf(target: Target) {
   return { vehicleId: target.vehicleId, plateNumber: target.plateNumber, customerName: target.customerName }
