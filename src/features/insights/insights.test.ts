@@ -5,6 +5,8 @@ import {
   LEAD_TIME_LABELS, PERIOD_PRESETS, alternativesOf, assigneeProgressText, bandItemsText, mileageBandText, yearBandText, averageText, compareText, deltaText, noTimeNote, presetLabel, presetQuery, rateText, recoverySub,
   sampleNote, taskCountText,
 } from './insightsFlow'
+import { parsePresetDays } from './insightsFlow' // 기간 주소 유지(#221)
+import { BUSINESS_SLOT_LABELS, businessDaysText } from './insightsFlow' // E1 연동(#221)
 import { relativeDay } from './insightsFlow' // 브리핑 상대 기한(#226) — 위 목록과 따로 두어 다른 #226 PR과 겹치지 않게
 import { mockGetBriefing, mockGetReport } from './mocks'
 import type { BriefingResponse, ReportResponse } from './types'
@@ -67,6 +69,42 @@ describe('표시 규칙', () => {
     expect(presetQuery(30, '2026-12-03')).toEqual({})
     expect(presetQuery(7, '2026-12-03')).toEqual({ from: '2026-11-27', to: '2026-12-03' })
     expect(presetQuery(90, '2026-12-03')).toEqual({ from: '2026-09-05', to: '2026-12-03' })
+  })
+
+  it('E1 연동: 영업일 구성 글자는 서버 날짜 수 그대로, 모르는 날이 없으면 그 칸을 뺀다 / Mock은 판정 합 = 요일 칸 합, 저장 전은 모름', () => {
+    expect(businessDaysText({ openDays: 17, regularClosedDays: 3, closureDays: 1, unknownDays: 0 })).toBe('영업일 17일 · 정기 휴무 3일 · 임시 휴무 1일')
+    expect(businessDaysText({ openDays: 5, regularClosedDays: 1, closureDays: 0, unknownDays: 9 }))
+      .toBe('영업일 5일 · 정기 휴무 1일 · 임시 휴무 0일 · 운영시간 모름 9일(빼고 셈)')
+    expect(Object.keys(BUSINESS_SLOT_LABELS)).toEqual(['IN_HOURS', 'BREAK', 'OUTSIDE_HOURS', 'CLOSED_DAY', 'CLOSURE', 'UNKNOWN'])
+    const res = mockGetReport({ from: '2026-11-04', to: '2026-12-03' })
+    const body = parseResponse<ReportResponse>(res.status, res.body)
+    const b = body.businessHours
+    const slots = Object.values(b.reservationsBySlot).reduce((x, y) => x + y, 0)
+    expect(slots).toBe(body.byWeekday.reduce((x, w) => x + w.count, 0))
+    expect(b.effectiveFrom).toBe('2026-11-13')
+    expect([b.knownDays, b.unknownDays]).toEqual([21, 9])
+    expect(b.openDays + b.regularClosedDays + b.closureDays).toBe(b.knownDays)
+    expect(b.byWeekday.find((w) => w.weekday === 'SUNDAY')).toEqual({ weekday: 'SUNDAY', openDays: 0, count: 0, average: null })
+    expect(b.openHours.some((o) => o.weekday === 'MONDAY' && o.hour === 12)).toBe(false) // 휴게
+
+    // 7일: 저장 뒤 기간이라 모름 0, 판정 합 = 요일 칸 합, 서버 문장 틀
+    const weekRes = mockGetReport({ from: '2026-11-27', to: '2026-12-03' })
+    const week = parseResponse<ReportResponse>(weekRes.status, weekRes.body)
+    const w = week.businessHours
+    expect(w.unknownDays).toBe(0)
+    expect(w.reservationsBySlot.UNKNOWN).toBe(0)
+    expect(Object.values(w.reservationsBySlot).reduce((x, y) => x + y, 0)).toBe(week.byWeekday.reduce((x, d) => x + d.count, 0))
+    const sentences = week.summaries.find((sm) => sm.chart === 'BUSINESS_HOURS')?.sentences ?? []
+    expect(sentences[0]).toMatch(/^영업일 \d+일 기준 하루 평균 예약은 .요일이 [\d.]+건으로 가장 많습니다\.$/)
+    expect(body.summaries.find((sm) => sm.chart === 'BUSINESS_HOURS')?.sentences[1]).toMatch(/^그날 운영시간 밖에 잡힌 예약이 \d+건 있습니다\(/)
+  })
+
+  it('주소 ?days= → 기간 버튼: 7·30·90·365만, 없거나 모르는 값이면 30일(#221)', () => {
+    expect(parsePresetDays('7')).toBe(7)
+    expect(parsePresetDays('90')).toBe(90)
+    expect(parsePresetDays('365')).toBe(365)
+    expect(parsePresetDays(null)).toBe(30)
+    for (const bad of ['', '14', '366', '7.0', ' 7', 'abc']) expect(parsePresetDays(bad)).toBe(30)
   })
 })
 
@@ -181,7 +219,7 @@ describe('P2-E2 1단계 — 기간 1년·직전 기간 비교(서버 값 그대�
       ['RESERVATIONS', 'CANCEL_RATE', 'NO_SHOW_RATE', 'VISITS', 'RETURNING_RATE', 'CONTACTS', 'RESERVED_RESULT_RATE'])
     expect(data.summaries.map((s) => s.chart)).toEqual(
       ['TREND', 'STATUS', 'WEEKDAY_HOUR', 'VISITS', 'CONTACTS', 'CANCELED_NOT_REBOOKED', 'CANCELLATIONS', 'ITEMS', 'ASSIGNEES', 'NO_SHOWS',
-        'MAINTENANCE', 'VEHICLE_MODELS', 'VEHICLE_BANDS'])
+        'MAINTENANCE', 'VEHICLE_MODELS', 'VEHICLE_BANDS', 'BUSINESS_HOURS'])
     expect(data.vehicles.makerFuel).toBe('NOT_AVAILABLE')
     // 정비 결과 이번 기간 = 항목별 기록 구분 합(엔진오일 9·타이어 6)
     const fromItems = { REPLACE: 0, INSPECT: 0, EXTERNAL: 0, DECLINE: 0 }

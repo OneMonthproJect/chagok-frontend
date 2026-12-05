@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act } from 'react'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, click, keyDown, render } from '@/shared/lib/domTest'
 import { todaySeoul } from '@/shared/lib/date'
@@ -94,6 +94,12 @@ async function renderPage(entry = '/insights') {
 }
 
 const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+
+// 상세 화면 대신 — 뒤로 가기만 하는 화면(#221 기간 유지 확인용)
+function BackOnly() {
+  const navigate = useNavigate()
+  return <button type="button" className="back-only" onClick={() => navigate(-1)}>뒤로</button>
+}
 const metric = (label) => Array.from(document.querySelectorAll('.report-metric')).find((m) => m.querySelector('dt').textContent === label)
 const tabButton = (label) => Array.from(document.querySelectorAll('[role="tab"]')).find((b) => b.textContent === label)
 const sectionTitles = () => Array.from(document.querySelectorAll('.report-section__title')).map((h) => h.textContent)
@@ -128,6 +134,92 @@ describe('운영 분석 (P1-보완 04)', () => {
     cleanup()
     await renderPage('/insights?tab=work')
     expect(sectionTitles()).toEqual(['항목별 정비 기록', '담당별 배정'])
+  })
+
+  it('기간은 주소 ?days=(30일이면 뺌), 탭과 함께 남아 S-07에 갔다 뒤로 오면 그대로다(#221)', async () => {
+    render(
+      <MemoryRouter initialEntries={['/insights?tab=customers']}>
+        <Routes>
+          <Route path="/insights" element={<InsightsPage />} />
+          <Route path="/vehicles/:id" element={<BackOnly />} />
+        </Routes>
+        <LocationProbe />
+      </MemoryRouter>,
+    )
+    await settle()
+    const preset = (label) => Array.from(document.querySelectorAll('.report-period__presets button')).find((b) => b.textContent === label)
+    click(preset('최근 90일'))
+    await settle()
+    expect(location.search).toBe('?tab=customers&days=90')
+    const from90 = urls().at(-1)
+    expect(from90).toMatch(new RegExp(`^/api/insights/report\\?from=\\d{4}-\\d{2}-\\d{2}&to=${todaySeoul()}$`))
+
+    click(document.querySelector('.report-list a')) // 취소 후 미재예약 차량 → S-07
+    expect(location.pathname).toBe('/vehicles/3')
+    click(document.querySelector('.back-only'))
+    await settle()
+    expect(location.search).toBe('?tab=customers&days=90')
+    expect(preset('최근 90일').getAttribute('aria-pressed')).toBe('true')
+    expect(tabButton('고객·연락').getAttribute('aria-selected')).toBe('true')
+    expect(urls().at(-1)).toBe(from90) // 돌아와서 30일(쿼리 없음)로 다시 부르지 않는다
+
+    click(tabButton('요약')) // 탭을 바꿔도 기간은 남는다
+    expect(location.search).toBe('?days=90')
+    click(preset('최근 30일'))
+    await settle()
+    expect(location.search).toBe('')
+    expect(urls().at(-1)).toBe('/api/insights/report')
+    cleanup()
+    await renderPage('/insights?days=14') // 모르는 값은 30일
+    expect(urls().at(-1)).toBe('/api/insights/report')
+    expect(preset('최근 30일').getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('E1 연동 「영업시간 기준」: 영업일 평균 막대(영업일 0인 요일 뺌)·판정 건수·서버 문장, 히트맵은 서버 연 칸 밖만 빗금 / 미설정이면 안내', async () => {
+    const slots = { IN_HOURS: 4, BREAK: 1, OUTSIDE_HOURS: 1, CLOSED_DAY: 0, CLOSURE: 0, UNKNOWN: 0 }
+    const weekdays = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY']
+      .map((weekday) => (weekday === 'MONDAY' ? { weekday, openDays: 4, count: 6, average: 1.5 } : { weekday, openDays: 0, count: 0, average: null }))
+    respond = () => ok(REPORT({
+      businessHours: {
+        configured: true, effectiveFrom: '2026-11-04', knownDays: 30, unknownDays: 0, openDays: 4, regularClosedDays: 26, closureDays: 0,
+        reservationsBySlot: slots, byWeekday: weekdays, openHours: [{ weekday: 'MONDAY', hour: 9, openDays: 4 }],
+      },
+      summaries: [{ chart: 'BUSINESS_HOURS', sentences: ['영업 문장입니다.', '운영시간 밖 문장입니다.'], suggestionIds: [] }],
+    }))
+    await renderPage('/insights?tab=reservations')
+    expect(sectionTitles()).toContain('영업시간 기준')
+    const hours = Array.from(document.querySelectorAll('.report-section')).find((sec) => sec.querySelector('h2').textContent === '영업시간 기준')
+    expect(hours.querySelector('.report-muted').textContent).toBe('영업일 4일 · 정기 휴무 26일 · 임시 휴무 0일')
+    expect(Array.from(hours.querySelectorAll('.viz-bars__label')).map((l) => l.textContent)).toEqual(['월6건 · 영업일 4일'])
+    expect(hours.querySelector('.viz-bars__value').textContent).toBe('1.5건')
+    expect(Array.from(hours.querySelectorAll('.report-hours__slots li')).map((li) => li.textContent))
+      .toEqual(['영업시간 안 4건', '휴게 1건', '영업시간 밖 1건', '정기 휴무일 0건', '임시 휴무일 0건']) // 모름 0건은 뺀다
+    expect(hours.querySelector('.report-summary p').textContent).toBe('영업 문장입니다. 운영시간 밖 문장입니다.')
+    // 히트맵: 월 9시만 열림 → 월 10시(예약 3건)·월 11시는 빗금, 월 9시는 빗금 아님
+    const cells = Array.from(document.querySelectorAll('.viz-heatmap__cell'))
+    const monday = (hour) => cells.find((c) => c.title.startsWith(`월요일 ${hour}시 `))
+    expect(monday(9).classList.contains('is-closed')).toBe(false)
+    expect(monday(11).classList.contains('is-closed')).toBe(true)
+    expect(monday(11).title).toBe('월요일 11시 4건 · 영업하지 않은 시간')
+    // 표로 보기에도 같은 정보(빗금은 눈으로만 보이지 않게)
+    const table = Array.from(document.querySelectorAll('table')).find((t) => t.querySelector('caption')?.textContent === '시간대와 요일별 예약 수')
+    const row = (hour) => Array.from(table.querySelectorAll('tbody tr')).find((r) => r.firstElementChild.textContent === `${hour}시`)
+    expect(row(11).children[1].textContent).toBe('4건 (영업 외)')
+    expect(row(9).children[1].textContent).not.toContain('영업 외')
+
+    cleanup()
+    respond = () => ok(REPORT({
+      businessHours: {
+        configured: false, effectiveFrom: null, knownDays: 0, unknownDays: 30, openDays: 0, regularClosedDays: 0, closureDays: 0,
+        reservationsBySlot: { ...slots, IN_HOURS: 0, BREAK: 0, OUTSIDE_HOURS: 0, UNKNOWN: 6 }, byWeekday: weekdays, openHours: [],
+      },
+    }))
+    await renderPage('/insights?tab=reservations')
+    const none = Array.from(document.querySelectorAll('.report-section')).find((sec) => sec.querySelector('h2').textContent === '영업시간 기준')
+    expect(none.querySelector('.report-empty').textContent).toContain('운영시간이 설정되지 않아')
+    expect(none.querySelector('.viz-bars')).toBeNull()
+    expect(document.querySelectorAll('.viz-heatmap__cell.is-closed')).toHaveLength(0) // 모르면 빗금 없음
+    expect(document.body.textContent).not.toContain('(영업 외)')
   })
 
   it('탭 키보드(S-09와 같은 방식): Tab으로는 선택된 탭 하나만, 좌우 화살표·Home·End로 바꾸고 초점 이동', async () => {

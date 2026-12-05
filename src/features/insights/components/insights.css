@@ -342,6 +342,21 @@
 .viz-heatmap__cell.is-dark {
   color: var(--ck-text-inverse);
 }
+.viz-heatmap__cell.is-closed {
+  background-image: repeating-linear-gradient(135deg, var(--ck-border) 0 1px, transparent 1px 6px);
+}
+.report-hours__slots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--ck-fs-meta);
+}
+.report-hours__slots strong {
+  font-variant-numeric: tabular-nums;
+}
 .viz-scale {
   display: flex;
   align-items: center;

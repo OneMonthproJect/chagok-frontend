@@ -395,6 +395,12 @@
   color: var(--ck-text-3);
   font-size: var(--ck-fs-meta);
 }
+.vehicle-picker__heading {
+  margin: 0;
+  color: var(--ck-text-2);
+  font-size: var(--ck-fs-meta);
+  font-weight: var(--ck-fw-semibold);
+}
 .vehicle-picker__tag {
   color: var(--ck-brand);
   font-size: var(--ck-fs-meta);
@@ -444,4 +450,7 @@
 }
 .vehicle-table .customer-inactive {
   margin-left: var(--ck-space-2);
+}
+.vehicle-picker__text small.vehicle-picker__note {
+  color: var(--ck-text-2);
 }

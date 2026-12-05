@@ -125,7 +125,7 @@ export interface WeekdayHourCount {
 export interface WeekdayCount {
   weekday: Weekday
   count: number
-  /** 기간 안 그 요일 날짜 수(휴무일 포함) */
+  /** 기간 안 그 요일 날짜 수(휴무일 포함 — 영업일 기준은 businessHours.byWeekday) */
   days: number
   average: number | null
 }
@@ -273,6 +273,41 @@ export interface ReportResponse {
   /** P2-E2 3단계(계약 chagok-docs#335 issuecomment-7401267187, 08 8.10) */
   cancelReasons: CancelReasons
   contactReservations: ContactReservations
+  /** E1 연동(chagok-backend#233): 날짜마다 그날 적용된 운영시간 기준. 위 칸의 뜻은 그대로 */
+  businessHours: BusinessHours
+}
+
+/** 예약 한 건의 그날 운영시간 판정 — 16·19와 같은 순서(임시 휴무 → 정기 휴무 → 영업시간 밖 → 휴게), 그날 운영시간을 모르면(처음 저장 전 등·미설정) UNKNOWN */
+export type BusinessSlot = 'IN_HOURS' | 'BREAK' | 'OUTSIDE_HOURS' | 'CLOSED_DAY' | 'CLOSURE' | 'UNKNOWN'
+
+/** 영업시간 기준 — 운영시간을 처음 저장한 날(effectiveFrom) 전은 「모름」이라 영업일 칸에서 뺀다. 가동률은 없음(수용량 없음) */
+export interface BusinessHours {
+  configured: boolean
+  effectiveFrom: string | null
+  knownDays: number
+  unknownDays: number
+  openDays: number
+  regularClosedDays: number
+  closureDays: number
+  /** 기간 안 예약(취소 제외)을 6가지로 — 합 = 응답 최상위 ReportResponse.byWeekday[].count 합(아래 이 묶음의 byWeekday 합이 아님). 미설정이면 전부 UNKNOWN */
+  reservationsBySlot: Record<BusinessSlot, number>
+  /** 7개, 영업일만 센 요일별 평균(영업일 0이면 null) */
+  byWeekday: BusinessWeekday[]
+  /** 요일×시 중 영업한 날이 하루라도 있는 칸만 */
+  openHours: OpenHour[]
+}
+
+export interface BusinessWeekday {
+  weekday: Weekday
+  openDays: number
+  count: number
+  average: number | null
+}
+
+export interface OpenHour {
+  weekday: Weekday
+  hour: number
+  openDays: number
 }
 
 /** 취소 사유 구성(#28). 사유는 직원이 고른 분류(선택값), 고르지 않았거나 기능 전 취소는 notRecorded */
@@ -377,7 +412,7 @@ export interface Comparison {
 
 export type SummaryChart =
   | 'TREND' | 'STATUS' | 'WEEKDAY_HOUR' | 'VISITS' | 'CONTACTS' | 'CANCELED_NOT_REBOOKED' | 'CANCELLATIONS' | 'ITEMS' | 'ASSIGNEES' | 'NO_SHOWS'
-  | 'MAINTENANCE' | 'VEHICLE_MODELS' | 'VEHICLE_BANDS'
+  | 'MAINTENANCE' | 'VEHICLE_MODELS' | 'VEHICLE_BANDS' | 'BUSINESS_HOURS'
 
 /** 58 summaries — sentences 1~2개, suggestionIds는 관련 제안(R2·R3)의 「확인하기」로 잇는다 */
 export interface ChartSummary {
