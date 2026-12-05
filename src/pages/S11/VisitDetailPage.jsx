@@ -15,13 +15,14 @@ import RecordRevisionPanel from '@/features/maintenance/components/RecordRevisio
 import VisitDiagram from '@/features/maintenance/components/VisitDiagram.jsx'
 import VisitRecordCard from '@/features/maintenance/components/VisitRecordCard.jsx'
 import { CUSTOMER_STATEMENT_LABEL, kmText } from '@/features/maintenance/maintenanceFlow'
-import { editPermission } from '@/features/maintenance/recordEditFlow'
+import { editPermission, visitPartsPermission } from '@/features/maintenance/recordEditFlow'
 import { useItemOptions } from '@/features/maintenance/useItemOptions'
 import { useServiceItems } from '@/features/maintenance/useServiceItems'
 import { useVisitDetail } from '@/features/maintenance/useVisitDetail'
 import { useVisitHistory } from '@/features/maintenance/useVisitHistory'
 import { VISIT_DETAIL_TEXT, isOutsideRecent, parseVisitKey, previousRecords, visitSummary } from '@/features/maintenance/visitDetailFlow'
 import { useAssignees } from '@/features/reservation/useAssignees'
+import VisitPartsSection from './VisitPartsSection.jsx'
 import './VisitDetailPage.css'
 
 // S-11 방문 상세 (P1-보완 03-3, chagok-docs#317·#314, 08 55·09·11·13). 읽기 전용 화면 — 기록 입력·삭제 없음, 수정은 기존 M-03.
@@ -35,6 +36,7 @@ import './VisitDetailPage.css'
 // - 기록 수정·수정 이력은 S-07과 같은 규칙(recordEditFlow.editPermission, M-03 37, 38 패널). 저장하면 55·11을 다시 부른다.
 //   409면 55만 다시 불러 같은 기록의 최신 version으로 모달을 바꾸고 입력은 둔다(POL-124). 담당 후보는 08 36.
 //   LIMIT: M-03 조립(RecordEditDialog)은 S-07과 같은 몇 줄을 이 화면에도 둔다 — 화면끼리 import하지 않는다(CONVENTIONS 7장).
+// - ⓓ 사용 부품(P2-E4 2단계, chagok-frontend#223): 83 목록 + 「사용 부품 고치기」(84) — VisitPartsSection. 기록 카드 아래.
 // - 「← 차량 상세」는 S-07로 돌아간다(펼친 「더 보기」 상태는 유지하지 않음 — #314 ① 가안 「어렵다면 맨 위로」).
 
 export default function VisitDetailPage() {
@@ -74,6 +76,15 @@ export default function VisitDetailPage() {
         history={history}
         items={items}
         recordActions={recordActions}
+        partsSection={
+          visit.data && (
+            <VisitPartsSection
+              vehicleId={vehicleId}
+              visitKey={visitKey}
+              permission={visitPartsPermission(visit.data, me, today, meError != null)}
+            />
+          )
+        }
       />
       {/* 409 뒤 55 다시 부르기가 실패해 visit.data가 비어도 모달·입력을 유지한다(POL-124) — 연 기록은 RecordEditDialog가 붙잡는다 */}
       {editId != null && (
@@ -132,7 +143,7 @@ function RecordEditDialog({ record, missing, reloadFailed, vehicleLabel, today, 
   )
 }
 
-function VisitDetailBody({ visit, history, items, recordActions }) {
+function VisitDetailBody({ visit, history, items, recordActions, partsSection }) {
   const navigate = useNavigate()
   if (visit.status === 'notFound') {
     return (
@@ -189,6 +200,7 @@ function VisitDetailBody({ visit, history, items, recordActions }) {
         )}
         {history.status === 'ready' && <p className="s11__note">{VISIT_DETAIL_TEXT.PREVIOUS_MORE}</p>}
       </section>
+      {partsSection}
       <section className="s11__card s11__card--padded" aria-labelledby="s11-diagram-title">
         <h2 id="s11-diagram-title" className="s11__section-title">
           {VISIT_DETAIL_TEXT.DIAGRAM_TITLE}

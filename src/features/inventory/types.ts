@@ -144,3 +144,37 @@ export interface InsufficientStockDetails {
   partId: number
   available: number
 }
+
+// ---- 2단계: 방문 사용 부품 — 12 `parts`·83·84 (chagok-docs#335 issuecomment-7396500191 2·3장, 계획 7398845126, chagok-backend#255) ----
+// 08에는 2단계 PR 뒤 일괄로 들어간다(08 8.13 머리). 필드 이름·순서는 계약 댓글과 BE VisitPartsResponse·UsageInput에 맞췄다.
+
+/** 사용 부품 출처. STOCK(정비소 재고)만 현재고를 줄인다 — EXTERNAL(외부 구매)·CUSTOMER(고객 지참)은 사용 기록만 남긴다 */
+export type UsageSource = 'STOCK' | 'EXTERNAL' | 'CUSTOMER'
+
+/** 12 `parts[]`·84 `parts[]` 한 줄. 같은 방문에 같은 partId는 한 번만. quantity는 JSON 숫자, 0보다 크고 EA는 정수 */
+export interface UsageInput {
+  partId: number
+  quantity: number
+  source: UsageSource
+}
+
+/** 83·84 응답 `parts[]` 한 줄 = UsageInput + partNo·name·unit. partId 오름차순 */
+export interface Usage {
+  partId: number
+  partNo: string
+  name: string
+  unit: PartUnit
+  quantity: number
+  source: UsageSource
+}
+
+// ---- 84 PUT /api/vehicles/{vehicleId}/visits/{visitKey}/parts — 그 방문의 사용 부품 전체(0~20개, 빈 목록 = 모두 지움) ----
+export interface VisitPartsRequest {
+  parts: UsageInput[]
+}
+
+// ---- 83 GET · 84 PUT 응답 ----
+export interface VisitPartsResponse {
+  visitKey: string
+  parts: Usage[]
+}
