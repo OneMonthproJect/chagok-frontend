@@ -148,7 +148,8 @@ export function DonutChart({ slices, centerLabel, ariaLabel, unit = '건' }) {
  * 히트맵 (시간×요일 예약 수). rows: [{ key, label }] (시간, 위→아래), cols: [{ key, label }] (요일, 왼→오), value(rowKey, colKey) → 건수.
  * 색은 한 색의 농도(많을수록 진함), 0은 거의 바탕색. 칸 안에 건수 글자를 함께 쓴다(색만으로 읽지 않게).
  */
-export function Heatmap({ rows, cols, value, ariaLabel }) {
+// muted(row, col)이 true인 칸은 빗금(영업하지 않은 시간, E1 연동) — 값·색 규칙은 그대로, 칸 모양만 구분한다
+export function Heatmap({ rows, cols, value, ariaLabel, muted = null }) {
   const max = Math.max(0, ...rows.flatMap((row) => cols.map((col) => value(row.key, col.key))))
   const shade = (v) => (v === 0 || max === 0 ? 'var(--viz-seq-0)' : SEQUENTIAL[Math.min(SEQUENTIAL.length - 1, Math.floor(((v - 1) / Math.max(max, 1)) * SEQUENTIAL.length))])
   const dark = (v) => max > 0 && v / max > 0.5
@@ -162,8 +163,10 @@ export function Heatmap({ rows, cols, value, ariaLabel }) {
             <span className="viz-heatmap__label">{row.label}</span>
             {cols.map((col) => {
               const v = value(row.key, col.key)
+              const closed = muted ? muted(row.key, col.key) : false
               return (
-                <span key={col.key} className={`viz-heatmap__cell${dark(v) ? ' is-dark' : ''}`} style={{ background: shade(v) }} title={`${col.label}요일 ${row.label} ${v}건`}>
+                <span key={col.key} className={`viz-heatmap__cell${dark(v) ? ' is-dark' : ''}${closed ? ' is-closed' : ''}`} style={{ backgroundColor: shade(v) }}
+                  title={`${col.label}요일 ${row.label} ${v}건${closed ? ' · 영업하지 않은 시간' : ''}`}>
                   {v > 0 ? v : ''}
                 </span>
               )

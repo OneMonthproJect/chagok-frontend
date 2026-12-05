@@ -4,7 +4,7 @@
 
 import type { MockResponse } from '@/shared/api/client'
 import { isOutsideQueryDateRange, isValidDate, QUERY_DATE_RANGE_ERROR } from '@/shared/lib/date'
-import type { BriefingResponse, ReportQuery, ReportResponse } from '../types'
+import type { BriefingResponse, BusinessHours, ReportQuery, ReportResponse, Weekday } from '../types'
 
 function todaySeoul(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
@@ -178,6 +178,7 @@ export function mockGetReport(query: ReportQuery = {}): MockResponse {
       { chart: 'MAINTENANCE', sentences: ['정비 기록 15건 중 교체가 7건, 거절이 1건입니다.', '180일 안에 같은 항목을 다시 교체한 기록이 1건 있어 차량별 정비 이력을 확인해 보세요.'], suggestionIds: [] },
       { chart: 'VEHICLE_MODELS', sentences: ['방문이 가장 많은 차종은 아반떼(6회)입니다.', '제조사·연료 정보가 차량 기록에 없어 차종은 입력한 모델명 그대로 묶었습니다.'], suggestionIds: [] },
       { chart: 'VEHICLE_BANDS', sentences: ['교체 기록이 가장 많은 연식 구간은 2015~2019년식(5건)입니다.', '정비소에 쌓인 사례일 뿐 제조사 권장 주기나 고장률이 아닙니다.'], suggestionIds: [] },
+      // BUSINESS_HOURS는 아래 businessHours로 서버 문장 틀대로 만든다(mockBusinessSummary)
     ],
     // P2-E2 2단계(계약 chagok-docs#335 issuecomment-7373056467) — 위 예약 수와 맞춘 예시
     // 칸 total 합 = reservations.total 24, 취소 합 = 3, 노쇼 합 = 1 (계약 점검)
@@ -225,6 +226,95 @@ export function mockGetReport(query: ReportQuery = {}): MockResponse {
     cancelReasons: { canceled: 3, recorded: 2, notRecorded: 1,
       byReason: { CUSTOMER_SCHEDULE: 1, DONE_ELSEWHERE: 1, NOT_NEEDED: 0, SHOP_SCHEDULE: 0, OTHER: 0 } },
     contactReservations: { reservedContacts: 3, linked: 1, linkedRate: 0.3333, visited: 0, pending: 1 },
+    businessHours: mockBusinessHours(from, to, days, 21),
   }
+  data.summaries.push(mockBusinessSummary(data.businessHours))
   return ok(data)
+}
+
+const MOCK_WEEKDAYS: Weekday[] = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY']
+
+/**
+ * E1 연동 Mock (chagok-backend#233): 운영시간은 20일 전에 처음 저장(그 전은 「모름」), 월~금 09~18 휴게 12~13·토 09~14·일 휴무, 6일 전 임시 휴무.
+ * 서버처럼 날짜마다 센다. 예약 판정 건수 합 = 응답 최상위 byWeekday count 합(live). 임시 휴무·모르는 날이 기간에 없으면 그 칸은 0.
+ */
+function mockBusinessHours(from: string, to: string, days: number, live: number): BusinessHours {
+  const effectiveFrom = plusDays(to, -20)
+  const closure = plusDays(to, -6)
+  const openByWeekday: Partial<Record<Weekday, number>> = {}
+  let known = 0
+  let regular = 0
+  let closures = 0
+  for (let i = 0; i < days; i += 1) {
+    const date = plusDays(from, i)
+    if (date < effectiveFrom) continue
+    known += 1
+    const weekday = MOCK_WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()]
+    if (date === closure) closures += 1
+    else if (weekday === 'SUNDAY') regular += 1
+    else openByWeekday[weekday] = (openByWeekday[weekday] ?? 0) + 1
+  }
+  const counts: Record<Weekday, number> = { MONDAY: 5, TUESDAY: 3, WEDNESDAY: 2, THURSDAY: 3, FRIDAY: 4, SATURDAY: 2, SUNDAY: 0 }
+  const order: Weekday[] = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY']
+  const hoursOf = (w: Weekday) => (w === 'SUNDAY' ? [] : w === 'SATURDAY' ? [9, 10, 11, 12, 13] : [9, 10, 11, 13, 14, 15, 16, 17])
+  const openLive = order.reduce((sum, w) => sum + ((openByWeekday[w] ?? 0) === 0 ? 0 : counts[w]), 0)
+  const closureSlot = closures > 0 ? 1 : 0
+  const unknown = days - known > 0 ? 1 : 0
+  const rest = openLive >= 2 ? 1 : 0 // 영업일 예약 중 휴게 1·영업시간 밖 1
+  const left = Math.max(0, live - openLive - closureSlot - unknown) // 남은 예약은 정기 휴무일(없으면 모름)에
+  const slots = {
+    IN_HOURS: openLive - rest * 2, BREAK: rest, OUTSIDE_HOURS: rest,
+    CLOSED_DAY: regular > 0 ? left : 0, CLOSURE: closureSlot, UNKNOWN: unknown + (regular > 0 ? 0 : left),
+  }
+  return {
+    configured: true,
+    effectiveFrom,
+    knownDays: known,
+    unknownDays: days - known,
+    openDays: known - regular - closures,
+    regularClosedDays: regular,
+    closureDays: closures,
+    reservationsBySlot: slots,
+    byWeekday: order.map((weekday) => {
+      const openDays = openByWeekday[weekday] ?? 0
+      const count = openDays === 0 ? 0 : counts[weekday]
+      return { weekday, openDays, count, average: openDays === 0 ? null : Math.round((count / openDays) * 100) / 100 }
+    }),
+    openHours: order.flatMap((weekday) => ((openByWeekday[weekday] ?? 0) === 0 ? []
+      : hoursOf(weekday).map((hour) => ({ weekday, hour, openDays: openByWeekday[weekday] ?? 0 })))),
+  }
+}
+
+const WEEKDAY_KO: Record<Weekday, string> = {
+  MONDAY: '월요일', TUESDAY: '화요일', WEDNESDAY: '수요일', THURSDAY: '목요일', FRIDAY: '금요일', SATURDAY: '토요일', SUNDAY: '일요일',
+}
+
+/** 서버 ReportNarrator.businessHours와 같은 문장 틀 (08 8.10 BUSINESS_HOURS) */
+function mockBusinessSummary(b: BusinessHours) {
+  const one = (sentence: string) => ({ chart: 'BUSINESS_HOURS' as const, sentences: [sentence], suggestionIds: [] })
+  const total = Object.values(b.reservationsBySlot).reduce((a, n) => a + n, 0)
+  const monthDay = (date: string | null) => (date ? `${Number(date.slice(5, 7))}월 ${Number(date.slice(8, 10))}일` : '')
+  if (total === 0) return one('이 기간 취소를 뺀 예약이 없습니다.')
+  if (!b.configured) return one('운영시간이 아직 설정되지 않아 영업일 기준으로 보지 않았습니다.')
+  if (b.knownDays === 0) return one(`이 기간은 운영시간을 알 수 없는 날(처음 저장한 ${monthDay(b.effectiveFrom)} 전 등)이라 영업일 기준으로 보지 않았습니다.`)
+  const openLive = b.byWeekday.reduce((a, w) => a + w.count, 0)
+  let first: string
+  if (b.openDays === 0) first = '이 기간 운영시간을 아는 날은 모두 휴무일입니다.'
+  else if (openLive === 0) first = `영업일 ${b.openDays}일 동안 취소를 뺀 예약이 없습니다.`
+  else if (openLive < 5) first = `영업일 ${b.openDays}일 동안 예약이 ${openLive}건뿐이라 요일 쏠림은 판단하지 않습니다.`
+  else {
+    const top = b.byWeekday.reduce<BusinessHours['byWeekday'][number] | null>(
+      (best, w) => (w.average !== null && (best === null || w.average > (best.average ?? 0) + 1e-9) ? w : best), null)!
+    first = `영업일 ${b.openDays}일 기준 하루 평균 예약은 ${WEEKDAY_KO[top.weekday]}이 ${top.average}건으로 가장 많습니다.`
+  }
+  const s = b.reservationsBySlot
+  const closed = s.CLOSED_DAY + s.CLOSURE
+  const parts = [s.OUTSIDE_HOURS > 0 && `영업시간 밖 ${s.OUTSIDE_HOURS}건`, s.BREAK > 0 && `휴게 ${s.BREAK}건`, closed > 0 && `휴무일 ${closed}건`].filter(Boolean)
+  if (parts.length > 0) {
+    return { ...one(first), sentences: [first, `그날 운영시간 밖에 잡힌 예약이 ${s.OUTSIDE_HOURS + s.BREAK + closed}건 있습니다(${parts.join(' · ')}).`] }
+  }
+  if (b.unknownDays > 0) {
+    return { ...one(first), sentences: [first, `운영시간을 알 수 없는 ${b.unknownDays}일(처음 저장한 ${monthDay(b.effectiveFrom)} 전 등)은 영업일 기준에서 뺐습니다.`] }
+  }
+  return one(first)
 }

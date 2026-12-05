@@ -2,9 +2,9 @@ import { useId, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { dateDotText } from '@/shared/lib/date'
 import {
-  CANCEL_REASON_LABELS,
+  BUSINESS_SLOT_LABELS, CANCEL_REASON_LABELS,
   CONTACT_RESULT_LABELS, LEAD_TIME_LABELS, PERIOD_PRESETS, RECORD_TYPE_WORDS, REPORT_TABS, REPORT_TEXT, SERIES, STATUS_LABELS, WEEKDAY_LABELS,
-  alternativesOf, assigneeProgressText, averageText, bandItemsText, compareText, deltaText, mileageBandText, noTimeNote, periodText, presetLabel, rateText, recoverySub,
+  alternativesOf, assigneeProgressText, averageText, bandItemsText, businessDaysText, compareText, deltaText, mileageBandText, noTimeNote, periodText, presetLabel, rateText, recoverySub,
   sampleNote, summaryFor, yearBandText,
 } from '../insightsFlow'
 import { BarChart, DonutChart, Heatmap, LineChart } from './charts.jsx'
@@ -197,6 +197,9 @@ function ReservationsTab({ report, vehicleLink, suggestionTarget, onChangeTab })
   const hours = report.byWeekdayHour.map((c) => c.hour)
   const cols = hours.length === 0 ? [] : Array.from({ length: Math.max(...hours) - Math.min(...hours) + 1 }, (_, i) => Math.min(...hours) + i)
   const cell = new Map(report.byWeekdayHour.map((c) => [`${c.weekday}-${c.hour}`, c.count]))
+  // E1 연동: 운영시간을 아는 날이 있으면 서버가 준 연 칸(openHours) 밖을 빗금으로 — 화면에서 운영시간을 다시 판정하지 않는다
+  const hoursKnown = report.businessHours?.knownDays > 0
+  const openCells = new Set((report.businessHours?.openHours ?? []).map((o) => `${o.weekday}-${o.hour}`))
   return (
     <div className="report-grid report-grid--two">
       <Section title="예약 상태 구성" note={withSample('예약 시각이 기간 안인 예약을 상태별로 나눈 비율입니다.', reservations.total)}>
@@ -209,30 +212,70 @@ function ReservationsTab({ report, vehicleLink, suggestionTarget, onChangeTab })
         />
         <ChartNote report={report} chart="STATUS" />
       </Section>
-      <Section title="요일·시간대별 예약" note={`진할수록 예약이 많습니다(취소 제외). ${REPORT_TEXT.WEEKDAY_NOTE}`}>
+      <Section title="요일·시간대별 예약"
+        note={`진할수록 예약이 많습니다(취소 제외). ${hoursKnown ? `${REPORT_TEXT.HEATMAP_CLOSED_NOTE} ` : ''}${REPORT_TEXT.WEEKDAY_NOTE}`}>
         {cols.length === 0 ? <p className="report-empty">기간 안 예약이 없습니다.</p> : (
           <Heatmap
             ariaLabel="요일과 시간대별 예약 수 히트맵"
             rows={cols.map((h) => ({ key: h, label: `${h}시` }))}
             cols={WEEKDAYS.map((w) => ({ key: w, label: WEEKDAY_LABELS[w] }))}
             value={(h, w) => cell.get(`${w}-${h}`) ?? 0}
+            muted={hoursKnown ? (h, w) => !openCells.has(`${w}-${h}`) : null}
           />
         )}
         <TableView>
           <SimpleTable caption="요일별 예약 수와 하루 평균" head={['요일', '예약', '하루 평균']}
             rows={report.byWeekday.map((w) => [WEEKDAY_LABELS[w.weekday], `${w.count}건`, `${averageText(w.average)} (${w.days}일)`])} />
-          {/* 히트맵 칸 값은 role="img" 안이라 화면 읽기에 안 읽힌다 — 같은 값을 시간×요일 표로 함께 둔다(PM 리뷰 FE#201) — 시간이 행, 요일이 열 */}
+          {/* 히트맵 칸 값은 role="img" 안이라 화면 읽기에 안 읽힌다 — 같은 값을 시간×요일 표로 함께 둔다(PM 리뷰 FE#201) — 시간이 행, 요일이 열.
+              빗금(영업하지 않은 시간)도 눈으로만 보이지 않게 표 칸에 「(영업 외)」를 붙인다(서버 openHours 그대로) */}
           {cols.length > 0 && (
             <SimpleTable caption="시간대와 요일별 예약 수" head={['시간', ...WEEKDAYS.map((w) => WEEKDAY_LABELS[w])]}
-              rows={cols.map((h) => [`${h}시`, ...WEEKDAYS.map((w) => `${cell.get(`${w}-${h}`) ?? 0}건`)])} />
+              rows={cols.map((h) => [`${h}시`, ...WEEKDAYS.map((w) => `${cell.get(`${w}-${h}`) ?? 0}건${hoursKnown && !openCells.has(`${w}-${h}`) ? ' (영업 외)' : ''}`)])} />
           )}
         </TableView>
         <ChartNote report={report} chart="WEEKDAY_HOUR" />
       </Section>
+      {report.businessHours && <BusinessHoursSection report={report} />}
       <CancellationsSection report={report} />
       {report.byWeekdayHourOutcome && <OutcomeHeatmapSection report={report} />}
       {report.noShows && <NoShowsSection report={report} vehicleLink={vehicleLink} suggestionTarget={suggestionTarget} onChangeTab={onChangeTab} />}
     </div>
+  )
+}
+
+/**
+ * 영업시간 기준(E1 연동, chagok-backend#233): 영업일만 센 요일 평균, 예약의 그날 운영시간 판정. 숫자·판정은 서버 값 그대로 —
+ * 운영시간을 바꿔도 지난 날짜는 그때 운영시간(서버가 변경 이력으로 판정). 미설정·저장 전 기간이면 안내와 서버 문장만.
+ */
+function BusinessHoursSection({ report }) {
+  const b = report.businessHours
+  const weekdays = b.byWeekday.filter((w) => w.openDays > 0)
+  return (
+    <Section title="영업시간 기준" note={REPORT_TEXT.HOURS_NOTE}>
+      {!b.configured && <p className="report-empty">{REPORT_TEXT.HOURS_NOT_CONFIGURED}</p>}
+      {b.configured && b.knownDays > 0 && (
+        <>
+          <p className="report-muted">{businessDaysText(b)}</p>
+          {weekdays.length === 0 ? <p className="report-empty">기간 안 영업일이 없습니다.</p> : (
+            <BarChart
+              ariaLabel="요일별 영업일 하루 평균 예약"
+              rows={weekdays.map((w) => ({ label: WEEKDAY_LABELS[w.weekday], detail: `${w.count}건 · 영업일 ${w.openDays}일`, values: [w.average ?? 0] }))}
+              series={[{ label: '영업일 하루 평균', color: SERIES[0] }]}
+            />
+          )}
+          <ul className="report-hours__slots" aria-label="예약의 그날 운영시간 판정(취소 제외)">
+            {Object.entries(BUSINESS_SLOT_LABELS).map(([key, label]) => (key !== 'UNKNOWN' || b.reservationsBySlot.UNKNOWN > 0) && (
+              <li key={key}>{label} <strong>{b.reservationsBySlot[key]}건</strong></li>
+            ))}
+          </ul>
+          <TableView>
+            <SimpleTable caption="요일별 영업일 하루 평균" head={['요일', '영업일', '예약(취소 제외)', '하루 평균']}
+              rows={b.byWeekday.map((w) => [WEEKDAY_LABELS[w.weekday], `${w.openDays}일`, `${w.count}건`, averageText(w.average)])} />
+          </TableView>
+        </>
+      )}
+      <ChartNote report={report} chart="BUSINESS_HOURS" />
+    </Section>
   )
 }
 
