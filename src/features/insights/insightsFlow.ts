@@ -110,13 +110,13 @@ export function parsePresetDays(value: string | null): PeriodPreset {
 
 /** 예약의 그날 운영시간 판정(E1 연동) — 서버 6개 키, 이 순서로 보인다 */
 export const BUSINESS_SLOT_LABELS: Record<BusinessSlot, string> = {
-  IN_HOURS: '영업시간 안', BREAK: '휴게', OUTSIDE_HOURS: '영업시간 밖', CLOSED_DAY: '정기 휴무일', CLOSURE: '임시 휴무일', UNKNOWN: '운영시간 저장 전',
+  IN_HOURS: '영업시간 안', BREAK: '휴게', OUTSIDE_HOURS: '영업시간 밖', CLOSED_DAY: '정기 휴무일', CLOSURE: '임시 휴무일', UNKNOWN: '운영시간 모름',
 }
 
 /** 영업일 구성 글자 — 서버 날짜 수 그대로(모르는 날이 없으면 그 칸을 뺌) */
 export function businessDaysText(b: Pick<BusinessHours, 'openDays' | 'regularClosedDays' | 'closureDays' | 'unknownDays'>): string {
   const parts = [`영업일 ${b.openDays}일`, `정기 휴무 ${b.regularClosedDays}일`, `임시 휴무 ${b.closureDays}일`]
-  if (b.unknownDays > 0) parts.push(`운영시간 저장 전 ${b.unknownDays}일(빼고 셈)`)
+  if (b.unknownDays > 0) parts.push(`운영시간 모름 ${b.unknownDays}일(빼고 셈)`)
   return parts.join(' · ')
 }
 

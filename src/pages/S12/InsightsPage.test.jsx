@@ -201,6 +201,11 @@ describe('운영 분석 (P1-보완 04)', () => {
     expect(monday(9).classList.contains('is-closed')).toBe(false)
     expect(monday(11).classList.contains('is-closed')).toBe(true)
     expect(monday(11).title).toBe('월요일 11시 4건 · 영업하지 않은 시간')
+    // 표로 보기에도 같은 정보(빗금은 눈으로만 보이지 않게)
+    const table = Array.from(document.querySelectorAll('table')).find((t) => t.querySelector('caption')?.textContent === '시간대와 요일별 예약 수')
+    const row = (hour) => Array.from(table.querySelectorAll('tbody tr')).find((r) => r.firstElementChild.textContent === `${hour}시`)
+    expect(row(11).children[1].textContent).toBe('4건 (영업 외)')
+    expect(row(9).children[1].textContent).not.toContain('영업 외')
 
     cleanup()
     respond = () => ok(REPORT({
@@ -214,6 +219,7 @@ describe('운영 분석 (P1-보완 04)', () => {
     expect(none.querySelector('.report-empty').textContent).toContain('운영시간이 설정되지 않아')
     expect(none.querySelector('.viz-bars')).toBeNull()
     expect(document.querySelectorAll('.viz-heatmap__cell.is-closed')).toHaveLength(0) // 모르면 빗금 없음
+    expect(document.body.textContent).not.toContain('(영업 외)')
   })
 
   it('탭 키보드(S-09와 같은 방식): Tab으로는 선택된 탭 하나만, 좌우 화살표·Home·End로 바꾸고 초점 이동', async () => {

@@ -226,10 +226,11 @@ function ReservationsTab({ report, vehicleLink, suggestionTarget, onChangeTab })
         <TableView>
           <SimpleTable caption="요일별 예약 수와 하루 평균" head={['요일', '예약', '하루 평균']}
             rows={report.byWeekday.map((w) => [WEEKDAY_LABELS[w.weekday], `${w.count}건`, `${averageText(w.average)} (${w.days}일)`])} />
-          {/* 히트맵 칸 값은 role="img" 안이라 화면 읽기에 안 읽힌다 — 같은 값을 시간×요일 표로 함께 둔다(PM 리뷰 FE#201) — 시간이 행, 요일이 열 */}
+          {/* 히트맵 칸 값은 role="img" 안이라 화면 읽기에 안 읽힌다 — 같은 값을 시간×요일 표로 함께 둔다(PM 리뷰 FE#201) — 시간이 행, 요일이 열.
+              빗금(영업하지 않은 시간)도 눈으로만 보이지 않게 표 칸에 「(영업 외)」를 붙인다(서버 openHours 그대로) */}
           {cols.length > 0 && (
             <SimpleTable caption="시간대와 요일별 예약 수" head={['시간', ...WEEKDAYS.map((w) => WEEKDAY_LABELS[w])]}
-              rows={cols.map((h) => [`${h}시`, ...WEEKDAYS.map((w) => `${cell.get(`${w}-${h}`) ?? 0}건`)])} />
+              rows={cols.map((h) => [`${h}시`, ...WEEKDAYS.map((w) => `${cell.get(`${w}-${h}`) ?? 0}건${hoursKnown && !openCells.has(`${w}-${h}`) ? ' (영업 외)' : ''}`)])} />
           )}
         </TableView>
         <ChartNote report={report} chart="WEEKDAY_HOUR" />

@@ -277,7 +277,7 @@ export interface ReportResponse {
   businessHours: BusinessHours
 }
 
-/** 예약 한 건의 그날 운영시간 판정 — 16·19와 같은 순서(임시 휴무 → 정기 휴무 → 영업시간 밖 → 휴게), 저장 전 날짜는 UNKNOWN */
+/** 예약 한 건의 그날 운영시간 판정 — 16·19와 같은 순서(임시 휴무 → 정기 휴무 → 영업시간 밖 → 휴게), 그날 운영시간을 모르면(처음 저장 전 등·미설정) UNKNOWN */
 export type BusinessSlot = 'IN_HOURS' | 'BREAK' | 'OUTSIDE_HOURS' | 'CLOSED_DAY' | 'CLOSURE' | 'UNKNOWN'
 
 /** 영업시간 기준 — 운영시간을 처음 저장한 날(effectiveFrom) 전은 「모름」이라 영업일 칸에서 뺀다. 가동률은 없음(수용량 없음) */
@@ -289,7 +289,7 @@ export interface BusinessHours {
   openDays: number
   regularClosedDays: number
   closureDays: number
-  /** 기간 안 예약(취소 제외)을 6가지로 — 합 = byWeekday[].count 합 */
+  /** 기간 안 예약(취소 제외)을 6가지로 — 합 = 응답 최상위 ReportResponse.byWeekday[].count 합(아래 이 묶음의 byWeekday 합이 아님). 미설정이면 전부 UNKNOWN */
   reservationsBySlot: Record<BusinessSlot, number>
   /** 7개, 영업일만 센 요일별 평균(영업일 0이면 null) */
   byWeekday: BusinessWeekday[]
