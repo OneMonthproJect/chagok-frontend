@@ -135,10 +135,12 @@ export function rateText(rate: number | null): string {
   return `${Math.round(rate * 1000) / 10}%`
 }
 
-/** 담당별 「방문 완료 / 배정건 (퍼센트%)」 — 예: 「5 / 6건 (83%)」. 배정이 0이면 퍼센트 대신 「—」(0%가 아님) */
+/**
+ * 담당별 「방문 완료 / 배정건」 — 예: 「5 / 6건」. 서버 건수만 그대로 쓴다.
+ * 비율은 화면에서 나누지 않는다(09 S-12 「서버 값 그대로」). 58 byAssignee에 비율 필드가 생기면 rateText로 붙인다.
+ */
 export function assigneeProgressText(completed: number, reservations: number): string {
-  const percent = reservations > 0 ? `${Math.round((completed / reservations) * 100)}%` : '—'
-  return `${completed} / ${reservations}건 (${percent})`
+  return `${completed} / ${reservations}건`
 }
 
 /** 하루 평균 → 「1.5건」, null(그 요일 날짜 없음) → 「—」 */
