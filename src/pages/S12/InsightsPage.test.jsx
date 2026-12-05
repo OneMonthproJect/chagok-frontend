@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act } from 'react'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, click, keyDown, render } from '@/shared/lib/domTest'
 import { todaySeoul } from '@/shared/lib/date'
@@ -94,6 +94,12 @@ async function renderPage(entry = '/insights') {
 }
 
 const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+
+// 상세 화면 대신 — 뒤로 가기만 하는 화면(#221 기간 유지 확인용)
+function BackOnly() {
+  const navigate = useNavigate()
+  return <button type="button" className="back-only" onClick={() => navigate(-1)}>뒤로</button>
+}
 const metric = (label) => Array.from(document.querySelectorAll('.report-metric')).find((m) => m.querySelector('dt').textContent === label)
 const tabButton = (label) => Array.from(document.querySelectorAll('[role="tab"]')).find((b) => b.textContent === label)
 const sectionTitles = () => Array.from(document.querySelectorAll('.report-section__title')).map((h) => h.textContent)
@@ -128,6 +134,45 @@ describe('운영 분석 (P1-보완 04)', () => {
     cleanup()
     await renderPage('/insights?tab=work')
     expect(sectionTitles()).toEqual(['항목별 정비 기록', '담당별 배정'])
+  })
+
+  it('기간은 주소 ?days=(30일이면 뺌), 탭과 함께 남아 S-07에 갔다 뒤로 오면 그대로다(#221)', async () => {
+    render(
+      <MemoryRouter initialEntries={['/insights?tab=customers']}>
+        <Routes>
+          <Route path="/insights" element={<InsightsPage />} />
+          <Route path="/vehicles/:id" element={<BackOnly />} />
+        </Routes>
+        <LocationProbe />
+      </MemoryRouter>,
+    )
+    await settle()
+    const preset = (label) => Array.from(document.querySelectorAll('.report-period__presets button')).find((b) => b.textContent === label)
+    click(preset('최근 90일'))
+    await settle()
+    expect(location.search).toBe('?tab=customers&days=90')
+    const from90 = urls().at(-1)
+    expect(from90).toMatch(new RegExp(`^/api/insights/report\\?from=\\d{4}-\\d{2}-\\d{2}&to=${todaySeoul()}$`))
+
+    click(document.querySelector('.report-list a')) // 취소 후 미재예약 차량 → S-07
+    expect(location.pathname).toBe('/vehicles/3')
+    click(document.querySelector('.back-only'))
+    await settle()
+    expect(location.search).toBe('?tab=customers&days=90')
+    expect(preset('최근 90일').getAttribute('aria-pressed')).toBe('true')
+    expect(tabButton('고객·연락').getAttribute('aria-selected')).toBe('true')
+    expect(urls().at(-1)).toBe(from90) // 돌아와서 30일(쿼리 없음)로 다시 부르지 않는다
+
+    click(tabButton('요약')) // 탭을 바꿔도 기간은 남는다
+    expect(location.search).toBe('?days=90')
+    click(preset('최근 30일'))
+    await settle()
+    expect(location.search).toBe('')
+    expect(urls().at(-1)).toBe('/api/insights/report')
+    cleanup()
+    await renderPage('/insights?days=14') // 모르는 값은 30일
+    expect(urls().at(-1)).toBe('/api/insights/report')
+    expect(preset('최근 30일').getAttribute('aria-pressed')).toBe('true')
   })
 
   it('탭 키보드(S-09와 같은 방식): Tab으로는 선택된 탭 하나만, 좌우 화살표·Home·End로 바꾸고 초점 이동', async () => {
