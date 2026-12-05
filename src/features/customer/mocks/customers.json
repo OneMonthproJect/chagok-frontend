@@ -137,7 +137,8 @@
     "page": 0,
     "size": 20,
     "totalElements": 10,
-    "totalPages": 1
+    "totalPages": 1,
+    "totalAll": 10
   },
   "error": null
 }

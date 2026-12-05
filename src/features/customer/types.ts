@@ -48,8 +48,8 @@ export interface CustomerSearchResponse {
   size: number
   totalElements: number
   totalPages: number
-  /** (P2-E5) 검색어 없이 그 목록의 전체 고객 수. 규약 이전 서버는 주지 않는다 */
-  totalAll?: number
+  /** (P2-E5) 검색어 `q` 없이 센 전체 고객 수(`includeInactive`는 요청 그대로, 익명화 제외). `q`가 없으면 `totalElements`와 같다 */
+  totalAll: number
 }
 
 /**
@@ -244,10 +244,10 @@ export interface RetentionDuePage {
   size: number
   totalElements: number
   totalPages: number
-  /** (P2-E5) 검색어 없이 보관 기간이 지난 고객 전체 수 */
-  totalAll?: number
+  /** (P2-E5) 검색어 `q` 없이 센 보관 기간 경과 고객 전체 수. `q`가 없으면 `totalElements`와 같다 */
+  totalAll: number
   /** (P2-E5) 선정 기준 */
-  criteria?: RetentionCriteria
+  criteria: RetentionCriteria
 }
 
 /**
