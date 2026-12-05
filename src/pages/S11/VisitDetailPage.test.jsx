@@ -10,6 +10,7 @@ import VisitDetailPage from './VisitDetailPage.jsx'
 // 55로 방문 한 건(새로 고침·주소로도 열림), 방문 요약·기록 카드(메모 전체·기록 날짜·주행거리·담당), 항목별 지난 기록(11 첫 쪽 한 번, 최대 3건),
 // 도면 재활용(이 방문에서 한 항목 = 구분 글자, 안 한 항목 = 「기록 없음」, 상태 색 없음), 404·주소 형식 → 찾을 수 없음,
 // 기록 수정(M-03 37)·수정 이력(38)은 S-07과 같은 규칙 — 저장 뒤 55·11 다시, 409면 55만 다시. 「← 차량 상세」.
+// P2-E4 2단계(chagok-frontend#223): 사용 부품(83) 목록, 「사용 부품 고치기」(84 — 권한·저장 뒤 83 다시·409 재고 부족 그 줄·403 안내·입력 유지).
 
 const TODAY = todaySeoul()
 const KEY = '5eed0000-0000-4000-8000-000000000015'
@@ -47,6 +48,16 @@ const ITEMS = [
   { itemId: 5, code: 'TIRE', name: '타이어 상태 점검', cycleMonths: 6, cycleKm: 10000, active: true, sortOrder: 5 },
 ]
 
+/** 83 (P2-E4 2단계 계약 Usage) */
+const PARTS = {
+  visitKey: KEY,
+  parts: [
+    { partId: 1, partNo: 'OIL-5W30', name: '엔진오일 5W-30', unit: 'L', quantity: 4, source: 'STOCK' },
+    { partId: 8, partNo: 'WPR-600', name: '와이퍼 블레이드 600mm', unit: 'EA', quantity: 2, source: 'CUSTOMER' },
+  ],
+}
+const MECHANIC = { staffId: 2, name: '김정비', role: 'MECHANIC', shopId: 1, shopName: '차곡카센터' }
+
 let fetchMock
 let routes
 let location
@@ -66,9 +77,11 @@ beforeEach(() => {
     '/api/items': ok(ITEMS),
     '/api/staff/assignees': ok({ items: [{ staffId: 1, name: '박사장', role: 'OWNER', colorIndex: 0 }, { staffId: 2, name: '김정비', role: 'MECHANIC', colorIndex: 1 }] }),
     '/api/records/17/revisions': ok({ items: [] }),
+    [`/api/vehicles/10/visits/${KEY}/parts`]: ok(PARTS),
   }
   fetchMock = vi.fn((path, init) => {
-    const handler = routes[`${init?.method === 'PATCH' ? 'PATCH ' : ''}${path}`]
+    const method = init?.method ?? 'GET'
+    const handler = routes[`${method === 'GET' ? '' : `${method} `}${path}`]
     if (!handler) return Promise.reject(new Error(`unexpected ${path}`))
     return handler()
   })
@@ -109,7 +122,7 @@ describe('S-11 방문 상세', () => {
     renderPage()
     await settle()
     expect(calledPaths().sort()).toEqual(
-      ['/api/items', '/api/me', '/api/vehicles/10', '/api/vehicles/10/visits?page=0&size=10', `/api/vehicles/10/visits/${KEY}`].sort(),
+      ['/api/items', '/api/me', '/api/vehicles/10', '/api/vehicles/10/visits?page=0&size=10', `/api/vehicles/10/visits/${KEY}`, `/api/vehicles/10/visits/${KEY}/parts`].sort(),
     )
     expect(document.querySelector('h1').textContent).toBe('방문 상세')
     expect(document.querySelector('.s11__subtitle').textContent).toBe('55차0010 · 쏘나타')
@@ -356,5 +369,168 @@ describe('S-11 기록 수정·수정 이력 (S-07과 같은 규칙, 08 37·38)',
     click(buttonIn(dialog(), '저장'))
     await settle()
     expect(patches()).toBe(1) // 옛 version으로 다시 보내지 않는다
+  })
+
+  describe('사용 부품 (P2-E4 2단계, 83·84)', () => {
+    const partsCard = () => document.querySelector('[aria-labelledby="s11-parts-title"]')
+    const puts = () => fetchMock.mock.calls.filter(([, init]) => init?.method === 'PUT')
+    function typeIn(el, value) {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
+      act(() => {
+        setter.call(el, value)
+        el.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+    }
+
+    it('83 목록: 이름·품번·수량(단위)·출처, 기록 카드 아래', async () => {
+      renderPage()
+      await settle()
+      const titles = Array.from(document.querySelectorAll('.s11 h2')).map((h) => h.textContent)
+      expect(titles.indexOf('사용 부품')).toBe(titles.indexOf('이 방문의 기록') + 1)
+      const rows = Array.from(partsCard().querySelectorAll('li')).map((li) => li.textContent)
+      expect(rows).toEqual(['엔진오일 5W-30 OIL-5W304L · 정비소 재고', '와이퍼 블레이드 600mm WPR-6002개 · 고객 지참'])
+      expect(buttonIn(partsCard(), '사용 부품 고치기').disabled).toBe(false)
+    })
+
+    it('사용 부품이 없으면 안내, 83 실패는 사람이 누르는 다시 불러오기', async () => {
+      routes[`/api/vehicles/10/visits/${KEY}/parts`] = fail(500, 'INTERNAL_ERROR', '잠시 후 다시 시도해 주세요.')
+      renderPage()
+      await settle()
+      expect(partsCard().textContent).toContain('사용 부품을 불러오지 못했습니다.')
+      routes[`/api/vehicles/10/visits/${KEY}/parts`] = ok({ visitKey: KEY, parts: [] })
+      click(buttonIn(partsCard(), '다시 불러오기'))
+      await settle()
+      expect(partsCard().textContent).toContain('기록된 사용 부품이 없습니다.')
+    })
+
+    it('정비사: 담당이 아닌 방문은 고치기 비활성 + 이유 (서버 403과 같은 규칙)', async () => {
+      routes['/api/me'] = ok({ ...MECHANIC, staffId: 9 })
+      renderPage()
+      await settle()
+      expect(buttonIn(partsCard(), '사용 부품 고치기').disabled).toBe(true)
+      expect(partsCard().textContent).toContain('본인이 담당한 기록만 수정할 수 있습니다.')
+    })
+
+    it('고치기 → 수량 바꿔 저장: 84에 전체 목록(JSON 숫자)을 보내고 83을 다시 부른다', async () => {
+      routes['/api/me'] = ok(MECHANIC) // 오늘 방문의 담당 정비사 → 켜짐
+      routes[`PUT /api/vehicles/10/visits/${KEY}/parts`] = ok(PARTS)
+      renderPage()
+      await settle()
+      click(buttonIn(partsCard(), '사용 부품 고치기'))
+      await settle()
+      typeIn(document.getElementById('s11-parts-1-quantity'), '3.5')
+      click(buttonIn(partsCard(), '저장'))
+      await settle()
+      expect(puts()).toHaveLength(1)
+      expect(JSON.parse(puts()[0][1].body)).toEqual({
+        parts: [
+          { partId: 1, quantity: 3.5, source: 'STOCK' },
+          { partId: 8, quantity: 2, source: 'CUSTOMER' },
+        ],
+      })
+      expect(calledPaths().filter((p) => p.endsWith('/parts'))).toHaveLength(3) // 83 → 84 → 83
+      expect(buttonIn(partsCard(), '저장')).toBeUndefined() // 보기 모드로
+    })
+
+    it('모두 빼고 저장하면 빈 목록(전체 삭제)을 보낸다', async () => {
+      routes[`PUT /api/vehicles/10/visits/${KEY}/parts`] = ok({ visitKey: KEY, parts: [] })
+      renderPage()
+      await settle()
+      click(buttonIn(partsCard(), '사용 부품 고치기'))
+      await settle()
+      click(partsCard().querySelector('[aria-label="엔진오일 5W-30 빼기"]'))
+      await settle()
+      click(partsCard().querySelector('[aria-label="와이퍼 블레이드 600mm 빼기"]'))
+      await settle()
+      click(buttonIn(partsCard(), '저장'))
+      await settle()
+      expect(JSON.parse(puts()[0][1].body)).toEqual({ parts: [] })
+    })
+
+    it('화면 검사: EA 소수·0은 보내지 않고 그 줄에', async () => {
+      renderPage()
+      await settle()
+      click(buttonIn(partsCard(), '사용 부품 고치기'))
+      await settle()
+      typeIn(document.getElementById('s11-parts-8-quantity'), '1.5')
+      typeIn(document.getElementById('s11-parts-1-quantity'), '0')
+      click(buttonIn(partsCard(), '저장'))
+      await settle()
+      expect(puts()).toHaveLength(0)
+      expect(document.getElementById('s11-parts-8-quantity-error').textContent).toContain('0 이상의 정수로 입력해 주세요.')
+      expect(document.getElementById('s11-parts-1-quantity-error').textContent).toContain('0보다 큰 수량을 입력해 주세요.')
+    })
+
+    it('409 INSUFFICIENT_STOCK → 그 줄 「현재고 n보다 많습니다.」, 입력값 유지·자동 재전송 없음', async () => {
+      routes[`PUT /api/vehicles/10/visits/${KEY}/parts`] = () =>
+        jsonResponse(409, {
+          success: false, data: null,
+          error: { code: 'INSUFFICIENT_STOCK', message: '재고가 부족합니다. 현재고를 확인해 주세요.', fieldErrors: [], details: { partId: 1, available: 2.5 } },
+        })
+      renderPage()
+      await settle()
+      click(buttonIn(partsCard(), '사용 부품 고치기'))
+      await settle()
+      typeIn(document.getElementById('s11-parts-1-quantity'), '9')
+      click(buttonIn(partsCard(), '저장'))
+      await settle()
+      expect(document.getElementById('s11-parts-1-quantity-error').textContent).toContain('현재고 2.5L보다 많습니다.')
+      expect(document.getElementById('s11-parts-1-quantity').value).toBe('9')
+      expect(puts()).toHaveLength(1)
+    })
+
+    it('400 parts[i].partId(사용 안 함 부품)는 보낸 순서의 그 줄에', async () => {
+      routes[`PUT /api/vehicles/10/visits/${KEY}/parts`] = () =>
+        jsonResponse(400, {
+          success: false, data: null,
+          error: { code: 'INVALID_INPUT', message: '입력값을 확인해 주세요.', fieldErrors: [{ field: 'parts[1].partId', reason: '사용 안 함 부품은 새로 쓸 수 없습니다.' }], details: null },
+        })
+      renderPage()
+      await settle()
+      click(buttonIn(partsCard(), '사용 부품 고치기'))
+      await settle()
+      click(buttonIn(partsCard(), '저장'))
+      await settle()
+      const rows = partsCard().querySelectorAll('.part-usage__row')
+      expect(rows[1].textContent).toContain('사용 안 함 부품은 새로 쓸 수 없습니다.')
+      expect(rows[0].textContent).not.toContain('사용 안 함')
+    })
+
+    it('403(기간 지남)은 카드 위 안내, 입력은 그대로 고치는 중', async () => {
+      routes[`PUT /api/vehicles/10/visits/${KEY}/parts`] = fail(403, 'EDIT_PERIOD_EXPIRED', '수정할 수 있는 기간이 지났습니다.')
+      renderPage()
+      await settle()
+      click(buttonIn(partsCard(), '사용 부품 고치기'))
+      await settle()
+      typeIn(document.getElementById('s11-parts-1-quantity'), '5')
+      click(buttonIn(partsCard(), '저장'))
+      await settle()
+      expect(partsCard().textContent).toContain('사용 부품을 저장하지 못했습니다.')
+      expect(document.getElementById('s11-parts-1-quantity').value).toBe('5')
+    })
+
+    it('409 INVALID_STATUS_TRANSITION(익명화 고객)은 카드 위 안내, 입력 유지·자동 재전송 없음', async () => {
+      routes[`PUT /api/vehicles/10/visits/${KEY}/parts`] = fail(409, 'INVALID_STATUS_TRANSITION', '삭제된 고객의 기록은 고칠 수 없습니다.')
+      renderPage()
+      await settle()
+      click(buttonIn(partsCard(), '사용 부품 고치기'))
+      await settle()
+      typeIn(document.getElementById('s11-parts-1-quantity'), '5')
+      click(buttonIn(partsCard(), '저장'))
+      await settle()
+      expect(partsCard().textContent).toContain('사용 부품을 저장하지 못했습니다.')
+      expect(document.getElementById('s11-parts-1-quantity').value).toBe('5')
+      expect(puts()).toHaveLength(1)
+    })
+
+    it('줄 칸 이름에 부품 이름을 넣는다(화면 읽기로 줄 구분)', async () => {
+      renderPage()
+      await settle()
+      click(buttonIn(partsCard(), '사용 부품 고치기'))
+      await settle()
+      expect(document.querySelector('label[for="s11-parts-1-quantity"]').textContent).toContain('엔진오일 5W-30 수량(L)')
+      expect(document.querySelector('label[for="s11-parts-8-source"]').textContent).toContain('와이퍼 블레이드 600mm 출처')
+      expect(document.getElementById('s11-parts-search').getAttribute('maxlength')).toBe('50')
+    })
   })
 })

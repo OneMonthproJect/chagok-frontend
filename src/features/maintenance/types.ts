@@ -149,6 +149,15 @@ export interface VisitSaveRequest {
   /** P0-나머지. 담당 정비사 id(그 정비소의 사장·정비사, X13). 보내지 않으면 서버가 저장한 계정으로 둔다 */
   mechanicId?: number
   records: VisitRecordInput[]
+  /** P2-E4 2단계(chagok-docs#335 계약 2장). 이 방문에 쓴 부품 0~20개 — 없으면 보내지 않는다. STOCK만 같은 트랜잭션에서 재고를 줄인다 */
+  parts?: VisitPartInput[]
+}
+
+/** 08 12 요청 parts[] (P2-E4 2단계 계약 `UsageInput`). 고르는 칸·줄 변환은 features/inventory가 맡고 pages에서 넣는다 */
+export interface VisitPartInput {
+  partId: number
+  quantity: number
+  source: 'STOCK' | 'EXTERNAL' | 'CUSTOMER'
 }
 
 /** 08 12 응답 data */
