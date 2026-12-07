@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { PATHS, QUERY, vehiclePath } from '@/app/paths'
 import { NETWORK_ERROR } from '@/shared/api/client'
@@ -59,7 +59,7 @@ import Skeleton from '@/shared/ui/Skeleton.jsx'
 //   reservation(36·17)·auth(03)·maintenance(12)는 이 화면에서만 합친다(CONVENTIONS 7장). 기본값을 정하는 동안과
 //   후보 조회 실패 때는 저장을 막고(입력값은 그대로), 다시 불러오기는 사람이 누른다(POL-125). X13 400은 담당 칸 옆에.
 // - 방문일 기본 = 서울 기준 오늘(shared/lib/date). 문자열 그대로 보낸다.
-// - 저장(08 12)은 1개 이상 골랐을 때만 활성. 저장 중 비활성·두 번 눌러도 한 번(Button, POL-120). 성공하면 S-07로(replace).
+// - 저장(08 12)은 1개 이상 골랐을 때만 활성. 저장 중 비활성·두 번 눌러도 한 번(POL-120). 「저장」과 「다시 시도」는 savingRef 하나로 잠그고, 저장 중에는 사용 부품 줄도 잠근다(#283). 성공하면 S-07로(replace).
 //   400은 칸 옆 + 위쪽 안내, 입력값 유지(POL-121). 그 밖의 실패는 위쪽 안내 + 사람이 누르는 "다시 시도"(자동 재전송 없음, POL-125).
 //   응답 없음(NETWORK_ERROR)은 실제로는 저장됐을 수 있다(12는 요청마다 새 방문, 삭제 없음). 그래서 S-07을 새 창으로 여는 링크를 함께 보여
 //   입력값을 잃지 않고 이력에서 저장 여부를 확인한 뒤 다시 시도하게 한다(08 0.2 표).
@@ -101,6 +101,8 @@ export default function VisitRecordPage() {
   const [saveError, setSaveError] = useState(null)
   const [partRows, setPartRows] = useState([])
   const [partErrors, setPartErrors] = useState(NO_USAGE_ERRORS)
+  const [saving, setSaving] = useState(false)
+  const savingRef = useRef(false) // 「저장」과 「다시 시도」가 함께 쓰는 잠금 — 요청 중에는 어느 쪽도 다시 보내지 않는다(POL-120, #283)
 
   const rows = items.data ? recordItems(items.data) : []
   const vehicleData = vehicle.status === 'ready' || vehicle.status === 'loading' ? vehicle.data : null
@@ -183,7 +185,7 @@ export default function VisitRecordPage() {
   }
 
   async function save() {
-    if (!canSave) return
+    if (!canSave || savingRef.current) return
     setSaveError(null)
     const found = validateVisitRecordForm(form, rows, missing, today)
     const mechanicMessage = validateMechanic(mechanicId)
@@ -195,6 +197,8 @@ export default function VisitRecordPage() {
     const sentParts = partRows
     const body = withMechanic(toVisitSaveRequest(form, rows, missing), mechanicId)
     if (sentParts.length > 0) body.parts = toUsageInputs(sentParts)
+    savingRef.current = true
+    setSaving(true)
     try {
       await saveVisit(vehicleId, body)
       // 성공 응답을 받았을 때만 S-07에 저장 완료 안내(#110 21절). 실패·응답 미확인(네트워크)은 아래 catch — 안내 없음
@@ -211,6 +215,9 @@ export default function VisitRecordPage() {
       } else if (!parts.handled) {
         setSaveError(error)
       }
+    } finally {
+      savingRef.current = false
+      setSaving(false)
     }
   }
 
@@ -309,7 +316,7 @@ export default function VisitRecordPage() {
 
           <VisitRecordsSection items={items} rows={rows} form={form} errors={errors} today={today} onChange={changeRow} />
 
-          <VisitPartsSection rows={partRows} errors={partErrors} onChange={changeParts} />
+          <VisitPartsSection rows={partRows} errors={partErrors} disabled={saving} onChange={changeParts} />
 
           <VisitMechanicSection mechanic={mechanic} />
 
@@ -321,7 +328,7 @@ export default function VisitRecordPage() {
               <Button variant="ghost" onClick={cancel}>
                 {M.CANCEL}
               </Button>
-              <Button disabled={!canSave} onClick={save}>
+              <Button disabled={!canSave || saving} loading={saving} onClick={save}>
                 {selected > 0 ? `${selected}건 ${M.SAVE}` : M.SAVE}
               </Button>
             </div>
