@@ -67,6 +67,8 @@ let fetchMock
 function defaultServer() {
   return {
     login: () => ok({ accessToken: 'step-token', tokenType: 'Bearer', expiresIn: 43200, staff: account }),
+    // 02: 이 파일의 계정은 모두 정비소 계정이라 관리자 표에 없다 — 01이 실패하면 S-01이 02를 한 번 더 부르고 이것이 LOGIN_FAILED
+    adminLogin: () => fail(401, 'LOGIN_FAILED', '아이디 또는 비밀번호를 확인해 주세요.'),
     me: () => ok(account),
     password: () => {
       account = { ...account, passwordChangeRequired: false }
@@ -82,6 +84,7 @@ function defaultServer() {
 
 const ROUTES = {
   '/api/auth/login': 'login',
+  '/api/admin/auth/login': 'adminLogin',
   '/api/me': 'me',
   '/api/me/password': 'password',
   '/api/me/terms-agreement': 'terms',
