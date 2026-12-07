@@ -51,7 +51,8 @@
   --ck-tone-danger-bg: #fbe9e9;
   --ck-tone-danger-fg: #a83434;
   --ck-tone-muted-bg: #eceef1;
-  --ck-tone-muted-fg: #69717d;
+  /* 회색 배지 글자: 배경(#eceef1) 대비 4.24:1 → 5.12:1 (WCAG AA 4.5:1, 개선가이드 프론트_2 05 접근성). 값은 --ck-text-3과 같다 */
+  --ck-tone-muted-fg: #5f646d;
 
   /* 점검 주기 상태 (08 0.4 DUE·SOON·AHEAD·UNKNOWN). 도래=취소·노쇼 계열, 임박=처리 필요 계열, 미확인=비활성 계열. 여유는 기존 값 */
   --ck-due-bg: var(--ck-tone-danger-bg);

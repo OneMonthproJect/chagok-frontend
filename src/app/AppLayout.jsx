@@ -73,6 +73,8 @@ function AppShell() {
 
   return (
     <div className="app-shell">
+      {/* 본문 바로가기 (WCAG 2.4.1 블록 건너뛰기, 개선가이드 프론트_2 05 접근성): 키보드 첫 Tab에 나타나고, 누르면 메뉴 11개를 건너뛰어 본문으로 */}
+      <a className="skip-link" href="#main-content">본문 바로가기</a>
       <AppMenu
         items={items}
         mode={mode}
@@ -80,7 +82,7 @@ function AppShell() {
         counts={counts}
         onCreate={openCreate}
       />
-      <main className={`app-main app-main--${mode}`}>
+      <main id="main-content" tabIndex={-1} className={`app-main app-main--${mode}`}>
         <Outlet />
       </main>
     </div>

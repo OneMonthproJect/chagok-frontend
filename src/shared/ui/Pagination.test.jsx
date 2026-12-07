@@ -47,7 +47,7 @@ describe('Pagination', () => {
     expect(button('이전 쪽').getAttribute('aria-disabled')).toBe('true')
     expect(button('다음 쪽').getAttribute('aria-disabled')).toBeNull()
     expect(button('1').getAttribute('aria-current')).toBe('page')
-    expect(button('3').getAttribute('aria-label')).toBe('3쪽')
+    expect(button('3').getAttribute('aria-label')).toBe('3 쪽')
     click(button('3'))
     expect(onChange).toHaveBeenCalledWith(2)
     click(button('다음 쪽'))

@@ -141,7 +141,7 @@ describe('주소 검색 (API 59)', () => {
     await openSearch()
     await search('차곡로')
 
-    click(dialog().querySelector('button[aria-label="2쪽"]'))
+    click(dialog().querySelector('button[aria-label="2 쪽"]'))
     await settle()
 
     const last = new URL(calls('GET', '/api/admin/address-search').at(-1)[0], 'http://localhost')
