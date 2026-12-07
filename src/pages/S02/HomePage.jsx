@@ -145,6 +145,10 @@ export default function HomePage() {
   const ownSummary = useHomeSummary(sharedSummary === null) // 앱 틀 안이면 부르지 않는다
   const summary = sharedSummary ?? ownSummary
   const todayListOpen = reservationId === undefined && searchParams.get(QUERY.LIST) === LIST_TODAY
+  // 「오늘 예약」 패널 + 「내 담당만」(chagok-frontend#264, 사용자 결정 2026-12-07 — #228 리뷰의 「카드로 연 패널은 정비소 전체」를 바꿈):
+  // 보기와 관계없이 오늘의 내 담당 예약(15 from=to=오늘 assigneeId)을 보인다. 끄면 04 todayReservations(정비소 전체) 그대로.
+  // 위쪽 카드 숫자는 04 전체 요약 그대로라 패널 제목으로 구분한다(「오늘 예약 · 내 담당」).
+  const todayMine = usePeriodReservations(today, today, todayListOpen && mine && mineReady, mineId)
   const panelOpen = reservationId !== undefined || todayListOpen || dayListOpen
   const openedFromList = location.state?.[PANEL_FROM_LIST] === true
   const items = useItemOptions()
@@ -165,6 +169,7 @@ export default function HomePage() {
   /** 목록·캘린더(주 15 / 월 42)·요약을 함께 다시 부른다 (예약이 바뀐 뒤). 보이지 않는 보기는 부르지 않는다 */
   function reload() {
     reloadList()
+    todayMine.reload()
     month.reload()
     week.reload()
     summary.reload()
@@ -187,8 +192,7 @@ export default function HomePage() {
    * "내 담당만" 켜기·끄기 (주·월, #225). 날짜·보기는 그대로.
    * 월 보기에서 오늘의 목록 패널이 열려 있으면 selectMonthDate와 같은 규칙으로 패널을 바꾼다:
    * 켜면 「오늘 예약」(정비소 전체) → 그날 목록(내 담당), 끄면 그날 목록 → 「오늘 예약」. 그대로 두면 칸 건수와 어긋나거나 패널이 닫힌다
-   * 의도(chagok-frontend#228 리뷰): 위쪽 [오늘 예약] 카드는 정비소 전체 요약(04 todayReservations)이라, 「내 담당」이 켜져 있어도
-   * 카드로 연 패널은 카드 숫자와 같은 정비소 전체다(openTodayList). 칸 건수와 맞춘 목록은 오늘 칸을 눌러 연다(selectMonthDate).
+   * (#228 리뷰의 「카드로 연 패널은 정비소 전체」는 chagok-frontend#264에서 바꿈: 「오늘 예약」 패널도 「내 담당」이면 15 assigneeId — todayMine)
    * 토글은 「지금 보는 오늘 목록을 새 필터에 맞춘다」로 정했다 — URL에 카드·칸 중 어디서 열었는지 남기지 않으므로 둘을 가르지 않는다
    */
   function toggleMine() {
@@ -270,6 +274,7 @@ export default function HomePage() {
       month.reload() // 같은 달·주면 조회 기간이 같아 저절로 다시 부르지 않는다. 다른 달·주면 새 기간 응답이 이 요청을 덮는다
       week.reload()
       summary.reload()
+      todayMine.reload()
     }
   }
 
@@ -362,10 +367,11 @@ export default function HomePage() {
             )}
             {todayListOpen && (
               <ReservationListPanel
-                title="오늘 예약"
-                state={summary.state.kind === 'ok' ? { kind: 'ok', items: summary.state.data.todayReservations } : summary.state}
+                title={mine ? '오늘 예약 · 내 담당' : '오늘 예약'}
+                state={mine ? todayMine.state
+                  : summary.state.kind === 'ok' ? { kind: 'ok', items: summary.state.data.todayReservations } : summary.state}
                 onClose={closePanel}
-                onRetry={summary.reload}
+                onRetry={mine ? todayMine.reload : summary.reload}
                 onSelect={openReservation}
                 emptyTitle={emptyDayMessage(today, today)}
                 emptyAction={{ label: '예약 등록', onClick: () => setCreateOpen(true) }}

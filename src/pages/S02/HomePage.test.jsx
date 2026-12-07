@@ -1424,12 +1424,72 @@ describe('S-02 "내 담당만" 토글 (F-RSV-05, #36, 월 보기 P2-E6 #225)', (
     expect(panel()).not.toBeNull() // 닫히지 않고 「오늘 예약」으로
   })
 
-  it('월 보기 「내 담당」에서도 [오늘 예약] 카드는 카드 숫자와 같은 정비소 전체 목록(04)을 연다 — 오늘 15(assigneeId)를 부르지 않는다 (#228 리뷰, 의도)', async () => {
+  // chagok-frontend#264(사용자 결정 2026-12-07): #228 리뷰의 「카드로 연 패널은 정비소 전체」를 바꿨다 — 「내 담당」이면 오늘의 내 담당(15)
+  it('「내 담당」에서 [오늘 예약] 카드로 연 패널은 오늘의 내 담당 목록(15 assigneeId) — 월 보기도 (#264)', async () => {
     const today = todaySeoul()
     renderHome('/?view=month&mine=1&list=today') // [오늘 예약] 카드로 연 상태(openTodayList는 list=today만 둔다)
     await settle()
-    expect(document.querySelector('#rsv-list-panel-title').textContent).toBe('오늘 예약')
-    expect(listUrls()).not.toContain(`/api/reservations?from=${today}&to=${today}&assigneeId=2`)
+    expect(document.querySelector('#rsv-list-panel-title').textContent).toBe('오늘 예약 · 내 담당')
+    expect(listUrls()).toContain(`/api/reservations?from=${today}&to=${today}&assigneeId=2`)
+  })
+
+  it('주 보기: [오늘 예약] 패널을 연 채 「내 담당만」을 켜면 내 담당 목록, 끄면 정비소 전체(04)로 (#264 버그)', async () => {
+    const today = todaySeoul()
+    const TODAY_MINE = `/api/reservations?from=${today}&to=${today}&assigneeId=2`
+    const mineItem = { ...LIST_ITEM, reservationId: 7, customerName: '내담당고객', assignee: { staffId: 2, name: '김정비', colorIndex: 1 } }
+    const base = fetchMock.getMockImplementation()
+    fetchMock.mockImplementation((url, init) => {
+      if (url === TODAY_MINE) return Promise.resolve(ok({ from: today, to: today, items: [mineItem] }))
+      if (url === '/api/home') {
+        return Promise.resolve(ok({ date: today, todayReservationCount: 2, todayContactCount: 0,
+          todayReservations: [{ ...LIST_ITEM, customerName: '전체고객A' }, { ...LIST_ITEM, reservationId: 8, customerName: '전체고객B' }] }))
+      }
+      return base(url, init)
+    })
+    renderHome('/?list=today')
+    await settle()
+    const title = () => document.querySelector('#rsv-list-panel-title').textContent
+    const shown = () => panel().textContent
+    expect(title()).toBe('오늘 예약')
+    expect(shown()).toContain('전체고객A')
+    expect(listUrls()).not.toContain(TODAY_MINE)
+
+    click(mineSwitch())
+    await settle()
+    expect(new URLSearchParams(location.search).get('list')).toBe('today')
+    expect(title()).toBe('오늘 예약 · 내 담당')
+    expect(listUrls()).toContain(TODAY_MINE)
+    expect(shown()).toContain('내담당고객')
+    expect(shown()).not.toContain('전체고객A')
+
+    click(mineSwitch())
+    await settle()
+    expect(title()).toBe('오늘 예약')
+    expect(shown()).toContain('전체고객A')
+  })
+
+  it('「오늘 예약 · 내 담당」 실패 → 다시 시도 한 번에 다시 부른다(자동 재요청 없음) (#264)', async () => {
+    const today = todaySeoul()
+    const TODAY_MINE = `/api/reservations?from=${today}&to=${today}&assigneeId=2`
+    let failNext = true
+    const base = fetchMock.getMockImplementation()
+    fetchMock.mockImplementation((url, init) => {
+      if (url === TODAY_MINE) {
+        if (failNext) return Promise.resolve(fail(500, 'INTERNAL_ERROR', '일시적인 오류가 발생했습니다.'))
+        return Promise.resolve(ok({ from: today, to: today, items: [] }))
+      }
+      return base(url, init)
+    })
+    renderHome('/?mine=1&list=today')
+    await settle()
+    const calls = () => listUrls().filter((u) => u === TODAY_MINE).length
+    expect(calls()).toBe(1)
+    expect(panel().textContent).toContain('오늘 예약을 불러오지 못했습니다.')
+    failNext = false
+    click(button('다시 시도', panel()))
+    await settle()
+    expect(calls()).toBe(2)
+    expect(panel().textContent).toContain('오늘 예약이 없습니다.')
   })
 
   it('오늘이 아닌 날의 목록 패널·주 보기의 「오늘 예약」은 토글해도 패널 쿼리를 바꾸지 않는다', async () => {
