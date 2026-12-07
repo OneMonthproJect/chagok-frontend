@@ -83,7 +83,7 @@ describe('오늘 운영 브리핑 (P1-보완 04, 배치 #226)', () => {
   it('57을 한 번 부르고 머리에 고객 합집합 수·(i) 안내, 업무는 서버 순서·건수 그대로, 운영 분석 링크', async () => {
     await renderPage()
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(['/api/insights/briefing'])
-    expect(document.querySelector('h1').textContent).toBe('오늘 운영 브리핑')
+    expect(document.querySelector('h1').textContent).toBe('운영 브리핑')
     expect(document.querySelector('.briefing-page__summary').textContent).toContain('지금 바로 확인해야 할 고객이 6명 있습니다. (중복 제외)')
     expect(document.querySelector('.briefing-page__summary [role="tooltip"]').textContent).toContain('오늘 먼저 확인할 업무를 급한 순서대로')
     expect(document.querySelector('.briefing__total').textContent).toBe('전체 9건')
