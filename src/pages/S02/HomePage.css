@@ -70,6 +70,14 @@
     height: min(100%, calc(100dvh - var(--home-sticky-gap) - var(--app-main-pad-bottom, 24px)));
     max-height: none;
   }
+  /* 일 보기: 그날 목록이 짧으면 칸이 낮아져 우측 패널(예약 상세)이 주·월보다 짧아진다.
+     캘린더 카드를 「화면 높이 − 위 여백 − 아래 여백 − 요약 줄 높이」까지 늘려 칸 높이를 주·월과 같게 맞춘다(패널은 위 계산 그대로).
+     --home-summary-full은 HomePage가 잰 펼친 요약 줄 높이 */
+  .has-panel .home-layout.is-day .home-main {
+    min-height: calc(100vh - var(--home-sticky-gap) - var(--app-main-pad-bottom, 24px) - var(--home-summary-full, 0px));
+    min-height: calc(100dvh - var(--home-sticky-gap) - var(--app-main-pad-bottom, 24px) - var(--home-summary-full, 0px));
+  }
+  .has-panel .home-layout.is-day .home-main > .home-card { flex: 1 0 auto; }
 }
 
 .page-header {
