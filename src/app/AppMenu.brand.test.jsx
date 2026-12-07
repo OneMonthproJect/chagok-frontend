@@ -25,9 +25,11 @@ function renderAt(path, mode) {
 }
 
 describe('AppMenu 로고 → 홈 (#144)', () => {
-  it.each(['expanded', 'collapsed', 'top'])('%s: 로고는 「차곡 홈」 링크이고 누르면 홈으로 간다', (mode) => {
+  // 이름은 보이는 글자 + 숨긴 「홈」(WCAG 2.5.3). 접힌 사이드바만 글자가 숨어 aria-label
+  it.each([['expanded', '차곡CHAGOK 홈'], ['collapsed', '차곡 홈'], ['top', '차곡 홈']])('%s: 로고는 「%s」 링크이고 누르면 홈으로 간다', (mode, name) => {
     renderAt('/customers', mode)
-    const logo = document.querySelector('a[aria-label="차곡 홈"]')
+    const logo = document.querySelector('a.sidebar-brand')
+    expect(logo.getAttribute('aria-label') ?? logo.textContent).toBe(name)
     expect(logo).not.toBeNull()
     expect(logo.getAttribute('href')).toBe('/')
     click(logo)

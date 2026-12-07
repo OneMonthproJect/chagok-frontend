@@ -49,7 +49,7 @@ export default function Pagination({
                 type="button"
                 className={`pagination__page${p === page ? ' pagination__page--current' : ''}`}
                 aria-current={p === page ? 'page' : undefined}
-                aria-label={`${p + 1}쪽`}
+                aria-label={`${p + 1} 쪽`} // 보이는 숫자가 이름 안에 낱말로 들어가게 띄어 쓴다(WCAG 2.5.3 Label in Name)
                 aria-disabled={(busy && p !== page) || undefined}
                 onClick={() => go(p)}
               >

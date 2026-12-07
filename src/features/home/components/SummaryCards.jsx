@@ -41,10 +41,11 @@ export default function SummaryCards({ state, onReload, onOpenToday, todayActive
           type="button"
           className={`summary-card summary-card--button${todayActive ? ' is-active' : ''}`}
           aria-pressed={todayActive}
-          aria-label={`오늘 예약 ${data ? `${data.todayReservationCount}건` : ''} — 목록 보기`}
           onClick={onOpenToday}
         >
+          {/* 이름은 카드 글자 그대로 + 숨긴 「목록 보기」(WCAG 2.5.3 Label in Name — 보이는 「오늘 예약 3건」이 이름 안에 그대로) */}
           {todayBody}
+          <span className="visually-hidden"> — 목록 보기</span>
         </button>
       ) : (
         <div className="summary-card">{todayBody}</div>

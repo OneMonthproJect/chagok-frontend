@@ -274,7 +274,7 @@ describe('S-04 목록 도구 (#257)', () => {
     await settle()
     expect(rows()).toHaveLength(10)
     expect(document.querySelector('.pager__range').textContent).toBe('12대 중 1–10')
-    click(document.querySelector('[aria-label="2쪽"]'))
+    click(document.querySelector('[aria-label="2 쪽"]'))
     expect(location.search).toBe('?page=2')
     expect(names()).toEqual(['고객11', '고객12'])
 

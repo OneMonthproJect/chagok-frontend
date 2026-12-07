@@ -58,7 +58,10 @@ export default function LoginForm({ notice = null, mascotSrc = null, admin = fal
           <p className="login-card__caption">{admin ? ADMIN_LOGIN_LABEL : '정비 기록을 차곡차곡, 다음 방문까지'}</p>
         </div>
         {mascotSrc && (
-          <span className="login-card__mascot" aria-hidden="true"><img src={mascotSrc} alt="" /></span>
+          // 로그인 화면에서 가장 큰 그림(LCP)이라 먼저 받게 하고(fetchpriority), 크기를 적어 자리가 흔들리지 않게 한다(CLS)
+          <span className="login-card__mascot" aria-hidden="true">
+            <img src={mascotSrc} alt="" width="132" height="132" fetchPriority="high" decoding="async" />
+          </span>
         )}
       </div>
 

@@ -198,6 +198,29 @@ export function parseResponse<T>(status: number, body: unknown, options: ParseOp
   throw new ApiError(status, code, message, fieldErrors, details)
 }
 
+// 쓰기 요청(GET이 아닌 것)이 성공하면 부른다 — 서버 상태 캐시(shared/api/queryClient)가 "이제 오래된 값"으로 표시하는 데 쓴다.
+// 실패한 쓰기는 알리지 않는다(서버 값이 바뀌지 않았으므로). 알림 처리기가 예외를 던져도 요청 결과에는 영향이 없다
+const writeListeners = new Set<(method: HttpMethod, path: string) => void>()
+
+/** 쓰기 요청이 성공할 때마다 부른다. 반환값을 부르면 구독을 끊는다 */
+export function onWriteSuccess(listener: (method: HttpMethod, path: string) => void): () => void {
+  writeListeners.add(listener)
+  return () => {
+    writeListeners.delete(listener)
+  }
+}
+
+function notifyWrite(method: HttpMethod, path: string): void {
+  if (method === 'GET') return
+  writeListeners.forEach((listener) => {
+    try {
+      listener(method, path)
+    } catch {
+      // 알림 실패는 무시한다
+    }
+  })
+}
+
 /**
  * 08 API 하나를 부른다. 성공이면 data, 실패면 ApiError.
  * 예: request<Customer>('GET', '/api/customers/1', { mock: () => mockCustomer(1) })
@@ -211,7 +234,9 @@ export async function request<T>(
   const mockEnabled = config.mockEnabled ?? MOCK_ENABLED
   if (options.mock && mockEnabled) {
     const { status, body } = await options.mock()
-    return parseResponse<T>(status, body, { ...options, method })
+    const data = parseResponse<T>(status, body, { ...options, method })
+    notifyWrite(method, path)
+    return data
   }
 
   const headers: Record<string, string> = { Accept: 'application/json' }
@@ -224,7 +249,9 @@ export async function request<T>(
     headers,
     body: options.body === undefined ? undefined : JSON.stringify(options.body),
   })
-  return parseResponse<T>(status, body, { ...options, method }, token)
+  const data = parseResponse<T>(status, body, { ...options, method }, token)
+  notifyWrite(method, path)
+  return data
 }
 
 /** 서버 확인용 (`/actuator/health`는 08 공통 응답이 아니라 { status }만 준다). 인증 없이 부른다. */
