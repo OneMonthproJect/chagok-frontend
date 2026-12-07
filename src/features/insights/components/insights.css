@@ -485,17 +485,6 @@
 }
 .report-suggestions--rows li { padding: var(--ck-space-3) 0; }
 .report-suggestions--rows li:last-child { border-bottom: 0; }
-/* 넓은 화면: 2열 — 왼쪽에 1·2번, 오른쪽에 3·4번(세로로 먼저 채움). 열마다 아래 줄은 구분선 없음 */
-@media (min-width: 768px) {
-  .report-suggestions--rows {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: repeat(2, auto);
-    grid-auto-flow: column;
-    column-gap: var(--ck-space-6, 2rem);
-  }
-  .report-suggestions--rows li:nth-child(2n) { border-bottom: 0; }
-}
 /* 제목 줄: 제목 왼쪽, [이전]·[다음]·[접기] 오른쪽 */
 .report-section__head {
   display: flex;
