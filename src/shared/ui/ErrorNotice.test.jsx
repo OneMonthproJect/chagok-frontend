@@ -5,7 +5,7 @@ import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
 import { ApiError, DEFAULT_MESSAGES, NETWORK_ERROR } from '@/shared/api/client'
 import { cleanup, render } from '@/shared/lib/domTest'
 
-// 공통 오류 안내: 문구는 ApiError.message(=서버 문구 또는 DEFAULT_MESSAGES), 다시 시도는 사람이 누를 때만 (05 POL-125)
+// 공통 오류 안내: 문구는 ApiError.message(=서버 문구 또는 DEFAULT_MESSAGES, 조회 500·네트워크는 READ_FAILURE_MESSAGES), 다시 시도는 사람이 누를 때만 (05 POL-125)
 
 afterEach(cleanup)
 

@@ -68,7 +68,8 @@ describe('S-05 비활성 포함 (P1 #134)', () => {
     expect(new URLSearchParams(location.search).get('page')).toBeNull()
     click(toggle())
     await settle()
-    expect(urls().at(-1)).toBe(`/api/customers?q=${encodeURIComponent('김')}&page=0&size=10`)
+    // 끈 조건(비활성 제외 1쪽)을 30초 안에 이미 받았으면 서버 상태 캐시에서 바로, 아니면 서버에서 (개선가이드 프론트_2 06)
+    expect(urls()).toContain(`/api/customers?q=${encodeURIComponent('김')}&page=0&size=10`)
     expect(location.search).toBe(`?q=${encodeURIComponent('김')}`)
   })
 

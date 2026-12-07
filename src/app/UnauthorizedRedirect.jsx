@@ -11,6 +11,7 @@ import { onTokenChangedElsewhere } from '@/shared/lib/tokenStore'
 // - inactive(403 ACCOUNT_INACTIVE, 토큰은 client가 이미 지움): reason 'inactive' → 「사용할 수 없는 계정입니다. …」
 // - suspended(403 SHOP_SUSPENDED, 토큰은 client가 이미 지움): reason 'suspended' → 「정지된 정비소입니다. …」
 // - onboarding(403 PASSWORD_CHANGE_REQUIRED·TERMS_AGREEMENT_REQUIRED·(P2-E1) SHOP_PROFILE_REQUIRED, 토큰 유지): reason 'onboarding' → S-01이 03을 다시 불러 남은 단계
+//   이미 S-01이면 이동하지 않는다(새 이동이 입력 중인 단계 폼을 비움, #285). 그때는 LoginPage가 같은 화면에서 03을 다시 부른다
 // 다른 탭에서 토큰이 바뀌면 (D-90, 05 POL-12, 09 S-01, chagok-frontend#136):
 // - 지워짐: 401과 같은 방식으로 S-01, reason 'other-tab-logout' → 「다른 탭에서 로그아웃했습니다.」 (S-01 단계 화면에서도)
 // - 다른 토큰: 화면 상태를 모두 버리도록 페이지를 새로 불러 그 계정으로 S-02부터(S-01 안내 없음). 작성 중 입력은 남지 않는다
@@ -25,7 +26,9 @@ export default function UnauthorizedRedirect() {
 
   useEffect(
     () => onUnauthorized((reason) => {
-      navigate(PATHS.LOGIN, { replace: true, state: unauthorizedState(locationRef.current, PATHS.LOGIN, reason) })
+      const state = unauthorizedState(locationRef.current, PATHS.LOGIN, reason)
+      if (state === null) return // 이미 S-01에서 온 단계 403: 이동하지 않는다(폼 유지). S-01(LoginPage)이 03을 다시 부른다 (#285)
+      navigate(PATHS.LOGIN, { replace: true, state })
     }),
     [navigate],
   )

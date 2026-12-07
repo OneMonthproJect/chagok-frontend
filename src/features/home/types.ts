@@ -5,6 +5,7 @@
 export interface HomeReservation {
   reservationId: number
   reservedAt: string
+  slotCount: number // 소요 칸 1~4 (D-21 개정, 15 항목과 같음 — 08 04 「15의 항목과 같은 모양」). 화면은 reservation/slots로 범위를 그린다
   status: 'RESERVED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELED' | 'NO_SHOW'
   needsAction: boolean
   version: number

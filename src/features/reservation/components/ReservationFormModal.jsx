@@ -29,6 +29,8 @@ import './ReservationFormModal.css'
 // - 차량 고르기·항목 목록·로그인 계정은 화면(pages)이 넘긴다(feature끼리 import 금지): vehiclePicker({ value, onChange }), items, login({ staffId, role }).
 // - 변경 모드: 차량은 바꿀 수 없다. 읽어 온 version과 바뀐 칸만 보낸다(19). 바뀐 게 없으면 저장 버튼 비활성(R14).
 // - 409 RESERVATION_ACTIVE_EXISTS → 안내 + 기존 예약 보기(onOpenExisting), 409 CONCURRENT_MODIFICATION → 최신 예약을 다시 불러와 채움.
+//   변경 모드의 409 INVALID_STATUS_TRANSITION(08 19는 상태 확인이 version 확인보다 먼저 — 이미 취소·접수된 예약)도 같다:
+//   최신 예약을 다시 불러오고 [다시 시도]는 두지 않는다(낡은 version으로 같은 오류만 반복). 두 경우 모두 onConflict()로 목록을 맞춘다(WeekMoveDialog와 같은 규칙, #288 m7).
 // - 저장 중 버튼 잠금·두 번 눌러도 한 번(POL-120). 실패해도 입력값 유지, 자동 재전송 없음(POL-125).
 // - 점검 대상(#110 10절, S-04에서 열 때만): targetItems(ItemStatusList 줄 — 이름·상태·다음 정비일, 쓰는 화면이 만든 값)를 차량 아래에 보이고,
 //   그 항목들(targetItemIds)을 예약 목적에서 강조한다. 체크는 하지 않는다(예약 목적은 선택 입력, 09 M-02). 차량이 바뀌면 안내를 지운다.
@@ -37,6 +39,9 @@ import './ReservationFormModal.css'
 
 /** 입력 칸 이름 → 지울 오류 칸 */
 const ERROR_KEY = { itemIds: 'purpose', other: 'purpose', assigneeId: 'assignee' }
+
+/** 변경 모드에서 최신 예약을 다시 불러와야 하는 409 (08 19 「화면 처리」, WeekMoveDialog와 같음) */
+const RELOAD_CODES = new Set(['CONCURRENT_MODIFICATION', 'INVALID_STATUS_TRANSITION'])
 
 export default function ReservationFormModal({
   mode = 'create',
@@ -52,6 +57,7 @@ export default function ReservationFormModal({
   onSaved,
   onClose,
   onOpenExisting,
+  onConflict, // 변경 모드 409 CONCURRENT_MODIFICATION·INVALID_STATUS_TRANSITION 뒤 목록을 다시 부르게(선택)
   hours = null, // P2-E1 69(선택) — 영업시간 밖·휴게·휴무면 안내(role="status")만 보인다. 저장은 막지 않고 서버 16·19의 400 OUTSIDE_BUSINESS_HOURS가 판정한다
   // (hours는 홈을 연 때 읽은 69라 다른 탭에서 운영시간을 바꾸면 낡을 수 있다 — 낡은 값으로 합법 예약을 막지 않게, 08 8.14 「서버가 최종」).
 }) {
@@ -145,7 +151,8 @@ export default function ReservationFormModal({
       setNotice({ kind: 'closed' })
       return
     }
-    if (code === 'CONCURRENT_MODIFICATION' && isEdit) {
+    if (RELOAD_CODES.has(code) && isEdit) {
+      onConflict?.()
       await reloadLatest()
       return
     }
@@ -177,7 +184,7 @@ export default function ReservationFormModal({
     setNotice({ kind: 'error', error })
   }
 
-  /** 409 동시 수정: 최신 예약을 다시 불러와 칸을 채운다. 사람이 다시 고쳐서 저장한다(자동 재전송 없음) */
+  /** 409 동시 수정·상태 바뀜: 최신 예약을 다시 불러와 칸을 채운다. 사람이 다시 고쳐서 저장한다(자동 재전송 없음) */
   async function reloadLatest() {
     try {
       const panel = await getReservationPanel(editTarget.reservationId)

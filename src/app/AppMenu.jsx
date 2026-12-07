@@ -11,7 +11,9 @@ import { PATHS } from '@/app/paths'
 //   - 위: 로고 + 차곡 / CHAGOK, 접기·펼치기 버튼. 그 아래 [+ 예약 등록](onCreate가 있을 때만 — 연결 안 된 버튼 없음)
 //   - 메뉴는 route.jsx menu.group(예약 관리·고객 관리·정비소 관리)으로 묶어 제목을 단다. 접히면 제목 대신 구분선
 //   - counts[path] = { value, label, unit }: 메뉴 오른쪽 작은 숫자(08 04 값 그대로, 홈 요약 카드와 같은 값). 0·불러오는 중·실패면 숫자를 두지 않는다.
-//     숫자는 화면 읽기에서 빼고(aria-hidden) 링크 이름에 「오늘 예약 3건」처럼 붙인다. 접힌 상태 이름 풍선(data-tip)도 같다
+//     링크 이름은 「예약 현황, 오늘 예약 3건」. 보이는 글자(예약 현황·3)가 이름 안에 그대로 들어가도록(WCAG 2.5.3 Label in Name,
+//     음성 명령 「예약 현황 눌러」가 통하게) 펼친·위쪽 탭은 화면 글자 사이에 숨긴 보충 글자를 넣고, 글자가 숨는 접힌 상태만 aria-label을 쓴다.
+//     접힌 상태 이름 풍선(data-tip)도 같은 이름 (개선가이드 프론트_2 05 접근성)
 //   - 선택 메뉴는 연한 네이비 바탕 + 네이비 글자(그림자 없음). 둥근 모서리는 그대로
 export default function AppMenu({ items, mode, onToggle, counts = {}, onCreate }) {
   const { pathname } = useLocation()
@@ -47,11 +49,10 @@ export default function AppMenu({ items, mode, onToggle, counts = {}, onCreate }
                   to={item.path}
                   end={item.path === PATHS.HOME}
                   className={({ isActive: active }) => (isActive(active, item) ? 'active' : undefined)}
-                  aria-label={c ? nameOf(item) : undefined}
                 >
                   <MenuIcon name={item.icon} size={18} />
                   {item.label}
-                  {c && <span className="menu-count" aria-hidden="true">{c.value}</span>}
+                  {c && <Count c={c} />}
                 </NavLink>
               )
             })}
@@ -65,7 +66,7 @@ export default function AppMenu({ items, mode, onToggle, counts = {}, onCreate }
   return (
     <aside className={`app-sidebar${collapsed ? ' app-sidebar--collapsed' : ''}`}>
       <div className="sidebar-top">
-        <Brand size={collapsed ? 36 : 34} withSub />
+        <Brand size={collapsed ? 36 : 34} withSub collapsed={collapsed} />
         <button
           type="button"
           className="sidebar-toggle"
@@ -92,12 +93,12 @@ export default function AppMenu({ items, mode, onToggle, counts = {}, onCreate }
                   to={item.path}
                   end={item.path === PATHS.HOME}
                   className={({ isActive: active }) => `sidebar-item${isActive(active, item) ? ' active' : ''}`}
-                  aria-label={collapsed || c ? nameOf(item) : undefined}
+                  aria-label={collapsed ? nameOf(item) : undefined}
                   data-tip={nameOf(item).replace(', ', ' · ')}
                 >
                   <MenuIcon name={item.icon} />
                   <span className="sidebar-item__label">{item.label}</span>
-                  {c && <span className="menu-count" aria-hidden="true">{c.value}</span>}
+                  {c && <Count c={c} />}
                 </NavLink>
               )
             })}
@@ -109,6 +110,17 @@ export default function AppMenu({ items, mode, onToggle, counts = {}, onCreate }
         <AppHeader variant="sidebar" />
       </div>
     </aside>
+  )
+}
+
+/** 메뉴 건수: 보이는 숫자 앞뒤에 숨긴 글자를 붙여 링크 이름이 「…, 오늘 예약 3건」이 되게 한다 */
+function Count({ c }) {
+  return (
+    <>
+      <span className="visually-hidden">, {c.label} </span>
+      <span className="menu-count">{c.value}</span>
+      <span className="visually-hidden">{c.unit}</span>
+    </>
   )
 }
 
@@ -136,14 +148,17 @@ function CreateButton({ className, onClick, tip }) {
 // 로고를 누르면 홈(S-02)으로 (#144). 로그인한 화면(RequireAuth 안)에만 있으므로 가드를 우회하지 않는다.
 // 서비스 관리자 홈(S-10)은 P1 #128이 관리자 화면을 만들 때 정한다.
 // withSub: 「차곡」 아래 작은 영문 CHAGOK (사이드바). 접히면 글자를 숨기고 로고만 둔다(로고는 숨기지 않음 — 예전 접힘 버그 #144 후속)
-function Brand({ size, withSub = false }) {
+// 링크 이름은 보이는 글자 + 숨긴 「홈」(WCAG 2.5.3 Label in Name — 보이는 「차곡」「CHAGOK」이 이름 안에 그대로).
+// 접힌 사이드바는 글자가 숨으므로 aria-label 「차곡 홈」
+function Brand({ size, withSub = false, collapsed = false }) {
   return (
-    <Link className="sidebar-brand" to={PATHS.HOME} aria-label="차곡 홈">
+    <Link className="sidebar-brand" to={PATHS.HOME} aria-label={collapsed ? '차곡 홈' : undefined}>
       <ChagokLogo size={size} />
-      <span className="sidebar-brand__text" aria-hidden="true">
+      <span className="sidebar-brand__text">
         <b>차곡</b>
-        {withSub && <small>CHAGOK</small>}
+        {withSub && <small lang="en">CHAGOK</small>}
       </span>
+      <span className="visually-hidden"> 홈</span>
     </Link>
   )
 }

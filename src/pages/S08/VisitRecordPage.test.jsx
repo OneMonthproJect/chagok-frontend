@@ -364,6 +364,41 @@ describe('S-08 방문·정비 기록', () => {
     expect(location.pathname).toBe('/vehicles/4')
   })
 
+  it('「다시 시도」 진행 중에는 「저장」을 눌러도 요청은 한 번, 사용 부품 줄도 잠근다 (POL-120, #283)', async () => {
+    let count = 0
+    let finish
+    serve({
+      save: () => {
+        count += 1
+        if (count === 1) return fail(500, 'INTERNAL_ERROR', '일시적인 오류가 발생했습니다.')()
+        return new Promise((resolve) => (finish = () => resolve(new Response(JSON.stringify({ success: true, data: SAVED, error: null }), { status: 200 }))))
+      },
+    })
+    renderPage()
+    await settle()
+
+    choose(1, 'REPLACE')
+    click(saveButton())
+    await settle()
+    await settle()
+    expect(posts()).toHaveLength(1)
+
+    click(button('다시 시도'))
+    await settle()
+    expect(posts()).toHaveLength(2)
+    // 알림이 지워져 「다시 시도」가 사라져도 주 「저장」은 같은 잠금으로 막힌다
+    expect(saveButton().disabled).toBe(true)
+    expect(input('s08-parts-search').disabled).toBe(true)
+    click(saveButton())
+    await settle()
+    expect(posts()).toHaveLength(2)
+
+    await act(async () => finish())
+    await settle()
+    expect(posts()).toHaveLength(2)
+    expect(location.pathname).toBe('/vehicles/4')
+  })
+
   it('네트워크 오류도 입력값 유지, 다시 보내지 않음', async () => {
     serve({ save: () => Promise.reject(new TypeError('Failed to fetch')) })
     renderPage()

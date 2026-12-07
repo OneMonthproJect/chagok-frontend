@@ -5,6 +5,7 @@ import FormField from '@/shared/ui/FormField.jsx'
 import VehicleModelInput from './VehicleModelInput.jsx'
 import Modal from '@/shared/ui/Modal.jsx'
 import { NETWORK_ERROR } from '@/shared/api/client'
+import { currentYearSeoul } from '@/shared/lib/date'
 import { searchCustomers } from '../api'
 import { EDIT_EXISTING_LABEL } from '../editFlow'
 import {
@@ -55,7 +56,7 @@ export default function CustomerVehicleFormModal({
   const idPrefix = useId()
   const formId = `${idPrefix}-form`
   const fieldId = (name) => `${idPrefix}-${name}`
-  const currentYear = new Date().getFullYear()
+  const currentYear = currentYearSeoul()
 
   const [form, setForm] = useState(() => initialRegisterForm(initialQuery))
   const [errors, setErrors] = useState({})

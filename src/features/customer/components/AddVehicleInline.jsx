@@ -4,6 +4,7 @@ import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
 import FormField from '@/shared/ui/FormField.jsx'
 import VehicleModelInput from './VehicleModelInput.jsx'
 import { ApiError, DEFAULT_MESSAGES } from '@/shared/api/client'
+import { currentYearSeoul } from '@/shared/lib/date'
 import { addVehicle } from '../api'
 import {
   MIN_MODEL_YEAR,
@@ -30,7 +31,7 @@ const EMPTY = { plateNumber: '', model: '', modelYear: '', mileage: '' }
 export default function AddVehicleInline({ customerId, onAdded, onCancel }) {
   const idPrefix = useId()
   const fieldId = (name) => `${idPrefix}-${name}`
-  const currentYear = new Date().getFullYear()
+  const currentYear = currentYearSeoul()
 
   const [form, setForm] = useState(EMPTY)
   const [errors, setErrors] = useState({})

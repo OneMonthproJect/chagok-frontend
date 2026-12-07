@@ -410,4 +410,42 @@ describe('M-02 변경', () => {
     await settle()
     expect(JSON.parse(calls('PATCH')[1][1].body)).toEqual({ version: 5, reservedAt: `${TOMORROW}T15:00:00` })
   })
+
+  it('409 INVALID_STATUS_TRANSITION(이미 취소·접수됨) → 동시 수정과 같이 최신 예약을 다시 읽고 onConflict, [다시 시도]는 없다 (#288 m7)', async () => {
+    fetchMock
+      .mockResolvedValueOnce(fail(409, 'INVALID_STATUS_TRANSITION', '예약 상태에서만 바꿀 수 있습니다.'))
+      .mockResolvedValueOnce(ok({
+        reservation: {
+          reservationId: 3, reservedAt: `${TOMORROW}T10:00:00`, status: 'CANCELED', needsAction: false, version: 4,
+          purpose: { items: [], other: true, memo: '메모' }, assignee: { staffId: 2, name: '김정비', colorIndex: 1 },
+        },
+        customer: { customerId: 2, name: '이영희', phone: '010-0000-0002', consent: true },
+        vehicle: { vehicleId: 2, plateNumber: '34나0002', model: '쏘나타', modelYear: 2018, latestMileage: 60000 },
+        recentVisits: [], totalVisitCount: 0, itemStatuses: [],
+      }))
+    const onConflict = vi.fn()
+    const { onSaved } = await renderEdit({ onConflict })
+    click(button('11:00'))
+    click(button('저장'))
+    await settle()
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/reservations/3/panel')
+    expect(calls('PATCH')).toHaveLength(1)
+    expect(onConflict).toHaveBeenCalledTimes(1)
+    expect(text()).toContain('이 예약은 이미 처리되어 더 바꿀 수 없습니다.')
+    expect(button('다시 시도')).toBeUndefined()
+    expect(button('저장').disabled).toBe(true) // 최신 값으로 채워져 바뀐 칸이 없다 — 낡은 version으로 다시 보내지 않는다
+    expect(onSaved).not.toHaveBeenCalled()
+  })
+
+  it('409 CONCURRENT_MODIFICATION도 onConflict로 목록을 맞춘다 (#288 m7)', async () => {
+    fetchMock
+      .mockResolvedValueOnce(fail(409, 'CONCURRENT_MODIFICATION', '다른 사용자가 먼저 바꿨습니다.'))
+      .mockResolvedValueOnce(fail(500, 'INTERNAL_ERROR', '서버 오류'))
+    const onConflict = vi.fn()
+    await renderEdit({ onConflict })
+    click(button('11:00'))
+    click(button('저장'))
+    await settle()
+    expect(onConflict).toHaveBeenCalledTimes(1)
+  })
 })
