@@ -55,7 +55,7 @@ export default function InsightsPage() {
 
   return (
     <div className="s12">
-      {/* 값을 받은 뒤에는 제목 줄을 ReportView에 넘긴다 — 넓은 화면에서 「지금 확인할 것」이 제목·기간 줄 오른쪽에 놓이도록 */}
+      {/* 값을 받은 뒤에는 제목 줄을 ReportView에 넘긴다 — 요약 탭이면 「지금 확인할 것」이 제목 바로 아래에 놓이도록(#259) */}
       {!report.data && header}
       {report.status === 'error' && (
         <ErrorNotice title={REPORT_TEXT.LOAD_FAILED} error={report.error} onRetry={report.reload} retryLabel="다시 불러오기" />
