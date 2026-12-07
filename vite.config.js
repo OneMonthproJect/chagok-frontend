@@ -58,5 +58,9 @@ export default defineConfig(({ mode }) => {
       proxy,
       headers: STATIC_SECURITY_HEADERS,
     },
+    // 테스트 공통 준비: 서버 상태 캐시를 테스트마다 비운다 (src/test/setup.ts)
+    test: {
+      setupFiles: ['src/test/setup.ts'],
+    },
   }
 })

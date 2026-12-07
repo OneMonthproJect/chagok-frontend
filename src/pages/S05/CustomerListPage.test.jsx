@@ -208,10 +208,13 @@ describe('S-05 고객·차량 목록', () => {
     await waitSearch()
     expect(document.querySelector('input[type="search"]').value).toBe('오')
 
+    const calls = fetchMock.mock.calls.length
     act(() => navigate(-1))
     await waitSearch()
     expect(document.querySelector('input[type="search"]').value).toBe('김')
-    expect(fetchMock.mock.calls.at(-1)[0]).toBe(`/api/customers?q=${encodeURIComponent('김')}&page=0&size=10`)
+    // 30초 안에 같은 조건으로 돌아오면 서버 상태 캐시에서 바로 보인다 — 다시 부르지 않는다 (개선가이드 프론트_2 06, shared/api/queryClient)
+    expect(fetchMock.mock.calls.length).toBe(calls)
+    expect(document.querySelector('.s05__count').textContent).toContain('1명')
   })
 
   it('입력이 멈춰 URL로 옮긴 뒤에도 사람이 친 값(끝 공백·더 친 글자)은 그대로 둔다 (#122)', async () => {
@@ -324,7 +327,8 @@ describe('S-05 고객·차량 목록', () => {
     choose('정렬', 'createdAt,desc')
     await waitSearch()
     expect(new URLSearchParams(location.search).get('sort')).toBeNull()
-    expect(fetchMock.mock.calls.at(-1)[0]).toBe('/api/customers?page=0&size=10')
+    // 기본 정렬 1쪽은 처음(3쪽 주소가 마지막 쪽으로 옮겨질 때)에 이미 받은 조건이면 캐시에서, 아니면 서버에서 — 어느 쪽이든 마지막 요청은 sort 없이
+    expect(fetchMock.mock.calls.map((c) => c[0])).toContain('/api/customers?page=0&size=10')
   })
 
   it('(P2-E5) 표시 개수 20·50: URL ?size=와 05 size, URL에 없는 값(30)이면 기본 10', async () => {

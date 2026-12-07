@@ -28,12 +28,26 @@ export function setToken(token: string, kind: AccountKind = 'staff'): void {
   const s = storage()
   s?.setItem(KIND_KEY, kind)
   s?.setItem(KEY, token)
+  localListeners.forEach((listener) => listener())
 }
 
 export function clearToken(): void {
   const s = storage()
   s?.removeItem(KEY)
   s?.removeItem(KIND_KEY)
+  localListeners.forEach((listener) => listener())
+}
+
+// 이 탭에서 로그인·로그아웃(토큰 저장·삭제)할 때 부른다 — 서버 상태 캐시(shared/api/queryClient)가 앞 계정의 데이터를 지우는 데 쓴다.
+// 다른 탭의 변경은 아래 onTokenChangedElsewhere(storage 이벤트)가 맡는다(그 탭은 새로 불러오므로 캐시도 비워진다)
+const localListeners = new Set<() => void>()
+
+/** 이 탭의 setToken·clearToken마다 부른다. 반환값을 부르면 구독을 끊는다 */
+export function onLocalTokenChange(listener: () => void): () => void {
+  localListeners.add(listener)
+  return () => {
+    localListeners.delete(listener)
+  }
 }
 
 /** 로그인한 계정의 종류. 토큰이 없으면 null. 종류 값이 없으면(이 값을 저장하기 전에 받은 토큰) 사장·정비사로 본다 */
