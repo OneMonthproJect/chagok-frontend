@@ -46,6 +46,11 @@ describe('unauthorizedState', () => {
   it('(P1) 403 단계 코드는 from 없이 reason onboarding (단계를 마치면 S-02, 09 S-01)', () => {
     expect(unauthorizedState({ pathname: '/customers/3', search: '' }, '/login', 'onboarding')).toEqual({ reason: 'onboarding' })
   })
+
+  it('(#285) 이미 로그인 화면이면 단계 403은 null(이동하지 않음) — 새 이동이 입력 중인 단계 폼을 비우지 않게', () => {
+    expect(unauthorizedState({ pathname: '/login', state: { reason: 'onboarding' } }, '/login', 'onboarding')).toBeNull()
+    expect(unauthorizedState({ pathname: '/login' }, '/login', 'onboarding')).toBeNull()
+  })
 })
 
 describe('otherTabLogoutState (D-90)', () => {
