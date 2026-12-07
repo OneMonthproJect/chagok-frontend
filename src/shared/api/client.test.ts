@@ -3,6 +3,7 @@ import {
   ApiError,
   DEFAULT_MESSAGES,
   NETWORK_ERROR,
+  READ_FAILURE_MESSAGES,
   REQUEST_TIMEOUT_MS,
   getServerHealth,
   isMockEnabled,
@@ -298,6 +299,48 @@ describe('request — 오류 (05 POL-121~129, 08 0.2)', () => {
     const e = await caught(request('POST', '/api/reservations', { body: {} }))
     expect([e.status, e.code]).toEqual([0, NETWORK_ERROR])
     expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  // #280: 조회 실패에는 저장 확인 문장(「저장됐는지 확인」·「입력한 내용은 그대로」)을 쓰지 않는다 (09 0장, 05 POL-125·129)
+  it('(#280) GET 네트워크 오류는 조회 문구, 저장(POST) 네트워크 오류는 저장 확인 문구', async () => {
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))
+    const read = await caught(request('GET', '/api/customers'))
+    expect([read.status, read.code, read.message]).toEqual([0, NETWORK_ERROR, READ_FAILURE_MESSAGES[NETWORK_ERROR]])
+    expect(read.message).not.toContain('저장')
+    const save = await caught(request('POST', '/api/customers', { body: {} }))
+    expect(save.message).toBe(DEFAULT_MESSAGES[NETWORK_ERROR])
+  })
+
+  it('(#280) GET 500은 서버 문구 대신 조회 문구, 저장 500은 서버 문구 그대로', async () => {
+    const serverMessage = '처리 중 오류가 발생했습니다. 저장되었는지 확인한 뒤 다시 시도해 주세요.'
+    fetchMock.mockImplementation(async () => jsonResponse(500, errorBody('INTERNAL_ERROR', serverMessage)))
+    const read = await caught(request('GET', '/api/customers'))
+    expect([read.status, read.code, read.message]).toEqual([500, 'INTERNAL_ERROR', READ_FAILURE_MESSAGES.INTERNAL_ERROR])
+    const save = await caught(request('PUT', '/api/customers/1', { body: {} }))
+    expect(save.message).toBe(serverMessage)
+  })
+
+  it.each([
+    [403, 'FORBIDDEN', '권한이 없습니다.'],
+    [404, 'NOT_FOUND', '찾을 수 없습니다.'],
+    [409, 'CONFLICT', '이미 있는 항목 이름입니다.'],
+  ])('(#280) GET이라도 500·네트워크 밖의 오류(%i)는 서버 문구 그대로', async (status, code, message) => {
+    fetchMock.mockResolvedValue(jsonResponse(status, errorBody(code, message)))
+    const e = await caught(request('GET', '/api/customers/11'))
+    expect([e.status, e.code, e.message]).toEqual([status, code, message])
+  })
+
+  it('(#280) GET의 본문 없는 5xx(프록시 502 등)도 INTERNAL_ERROR 조회 문구', async () => {
+    fetchMock.mockResolvedValue(new Response('<html>Bad Gateway</html>', { status: 502 }))
+    const e = await caught(request('GET', '/api/home'))
+    expect([e.status, e.code, e.message]).toEqual([502, 'INTERNAL_ERROR', READ_FAILURE_MESSAGES.INTERNAL_ERROR])
+  })
+
+  it('(#280) Mock 응답도 같은 해석 — GET 500은 조회 문구', async () => {
+    const e = await caught(
+      request('GET', '/api/home', { mock: () => ({ status: 500, body: errorBody('INTERNAL_ERROR', '서버 문구') }) }, { mockEnabled: true }),
+    )
+    expect(e.message).toBe(READ_FAILURE_MESSAGES.INTERNAL_ERROR)
   })
 
   it('오류 응답에도 다시 보내지 않는다 (fetch 1회)', async () => {
