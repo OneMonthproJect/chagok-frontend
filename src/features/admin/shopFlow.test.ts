@@ -81,11 +81,13 @@ describe('shopFlow', () => {
     })
   })
 
-  it('32 실패: 409 CONFLICT는 아이디 칸, 400 fieldErrors는 그 칸, 그 밖은 공통 안내 (09 S-10)', () => {
+  it('32 실패: 409 CONFLICT는 fieldErrors brn이면 사업자등록번호 칸(D-104), 아니면 아이디 칸, 400 fieldErrors는 그 칸, 그 밖은 공통 안내 (09 S-10)', () => {
     expect(shopSubmitFailure(new ApiError(409, 'CONFLICT', '이미 사용 중인 값입니다.'))).toEqual({
       fieldErrors: { 'owner.loginId': LOGIN_ID_TAKEN },
       notice: null,
     })
+    const brnTaken = new ApiError(409, 'CONFLICT', '이미 사용 중인 값입니다.', [{ field: 'brn', reason: '다른 정비소에 등록된 사업자등록번호입니다.' }])
+    expect(shopSubmitFailure(brnTaken)).toEqual({ fieldErrors: { brn: '다른 정비소에 등록된 사업자등록번호입니다.' }, notice: null })
     const invalid = new ApiError(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', [{ field: 'brn', reason: BRN_ERROR }])
     expect(shopSubmitFailure(invalid)).toEqual({ fieldErrors: { brn: BRN_ERROR }, notice: null })
     const unknown = new ApiError(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', [{ field: 'other', reason: 'x' }])
@@ -101,7 +103,7 @@ describe('shopFlow', () => {
   })
 
   describe('54 정보 수정 (chagok-docs#301)', () => {
-    const INFO: ShopInfo = { shopId: 3, name: '새길카센터', phone: '02-0000-0003', brn: '1234567890', shopAddress: '서울시 새길구 새길로 1' }
+    const INFO: ShopInfo = { shopId: 3, name: '새길카센터', phone: '02-0000-0003', brn: '1234567890', shopAddress: '서울시 새길구 새길로 1', version: 2 }
 
     it('53 값으로 칸을 채우고, 검사·문구는 개설과 같다', () => {
       const form = shopInfoForm(INFO)
@@ -123,6 +125,12 @@ describe('shopFlow', () => {
       expect(toShopInfoUpdate({ ...form, name: ' 새길카센터 ', brn: '123-45-67890' }, INFO)).toBeNull()
     })
 
+    it('54 본문에 53의 version을 그대로 싣는다 (D-104)', () => {
+      expect(toShopInfoUpdate({ ...shopInfoForm(INFO), name: '새길모터스' }, INFO)).toEqual({
+        name: '새길모터스', phone: '02-0000-0003', brn: '1234567890', shopAddress: '서울시 새길구 새길로 1', version: 2,
+      })
+    })
+
     it('하나라도 바뀌면 네 칸 모두 보낸다(앞뒤 공백만 빼고 사업자등록번호는 입력 그대로)', () => {
       const form = { ...shopInfoForm(INFO), phone: ' 02-0000-0033 ', brn: '123-45-67890' }
       expect(isShopInfoChanged(form, INFO)).toBe(true)
@@ -131,6 +139,7 @@ describe('shopFlow', () => {
         phone: '02-0000-0033',
         brn: '123-45-67890',
         shopAddress: '서울시 새길구 새길로 1',
+        version: 2,
       })
     })
 
@@ -168,7 +177,7 @@ describe('shopFlow', () => {
     })
 
     it('54: 상세주소만 채워도 바뀐 것이고 합쳐 보낸다, 합친 값이 원래 주소와 같으면 바뀐 것이 아니다', () => {
-      const INFO: ShopInfo = { shopId: 3, name: '새길카센터', phone: '02-0000-0003', brn: '1234567890', shopAddress: '서울시 새길구 새길로 1' }
+      const INFO: ShopInfo = { shopId: 3, name: '새길카센터', phone: '02-0000-0003', brn: '1234567890', shopAddress: '서울시 새길구 새길로 1', version: 0 }
       const form = shopInfoForm(INFO)
       expect(toShopInfoUpdate({ ...form, shopAddressDetail: '2층' }, INFO)?.shopAddress).toBe('서울시 새길구 새길로 1 2층')
       expect(isShopInfoChanged({ ...form, shopAddress: '서울시 새길구', shopAddressDetail: '새길로 1' }, INFO)).toBe(false)

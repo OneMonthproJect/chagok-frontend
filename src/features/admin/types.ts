@@ -44,7 +44,8 @@ export interface ShopStatusResponse {
 
 /**
  * 53 정비소 정보 조회 응답 data · 54 정보 수정 응답 data (chagok-docs#301, D-70 예외 chagok-docs#296).
- * brn은 저장 형식(하이픈 없는 숫자 10자리). V2 이전 정비소는 brn·shopAddress가 "". 상태·생성일은 없다(31에 있음)
+ * brn은 저장 형식(하이픈 없는 숫자 10자리). V2 이전 정비소는 brn·shopAddress가 "". 상태·생성일은 없다(31에 있음).
+ * version은 사업장정보 version(D-104, 67·68과 같은 값) — 54가 그대로 돌려보낸다
  */
 export interface ShopInfo {
   shopId: number
@@ -52,14 +53,19 @@ export interface ShopInfo {
   phone: string
   brn: string
   shopAddress: string
+  version: number
 }
 
-/** 54 요청 — 네 칸 모두 필수, 검증·문구는 32와 같다. 하이픈 제거 등 정규화는 서버가 한다 */
+/**
+ * 54 요청 — 다섯 칸 모두 필수, 네 칸의 검증·문구는 32와 같다. 하이픈 제거 등 정규화는 서버가 한다.
+ * version은 53이 준 값(D-104): 다르면 409 CONCURRENT_MODIFICATION, 다른 정비소 사업자등록번호면 409 CONFLICT + fieldErrors brn
+ */
 export interface ShopInfoUpdateRequest {
   name: string
   phone: string
   brn: string
   shopAddress: string
+  version: number
 }
 
 /** 08 35 요청. 응답 data는 null */

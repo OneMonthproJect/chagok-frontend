@@ -113,14 +113,29 @@ describe('S-09 사업장정보 탭 (P2-E1)', () => {
     expect(calls('GET', '/api/shop/profile').length).toBe(before + 1)
   })
 
-  it('409 CONFLICT(사업자등록번호 중복 ❓1 가안): 일반 안내가 아니라 BRN 칸에 서버 문구, 입력 유지', async () => {
+  it('409 CONFLICT(사업자등록번호 중복, D-104): fieldErrors brn 문구를 BRN 칸에 + 서비스 관리자 문의 안내, 입력 유지, 다시 보내지 않음', async () => {
+    let puts = 0
+    routes['PUT /api/shop/profile'] = () => {
+      puts += 1
+      return fail(409, 'CONFLICT', '이미 사용 중인 값입니다.', [{ field: 'brn', reason: '다른 정비소에 등록된 사업자등록번호입니다.' }])
+    }
+    await renderTab()
+    fillOwner()
+    click(byText('button[type="submit"]', '저장'))
+    await settle()
+    expect(byText('.form-field', '사업자등록번호').textContent).toContain('다른 정비소에 등록된 사업자등록번호입니다.')
+    expect(document.body.textContent).toContain('서비스 관리자에게 문의해 주세요.')
+    expect(inputByLabel('대표자 성명').value).toBe('박사장')
+    expect(puts).toBe(1)
+  })
+
+  it('409 CONFLICT인데 fieldErrors가 없으면(옛 서버) 서버 문구를 BRN 칸에', async () => {
     routes['PUT /api/shop/profile'] = () => fail(409, 'CONFLICT', '이미 사용 중인 값입니다.')
     await renderTab()
     fillOwner()
     click(byText('button[type="submit"]', '저장'))
     await settle()
     expect(byText('.form-field', '사업자등록번호').textContent).toContain('이미 사용 중인 값입니다.')
-    expect(inputByLabel('대표자 성명').value).toBe('박사장')
   })
 
   it('운영시간: 처음엔 빈 칸(지어 저장하지 않음), 칸 오류면 보내지 않고, 저장 뒤 충돌 예약은 안내만', async () => {
