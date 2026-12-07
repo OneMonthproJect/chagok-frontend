@@ -213,6 +213,7 @@ export default function HomePage() {
       if (!mine && list === LIST_TODAY) params.set(QUERY.LIST, LIST_DAY)
       else if (mine && list === LIST_DAY) params.set(QUERY.LIST, LIST_TODAY)
     }
+    refreshSummaryIfTodayList(params)
     setSearchParams(params, { replace: true, state: null }) // changeView와 같은 규칙
   }
 
@@ -223,6 +224,7 @@ export default function HomePage() {
     // 날짜 목록 패널이 열린 채 오늘로 오면 같은 패널을 「오늘 예약」으로. 「오늘 예약」은 다른 날로 가도 그대로 둔다
     // (주·달 이동은 날짜만 바꾼다 — 09 S-02, #110 6절. 패널 안 날짜 이동은 selectMonthDate)
     if (params.get(QUERY.LIST) === LIST_DAY && next === today && !mine) params.set(QUERY.LIST, LIST_TODAY)
+    refreshSummaryIfTodayList(params)
     // 패널을 연 채 날짜를 바꾸면 닫기는 뒤로 가기가 아니라 쿼리 지우기(뒤로 가면 이전 날짜로 돌아가므로)
     setSearchParams(params, { replace: true, state: null })
   }
@@ -239,6 +241,7 @@ export default function HomePage() {
     else params.set(QUERY.DATE, next)
     params.delete(QUERY.RESERVATION)
     params.set(QUERY.LIST, next === today && !mine ? LIST_TODAY : LIST_DAY) // 목록 패널은 열릴 때 제목으로 초점을 옮긴다. 내 담당이면 오늘도 그날 목록(#225)
+    refreshSummaryIfTodayList(params)
     setSearchParams(params, { replace: panelOpen, state: null })
   }
 
@@ -261,6 +264,10 @@ export default function HomePage() {
    */
   function refreshSummaryIfStale() {
     if (summary.state.kind === 'ok' && summary.state.data.date !== todaySeoul()) summary.reload()
+  }
+  /** 날짜 칸·날짜 이동·「내 담당」 끄기로 「오늘 예약」 패널(04 todayReservations)을 열 때도 같은 확인을 한다(#288 m9 나머지) */
+  function refreshSummaryIfTodayList(params) {
+    if (params.get(QUERY.LIST) === LIST_TODAY && !params.has(QUERY.RESERVATION)) refreshSummaryIfStale()
   }
 
   /** [오늘 예약] 카드: 우측 패널을 오늘 예약 목록으로 (#110 6절) */
