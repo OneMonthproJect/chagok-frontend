@@ -324,10 +324,15 @@ describe('S-05 고객·차량 목록', () => {
     expect(new URLSearchParams(location.search).get('page')).toBeNull()
     expect(fetchMock.mock.calls.at(-1)[0]).toBe('/api/customers?page=0&size=10&sort=lastVisitDate%2Cdesc')
 
+    const before = fetchMock.mock.calls.length
     choose('정렬', 'createdAt,desc')
     await waitSearch()
     expect(new URLSearchParams(location.search).get('sort')).toBeNull()
-    // 기본 정렬 1쪽은 처음(3쪽 주소가 마지막 쪽으로 옮겨질 때)에 이미 받은 조건이면 캐시에서, 아니면 서버에서 — 어느 쪽이든 마지막 요청은 sort 없이
+    // 기본 정렬 1쪽은 처음(3쪽 주소가 마지막 쪽으로 옮겨질 때)에 이미 받은 조건이면 캐시에서, 아니면 서버에서 — 어느 쪽이든
+    // 기본으로 돌린 뒤의 요청에는 sort가 없고, 서버에서 받았다면 그 주소는 sort 없는 1쪽이다
+    const after = fetchMock.mock.calls.slice(before).map((c) => c[0])
+    expect(after.filter((url) => url.includes('sort='))).toEqual([])
+    after.forEach((url) => expect(url).toBe('/api/customers?page=0&size=10'))
     expect(fetchMock.mock.calls.map((c) => c[0])).toContain('/api/customers?page=0&size=10')
   })
 

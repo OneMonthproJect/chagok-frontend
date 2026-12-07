@@ -7,6 +7,7 @@ import {
   getServerHealth,
   isMockEnabled,
   onUnauthorized,
+  onWriteSuccess,
   parseResponse,
   request,
 } from '@/shared/api/client'
@@ -79,6 +80,37 @@ describe('request — 성공', () => {
     fetchMock.mockResolvedValue(jsonResponse(200, { success: true, data: null, error: null }))
     await request('GET', '/api/me')
     expect(fetchMock.mock.calls[0][1].headers.Authorization).toBeUndefined()
+  })
+})
+
+// 서버 상태 캐시 무효화용 알림 (chagok-frontend#291): 성공한 쓰기만 알린다. 실패·409는 서버 값이 바뀌지 않았으므로 알리지 않는다
+describe('onWriteSuccess', () => {
+  it('성공한 쓰기만 알리고, GET·409·실패는 알리지 않으며, 구독을 끊으면 더 부르지 않는다', async () => {
+    const listener = vi.fn()
+    const off = onWriteSuccess(listener)
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, { success: true, data: { customerId: 5 }, error: null }))
+    await request('POST', '/api/customers', { body: {} })
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, { success: true, data: [], error: null }))
+    await request('GET', '/api/customers')
+    fetchMock.mockResolvedValueOnce(jsonResponse(409, errorBody('RESERVATION_ACTIVE_EXISTS', '이미 예약이 있습니다.')))
+    await caught(request('POST', '/api/reservations', { body: {} }))
+    fetchMock.mockResolvedValueOnce(jsonResponse(500, errorBody('INTERNAL_ERROR', '일시적인 오류가 발생했습니다.')))
+    await caught(request('PATCH', '/api/customers/5', { body: {} }))
+    expect(listener.mock.calls).toEqual([['POST', '/api/customers']])
+
+    off()
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, { success: true, data: null, error: null }))
+    await request('DELETE', '/api/customers/5')
+    expect(listener).toHaveBeenCalledTimes(1)
+  })
+
+  it('알림 처리기가 예외를 던져도 요청 결과는 그대로', async () => {
+    const off = onWriteSuccess(() => {
+      throw new Error('boom')
+    })
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, { success: true, data: { customerId: 5 }, error: null }))
+    await expect(request('POST', '/api/customers', { body: {} })).resolves.toEqual({ customerId: 5 })
+    off()
   })
 })
 

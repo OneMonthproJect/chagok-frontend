@@ -28,25 +28,42 @@ export function setToken(token: string, kind: AccountKind = 'staff'): void {
   const s = storage()
   s?.setItem(KIND_KEY, kind)
   s?.setItem(KEY, token)
-  localListeners.forEach((listener) => listener())
+  notifyLocal()
 }
 
 export function clearToken(): void {
   const s = storage()
   s?.removeItem(KEY)
   s?.removeItem(KIND_KEY)
-  localListeners.forEach((listener) => listener())
+  notifyLocal()
 }
 
-// 이 탭에서 로그인·로그아웃(토큰 저장·삭제)할 때 부른다 — 서버 상태 캐시(shared/api/queryClient)가 앞 계정의 데이터를 지우는 데 쓴다.
-// 다른 탭의 변경은 아래 onTokenChangedElsewhere(storage 이벤트)가 맡는다(그 탭은 새로 불러오므로 캐시도 비워진다)
+// 토큰이 바뀔 때(로그인·로그아웃·계정 전환) 부른다 — 서버 상태 캐시(shared/api/queryClient)가 앞 계정의 데이터를 지우는 데 쓴다.
+// 다른 탭의 변경도 받는다: 다른 탭이 로그아웃한 뒤 다른 계정으로 로그인하면(oldValue null) onTokenChangedElsewhere는 반응하지 않으므로,
+// 여기서는 토큰 키의 storage 이벤트를 이전 값과 관계없이 모두 알린다(앞 계정 캐시가 이 탭에 남지 않게, 05 POL-12·D-90)
 const localListeners = new Set<() => void>()
 
-/** 이 탭의 setToken·clearToken마다 부른다. 반환값을 부르면 구독을 끊는다 */
-export function onLocalTokenChange(listener: () => void): () => void {
+function notifyLocal(): void {
+  localListeners.forEach((listener) => {
+    try {
+      listener()
+    } catch {
+      // 알림 실패는 무시한다 — 로그인·로그아웃 자체는 이미 끝났다
+    }
+  })
+}
+
+/** 이 탭의 setToken·clearToken, 그리고 다른 탭의 토큰 변경(저장소 비움 포함)마다 부른다. 반환값을 부르면 구독을 끊는다 */
+export function onTokenChange(listener: () => void): () => void {
   localListeners.add(listener)
+  const handle = (event: StorageEvent) => {
+    if (event.storageArea !== null && event.storageArea !== storage()) return
+    if (event.key === null || event.key === KEY) listener()
+  }
+  if (typeof window !== 'undefined') window.addEventListener('storage', handle)
   return () => {
     localListeners.delete(listener)
+    if (typeof window !== 'undefined') window.removeEventListener('storage', handle)
   }
 }
 

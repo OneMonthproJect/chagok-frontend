@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { classifyTokenChange, clearToken, getAccountKind, getToken, onTokenChangedElsewhere, setToken } from '@/shared/lib/tokenStore'
+import { classifyTokenChange, clearToken, getAccountKind, getToken, onTokenChange, onTokenChangedElsewhere, setToken } from '@/shared/lib/tokenStore'
 
 // D-90 (05 POL-12, 09 S-01, chagok-frontend#136): 다른 탭에서 바뀐 토큰을 판정한다.
 const KEY = 'chagok.accessToken'
@@ -58,6 +58,46 @@ describe('onTokenChangedElsewhere', () => {
     dispatch({ key: KEY, oldValue: 'token-a', newValue: null, storageArea: sessionStorage })
     off()
     expect(listener).not.toHaveBeenCalled()
+  })
+})
+
+// 서버 상태 캐시 비우기용 알림 (chagok-frontend#291): 앞 계정의 데이터가 이 탭에 남지 않게, 이 탭·다른 탭의 토큰 변경을 모두 알린다
+describe('onTokenChange', () => {
+  const dispatch = (init: StorageEventInit) =>
+    window.dispatchEvent(new StorageEvent('storage', { storageArea: localStorage, ...init }))
+
+  it('이 탭의 setToken·clearToken마다 알리고, 구독을 끊으면 더 부르지 않는다', () => {
+    const listener = vi.fn()
+    const off = onTokenChange(listener)
+    setToken('token-a')
+    clearToken()
+    expect(listener).toHaveBeenCalledTimes(2)
+    off()
+    setToken('token-b')
+    expect(listener).toHaveBeenCalledTimes(2)
+  })
+
+  it('다른 탭이 로그아웃 뒤 다른 계정으로 로그인해도(oldValue null) 알린다 — onTokenChangedElsewhere는 반응하지 않는 경우', () => {
+    const listener = vi.fn()
+    const off = onTokenChange(listener)
+    dispatch({ key: KEY, oldValue: null, newValue: 'token-b' })
+    dispatch({ key: null, oldValue: null, newValue: null })
+    dispatch({ key: 'other.key', oldValue: 'x', newValue: null })
+    dispatch({ key: KEY, oldValue: 'token-a', newValue: null, storageArea: sessionStorage })
+    off()
+    dispatch({ key: KEY, oldValue: 'token-b', newValue: null })
+    expect(listener).toHaveBeenCalledTimes(2)
+  })
+
+  it('알림 처리기가 예외를 던져도 로그인·로그아웃은 끝난다', () => {
+    const off = onTokenChange(() => {
+      throw new Error('boom')
+    })
+    expect(() => setToken('token-a')).not.toThrow()
+    expect(getToken()).toBe('token-a')
+    expect(() => clearToken()).not.toThrow()
+    expect(getToken()).toBeNull()
+    off()
   })
 })
 
