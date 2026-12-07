@@ -158,11 +158,12 @@ function NextTabs({ current, onChangeTab }) {
   )
 }
 
-/** 「지금 확인할 것」 한 화면 카드 수 — 2열 × 2줄 (#259) */
+/** 「지금 확인할 것」 한 화면 줄 수 (#259, 줄 목록은 #269) */
 export const SUGGESTIONS_PER_PAGE = 4
 
 /**
- * 「지금 확인할 것」 — 요약 탭에서 「운영 분석」 제목 아래 전체 너비(#259). 넓은 화면은 2열 카드(왼쪽 2 + 오른쪽 2), 좁으면 한 열.
+ * 「지금 확인할 것」 — 요약 탭에서 「운영 분석」 제목 아래 전체 너비(#259). 테두리 한 칸 안의 줄 목록(#269 — 카드에서 바꿈):
+ * 줄마다 왼쪽 문장(+ 대안 한 줄), 오른쪽 「확인하기 →」.
  * 4개가 넘으면 제목 줄 오른쪽 [이전]·[다음]으로 넘긴다(서버 순서 그대로 4개씩). 막을 때는 aria-disabled — 초점이 빠지지 않게(Pagination과 같음)
  */
 function Suggestions({ report, onChangeTab, suggestionTarget }) {
@@ -184,7 +185,7 @@ function Suggestions({ report, onChangeTab, suggestionTarget }) {
       {total === 0 ? (
         <p className="report-empty">{REPORT_TEXT.NO_SUGGESTION}</p>
       ) : (
-        <ul className="report-suggestions report-suggestions--cards">
+        <ul className="report-suggestions report-suggestions--rows">
           {shown.map((s) => (
             <li key={s.id}>
               <span className="report-suggestions__message">

@@ -485,13 +485,14 @@ describe('운영 분석 배치 (chagok-frontend#259)', () => {
   const messages = () => Array.from(document.querySelectorAll('.report-suggestions__message')).map((m) => m.textContent)
   const pagerButton = (label) => Array.from(document.querySelectorAll('.report-pager button')).find((b) => b.textContent === label)
 
-  it('지금 확인할 것: 제목 바로 아래 2열 카드, 한 화면 4개 — 넘치면 [이전]·[다음](서버 순서), 4개 이하면 넘김 없음', async () => {
+  it('지금 확인할 것: 제목 바로 아래 줄 목록(#269), 한 화면 4개 — 넘치면 [이전]·[다음](서버 순서), 4개 이하면 넘김 없음', async () => {
     respond = () => ok(REPORT({ suggestions: [1, 2, 3, 4, 5, 6].map(suggestion) }))
     await renderPage()
     const report = document.querySelector('.report')
     expect(report.firstElementChild.classList.contains('page-header')).toBe(true)
     expect(report.children[1].classList.contains('report-suggestions-slot')).toBe(true)
-    expect(document.querySelector('.report-suggestions--cards')).not.toBeNull()
+    expect(document.querySelector('.report-suggestions--rows')).not.toBeNull()
+    expect(document.querySelector('.report-suggestions--cards')).toBeNull()
     expect(messages()).toEqual(['제안 1', '제안 2', '제안 3', '제안 4'])
     expect(document.querySelector('.report-pager__count').textContent).toBe('1 / 2')
     expect(pagerButton('이전').getAttribute('aria-disabled')).toBe('true')
