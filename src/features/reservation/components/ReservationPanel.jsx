@@ -20,6 +20,7 @@ import {
   reservedAtText,
   startMissingFields,
 } from '../panelFlow'
+import { slotCountOf } from '../slots'
 import AssigneeLabel from './AssigneeLabel.jsx'
 import CorrectDialog from './CorrectDialog.jsx'
 import PanelActions from './PanelActions.jsx'
@@ -162,7 +163,7 @@ function PanelBody({ status, data, error, reload, onOpenVehicle }) {
           <ReservationStatusBadge status={reservation.status} />
           {reservation.needsAction && <em className="rsv-row__needs-action">처리 필요</em>}
         </div>
-        <p className="rsv-panel__when">{reservedAtText(reservation.reservedAt)}</p>
+        <p className="rsv-panel__when">{reservedAtText(reservation.reservedAt, slotCountOf(reservation))}</p>
         <dl className="rsv-panel__facts">
           {reservation.assignee && (
             <>

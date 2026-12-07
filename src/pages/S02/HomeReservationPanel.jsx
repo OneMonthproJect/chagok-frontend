@@ -50,6 +50,7 @@ export default function HomeReservationPanel({ reservationId, items, login, hour
       purpose: data.reservation.purpose,
       vehicle: { vehicleId: data.vehicle.vehicleId, plateNumber: data.vehicle.plateNumber, customerName: data.customer.name },
       assignee: data.reservation.assignee ?? null,
+      slotCount: data.reservation.slotCount, // 소요 칸(D-21 개정) — 없으면 formFromReservation이 1칸
     })
   }
 

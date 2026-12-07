@@ -7,6 +7,8 @@
 //   예외: 꼬리표(lastDecline·lastCaution, #29)는 시드 기록에서 계산한다(notesOf, Mock 전용 — F-CYC-02 판정은 서버 cycle의 일이고 화면은
 //   받은 값만 보인다). 고정값으로 두면 예약마다 차량이 바뀌어 seed.json에 차량별 표를 따로 둬야 하기 때문이다. 최근 방문의 source·inspectResult는 시드 그대로.
 // 39 방문 접수가 채운 차량 연식·주행거리, 40 정정·41 이력도 메모리에만 둔다(#33).
+// 소요 칸 slotCount(D-21 개정 — PM 승인 chagok-docs#315 issuecomment-7467969729, 계약 확정 issuecomment-7469227091·chagok-docs#359): 16·19가 받고 15·16·17·19가 돌려준다(시드는 모두 1칸).
+//   담당 중복은 같은 담당끼리 시간이 겹치면 409(겹친 예약이 여럿이면 시작 순 첫 번째 번호), 운영시간은 차지하는 칸마다 본다.
 // LIMIT: Mock은 로그인 계정을 모른다. 40은 사장으로 보고(상태·메모 모두 허용) 이력의 바꾼 사람도 사장(owner_a)으로 둔다.
 //   정비사 권한·3일 기간(403 FORBIDDEN·EDIT_PERIOD_EXPIRED)은 백엔드 연결로 확인한다.
 // api.ts만 동적 import()로 부른다. 화면·pages는 import하지 않는다.
@@ -15,6 +17,7 @@ import type { MockResponse } from '@/shared/api/client'
 import { isOutsideQueryDateRange, QUERY_DATE_RANGE_ERROR } from '@/shared/lib/date'
 import { getMockBusinessHours } from '@/shared/lib/mockBusinessHours'
 import { reservationOff } from '../businessHours'
+import { SLOT_COUNT_MAX, crossesMidnight, isValidSlotCount, overlaps } from '../slots'
 import { maskPhone } from '@/shared/lib/phoneMask'
 import { addDays, nowSeoul, todaySeoul } from '../dates'
 import type {
@@ -47,6 +50,8 @@ interface MockReservation {
   other: boolean
   memo: string | null
   assigneeStaffId: number
+  /** 소요 칸 (D-21 개정, 08 15·16·17·19) */
+  slotCount: number
 }
 
 const MAX_DAYS = 42
@@ -77,6 +82,7 @@ function reservations(): MockReservation[] {
       other: r.other,
       memo: r.memo,
       assigneeStaffId: r.assigneeStaffId,
+      slotCount: 1,
     }))
   }
   return store
@@ -135,6 +141,7 @@ function toListItem(r: MockReservation): ReservationListItem {
     phone: maskPhone(customer.phone), // 15 목록은 마스킹(08 0.5, F-CUS-07). 상세 17은 전체 번호
     purposeSummary: purposeSummary(r),
     assignee: assigneeOf(r.assigneeStaffId),
+    slotCount: r.slotCount,
   }
 }
 
@@ -147,9 +154,16 @@ function invalidSlot(value: string): MockResponse | null {
   return null
 }
 
-/** 16·19 운영시간 밖 (P2-E1, chagok-backend#252) — 운영시간이 설정된 정비소만. 서버 문구·details.reason 그대로 */
-function outsideHours(value: string): MockResponse | null {
-  const off = reservationOff(value, getMockBusinessHours())
+/** 소요 칸 (08 16 R33): 정수 1~상한, 그날 24:00까지. 어긋나면 400 slotCount. 정수가 아닌 값은 이보다 먼저 notInteger로 fieldErrors [] */
+function invalidSlotCount(slotCount: unknown, reservedAt: string): MockResponse | null {
+  if (!isValidSlotCount(slotCount)) return fail(400, 'INVALID_INPUT', `소요 칸은 1~${SLOT_COUNT_MAX}칸으로 입력해 주세요.`, 'slotCount')
+  if (crossesMidnight(reservedAt.slice(11, 16), slotCount)) return fail(400, 'INVALID_INPUT', '예약은 그날 24:00까지 끝나야 합니다.', 'slotCount')
+  return null
+}
+
+/** 16·19 운영시간 밖 (P2-E1, chagok-backend#252) — 운영시간이 설정된 정비소만. 서버 문구·details.reason 그대로. 소요 칸이 있으면 칸마다 본다 */
+function outsideHours(value: string, slotCount = 1): MockResponse | null {
+  const off = reservationOff(value, getMockBusinessHours(), slotCount)
   return off ? fail(400, 'OUTSIDE_BUSINESS_HOURS', '운영시간이 아닌 일시입니다. 영업시간·휴무일을 확인해 주세요.', undefined, { reason: off }) : null
 }
 
@@ -183,15 +197,19 @@ function invalidAssignee(assigneeId: unknown): MockResponse | null {
 
 const SLOT_CONFLICT_MESSAGE = '이 정비사는 해당 시각에 이미 예약이 있습니다. 다른 시각이나 다른 담당을 선택해 주세요.'
 
-/** 담당 중복 (R15·R18·R22): 같은 담당 + 같은 시작 시각의 유효 예약(자기 자신 제외). 취소·완료·노쇼는 막지 않는다(R17) */
-function slotConflict(assigneeStaffId: number, reservedAt: string, self?: MockReservation): MockResponse | null {
-  const other = reservations().find((x) => x !== self && x.assigneeStaffId === assigneeStaffId && x.reservedAt === reservedAt && isActive(x))
+/** 담당 중복 (R15·R18·R22·R34): 같은 담당 + 시간이 겹치는 유효 예약(자기 자신 제외 — 1칸끼리는 같은 시작 시각과 같다). 취소·완료·노쇼는 막지 않는다(R17).
+ *  겹친 예약이 여럿이면 서버(findSlotCandidates의 reservedAt → id 오름차순)와 같게 시작 순 첫 번째 번호를 준다 */
+function slotConflict(assigneeStaffId: number, reservedAt: string, slotCount: number, self?: MockReservation): MockResponse | null {
+  const other = reservations()
+    .filter((x) => x !== self && x.assigneeStaffId === assigneeStaffId && overlaps(x.reservedAt, x.slotCount, reservedAt, slotCount) && isActive(x))
+    .sort((a, b) => a.reservedAt.localeCompare(b.reservedAt) || a.reservationId - b.reservationId)[0]
   return other ? fail(409, 'MECHANIC_SLOT_CONFLICT', SLOT_CONFLICT_MESSAGE, undefined, { reservationId: other.reservationId }) : null
 }
 
 /** 16·19 응답 (P0-나머지: assignee 포함) */
 const savedOf = (r: MockReservation) => ({
   reservationId: r.reservationId, status: r.status, reservedAt: r.reservedAt, vehicleId: r.vehicleId, version: r.version, assignee: assigneeOf(r.assigneeStaffId),
+  slotCount: r.slotCount,
 })
 
 /** 08 15. assigneeId(P0-나머지)가 있으면 그 담당만 — 없는 id·다른 정비소 직원 id도 오류가 아니라 200 + 빈 items */
@@ -228,6 +246,9 @@ export function mockGetReservationSummary(query: ReservationSummaryQuery): MockR
   return ok({ from, to, items: [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date)) })
 }
 
+/** 08 16·19 slotCount: 소수(1.5)·숫자가 아닌 값은 서버(Jackson)가 본문을 읽지 못해 400 + fieldErrors [](08 0.2). 0·5 같은 정수는 invalidSlotCount의 field slotCount */
+const notInteger = (v: unknown) => v != null && (typeof v !== 'number' || !Number.isInteger(v))
+
 /**
  * 08 16 형식 (chagok-docs#198): 필수 누락(vehicleId·reservedAt·assigneeId)·`purpose.memo` 200자 초과 → 400. 소유 확인보다 먼저.
  * 백엔드 `ReservationCreateRequest`의 Bean Validation과 같게 틀린 필드를 모두 모은다. 없는 번호(0·음수)는 형식이 아니라 404다.
@@ -237,7 +258,7 @@ function invalidCreateFormat(body: ReservationCreateRequest): MockResponse | nul
   const loose = body as unknown as Record<string, unknown>
   const notNumber = (v: unknown) => v != null && typeof v !== 'number'
   const notDateTime = (v: unknown) => v != null && (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(v))
-  if (notNumber(loose.vehicleId) || notNumber(loose.assigneeId) || notDateTime(loose.reservedAt)) {
+  if (notNumber(loose.vehicleId) || notNumber(loose.assigneeId) || notDateTime(loose.reservedAt) || notInteger(loose.slotCount)) {
     return fail(400, 'INVALID_INPUT', '입력값을 확인해 주세요.')
   }
   const required = '필수 입력입니다.'
@@ -257,13 +278,14 @@ export function mockCreateReservation(body: ReservationCreateRequest): MockRespo
   if (badFormat) return badFormat
   if (!vehicleOf(body.vehicleId)) return notFound()
   // 형식 400(30분 단위·담당·지난 날짜) 뒤, 409 앞에 운영시간 400 (chagok-backend#252)
-  const invalid = invalidSlot(body.reservedAt ?? '') ?? invalidAssignee(body.assigneeId) ?? pastDate(body.reservedAt) ?? outsideHours(body.reservedAt)
+  const slotCount = body.slotCount ?? 1
+  const invalid = invalidSlot(body.reservedAt ?? '') ?? invalidSlotCount(slotCount, body.reservedAt) ?? invalidAssignee(body.assigneeId) ?? pastDate(body.reservedAt) ?? outsideHours(body.reservedAt, slotCount)
   if (invalid) return invalid
   const existing = reservations().find((r) => r.vehicleId === body.vehicleId && isActive(r))
   if (existing) {
     return fail(409, 'RESERVATION_ACTIVE_EXISTS', '이 차량에는 이미 유효한 예약이 있습니다.', undefined, { reservationId: existing.reservationId })
   }
-  const conflict = slotConflict(body.assigneeId, body.reservedAt)
+  const conflict = slotConflict(body.assigneeId, body.reservedAt, slotCount)
   if (conflict) return conflict
   // P2-E2 3단계: 연락 하나에 예약 하나(서버 400 contactLogId 중 「이미 연결됨」만 흉내 — 연락 기록은 contact Mock에 있어 다른 셋은 서버에서 확인)
   if (body.contactLogId != null && linkedContacts.has(body.contactLogId)) {
@@ -280,6 +302,7 @@ export function mockCreateReservation(body: ReservationCreateRequest): MockRespo
     other: body.purpose?.other ?? false,
     memo: body.purpose?.memo ?? null,
     assigneeStaffId: body.assigneeId,
+    slotCount,
   }
   reservations().push(created)
   return ok(savedOf(created))
@@ -363,6 +386,7 @@ export function mockGetPanel(reservationId: number): MockResponse {
       version: r.version,
       purpose: { items: r.itemIds.map((id) => ({ itemId: id, name: itemOf(id)?.name ?? '' })), other: r.other, memo: r.memo },
       assignee: assigneeOf(r.assigneeStaffId), // P0-나머지 (패널 담당 표시 #33, M-02 변경 모드의 지금 담당 #37)
+      slotCount: r.slotCount,
     },
     // 노쇼 횟수(P2-B2a): Mock은 같은 고객 차량의 노쇼 예약 수(12개월 계산은 서버의 일). 노쇼 처리(21)를 하면 늘어난다
     customer: {
@@ -463,7 +487,9 @@ export function mockNoShow(reservationId: number, body: ReservationStatusChangeR
  * 지금 담당과 같은 assigneeId는 재배정이 아니다(마감·이력 없음). 그것만 보냈으면 바꿀 것이 없어 400(assigneeId).
  */
 export function mockUpdate(reservationId: number, body: ReservationUpdateRequest): MockResponse {
-  const hasChange = body?.reservedAt !== undefined || body?.purpose !== undefined || body?.assigneeId !== undefined
+  // 본문을 읽지 못하는 값(소수·문자열 slotCount)은 다른 검사보다 먼저 400 + fieldErrors [] (08 0.2)
+  if (notInteger((body as unknown as Record<string, unknown> | undefined)?.slotCount)) return fail(400, 'INVALID_INPUT', '입력값을 확인해 주세요.')
+  const hasChange = body?.reservedAt !== undefined || body?.slotCount != null || body?.purpose !== undefined || body?.assigneeId !== undefined
   const invalid = invalidVersion(body?.version)
   if (invalid) return invalid
   if (!hasChange) return fail(400, 'INVALID_INPUT', '바꿀 내용이 없습니다.', 'reservedAt')
@@ -472,15 +498,23 @@ export function mockUpdate(reservationId: number, body: ReservationUpdateRequest
   if (r.status !== 'RESERVED') return fail(409, 'INVALID_STATUS_TRANSITION', STATUS_TRANSITION_MESSAGE)
   const versionError = checkVersion(body.version, r)
   if (versionError) return versionError
+  const nextAt = body.reservedAt ?? r.reservedAt
+  const nextCount = body.slotCount ?? r.slotCount
+  const timeChanged = (body.reservedAt !== undefined && body.reservedAt !== r.reservedAt) || nextCount !== r.slotCount
   const inputError =
     (body.reservedAt !== undefined ? invalidSlot(body.reservedAt) : null) ??
+    // 소요 칸: null·생략은 그대로(D-21 개정, chagok-docs#359). 일시만 바꿔도 지금 칸 수로 24:00을 다시 본다
+    (body.slotCount != null || body.reservedAt !== undefined ? invalidSlotCount(nextCount, nextAt) : null) ??
     (body.assigneeId !== undefined ? invalidAssignee(body.assigneeId) : null) ??
     (body.reservedAt !== undefined ? pastDate(body.reservedAt) : null) ??
-    // 19는 일시가 바뀔 때만 운영시간을 본다(담당·메모만 바꾸면 막지 않음, chagok-backend#252)
-    (body.reservedAt !== undefined && body.reservedAt !== r.reservedAt ? outsideHours(body.reservedAt) : null)
+    // 19는 일시(또는 소요 칸)가 바뀔 때만 운영시간을 본다(담당·메모만 바꾸면 막지 않음, chagok-backend#252)
+    (timeChanged ? outsideHours(nextAt, nextCount) : null)
   if (inputError) return inputError
+  if (body.slotCount != null && body.slotCount === r.slotCount && body.reservedAt === undefined && body.purpose === undefined && body.assigneeId === undefined) {
+    return fail(400, 'INVALID_INPUT', '바뀐 항목이 없습니다. 지금 소요 시간과 같습니다.', 'slotCount') // R14 — 같은 칸 수는 바꾸는 것이 아니다
+  }
   const reassign = body.assigneeId !== undefined && body.assigneeId !== r.assigneeStaffId
-  if (body.assigneeId !== undefined && !reassign && body.reservedAt === undefined && body.purpose === undefined) {
+  if (body.assigneeId !== undefined && !reassign && body.reservedAt === undefined && (body.slotCount == null || body.slotCount === r.slotCount) && body.purpose === undefined) {
     return fail(400, 'INVALID_INPUT', '바뀐 항목이 없습니다. 지금 담당과 같습니다.', 'assigneeId')
   }
   const reason = body.reassignReason?.trim() ? body.reassignReason.trim() : null
@@ -498,9 +532,10 @@ export function mockUpdate(reservationId: number, body: ReservationUpdateRequest
       return fail(409, 'RESERVATION_ACTIVE_EXISTS', '이 차량에는 이미 유효한 예약이 있습니다.', undefined, { reservationId: other.reservationId })
     }
   }
-  const conflict = slotConflict(reassign ? body.assigneeId! : r.assigneeStaffId, body.reservedAt ?? r.reservedAt, r)
+  const conflict = slotConflict(reassign ? body.assigneeId! : r.assigneeStaffId, nextAt, nextCount, r)
   if (conflict) return conflict
   if (body.reservedAt !== undefined) r.reservedAt = body.reservedAt
+  r.slotCount = nextCount
   if (reassign) {
     // 08 19: 재배정은 reservation_revision(kind ASSIGNEE)에 이전·새 담당·사유·수정자를 남긴다(조회 41). 같은 담당은 이력 없음
     const person = (staffId: number) => ({ staffId, name: assigneeOf(staffId)?.name ?? '' })

@@ -3,6 +3,8 @@
 // 같은 기준으로 미리 보여 주는 표시용이다 — 화면은 이 판정으로 저장·드롭을 막지 않는다(값이 홈을 연 때 읽은 69라 낡을 수 있음, 08 8.14 「서버가 최종」).
 // 운영시간이 아직 없으면(configured false·null) 아무 제한도 표시하지 않는다(서버도 제한 없음).
 
+import { slotStarts } from './slots'
+
 export interface BusinessDay {
   weekday: string
   closed: boolean
@@ -50,10 +52,18 @@ export function slotOff(date: string, time: string, hours: BusinessHoursView | n
   return null
 }
 
-/** 예약 일시("YYYY-MM-DDTHH:mm[:ss]")가 받지 않는 시간이면 이유 */
-export function reservationOff(dateTime: string, hours: BusinessHoursView | null | undefined): OffReason | null {
+/**
+ * 예약 일시("YYYY-MM-DDTHH:mm[:ss]")가 받지 않는 시간이면 이유. slotCount(소요 칸, D-21 개정 — slots.ts)가 2 이상이면
+ * 차지하는 칸마다 같은 기준으로 보고 처음 걸린 이유를 돌려준다(끝 시각이 영업 끝·휴게에 걸리면 받지 않음)
+ */
+export function reservationOff(dateTime: string, hours: BusinessHoursView | null | undefined, slotCount = 1): OffReason | null {
   if (!dateTime || dateTime.length < 16) return null
-  return slotOff(dateTime.slice(0, 10), dateTime.slice(11, 16), hours)
+  const date = dateTime.slice(0, 10)
+  for (const time of slotStarts(dateTime.slice(11, 16), slotCount)) {
+    const off = slotOff(date, time, hours)
+    if (off) return off
+  }
+  return null
 }
 
 /**
