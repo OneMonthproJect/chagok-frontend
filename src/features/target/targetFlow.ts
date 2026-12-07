@@ -133,11 +133,14 @@ export function itemFilterFromUrl(value: string | null): number | null {
 /** 검색 비교용: 띄어쓰기·하이픈을 빼고 소문자로(S-05 검색 안내와 같은 규칙) */
 const normalize = (text: string) => text.replace(/[\s-]/g, '').toLowerCase()
 
+/** 한국어 정렬 비교기 — 비교마다 localeCompare(..., 'ko')로 만들지 않고 모듈에서 한 번만(chagok-frontend#289 m10). 결과는 같다 */
+const koCollator = new Intl.Collator('ko')
+
 /** 정비 항목 필터 선택지: 지금 목록에 나온 항목(14 targetItems[]), 이름순 */
 export function itemFilterOptions(targets: Target[]): { itemId: number; name: string }[] {
   const byId = new Map<number, string>()
   targets.forEach((t) => t.targetItems.forEach((i) => { if (!byId.has(i.itemId)) byId.set(i.itemId, i.name) }))
-  return [...byId].map(([itemId, name]) => ({ itemId, name })).sort((a, b) => a.name.localeCompare(b.name, 'ko'))
+  return [...byId].map(([itemId, name]) => ({ itemId, name })).sort((a, b) => koCollator.compare(a.name, b.name))
 }
 
 /** 차량의 가장 이른 다음 정비일(14 값 그대로) */
@@ -145,8 +148,8 @@ const earliestDue = (t: Target) => t.targetItems.reduce((min, i) => (i.nextDueDa
 
 const COMPARE: Record<string, ((a: Target, b: Target) => number) | undefined> = {
   nextDue: (a, b) => earliestDue(a).localeCompare(earliestDue(b)),
-  customer: (a, b) => a.customerName.localeCompare(b.customerName, 'ko'),
-  plate: (a, b) => a.plateNumber.localeCompare(b.plateNumber, 'ko'),
+  customer: (a, b) => koCollator.compare(a.customerName, b.customerName),
+  plate: (a, b) => koCollator.compare(a.plateNumber, b.plateNumber),
 }
 
 /**

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act } from 'react'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, click, render } from '@/shared/lib/domTest'
 import TargetsPage from './TargetsPage.jsx'
@@ -10,6 +10,7 @@ import TargetsPage from './TargetsPage.jsx'
 
 let fetchMock
 let location
+let navigate
 let handlers
 
 const jsonResponse = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -52,6 +53,7 @@ afterEach(() => {
 
 function LocationProbe() {
   location = useLocation()
+  navigate = useNavigate()
   return null
 }
 
@@ -258,6 +260,8 @@ describe('S-04 목록 도구 (#257)', () => {
   const names = () => rows().map((r) => r.querySelector('.target-row__customer b').textContent)
   const header = () => document.querySelector('.targets-page__header p').textContent
   const search = () => document.querySelector('input[type="search"]')
+  /** 검색 멈춤(0.3초) + 주소 반영까지(#284, S-05 시험과 같은 방식) */
+  const waitSearch = () => act(() => new Promise((resolve) => setTimeout(resolve, 400)))
 
   function renderAt(entry) {
     render(
@@ -279,12 +283,16 @@ describe('S-04 목록 도구 (#257)', () => {
     expect(names()).toEqual(['고객11', '고객12'])
 
     setValue(search(), '고객0')
+    expect(search().value).toBe('고객0')
+    expect(location.search).toBe('?page=2') // 치는 동안은 주소를 바꾸지 않는다(#284)
+    await waitSearch()
     expect(new URLSearchParams(location.search).get('q')).toBe('고객0')
     expect(new URLSearchParams(location.search).get('page')).toBeNull()
     expect(rows()).toHaveLength(9)
     expect(header()).toContain('대상 차량 12대(도래 6대) · 검색 결과 9대')
 
     setValue(search(), '')
+    await waitSearch()
     setValue(select('상태'), 'SOON')
     expect(names()).toEqual(['고객07', '고객08', '고객09', '고객10', '고객11', '고객12'])
     setValue(select('정비 항목'), '4')
@@ -299,8 +307,36 @@ describe('S-04 목록 도구 (#257)', () => {
     expect(names()).toEqual(['고객08', '고객10', '고객12'])
 
     setValue(search(), '없는고객')
+    await waitSearch()
     expect(document.body.textContent).toContain('조건에 맞는 대상 차량이 없습니다.')
     expect(document.querySelector('.pager')).toBeNull()
+  })
+
+  it('검색어는 멈춘 뒤 주소 ?q=로 옮기고, 뒤로 가기·주소 변경이면 검색창도 주소 값 (#284)', async () => {
+    handlers.targets = () => ok({ asOf: '2026-11-24', items: many })
+    renderAt('/targets?q=%EA%B3%A0%EA%B0%9D01')
+    await settle()
+    expect(search().value).toBe('고객01')
+    expect(names()).toEqual(['고객01'])
+
+    setValue(search(), '고객1')
+    setValue(search(), '고객12')
+    expect(new URLSearchParams(location.search).get('q')).toBe('고객01')
+    await waitSearch()
+    expect(new URLSearchParams(location.search).get('q')).toBe('고객12')
+    expect(names()).toEqual(['고객12'])
+
+    // 메뉴 다시 누름처럼 같은 라우트로 이동 — 검색창도 비고, 비운 검색창이 옛 검색어를 주소로 되돌리지 않는다
+    act(() => navigate('/targets'))
+    await waitSearch()
+    expect(search().value).toBe('')
+    expect(location.search).toBe('')
+    expect(rows()).toHaveLength(10)
+
+    act(() => navigate(-1))
+    await waitSearch()
+    expect(search().value).toBe('고객12')
+    expect(names()).toEqual(['고객12'])
   })
 
   it('선택지에 없는 ?item=(직접 입력·항목이 빠짐)이면 필터를 걸지 않는다 — 선택창 「전체 항목」과 목록이 같다', async () => {
