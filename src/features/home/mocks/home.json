@@ -4,19 +4,19 @@
   "todayContactCount": 5,
   "todayReservations": [
     {
-      "reservationId": 5, "time": "09:00:00", "status": "IN_PROGRESS", "needsAction": false, "version": 0,
+      "reservationId": 5, "time": "09:00:00", "slotCount": 1, "status": "IN_PROGRESS", "needsAction": false, "version": 0,
       "vehicleId": 5, "plateNumber": "90마0005", "customerId": 5, "customerName": "정우성", "phone": "010-****-0005",
       "purposeSummary": "엔진오일",
       "assignee": { "staffId": 2, "name": "김정비", "colorIndex": 1 }
     },
     {
-      "reservationId": 1, "time": "10:00:00", "status": "RESERVED", "needsAction": false, "version": 0,
+      "reservationId": 1, "time": "10:00:00", "slotCount": 2, "status": "RESERVED", "needsAction": false, "version": 0,
       "vehicleId": 4, "plateNumber": "78라0004", "customerId": 4, "customerName": "최지은", "phone": "010-****-0004",
       "purposeSummary": "엔진오일",
       "assignee": { "staffId": 2, "name": "김정비", "colorIndex": 1 }
     },
     {
-      "reservationId": 2, "time": "14:30:00", "status": "RESERVED", "needsAction": false, "version": 0,
+      "reservationId": 2, "time": "14:30:00", "slotCount": 1, "status": "RESERVED", "needsAction": false, "version": 0,
       "vehicleId": 7, "plateNumber": "22사0007", "customerId": 7, "customerName": "서민준", "phone": "010-****-0007",
       "purposeSummary": "기타",
       "assignee": { "staffId": 1, "name": "박사장", "colorIndex": 0 }

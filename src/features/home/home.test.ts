@@ -90,9 +90,9 @@ describe('getHome (08 04)', () => {
     const data = {
       date: '2026-11-24', todayReservationCount: 2, todayContactCount: 5,
       todayReservations: [
-        { reservationId: 1, reservedAt: '2026-11-24T10:00:00', status: 'RESERVED', needsAction: false, version: 0, vehicleId: 4, plateNumber: '78라0004', customerId: 4, customerName: '최지은', phone: '010-0000-0004', purposeSummary: '엔진오일' },
-        { reservationId: 2, reservedAt: '2026-11-24T14:30:00', status: 'RESERVED', needsAction: false, version: 0, vehicleId: 7, plateNumber: '22사0007', customerId: 7, customerName: '서민준', phone: '010-0000-0007', purposeSummary: '기타' },
-        { reservationId: 9, reservedAt: '2026-11-24T16:00:00', status: 'CANCELED', needsAction: false, version: 1, vehicleId: 1, plateNumber: '12가0001', customerId: 1, customerName: '김민수', phone: '010-0000-0001', purposeSummary: null },
+        { reservationId: 1, reservedAt: '2026-11-24T10:00:00', slotCount: 3, status: 'RESERVED', needsAction: false, version: 0, vehicleId: 4, plateNumber: '78라0004', customerId: 4, customerName: '최지은', phone: '010-0000-0004', purposeSummary: '엔진오일' },
+        { reservationId: 2, reservedAt: '2026-11-24T14:30:00', slotCount: 1, status: 'RESERVED', needsAction: false, version: 0, vehicleId: 7, plateNumber: '22사0007', customerId: 7, customerName: '서민준', phone: '010-0000-0007', purposeSummary: '기타' },
+        { reservationId: 9, reservedAt: '2026-11-24T16:00:00', slotCount: 1, status: 'CANCELED', needsAction: false, version: 1, vehicleId: 1, plateNumber: '12가0001', customerId: 1, customerName: '김민수', phone: '010-0000-0001', purposeSummary: null },
       ],
     }
     fetchMock.mockResolvedValue(new Response(JSON.stringify({ success: true, data, error: null }), { status: 200 }))
@@ -109,10 +109,10 @@ describe('mock (07 7.5)', () => {
     const data = parseResponse<HomeSummary>(res.status, res.body)
     expect(data.todayReservationCount).toBe(3)
     expect(data.todayContactCount).toBe(5)
-    expect(data.todayReservations.map((r) => [r.reservedAt.slice(11, 16), r.status, r.phone, r.assignee?.name])).toEqual([
-      ['09:00', 'IN_PROGRESS', '010-****-0005', '김정비'],
-      ['10:00', 'RESERVED', '010-****-0004', '김정비'],
-      ['14:30', 'RESERVED', '010-****-0007', '박사장'],
+    expect(data.todayReservations.map((r) => [r.reservedAt.slice(11, 16), r.slotCount, r.status, r.phone, r.assignee?.name])).toEqual([
+      ['09:00', 1, 'IN_PROGRESS', '010-****-0005', '김정비'],
+      ['10:00', 2, 'RESERVED', '010-****-0004', '김정비'], // 소요 칸(D-21 개정) — 15 항목과 같은 모양이라 04에도 있다
+      ['14:30', 1, 'RESERVED', '010-****-0007', '박사장'],
     ])
     expect(data.todayReservations.every((r) => r.reservedAt.startsWith(data.date))).toBe(true)
   })
