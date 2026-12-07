@@ -188,6 +188,27 @@ describe('S-01 P1 단계 (09 S-01)', () => {
     expect(again.state.location.pathname).toBe(PATHS.HOME)
   })
 
+  it('(P2-E1 0.6 새 5번) 사업장정보 단계에서 부르는 API는 허용 6개(03·67·68·69·70·73) 안 — 71·72·24·52·업무 API는 부르지 않는다 (dyk816 FE#236 사후 리뷰, #275)', async () => {
+    // 서버 허용 목록(BE AccountStatusFilterTest·X23)과 같아야 한다 — 허용 밖 API를 부르면 403 SHOP_PROFILE_REQUIRED로 S-01 재이동이 반복된다
+    const ALLOWED = ['GET /api/me', 'GET /api/shop/profile', 'PUT /api/shop/profile', 'GET /api/shop/business-hours', 'PUT /api/shop/business-hours', 'GET /api/shop/address-search']
+    account = { ...OWNER, passwordChangeRequired: false, termsAgreementRequired: false, termsVersion: null, shopProfileRequired: true }
+    server.shopProfile = () => ok({ shopId: 1, name: '차곡카센터', phone: '02-555-0101', ownerName: null, ownerPhone: null, brn: '1234567890', shopAddress: '',
+      profileCompleted: false, missingFields: ['ownerName', 'ownerPhone', 'shopAddress', 'businessHours'], version: 0, today: null })
+    server.businessHours = () => ok({ configured: false, weekdays: [], closures: [], version: 0, effectiveFrom: null })
+    renderAt(PATHS.LOGIN)
+    await login('owner_a')
+    expect(byText('h1', '사업장정보 확인')).toBeTruthy()
+
+    const afterLogin = fetchMock.mock.calls
+      .map(([url, init]) => `${init?.method ?? 'GET'} ${String(url).split('?')[0]}`)
+      .filter((call) => call !== 'POST /api/auth/login')
+    expect(afterLogin.length).toBeGreaterThan(0)
+    for (const call of afterLogin) expect(ALLOWED).toContain(call)
+    expect(afterLogin.some((call) => call.includes('/api/shop/closures'))).toBe(false) // 71·72
+    expect(calls('/api/me/password')).toHaveLength(0) // 24
+    expect(calls('/api/me/terms-agreement')).toHaveLength(0) // 52
+  })
+
   it('(P2-E1) 약관과 사업장정보가 둘 다 남은 사장: 약관 단계가 먼저(0.6 순서 4 → 5), 52 성공 뒤 업무 화면이 아니라 사업장정보 단계', async () => {
     account = { ...OWNER, passwordChangeRequired: false, termsAgreementRequired: true, termsVersion: VERSION, shopProfileRequired: true }
     server.shopProfile = () => ok({ shopId: 1, name: '차곡카센터', phone: '02-0000-0001', ownerName: null, ownerPhone: null, brn: '0000000001', shopAddress: '',

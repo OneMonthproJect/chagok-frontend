@@ -80,6 +80,9 @@ const unauthorizedListeners = new Set<UnauthorizedListener>()
 
 /** 08 0.6 계정 상태 확인에서 남은 단계를 알리는 403 코드 */
 // (P2-E1) SHOP_PROFILE_REQUIRED = 08 0.6 새 5번(사장 사업장 필수정보 미완료, chagok-docs#335 issuecomment-7382745373) — 같은 방식으로 S-01 단계로
+//   S-01 5번 단계가 부르는 67~70·73에는 onboardingAllowed를 주지 않는다 — 단계 도중 PASSWORD_CHANGE_REQUIRED 같은 403이 오면 S-01로 가야 해서다.
+//   그 API들이 SHOP_PROFILE_REQUIRED를 내지 않는 근거는 서버 허용 목록(03·67·68·69·70·73, chagok-backend AccountStatusFilterTest·X23)이고,
+//   화면 쪽은 LoginPage.test 「허용 6개 안」 단언이 지킨다. 허용 목록은 FE·BE 한쪽만 바꾸지 않는다(어긋나면 S-01 재이동이 반복된다, dyk816 FE#236 사후 리뷰, #275).
 const ONBOARDING_CODES: ReadonlySet<string> = new Set(['PASSWORD_CHANGE_REQUIRED', 'TERMS_AGREEMENT_REQUIRED', 'SHOP_PROFILE_REQUIRED'])
 
 /** S-01로 보낼 응답이면 그 이유, 아니면 null. LOGIN_FAILED(401)·FORBIDDEN(403)은 화면이 직접 보여 준다 (08 0.3) */

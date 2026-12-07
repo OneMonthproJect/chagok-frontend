@@ -1,4 +1,4 @@
-import { dayOff, offMessage, reservationOff } from '../businessHours'
+import { dayOff, offHint, offMessage, reservationOff } from '../businessHours'
 import { useId, useRef, useState } from 'react'
 import Modal from '@/shared/ui/Modal.jsx'
 import FormField from '@/shared/ui/FormField.jsx'
@@ -313,7 +313,7 @@ export default function ReservationFormModal({
               describedBy={errors.time ? `${idPrefix}-time-error` : undefined}
             />
             {errors.time && <p id={`${idPrefix}-time-error`} className="rsv-form__error">⚠ {errors.time}</p>}
-            {!errors.time && pickedOff && <p className="rsv-form__hint" role="status">{offMessage(pickedOff, login?.role)}</p>}
+            {!errors.time && pickedOff && <p className="rsv-form__hint" role="status">{offHint(pickedOff, login?.role)}</p>}
           </div>
         </div>
 

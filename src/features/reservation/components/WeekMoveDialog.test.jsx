@@ -104,7 +104,8 @@ describe('WeekMoveDialog', () => {
       updateReservation.mockResolvedValue({ version: 4 })
       render(<WeekMoveDialog {...props} hours={HOURS} role="MECHANIC" />)
       const status = document.querySelector('[role="status"]')
-      expect(status.textContent).toBe('영업시간 밖이라 예약할 수 없습니다.') // 정비사에게는 「설정에서 바꿀 수 있습니다」 없음
+      // 사전 안내는 단정하지 않음(#275), 정비사에게는 「설정에서 바꿀 수 있습니다」 없음
+      expect(status.textContent).toBe('영업시간 밖입니다. 예약할 때 운영시간을 다시 확인합니다.')
       click(button('옮기기'))
       await settle()
       expect(updateReservation).toHaveBeenCalledTimes(1)
@@ -129,7 +130,7 @@ describe('WeekMoveDialog', () => {
       expect(document.body.textContent).toContain('소요 시간은 그대로')
       cleanup()
       render(<WeekMoveDialog {...slots('2026-12-05T12:00:00')} hours={HOURS} role="MECHANIC" />)
-      expect(document.querySelector('[role="status"]').textContent).toBe('영업시간 밖이라 예약할 수 없습니다.')
+      expect(document.querySelector('[role="status"]').textContent).toBe('영업시간 밖입니다. 예약할 때 운영시간을 다시 확인합니다.')
     })
 
     it('운영시간 안이거나 69가 없으면 안내 없음', () => {

@@ -126,7 +126,9 @@ describe('M-02 운영시간 사전 확인 (P2-E1)', () => {
     await settle()
     click(button('차량 고르기'))
     click(button('12:30'))
-    expect(document.querySelector('.rsv-form__hint[role="status"]').textContent).toContain('휴게시간이라 예약할 수 없습니다.')
+    const hint = document.querySelector('.rsv-form__hint[role="status"]').textContent
+    expect(hint).toContain('휴게시간입니다. 예약할 때 운영시간을 다시 확인합니다.')
+    expect(hint).not.toContain('예약할 수 없습니다') // 사전 안내는 단정하지 않음(#275)
     click(button('등록'))
     await settle()
     expect(calls('POST')).toHaveLength(1)
@@ -164,6 +166,7 @@ describe('M-02 운영시간 사전 확인 (P2-E1)', () => {
     render(<ReservationFormModal mode="edit" target={target} items={ITEMS} login={OWNER} onSaved={onSaved} onClose={vi.fn()} onOpenExisting={vi.fn()} hours={HOURS} />)
     await settle()
     expect(document.body.textContent).not.toContain('휴게시간이라 예약할 수 없습니다.')
+    expect(document.body.textContent).not.toContain('휴게시간입니다.')
     const select = document.querySelector('select[id$="-assignee"]')
     act(() => { select.value = '2'; select.dispatchEvent(new Event('change', { bubbles: true })) })
     click(button('저장'))

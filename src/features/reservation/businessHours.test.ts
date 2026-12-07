@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dayOff, offMessage, reservationOff, slotOff, type BusinessHoursView } from './businessHours'
+import { dayOff, offHint, offMessage, reservationOff, slotOff, type BusinessHoursView } from './businessHours'
 
 // P2-E1 예약 화면의 운영시간 표시·사전 확인 — 서버 16·19(400 OUTSIDE_BUSINESS_HOURS)와 같은 기준. 2026-12-07 = 월요일.
 
@@ -40,5 +40,14 @@ describe('운영시간 판정', () => {
     expect(offMessage('BREAK', 'OWNER')).toBe('휴게시간이라 예약할 수 없습니다. 운영시간은 정비소 설정 「사업장정보」에서 바꿀 수 있습니다.')
     expect(offMessage('BREAK', 'MECHANIC')).toBe('휴게시간이라 예약할 수 없습니다.')
     expect(offMessage('BREAK')).toBe('휴게시간이라 예약할 수 없습니다.')
+  })
+
+  it('사전 안내(offHint)는 화면의 69 값이라 단정하지 않는다 — 확정 문구(offMessage)는 서버 400 때만 (#275)', () => {
+    expect(offHint('OUTSIDE_HOURS', 'MECHANIC')).toBe('영업시간 밖입니다. 예약할 때 운영시간을 다시 확인합니다.')
+    expect(offHint('CLOSURE')).toBe('임시 휴무입니다. 예약할 때 운영시간을 다시 확인합니다.')
+    expect(offHint('BREAK', 'OWNER')).toBe('휴게시간입니다. 예약할 때 운영시간을 다시 확인합니다. 운영시간은 정비소 설정 「사업장정보」에서 바꿀 수 있습니다.')
+    for (const reason of ['CLOSURE', 'CLOSED_DAY', 'OUTSIDE_HOURS', 'BREAK'] as const) {
+      expect(offHint(reason, 'OWNER')).not.toContain('예약할 수 없습니다')
+    }
   })
 })
