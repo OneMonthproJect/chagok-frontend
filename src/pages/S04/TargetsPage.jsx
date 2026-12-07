@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import TargetList from '@/features/target/components/TargetList.jsx'
 import {
   LOAD_FAILED_MESSAGE, NO_MATCH_MESSAGE, NO_TARGETS_MESSAGE, STATUS_FILTER_OPTIONS, TARGET_SORT_OPTIONS,
-  applyTargetListOptions, hasTargetFilter, itemFilterFromUrl, itemFilterOptions, itemRows, reservationQuery, statusFilterFromUrl, vehicleOf,
+  applyTargetListOptions, dueVehicleCount, effectiveItemFilter, hasTargetFilter, itemFilterFromUrl, itemFilterOptions, itemRows, reservationQuery, statusFilterFromUrl, vehicleOf,
 } from '@/features/target/targetFlow'
 import CustomerSearchBox from '@/features/customer/components/CustomerSearchBox.jsx'
 import ListControls from '@/shared/ui/ListControls.jsx'
@@ -52,12 +52,7 @@ export default function TargetsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const statusId = useId()
   const itemId = useId()
-  const listOptions = {
-    q: searchParams.get(QUERY.Q) ?? '',
-    status: statusFilterFromUrl(searchParams.get(QUERY.FILTER)),
-    itemId: itemFilterFromUrl(searchParams.get(QUERY.ITEM)),
-    sort: sortFromUrl(searchParams.get(QUERY.SORT), TARGET_SORT_OPTIONS),
-  }
+  const urlItemId = itemFilterFromUrl(searchParams.get(QUERY.ITEM))
   const size = sizeFromUrl(searchParams.get(QUERY.SIZE))
   const page = pageFromUrl(searchParams.get(QUERY.PAGE))
 
@@ -130,10 +125,16 @@ export default function TargetsPage() {
   }
 
   const data = state.kind === 'ok' ? state.data : null
+  const itemOptions = data ? itemFilterOptions(data.items) : []
+  const listOptions = {
+    q: searchParams.get(QUERY.Q) ?? '',
+    status: statusFilterFromUrl(searchParams.get(QUERY.FILTER)),
+    itemId: effectiveItemFilter(urlItemId, itemOptions), // 선택지에 없는 항목이면 걸지 않는다(PM 리뷰 FE#262)
+    sort: sortFromUrl(searchParams.get(QUERY.SORT), TARGET_SORT_OPTIONS),
+  }
   const filtered = data ? applyTargetListOptions(data.items, listOptions) : []
   const pageSlice = slicePage(filtered, page, size) // 쪽이 범위를 넘으면(연락 뒤 줄이 빠짐 등) 마지막 쪽을 보인다
   const filtering = hasTargetFilter(listOptions)
-  const itemOptions = data ? itemFilterOptions(data.items) : []
 
   return (
     <div className="targets-page">
@@ -141,7 +142,7 @@ export default function TargetsPage() {
         <h1>재점검 대상</h1>
         {data && (
           <p>
-            기준일 {formatFullDate(data.asOf)} · 대상 차량 {data.items.length}대{filtering ? ` · 검색 결과 ${filtered.length}대` : ''} · 안내 수신 동의 고객만
+            기준일 {formatFullDate(data.asOf)} · 대상 차량 {data.items.length}대(도래 {dueVehicleCount(data.items)}대){filtering ? ` · 검색 결과 ${filtered.length}대` : ''} · 안내 수신 동의 고객만
           </p>
         )}
       </header>

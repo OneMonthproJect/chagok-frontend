@@ -3,7 +3,7 @@ import { parseResponse } from '@/shared/api/client'
 import { getTargets } from './api'
 import { mockGetTargets } from './mocks'
 import {
-  activeReservationText, applyTargetListOptions, contactedText, hasTargetFilter, itemFilterFromUrl, itemFilterOptions, itemRows, recommendNote, recommendedVehicles,
+  activeReservationText, applyTargetListOptions, contactedText, dueVehicleCount, effectiveItemFilter, hasTargetFilter, itemFilterFromUrl, itemFilterOptions, itemRows, recommendNote, recommendedVehicles,
   reservationQuery, statusCounts, statusFilterFromUrl, vehicleOf,
 } from './targetFlow'
 import type { Target, TargetListResponse } from './types'
@@ -151,10 +151,12 @@ describe('S-04 목록 도구 (#257)', () => {
   const row = (vehicleId: number, customerName: string, phone: string, plateNumber: string, items: Target['targetItems']): Target =>
     ({ customerId: vehicleId, customerName, phone, vehicleId, plateNumber, targetItems: items, activeReservation: null, contactedAt: null })
   // 서버 순서: 도래 먼저 → 다음 정비일 이른 순
+  // 정렬마다 결과가 다르게: 서버 [1,2,3] · 다음 정비일 [1,3,2] · 고객 이름 [2,3,1] · 차량번호 [3,1,2]
+  // (2번의 도래 항목은 주행거리로 도래해 날짜가 늦다 — 서버는 도래를 먼저 둔다)
   const list = [
-    row(1, '최지은', '010-****-0001', '78라 0004', [item(1, '엔진오일', 'DUE', '2026-11-20')]),
-    row(2, '김민수', '010-****-0002', '12가0001', [item(4, '브레이크패드', 'DUE', '2026-11-25'), item(1, '엔진오일', 'SOON', '2026-12-10')]),
-    row(3, '박하늘', '010-****-0003', '34나0002', [item(6, '배터리', 'SOON', '2026-11-30')]),
+    row(1, '최지은', '010-****-0001', '34라 0004', [item(1, '엔진오일', 'DUE', '2026-11-25')]),
+    row(2, '김민수', '010-****-0002', '56다0001', [item(4, '브레이크패드', 'DUE', '2026-12-20'), item(1, '엔진오일', 'SOON', '2026-12-10')]),
+    row(3, '박하늘', '010-****-0003', '12나0002', [item(6, '배터리', 'SOON', '2026-11-30')]),
   ]
   const opts = (over = {}) => ({ q: '', status: '' as const, itemId: null, sort: 'server', ...over })
   const ids = (ts: Target[]) => ts.map((t) => t.vehicleId)
@@ -167,7 +169,7 @@ describe('S-04 목록 도구 (#257)', () => {
 
   it('검색: 고객 이름·연락처·차량번호, 띄어쓰기·하이픈 무시, 일부만', () => {
     expect(ids(applyTargetListOptions(list, opts({ q: '김민' })))).toEqual([2])
-    expect(ids(applyTargetListOptions(list, opts({ q: '78라0004' })))).toEqual([1])
+    expect(ids(applyTargetListOptions(list, opts({ q: '34라0004' })))).toEqual([1])
     expect(ids(applyTargetListOptions(list, opts({ q: ' 0003 ' })))).toEqual([3])
     expect(ids(applyTargetListOptions(list, opts({ q: '없는사람' })))).toEqual([])
   })
@@ -180,9 +182,9 @@ describe('S-04 목록 도구 (#257)', () => {
   })
 
   it('정렬: 다음 정비일(차량의 가장 이른 날)·고객 이름·차량번호, 모르는 값이면 서버 순서', () => {
-    expect(ids(applyTargetListOptions(list, opts({ sort: 'nextDue' })))).toEqual([1, 2, 3])
+    expect(ids(applyTargetListOptions(list, opts({ sort: 'nextDue' })))).toEqual([1, 3, 2])
     expect(ids(applyTargetListOptions(list, opts({ sort: 'customer' })))).toEqual([2, 3, 1])
-    expect(ids(applyTargetListOptions(list, opts({ sort: 'plate' })))).toEqual([2, 3, 1])
+    expect(ids(applyTargetListOptions(list, opts({ sort: 'plate' })))).toEqual([3, 1, 2])
     expect(ids(applyTargetListOptions(list, opts({ sort: 'x' })))).toEqual([1, 2, 3])
   })
 
@@ -197,6 +199,10 @@ describe('S-04 목록 도구 (#257)', () => {
     expect(itemFilterFromUrl(null)).toBeNull()
     expect(hasTargetFilter(opts())).toBe(false)
     expect(hasTargetFilter(opts({ q: '  ' }))).toBe(false)
+    expect(hasTargetFilter(opts({ q: ' - ' }))).toBe(false) // 비교 규칙과 같게(띄어쓰기·하이픈 무시)
+    expect(effectiveItemFilter(4, itemFilterOptions(list))).toBe(4)
+    expect(effectiveItemFilter(99, itemFilterOptions(list))).toBeNull()
+    expect(dueVehicleCount(list)).toBe(2)
     expect(hasTargetFilter(opts({ itemId: 1 }))).toBe(true)
   })
 })

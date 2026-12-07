@@ -246,7 +246,7 @@ describe('S-04 목록 도구 (#257)', () => {
   const many = Array.from({ length: 12 }, (_, i) => ({
     customerId: i + 1, customerName: `고객${String(i + 1).padStart(2, '0')}`, phone: `010-****-${String(i + 1).padStart(4, '0')}`,
     vehicleId: i + 1, plateNumber: `${10 + i}가${String(i + 1).padStart(4, '0')}`,
-    targetItems: [{ itemId: i % 2 === 0 ? 1 : 4, name: i % 2 === 0 ? '엔진오일' : '브레이크패드', status: i < 6 ? 'DUE' : 'SOON', nextDueDate: '2026-11-20', baseDate: '2026-05-20' }],
+    targetItems: [{ itemId: i % 2 === 0 ? 1 : 4, name: i % 2 === 0 ? '엔진오일' : '브레이크패드', status: i < 6 ? 'DUE' : 'SOON', nextDueDate: `2026-11-${String(28 - i).padStart(2, '0')}`, baseDate: '2026-05-20' }],
     activeReservation: null, contactedAt: null,
   }))
   const setValue = (el, value) => act(() => {
@@ -282,7 +282,7 @@ describe('S-04 목록 도구 (#257)', () => {
     expect(new URLSearchParams(location.search).get('q')).toBe('고객0')
     expect(new URLSearchParams(location.search).get('page')).toBeNull()
     expect(rows()).toHaveLength(9)
-    expect(header()).toContain('대상 차량 12대 · 검색 결과 9대')
+    expect(header()).toContain('대상 차량 12대(도래 6대) · 검색 결과 9대')
 
     setValue(search(), '')
     setValue(select('상태'), 'SOON')
@@ -290,14 +290,26 @@ describe('S-04 목록 도구 (#257)', () => {
     setValue(select('정비 항목'), '4')
     expect(location.search).toBe('?filter=SOON&item=4')
     expect(names()).toEqual(['고객08', '고객10', '고객12'])
-    setValue(select('정렬'), 'plate')
+    // 다음 정비일은 뒤 차량일수록 이르다 → 기본(서버 순서)과 거꾸로
+    setValue(select('정렬'), 'nextDue')
+    expect(location.search).toBe('?filter=SOON&item=4&sort=nextDue')
+    expect(names()).toEqual(['고객12', '고객10', '고객08'])
+    setValue(select('정렬'), 'server')
+    expect(location.search).toBe('?filter=SOON&item=4')
     expect(names()).toEqual(['고객08', '고객10', '고객12'])
-    setValue(select('정렬'), 'customer')
-    expect(location.search).toBe('?filter=SOON&item=4&sort=customer')
 
     setValue(search(), '없는고객')
     expect(document.body.textContent).toContain('조건에 맞는 대상 차량이 없습니다.')
     expect(document.querySelector('.pager')).toBeNull()
+  })
+
+  it('선택지에 없는 ?item=(직접 입력·항목이 빠짐)이면 필터를 걸지 않는다 — 선택창 「전체 항목」과 목록이 같다', async () => {
+    handlers.targets = () => ok({ asOf: '2026-11-24', items: many })
+    renderAt('/targets?item=99')
+    await settle()
+    expect(select('정비 항목').value).toBe('')
+    expect(rows()).toHaveLength(10)
+    expect(header()).not.toContain('검색 결과')
   })
 
   it('주소로 바로 열면 같은 조건 — 범위를 넘는 쪽은 마지막 쪽', async () => {

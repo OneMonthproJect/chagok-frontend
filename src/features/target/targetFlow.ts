@@ -163,9 +163,22 @@ export function applyTargetListOptions(targets: Target[], { q, status, itemId, s
   return compare ? [...filtered].sort(compare) : filtered
 }
 
-/** 검색·필터가 하나라도 걸려 있는지(머리 「검색 결과 n대」·빈 결과 문구용) */
+/** 검색·필터가 하나라도 걸려 있는지(머리 「검색 결과 n대」용). 검색어는 실제 비교와 같은 규칙(띄어쓰기·하이픈 무시)으로 본다 */
 export function hasTargetFilter({ q, status, itemId }: TargetListOptions): boolean {
-  return q.trim() !== '' || status !== '' || itemId !== null
+  return normalize(q) !== '' || status !== '' || itemId !== null
+}
+
+/**
+ * 주소의 항목 id가 지금 선택지에 없으면(직접 입력·연락 뒤 그 항목 차량이 빠짐) 필터를 걸지 않는다 —
+ * 선택창은 「전체 항목」인데 목록만 0건이 되는 어긋남을 막는다
+ */
+export function effectiveItemFilter(itemId: number | null, options: { itemId: number }[]): number | null {
+  return itemId !== null && options.some((o) => o.itemId === itemId) ? itemId : null
+}
+
+/** 도래 항목이 하나라도 있는 차량 수(14 status 그대로 세기만) — 이름·차량번호로 정렬해 도래 차량이 뒤쪽으로 가도 머리에서 알 수 있게 */
+export function dueVehicleCount(targets: Target[]): number {
+  return targets.filter((t) => t.targetItems.some((i) => i.status === 'DUE')).length
 }
 
 export const NO_MATCH_MESSAGE = '조건에 맞는 대상 차량이 없습니다.'
