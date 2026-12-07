@@ -18,9 +18,13 @@ import panel08 from './fixtures/08-17-panel.json'
 type Allowed = ShapeDiff & { reason: 'documented' | 'knownDiff'; note: string }
 
 const ALLOWED: Record<'04' | '15' | '17', Allowed[]> = {
-  // 04 예시는 P0-나머지 모양(assignee 포함). slotCount는 08 예시·Mock 모두 아직 없다 — 08 반영은 chagok-docs#370(D-21 개정 후속).
-  //   #370이 머지되면 fixture를 다시 복사하고, 그때 missing slotCount가 나면 Mock·types를 함께 맞춘다.
-  '04': [],
+  // 04 예시는 P0-나머지 모양(assignee 포함).
+  '04': [
+    {
+      path: 'data.todayReservations[].slotCount', kind: 'extra', reason: 'documented',
+      note: '08 04 표: todayReservations는 15의 항목과 같은 모양(15에 slotCount). JSON 예시 반영은 chagok-docs#370 — 머지되면 fixture를 다시 복사하고 이 줄을 지운다',
+    },
+  ],
   '15': [
     { path: 'data.items[].assignee', kind: 'extra', reason: 'documented', note: '08 15: P0-나머지부터 items[]에 assignee가 더해진다(예시는 P0-핵심 모양)' },
   ],
