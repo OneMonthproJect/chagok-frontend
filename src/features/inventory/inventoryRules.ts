@@ -3,7 +3,7 @@
 // 재고 상태(OUT·LOW·OK)는 서버가 준 stockStatus만 쓴다 — 여기서 계산하지 않는다.
 
 import { ApiError } from '@/shared/api/client'
-import type { ManualMovementType, MovementType, PartCategory, PartUnit, StockStatus } from './types'
+import type { ManualMovementType, MovementType, Part, PartCategory, PartUnit, StockStatus } from './types'
 
 export const MAX_QUANTITY = 99_999.99
 
@@ -122,6 +122,16 @@ export function quantityValueError(value: unknown, unit: PartUnit, options: { po
 export function optionalText(value: string | null | undefined): string | null {
   const text = (value ?? '').trim()
   return text === '' ? null : text
+}
+
+/**
+ * 부품 상세가 보일 값: 저장 응답(override)과 다시 읽은 값(fetched) 중 최신.
+ * override는 version이 더 클 때만 이긴다(엄격 초과). 정비 사용 차감은 version을 올리지 않아(확정값 4),
+ * 같은 version이면 다시 읽은 값의 currentQuantity가 더 새로울 수 있다(chagok-frontend#287 m3).
+ */
+export function latestPart(override: Part | null, fetched: Part | null | undefined, partId: number): Part | null | undefined {
+  if (override && override.partId === partId && (!fetched || override.version > fetched.version)) return override
+  return fetched
 }
 
 /** 같은 요청을 다시 보내도 성공할 수 없는 실패(먼저 바뀜·상태가 바뀜·없어짐) — 화면은 최신 값을 다시 읽는다(POL-124) */

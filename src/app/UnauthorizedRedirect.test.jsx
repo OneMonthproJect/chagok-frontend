@@ -201,6 +201,42 @@ describe('UnauthorizedRedirect', () => {
     expect(loginState()).toEqual({ reason: 'expired', from: '/customers?q=kim' })
   })
 
+  it('(#285) 응답을 기다리는 사이 다른 계정으로 로그인했으면 늦게 온 401은 새 토큰을 지우지 않고 이동하지도 않는다', async () => {
+    setToken('token-old')
+    const router = renderAt('/customers?q=kim')
+    await settle()
+
+    let respond = () => {}
+    queued.push(new Promise((resolve) => { respond = resolve }))
+    let error = null
+    const pending = request('GET', '/api/home').catch((e) => { error = e })
+    setToken('token-new') // 로그아웃 뒤 다른 계정으로 로그인
+    await act(async () => {
+      respond(jsonResponse(401, errorBody('AUTH_REQUIRED', '로그인이 필요합니다.')))
+      await pending
+    })
+
+    expect(error?.code).toBe('AUTH_REQUIRED')
+    expect(getToken()).toBe('token-new')
+    expect(router.state.location.pathname).toBe(PATHS.CUSTOMERS)
+  })
+
+  it('(#285) 이미 S-01에 있을 때 늦게 온 단계 403은 다시 이동하지 않는다(location.key 그대로, 토큰 유지)', async () => {
+    setToken('step-token')
+    const router = renderAt('/customers')
+    await settle()
+    await callWith(403, errorBody('PASSWORD_CHANGE_REQUIRED', '비밀번호를 먼저 변경해 주세요.'))
+    expect(router.state.location.pathname).toBe(PATHS.LOGIN)
+    const before = router.state.location.key
+
+    const late = await callWith(403, errorBody('PASSWORD_CHANGE_REQUIRED', '비밀번호를 먼저 변경해 주세요.'), 'GET', '/api/reservations')
+
+    expect(late?.code).toBe('PASSWORD_CHANGE_REQUIRED')
+    expect(router.state.location.key).toBe(before)
+    expect(loginState()).toEqual({ reason: 'onboarding' })
+    expect(getToken()).toBe('step-token')
+  })
+
   it('(P1) 403 ACCOUNT_INACTIVE: 토큰을 지우고 로그인 화면으로, reason inactive (from 없음, 08 0.2 표)', async () => {
     setToken('inactive-token')
     const router = renderAt('/customers?q=kim')

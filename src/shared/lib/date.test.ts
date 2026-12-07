@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dateDotText, isOutsideQueryDateRange, todaySeoul } from './date'
+import { currentYearSeoul, dateDotText, isOutsideQueryDateRange, todaySeoul } from './date'
 
 // #133 R14: maintenance·reservation·customer가 직접 import해 쓰는 한 함수(R14-b에서 feature별 별칭을 걷어냄).
 describe('dateDotText', () => {
@@ -33,6 +33,14 @@ describe('todaySeoul', () => {
 
   it('YYYY-MM-DD 형식(한 자리 월·일도 0을 채움)', () => {
     expect(todaySeoul(new Date('2026-03-04T00:00:00Z'))).toBe('2026-03-04')
+  })
+})
+
+// #287 m13: 연식 상한은 서울 기준 올해 + 1. 12/31 밤 UTC 브라우저에서도 서울이 새해면 새해다.
+describe('currentYearSeoul', () => {
+  it('UTC로는 12/31이어도 서울이 1/1이면 다음 해', () => {
+    expect(currentYearSeoul(new Date('2026-12-31T14:59:59Z'))).toBe(2026)
+    expect(currentYearSeoul(new Date('2026-12-31T15:00:00Z'))).toBe(2027)
   })
 })
 

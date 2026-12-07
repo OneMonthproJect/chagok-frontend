@@ -80,9 +80,14 @@ export function vehicleAction(active: boolean | undefined): LifecycleAction {
   return active === false ? 'activateVehicle' : 'deactivateVehicle'
 }
 
-/** 08 07: 고객이 INACTIVE면 차량 자신의 active와 관계없이 비활성으로 보인다. active가 false일 때만 차량 비활성(값이 없으면 활성으로 둔다) */
+/**
+ * 차량을 「비활성」으로 보일지 — S-05 차량 보기·S-06 차량 카드가 이 한 곳을 쓴다(CONVENTIONS 11장, chagok-frontend#287 m5).
+ * 고객이 ACTIVE가 아니면(INACTIVE·ANONYMIZED) 차량 자신의 active와 관계없이 비활성으로 보인다
+ * (04 F-CUS-10 「비활성(또는 익명화) 고객의 차량은 … 고객 상태를 따르므로 이미 비활성으로 보인다」, 08 8.5 46행).
+ * active가 false일 때만 차량 비활성, 값이 없으면 활성으로 둔다. 고객 상태를 모르면(undefined) 차량 값만 본다.
+ */
 export function vehicleShownInactive(active: boolean | undefined, customerStatus?: CustomerStatus): boolean {
-  return active === false || customerStatus === 'INACTIVE'
+  return active === false || (customerStatus !== undefined && customerStatus !== 'ACTIVE')
 }
 
 export interface LifecycleNotice {

@@ -2,6 +2,7 @@
 // 응답 해석: 08 0.2 공통 응답 { success, data, error }. 오류 처리: 05 POL-120~129, 08 0.2 표.
 // - 성공이면 data를 돌려주고, 실패면 ApiError를 던진다. 화면은 ApiError.code로 갈라 처리한다.
 // - 401 AUTH_REQUIRED: 토큰을 지우고 onUnauthorized 구독자(app의 로그인 가드)에게 'expired'로 알린다. 라우터는 모른다.
+//   아래 403 세 가지와 함께, 보낸 토큰이 지금 토큰과 같을 때만 지우고 알린다 — 늦게 온 응답이 새로 로그인한 계정의 토큰을 지우지 않게 (#285).
 // - (P1) 계정 상태 403 세 가지 (08 0.2 표·0.6, 09 S-01 「단계 가드」). 공통 403 안내가 아니라 S-01로 보낸다:
 //   ACCOUNT_INACTIVE → 토큰을 지우고 'inactive'. (P2 S6) SHOP_SUSPENDED(정지 정비소) → 토큰을 지우고 'suspended'. PASSWORD_CHANGE_REQUIRED·TERMS_AGREEMENT_REQUIRED·(P2-E1) SHOP_PROFILE_REQUIRED → 토큰은 그대로 두고 'onboarding'
 //   (같은 토큰으로 03을 다시 불러 남은 단계를 보인다). 어느 경우든 ApiError는 그대로 던진다(화면의 입력값 유지, POL-122).
@@ -163,8 +164,11 @@ interface RequestConfig {
 
 export type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
 
-/** 응답 하나를 해석한다. 실제 응답과 Mock 응답이 모두 이 함수를 거친다. */
-export function parseResponse<T>(status: number, body: unknown, options: ParseOptions = {}): T {
+/**
+ * 응답 하나를 해석한다. 실제 응답과 Mock 응답이 모두 이 함수를 거친다.
+ * sentToken: 이 요청에 실어 보낸 토큰(없이 보냈으면 null). 모르면(Mock 응답) 넘기지 않는다
+ */
+export function parseResponse<T>(status: number, body: unknown, options: ParseOptions = {}, sentToken?: string | null): T {
   const envelope = isEnvelope(body) ? body : null
 
   if (status >= 200 && status < 300 && envelope?.success === true) {
@@ -182,8 +186,11 @@ export function parseResponse<T>(status: number, body: unknown, options: ParseOp
 
   // 토큰 없음·만료·위조, (P1) 계정 상태 403만 로그인 화면으로. 남은 단계(onboarding)는 같은 토큰을 계속 쓰므로 지우지 않는다 (08 0.6)
   // 03(onboardingAllowed)의 단계 403은 알리지 않는다 — 위 RequestOptions.onboardingAllowed 설명(반복 이동 방지)
+  // 보낸 토큰이 지금 토큰과 다르면(응답을 기다리는 사이 로그아웃·다른 계정 로그인) 앞 토큰의 응답이므로 지우지도 알리지도 않는다 (#285).
+  // sentToken이 undefined(Mock 응답·직접 호출)면 보낸 토큰을 모르므로 예전처럼 처리한다
   const redirect = authRedirectReason(status, code)
-  if (redirect !== null && !(redirect === 'onboarding' && options.onboardingAllowed === true)) {
+  const stale = sentToken !== undefined && getToken() !== sentToken
+  if (redirect !== null && !stale && !(redirect === 'onboarding' && options.onboardingAllowed === true)) {
     if (redirect !== 'onboarding') clearToken()
     unauthorizedListeners.forEach((listener) => listener(redirect))
   }
@@ -242,7 +249,7 @@ export async function request<T>(
     headers,
     body: options.body === undefined ? undefined : JSON.stringify(options.body),
   })
-  const data = parseResponse<T>(status, body, { ...options, method })
+  const data = parseResponse<T>(status, body, { ...options, method }, token)
   notifyWrite(method, path)
   return data
 }
