@@ -10,7 +10,7 @@
       "assignee": { "staffId": 2, "name": "김정비", "colorIndex": 1 }
     },
     {
-      "reservationId": 1, "time": "10:00:00", "slotCount": 2, "status": "RESERVED", "needsAction": false, "version": 0,
+      "reservationId": 1, "time": "10:00:00", "slotCount": 1, "status": "RESERVED", "needsAction": false, "version": 0,
       "vehicleId": 4, "plateNumber": "78라0004", "customerId": 4, "customerName": "최지은", "phone": "010-****-0004",
       "purposeSummary": "엔진오일",
       "assignee": { "staffId": 2, "name": "김정비", "colorIndex": 1 }

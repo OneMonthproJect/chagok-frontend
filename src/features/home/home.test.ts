@@ -111,7 +111,7 @@ describe('mock (07 7.5)', () => {
     expect(data.todayContactCount).toBe(5)
     expect(data.todayReservations.map((r) => [r.reservedAt.slice(11, 16), r.slotCount, r.status, r.phone, r.assignee?.name])).toEqual([
       ['09:00', 1, 'IN_PROGRESS', '010-****-0005', '김정비'],
-      ['10:00', 2, 'RESERVED', '010-****-0004', '김정비'], // 소요 칸(D-21 개정) — 15 항목과 같은 모양이라 04에도 있다
+      ['10:00', 1, 'RESERVED', '010-****-0004', '김정비'], // 소요 칸(D-21 개정) — 15 항목과 같은 모양이라 04에도 있다. 07 시드는 모두 1칸
       ['14:30', 1, 'RESERVED', '010-****-0007', '박사장'],
     ])
     expect(data.todayReservations.every((r) => r.reservedAt.startsWith(data.date))).toBe(true)
