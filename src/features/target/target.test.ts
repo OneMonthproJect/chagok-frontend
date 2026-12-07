@@ -2,7 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { parseResponse } from '@/shared/api/client'
 import { getTargets } from './api'
 import { mockGetTargets } from './mocks'
-import { activeReservationText, contactedText, itemRows, recommendNote, recommendedVehicles, reservationQuery, statusCounts, vehicleOf } from './targetFlow'
+import {
+  activeReservationText, applyTargetListOptions, contactedText, hasTargetFilter, itemFilterFromUrl, itemFilterOptions, itemRows, recommendNote, recommendedVehicles,
+  reservationQuery, statusCounts, statusFilterFromUrl, vehicleOf,
+} from './targetFlow'
 import type { Target, TargetListResponse } from './types'
 
 // S-04 재점검 대상 (08 14, 09 S-04, 07 7.5, chagok-frontend#27): 표시 규칙·API 호출·Mock (화면 없이)
@@ -138,5 +141,62 @@ describe('mock (07 7.5 재점검 대상 6대)', () => {
     expect(byPlate['11바0006']).toBe(daysBefore(3))
     expect(byPlate['56다0003']).toBe(daysBefore(29))
     expect(Object.values(byPlate).filter((v) => v === null)).toHaveLength(4)
+  })
+})
+
+// chagok-frontend#257: S-04 검색·필터 2개·정렬 — 14 값 그대로 비교·정렬만
+describe('S-04 목록 도구 (#257)', () => {
+  const item = (itemId: number, name: string, status: 'DUE' | 'SOON', nextDueDate: string) =>
+    ({ itemId, name, status, nextDueDate, baseDate: '2025-01-01', lastDecline: null, lastCaution: null })
+  const row = (vehicleId: number, customerName: string, phone: string, plateNumber: string, items: Target['targetItems']): Target =>
+    ({ customerId: vehicleId, customerName, phone, vehicleId, plateNumber, targetItems: items, activeReservation: null, contactedAt: null })
+  // 서버 순서: 도래 먼저 → 다음 정비일 이른 순
+  const list = [
+    row(1, '최지은', '010-****-0001', '78라 0004', [item(1, '엔진오일', 'DUE', '2026-11-20')]),
+    row(2, '김민수', '010-****-0002', '12가0001', [item(4, '브레이크패드', 'DUE', '2026-11-25'), item(1, '엔진오일', 'SOON', '2026-12-10')]),
+    row(3, '박하늘', '010-****-0003', '34나0002', [item(6, '배터리', 'SOON', '2026-11-30')]),
+  ]
+  const opts = (over = {}) => ({ q: '', status: '' as const, itemId: null, sort: 'server', ...over })
+  const ids = (ts: Target[]) => ts.map((t) => t.vehicleId)
+
+  it('기본: 서버 순서 그대로, 원본은 바꾸지 않는다', () => {
+    expect(ids(applyTargetListOptions(list, opts()))).toEqual([1, 2, 3])
+    applyTargetListOptions(list, opts({ sort: 'customer' }))
+    expect(ids(list)).toEqual([1, 2, 3])
+  })
+
+  it('검색: 고객 이름·연락처·차량번호, 띄어쓰기·하이픈 무시, 일부만', () => {
+    expect(ids(applyTargetListOptions(list, opts({ q: '김민' })))).toEqual([2])
+    expect(ids(applyTargetListOptions(list, opts({ q: '78라0004' })))).toEqual([1])
+    expect(ids(applyTargetListOptions(list, opts({ q: ' 0003 ' })))).toEqual([3])
+    expect(ids(applyTargetListOptions(list, opts({ q: '없는사람' })))).toEqual([])
+  })
+
+  it('상태 필터: 그 상태 항목이 하나라도 / 항목 필터: 그 항목이 대상에 / 함께 걸면 둘 다', () => {
+    expect(ids(applyTargetListOptions(list, opts({ status: 'DUE' })))).toEqual([1, 2])
+    expect(ids(applyTargetListOptions(list, opts({ status: 'SOON' })))).toEqual([2, 3])
+    expect(ids(applyTargetListOptions(list, opts({ itemId: 1 })))).toEqual([1, 2])
+    expect(ids(applyTargetListOptions(list, opts({ itemId: 1, status: 'SOON' })))).toEqual([2])
+  })
+
+  it('정렬: 다음 정비일(차량의 가장 이른 날)·고객 이름·차량번호, 모르는 값이면 서버 순서', () => {
+    expect(ids(applyTargetListOptions(list, opts({ sort: 'nextDue' })))).toEqual([1, 2, 3])
+    expect(ids(applyTargetListOptions(list, opts({ sort: 'customer' })))).toEqual([2, 3, 1])
+    expect(ids(applyTargetListOptions(list, opts({ sort: 'plate' })))).toEqual([2, 3, 1])
+    expect(ids(applyTargetListOptions(list, opts({ sort: 'x' })))).toEqual([1, 2, 3])
+  })
+
+  it('항목 선택지는 목록에 나온 항목(중복 없이 이름순), 주소 값 해석, 필터 걸림 여부', () => {
+    expect(itemFilterOptions(list)).toEqual([
+      { itemId: 6, name: '배터리' }, { itemId: 4, name: '브레이크패드' }, { itemId: 1, name: '엔진오일' },
+    ])
+    expect(statusFilterFromUrl('DUE')).toBe('DUE')
+    expect(statusFilterFromUrl('UNKNOWN')).toBe('')
+    expect(itemFilterFromUrl('4')).toBe(4)
+    expect(itemFilterFromUrl('abc')).toBeNull()
+    expect(itemFilterFromUrl(null)).toBeNull()
+    expect(hasTargetFilter(opts())).toBe(false)
+    expect(hasTargetFilter(opts({ q: '  ' }))).toBe(false)
+    expect(hasTargetFilter(opts({ itemId: 1 }))).toBe(true)
   })
 })

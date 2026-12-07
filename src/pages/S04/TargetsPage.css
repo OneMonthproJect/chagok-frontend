@@ -16,3 +16,18 @@
   color: var(--ck-text-3);
   font-size: var(--ck-fs-small);
 }
+/* 목록 도구(chagok-frontend#257): 검색창 → 필터 2개 · 정렬·표시 개수(S-05와 같은 모양). 좁으면 줄바꿈 */
+.targets-page__toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ck-space-2);
+  margin-bottom: var(--ck-space-4);
+}
+.targets-page__options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ck-space-2) var(--ck-space-4);
+}
+.targets-page__footer { margin-top: var(--ck-space-4); }

@@ -240,3 +240,73 @@ describe('S-04 재점검 대상', () => {
     expect(rows()).toHaveLength(2)
   })
 })
+
+// chagok-frontend#257: 검색·필터 2개·정렬·표시 개수·아래 쪽 넘김 — 값은 주소, 바꾸면 1쪽부터
+describe('S-04 목록 도구 (#257)', () => {
+  const many = Array.from({ length: 12 }, (_, i) => ({
+    customerId: i + 1, customerName: `고객${String(i + 1).padStart(2, '0')}`, phone: `010-****-${String(i + 1).padStart(4, '0')}`,
+    vehicleId: i + 1, plateNumber: `${10 + i}가${String(i + 1).padStart(4, '0')}`,
+    targetItems: [{ itemId: i % 2 === 0 ? 1 : 4, name: i % 2 === 0 ? '엔진오일' : '브레이크패드', status: i < 6 ? 'DUE' : 'SOON', nextDueDate: '2026-11-20', baseDate: '2026-05-20' }],
+    activeReservation: null, contactedAt: null,
+  }))
+  const setValue = (el, value) => act(() => {
+    const proto = el.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype
+    Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, value)
+    el.dispatchEvent(new Event(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }))
+  })
+  const select = (label) => Array.from(document.querySelectorAll('.list-controls__field')).find((f) => f.querySelector('span').textContent === label).querySelector('select')
+  const names = () => rows().map((r) => r.querySelector('.target-row__customer b').textContent)
+  const header = () => document.querySelector('.targets-page__header p').textContent
+  const search = () => document.querySelector('input[type="search"]')
+
+  function renderAt(entry) {
+    render(
+      <MemoryRouter initialEntries={[entry]}>
+        <Routes><Route path="/targets" element={<TargetsPage />} /></Routes>
+        <LocationProbe />
+      </MemoryRouter>,
+    )
+  }
+
+  it('10대씩 쪽 넘김(아래), 검색 → 1쪽부터·「검색 결과 n대」, 필터 2개, 정렬, 결과 없음', async () => {
+    handlers.targets = () => ok({ asOf: '2026-11-24', items: many })
+    renderAt('/targets')
+    await settle()
+    expect(rows()).toHaveLength(10)
+    expect(document.querySelector('.pager__range').textContent).toBe('12대 중 1–10')
+    click(document.querySelector('[aria-label="2쪽"]'))
+    expect(location.search).toBe('?page=2')
+    expect(names()).toEqual(['고객11', '고객12'])
+
+    setValue(search(), '고객0')
+    expect(new URLSearchParams(location.search).get('q')).toBe('고객0')
+    expect(new URLSearchParams(location.search).get('page')).toBeNull()
+    expect(rows()).toHaveLength(9)
+    expect(header()).toContain('대상 차량 12대 · 검색 결과 9대')
+
+    setValue(search(), '')
+    setValue(select('상태'), 'SOON')
+    expect(names()).toEqual(['고객07', '고객08', '고객09', '고객10', '고객11', '고객12'])
+    setValue(select('정비 항목'), '4')
+    expect(location.search).toBe('?filter=SOON&item=4')
+    expect(names()).toEqual(['고객08', '고객10', '고객12'])
+    setValue(select('정렬'), 'plate')
+    expect(names()).toEqual(['고객08', '고객10', '고객12'])
+    setValue(select('정렬'), 'customer')
+    expect(location.search).toBe('?filter=SOON&item=4&sort=customer')
+
+    setValue(search(), '없는고객')
+    expect(document.body.textContent).toContain('조건에 맞는 대상 차량이 없습니다.')
+    expect(document.querySelector('.pager')).toBeNull()
+  })
+
+  it('주소로 바로 열면 같은 조건 — 범위를 넘는 쪽은 마지막 쪽', async () => {
+    handlers.targets = () => ok({ asOf: '2026-11-24', items: many })
+    renderAt('/targets?item=1&size=20&page=9')
+    await settle()
+    expect(select('정비 항목').value).toBe('1')
+    expect(select('표시 개수').value).toBe('20')
+    expect(names()).toEqual(['고객01', '고객03', '고객05', '고객07', '고객09', '고객11'])
+  })
+})
+
