@@ -272,7 +272,7 @@ export function reloadsOnConflict(code: string): boolean {
 }
 
 /** "11월 24일 (화) 10:00" — 일시 문자열을 바꾸지 않고 자른다(08 0.1) */
-/** 패널 예약 일시. 소요 칸(계약 전 임시)이 2칸 이상이면 「10:00~11:30 (1시간 30분)」 */
+/** 패널 예약 일시. 소요 칸(D-21 개정)이 2칸 이상이면 「10:00~11:30 (1시간 30분)」 */
 export function reservedAtText(reservedAt: string, slotCount = 1): string {
   const time = slotCount > 1 ? `${timeRangeText(reservedAt, slotCount)} (${durationLabel(slotCount)})` : formatTime(reservedAt)
   return `${formatDayLabel(reservedAt.slice(0, 10))} ${time}`

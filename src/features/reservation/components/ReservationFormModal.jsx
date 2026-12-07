@@ -22,7 +22,7 @@ import TimeSlotPicker from './TimeSlotPicker.jsx'
 import './ReservationFormModal.css'
 
 // M-02 예약 등록·변경 (09 M-02, F-RSV-01·06, 08 16·19, 디자인 v3.0 Modal-Create·Modal-Edit, chagok-frontend#25).
-// - 차량 → 날짜(오늘 이후) → 시각(30분 단위) → 소요 시간(30분 × 1~상한, 계약 전 임시 — slots.ts) → 담당 정비사(필수, 08 36) → 예약 목적(선택).
+// - 차량 → 날짜(오늘 이후) → 시각(30분 단위) → 소요 시간(30분 × 1~4, D-21 개정 — slots.ts) → 담당 정비사(필수, 08 36) → 예약 목적(선택).
 // - 담당 정비사(P0-나머지, D-51·D-53, #37): 등록은 기본값이 로그인 계정이고 assigneeId를 항상 보낸다(R19).
 //   변경은 변경 전 예약 날짜(서울)로 재배정 가능 구간에서만 칸을 열고, 당일 사장이 바꾸면 사유 필수(assigneeRules). 최종 판정은 서버.
 //   409 MECHANIC_SLOT_CONFLICT → 안내 + 겹친 예약 보기(onOpenExisting), 409 ASSIGNEE_CHANGE_CLOSED → 칸을 잠그고 원래 담당으로 되돌림.

@@ -33,7 +33,7 @@ export interface ReservationFormValues {
   assigneeId: number | null
   /** 당일 사장 재배정 사유 (08 19 reassignReason) */
   reassignReason: string
-  /** 소요 칸 수 (계약 전 임시 — slots.ts). 기본 1 */
+  /** 소요 칸 수 (D-21 개정 — slots.ts). 기본 1 */
   slotCount: number
 }
 
@@ -48,7 +48,7 @@ export interface EditTarget {
   vehicle: FormVehicle
   /** 08 17 reservation.assignee (P0-나머지). 없으면 담당을 모르는 것으로 보고 칸을 비워 둔다 */
   assignee?: Assignee | null
-  /** (계약 전 임시) 17 reservation.slotCount. 없으면 1칸 */
+  /** 17 reservation.slotCount (D-21 개정). 없으면 1칸 */
   slotCount?: number
 }
 
@@ -113,7 +113,7 @@ export function validateForm(
 const reservedAt = (v: ReservationFormValues) => `${v.date}T${v.time}:00`
 const sameIds = (a: number[], b: number[]) => a.length === b.length && [...a].sort().every((x, i) => x === [...b].sort()[i])
 
-/** 16 요청 (P0-나머지: assigneeId 필수, R19·D-51). validateForm을 통과한 값만 넘긴다. 소요 칸은 2칸 이상일 때만 보낸다(계약 전 임시) */
+/** 16 요청 (P0-나머지: assigneeId 필수, R19·D-51). validateForm을 통과한 값만 넘긴다. 소요 칸은 2칸 이상일 때만 보낸다(D-21 개정, 08 16) */
 export function createRequest(values: ReservationFormValues): ReservationCreateRequest {
   const memo = values.memo.trim()
   const body: ReservationCreateRequest = {

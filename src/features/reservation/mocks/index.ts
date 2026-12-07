@@ -50,7 +50,7 @@ interface MockReservation {
   other: boolean
   memo: string | null
   assigneeStaffId: number
-  /** 소요 칸 (계약 전 임시) */
+  /** 소요 칸 (D-21 개정, 08 15·16·17·19) */
   slotCount: number
 }
 
@@ -503,7 +503,7 @@ export function mockUpdate(reservationId: number, body: ReservationUpdateRequest
   const timeChanged = (body.reservedAt !== undefined && body.reservedAt !== r.reservedAt) || nextCount !== r.slotCount
   const inputError =
     (body.reservedAt !== undefined ? invalidSlot(body.reservedAt) : null) ??
-    // 소요 칸: null·생략은 그대로(D-21 개정 제안 docs#359). 일시만 바꿔도 지금 칸 수로 24:00을 다시 본다
+    // 소요 칸: null·생략은 그대로(D-21 개정, chagok-docs#359). 일시만 바꿔도 지금 칸 수로 24:00을 다시 본다
     (body.slotCount != null || body.reservedAt !== undefined ? invalidSlotCount(nextCount, nextAt) : null) ??
     (body.assigneeId !== undefined ? invalidAssignee(body.assigneeId) : null) ??
     (body.reservedAt !== undefined ? pastDate(body.reservedAt) : null) ??

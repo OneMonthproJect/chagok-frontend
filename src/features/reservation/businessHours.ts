@@ -53,7 +53,7 @@ export function slotOff(date: string, time: string, hours: BusinessHoursView | n
 }
 
 /**
- * 예약 일시("YYYY-MM-DDTHH:mm[:ss]")가 받지 않는 시간이면 이유. slotCount(소요 칸, 계약 전 임시 — slots.ts)가 2 이상이면
+ * 예약 일시("YYYY-MM-DDTHH:mm[:ss]")가 받지 않는 시간이면 이유. slotCount(소요 칸, D-21 개정 — slots.ts)가 2 이상이면
  * 차지하는 칸마다 같은 기준으로 보고 처음 걸린 이유를 돌려준다(끝 시각이 영업 끝·휴게에 걸리면 받지 않음)
  */
 export function reservationOff(dateTime: string, hours: BusinessHoursView | null | undefined, slotCount = 1): OffReason | null {

@@ -8,7 +8,7 @@ import {
 import type { ReservationListItem } from './types'
 import { placeWeek } from './weekCalendar'
 
-// 예약 소요 칸 (D-21 개정 제안, 계약 전 임시 — chagok-docs#315 issuecomment-7467942299): 칸 계산·폼·주 배치·운영시간
+// 예약 소요 칸 (D-21 개정 — chagok-docs#315 issuecomment-7467969729, 08 chagok-docs#359): 칸 계산·폼·주 배치·운영시간
 
 describe('slots — 칸 계산', () => {
   it('상한은 4칸이고 선택지는 1~4', () => {
@@ -88,7 +88,7 @@ describe('placeWeek — 이어지는 칸', () => {
   const days = ['2030-03-11', '2030-03-12', '2030-03-13', '2030-03-14', '2030-03-15', '2030-03-16', '2030-03-17']
   const item = (id: number, reservedAt: string, slotCount?: number): ReservationListItem => ({
     reservationId: id, reservedAt, status: 'RESERVED', needsAction: false, version: 0, vehicleId: id, plateNumber: `12가000${id}`,
-    customerId: id, customerName: `고객${id}`, phone: '010-****-0000', purposeSummary: null, ...(slotCount ? { slotCount } : {}),
+    customerId: id, customerName: `고객${id}`, phone: '010-****-0000', purposeSummary: null, slotCount: slotCount ?? 1,
   })
 
   it('카드는 시작 칸에만, 다음 칸들에는 이어짐으로 둔다', () => {

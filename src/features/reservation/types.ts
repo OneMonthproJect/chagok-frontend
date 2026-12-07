@@ -1,9 +1,8 @@
 // 08 15~21·39~42 (예약). 필드 이름·타입·nullable은 08 표·JSON 예시와 글자까지 같게 둔다 (features/reservation 첫 이슈 #24).
 // P0-나머지 필드(assignee, reassignReason, IN_PROGRESS 등)는 08에 맞춰 선택(optional)으로 둔다. 16 assigneeId는 P0-나머지 필수(#37).
 // 17 itemStatuses[]의 lastDecline·lastCaution, recentVisits[].records[]의 source·inspectResult는 08 10·11과 같은 모양(#29).
-// slotCount(소요 칸, D-21 개정 — PM 승인 chagok-docs#315 issuecomment-7467969729)는 08 문서 PR chagok-docs#359(Draft, 계약 확정 대기)에 있다.
-// 08 제안은 응답 서버 필수 — BE V9가 머지되면 응답 타입을 필수로 바꾼다. 그 전에는 선택이고,
-// 응답에 없으면 1칸으로 본다(slots.slotCountOf). 요청은 2칸 이상이거나(16) 바꿨을 때만(19) 보낸다.
+// slotCount(소요 칸, D-21 개정 — PM 승인 chagok-docs#315 issuecomment-7467969729, 08은 chagok-docs#359)는 응답에서 서버 필수(15·16·17·19).
+// 화면은 slots.slotCountOf로 읽는다(값이 없으면 1칸). 요청은 2칸 이상이거나(16) 바꿨을 때만(19) 보낸다.
 
 /** 08 0.4 예약 상태. IN_PROGRESS·NO_SHOW는 P0-나머지부터 */
 export type ReservationStatus = 'RESERVED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELED' | 'NO_SHOW'
@@ -53,8 +52,8 @@ export interface ReservationListItem {
   phone: string
   purposeSummary: string | null
   assignee?: Assignee
-  /** (계약 전 임시) 소요 칸 수, 30분 × n. 없으면 1 */
-  slotCount?: number
+  /** 소요 칸 수, 30분 × n (1~4, 08 15·04 — D-21 개정, 서버 필수) */
+  slotCount: number
 }
 
 export interface ReservationPeriodResponse {
@@ -78,7 +77,7 @@ export interface ReservationCreateRequest {
   assigneeId: number // P0-나머지 필수(R19, X13). 백엔드 develop이 P0-나머지 규칙이라 항상 보낸다 (D-51, #37)
   /** (P2-E2 3단계, 선택) 「예약함」 연락에서 바로 등록하면 그 연락 기록 id. 아니면 보내지 않는다(chagok-docs#335 issuecomment-7401267187) */
   contactLogId?: number
-  /** (계약 전 임시) 소요 칸 수 1~상한. 1칸이면 보내지 않는다(서버 기본 1) */
+  /** 소요 칸 수 1~4. 1칸이면 보내지 않는다(서버 기본 1, 08 16) */
   slotCount?: number
 }
 
@@ -89,8 +88,8 @@ export interface ReservationSaved {
   vehicleId: number
   version: number
   assignee?: Assignee
-  /** (계약 전 임시) 소요 칸 수. 없으면 1 */
-  slotCount?: number
+  /** 소요 칸 수 (08 — D-21 개정, 서버 필수) */
+  slotCount: number
 }
 
 // ---- 17 GET /api/reservations/{id}/panel ----
@@ -108,8 +107,8 @@ export interface PanelReservation {
   version: number
   purpose: { items: PanelPurposeItem[]; other: boolean; memo: string | null }
   assignee?: Assignee
-  /** (계약 전 임시) 소요 칸 수. 없으면 1 */
-  slotCount?: number
+  /** 소요 칸 수 (08 — D-21 개정, 서버 필수) */
+  slotCount: number
 }
 
 export interface PanelCustomer {
@@ -234,7 +233,7 @@ export interface ReservationUpdateRequest {
   purpose?: ReservationPurposeRequest
   assigneeId?: number // P0-나머지
   reassignReason?: string // P0-나머지
-  /** (계약 전 임시) 소요 칸 수 — 바꿀 때만 */
+  /** 소요 칸 수 — 바꿀 때만 (08 19) */
   slotCount?: number
 }
 
