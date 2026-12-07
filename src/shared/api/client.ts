@@ -173,6 +173,8 @@ export function parseResponse<T>(status: number, body: unknown, options: ParseOp
 
   const error = envelope?.error ?? null
   const code: ErrorCode = error?.code ?? CODE_BY_STATUS[status] ?? 'INTERNAL_ERROR'
+  // 조회 실패 문구(#280)는 method가 GET일 때만. request()는 늘 method를 넘긴다.
+  // 직접 부르며 method를 빼면 서버 문구를 그대로 쓴다(send()는 fetch 기본값을 따라 method 없음 = GET, getServerHealth만 해당).
   const readFailure = options.method === 'GET' ? READ_FAILURE_MESSAGES[code] : undefined
   const message = readFailure || error?.message || DEFAULT_MESSAGES[code] || DEFAULT_MESSAGES.INTERNAL_ERROR
   const fieldErrors = Array.isArray(error?.fieldErrors) ? error.fieldErrors : []

@@ -288,10 +288,20 @@ describe('request — 오류 (05 POL-121~129, 08 0.2)', () => {
     expect(save.message).toBe(serverMessage)
   })
 
-  it('(#280) GET이라도 500·네트워크 밖의 오류는 서버 문구 그대로 (403·404·409)', async () => {
-    fetchMock.mockResolvedValue(jsonResponse(404, errorBody('NOT_FOUND', '찾을 수 없습니다.')))
+  it.each([
+    [403, 'FORBIDDEN', '권한이 없습니다.'],
+    [404, 'NOT_FOUND', '찾을 수 없습니다.'],
+    [409, 'CONFLICT', '이미 있는 항목 이름입니다.'],
+  ])('(#280) GET이라도 500·네트워크 밖의 오류(%i)는 서버 문구 그대로', async (status, code, message) => {
+    fetchMock.mockResolvedValue(jsonResponse(status, errorBody(code, message)))
     const e = await caught(request('GET', '/api/customers/11'))
-    expect(e.message).toBe('찾을 수 없습니다.')
+    expect([e.status, e.code, e.message]).toEqual([status, code, message])
+  })
+
+  it('(#280) GET의 본문 없는 5xx(프록시 502 등)도 INTERNAL_ERROR 조회 문구', async () => {
+    fetchMock.mockResolvedValue(new Response('<html>Bad Gateway</html>', { status: 502 }))
+    const e = await caught(request('GET', '/api/home'))
+    expect([e.status, e.code, e.message]).toEqual([502, 'INTERNAL_ERROR', READ_FAILURE_MESSAGES.INTERNAL_ERROR])
   })
 
   it('(#280) Mock 응답도 같은 해석 — GET 500은 조회 문구', async () => {
