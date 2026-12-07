@@ -547,26 +547,66 @@ describe('운영 분석 배치 (chagok-frontend#259)', () => {
     expect(body.hidden).toBe(false)
   })
 
-  it('정비 결과와 후속(#269): 접어도 비교 표·두 숫자는 남고, 아래 차량 목록·요약 문장만 접힌다', async () => {
+  const repeatItem = (k) => ({ vehicleId: k, plateNumber: `12가${String(k).padStart(4, '0')}`, itemName: '엔진오일', previousDate: '2026-07-10', date: '2026-12-04' })
+  const listTexts = (section) => Array.from(section.querySelectorAll('.report-list li a')).map((a) => a.textContent)
+  const listPager = (section, label) => Array.from(section.querySelectorAll('.report-list-pager button')).find((b) => b.getAttribute('aria-label') === label)
+
+  it('정비 결과와 후속(#269): 접어도 비교 표·두 숫자·차량 목록(5개씩)은 남고, 대상 목록 안내·요약만 접힌다', async () => {
     respond = () => ok(REPORT({
       ...E3,
-      maintenance: {
-        ...E3.maintenance,
-        repeatReplacements: { count: 1, vehicles: 1, items: [{ vehicleId: 3, plateNumber: '12가3456', itemName: '엔진오일', previousDate: '2026-07-10', date: '2026-12-04' }] },
-      },
+      maintenance: { ...E3.maintenance, repeatReplacements: { count: 7, vehicles: 7, items: [1, 2, 3, 4, 5, 6, 7].map(repeatItem) } },
     }))
     await renderPage('/insights?tab=work')
     const fold = document.querySelector('.report-fold')
     const section = fold.closest('section')
     const body = document.getElementById(fold.getAttribute('aria-controls'))
+    expect(listTexts(section)).toHaveLength(5)
+    expect(section.querySelector('.report-list-pager .report-pager__count').textContent).toBe('1 / 2')
+    click(listPager(section, '다음'))
+    expect(listTexts(section)).toEqual(['12가0006 · 엔진오일', '12가0007 · 엔진오일'])
     click(fold)
     expect(body.hidden).toBe(true)
-    const table = section.querySelector('table')
-    expect(body.contains(table)).toBe(false) // 비교 표는 본문 밖
-    expect(table.closest('[hidden]')).toBeNull()
+    for (const el of [section.querySelector('table'), section.querySelector('.report-metrics'), section.querySelector('.report-list'), section.querySelector('.report-section__note')]) {
+      expect(el.closest('[hidden]')).toBeNull() // 접어도 남음
+    }
+    expect(listTexts(section)).toHaveLength(2)
+  })
+
+  it('노쇼와 회복(#269): 접기 — 숫자는 남고 차량 목록만 접힘, 목록은 5개씩', async () => {
+    respond = () => ok(REPORT({
+      noShows: {
+        count: 6, firstVisitPlanned: 0, repeatVehicles: 0, slotReused: 0,
+        contactedWithin7Days: { observed: 6, count: 0, rate: 0, pending: 0 },
+        rebookedWithin14Days: { observed: 6, count: 0, rate: 0, pending: 0 },
+        visitedWithin30Days: { observed: 6, count: 0, rate: 0, pending: 0 },
+        notRecovered: { count: 6, items: [1, 2, 3, 4, 5, 6].map((k) => ({ vehicleId: k, plateNumber: `78라000${k}`, customerName: `고객${k}`, customerId: k, noShowDate: '2026-11-17' })) },
+      },
+    }))
+    await renderPage('/insights?tab=reservations')
+    const fold = Array.from(document.querySelectorAll('.report-fold')).find((b) => b.getAttribute('aria-label') === '노쇼와 회복 접기')
+    const section = fold.closest('section')
+    expect(listTexts(section)).toHaveLength(5)
+    click(listPager(section, '다음'))
+    expect(listTexts(section)).toEqual(['고객6 · 78라0006'])
+    click(fold)
     expect(section.querySelector('.report-metrics').closest('[hidden]')).toBeNull()
-    expect(section.querySelector('.report-section__note').closest('[hidden]')).toBeNull()
-    expect(body.textContent).toContain('12가3456 · 엔진오일') // 차량 목록은 접힘
+    expect(section.querySelector('.report-list').closest('[hidden]')).not.toBeNull()
+  })
+
+  it('취소 후 미재예약(#269): 차량 목록 10개씩', async () => {
+    const base = REPORT({})
+    respond = () => ok(REPORT({
+      canceledNotRebooked: {
+        ...base.canceledNotRebooked,
+        count: 12,
+        items: Array.from({ length: 12 }, (_, k) => ({ vehicleId: k + 1, plateNumber: `56다${String(k + 1).padStart(4, '0')}`, customerName: `고객${k + 1}`, customerId: k + 1, canceledReservationDate: '2026-12-01' })),
+      },
+    }))
+    await renderPage('/insights?tab=customers')
+    const section = document.querySelector('.report-fold').closest('section')
+    expect(listTexts(section)).toHaveLength(10)
+    click(listPager(section, '다음'))
+    expect(listTexts(section)).toHaveLength(2)
   })
 })
 

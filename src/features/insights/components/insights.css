@@ -539,6 +539,12 @@
   outline: 2px solid var(--ck-brand);
   outline-offset: 2px;
 }
+/* 차량 목록 쪽 넘김(#269): 목록 아래 오른쪽 */
+.report-list-pager {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--ck-space-2);
+}
 .report-pager__count {
   color: var(--ck-text-3);
   font-size: var(--ck-fs-small);
