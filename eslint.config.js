@@ -43,6 +43,22 @@ export default tseslint.config(
     files: ['src/features/*/components/**'],
     rules: { 'no-restricted-imports': ['error', { patterns: [...FEATURE_PATTERNS, MOCKS_PATTERN] }] },
   },
+  // XSS 방지 (개선가이드 프론트_2 07 보안): HTML 문자열을 DOM에 바로 넣는 길을 막는다. React가 글자를 자동으로 이스케이프하므로
+  // 화면은 {값}으로 그리고, HTML을 꼭 그려야 하면 이 규칙을 끄지 말고 팀과 먼저 정한다. preview의 Trusted Types(vite.config.js)가 브라우저에서 한 번 더 막는다
+  {
+    files: ['src/**/*.{js,jsx,ts,tsx}'],
+    ignores: ['src/**/*.test.*', 'src/shared/lib/domTest.js'],
+    rules: {
+      'no-eval': 'error',
+      'no-implied-eval': 'error',
+      'no-new-func': 'error',
+      'no-restricted-syntax': ['error',
+        { selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']", message: 'dangerouslySetInnerHTML은 XSS 위험이 있어 쓰지 않습니다. {값}으로 그리세요' },
+        { selector: "AssignmentExpression > MemberExpression.left[property.name=/^(innerHTML|outerHTML)$/]", message: 'innerHTML·outerHTML 대입은 XSS 위험이 있어 쓰지 않습니다. textContent를 쓰세요' },
+        { selector: "CallExpression[callee.property.name='insertAdjacentHTML']", message: 'insertAdjacentHTML은 XSS 위험이 있어 쓰지 않습니다' },
+      ],
+    },
+  },
   {
     files: ['vite.config.js', 'eslint.config.js'],
     languageOptions: { globals: globals.node },
