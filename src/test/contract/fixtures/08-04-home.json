@@ -1,5 +1,5 @@
 {
-  "_comment": "08 3장 04 GET /api/home 의 JSON 예시(P0-나머지 모양) 그대로. 출처: chagok-docs docs/08_api_API명세서.md (develop, 2026-12-07). 08 예시가 바뀌면 이 파일도 08에서 다시 복사한다. 계약 시험 chagok-frontend#290.",
+  "_comment": "08 3장 04 GET /api/home 의 JSON 예시(P0-나머지 모양) 그대로. 출처: chagok-docs docs/08_api_API명세서.md (develop 607d2ed, 2026-12-07 — slotCount는 chagok-docs#370). 08 예시가 바뀌면 이 파일도 08에서 다시 복사한다. 계약 시험 chagok-frontend#290.",
   "response": {
     "success": true,
     "data": {
@@ -10,6 +10,7 @@
         {
           "reservationId": 5,
           "reservedAt": "2026-11-24T09:00:00",
+          "slotCount": 1,
           "status": "IN_PROGRESS",
           "needsAction": false,
           "version": 0,
@@ -28,6 +29,7 @@
         {
           "reservationId": 1,
           "reservedAt": "2026-11-24T10:00:00",
+          "slotCount": 1,
           "status": "RESERVED",
           "needsAction": false,
           "version": 0,
@@ -46,6 +48,7 @@
         {
           "reservationId": 2,
           "reservedAt": "2026-11-24T14:30:00",
+          "slotCount": 1,
           "status": "RESERVED",
           "needsAction": false,
           "version": 0,

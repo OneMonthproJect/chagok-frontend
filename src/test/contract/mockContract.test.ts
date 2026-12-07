@@ -11,6 +11,8 @@ import panel08 from './fixtures/08-17-panel.json'
 // fixtures/는 08 예시를 그대로 복사한 것이다(_comment에 08 절). 값이 아니라 필드 이름·타입(키 집합, 재귀)만 본다 — shape.ts.
 // 차이는 아래 ALLOWED에 이유와 함께 적힌 것만 허용한다. 목록에 없는 차이가 생기거나, 목록의 차이가 없어져도 실패한다
 // (Mock이나 08이 고쳐졌으면 목록에서 지운다). 08이 기준이므로 Mock을 08에 맞추는 방향으로 줄여 간다.
+// LIMIT: 허용한 extra 필드 아래의 모양과, documented 줄이 08 본문에 실제로 적혀 있는지는 보지 않는다(사람이 08 표와 대조).
+//        fixtures/는 08을 손으로 복사한 것이라 08 예시가 바뀌어도 자동으로 따라가지 않는다(_comment의 커밋 기준).
 //
 // 허용 사유
 // - documented: 08 본문(표·문장)에는 있지만 JSON 예시에만 빠진 P0-나머지 필드. 예시를 갱신하면 지운다.
@@ -18,13 +20,8 @@ import panel08 from './fixtures/08-17-panel.json'
 type Allowed = ShapeDiff & { reason: 'documented' | 'knownDiff'; note: string }
 
 const ALLOWED: Record<'04' | '15' | '17', Allowed[]> = {
-  // 04 예시는 P0-나머지 모양(assignee 포함).
-  '04': [
-    {
-      path: 'data.todayReservations[].slotCount', kind: 'extra', reason: 'documented',
-      note: '08 04 표: todayReservations는 15의 항목과 같은 모양(15에 slotCount). JSON 예시 반영은 chagok-docs#370 — 머지되면 fixture를 다시 복사하고 이 줄을 지운다',
-    },
-  ],
+  // 04 예시는 P0-나머지 모양(assignee·slotCount 포함 — slotCount는 chagok-docs#370에서 예시 반영).
+  '04': [],
   '15': [
     { path: 'data.items[].assignee', kind: 'extra', reason: 'documented', note: '08 15: P0-나머지부터 items[]에 assignee가 더해진다(예시는 P0-핵심 모양)' },
   ],
