@@ -52,7 +52,7 @@ export const DEFAULT_MESSAGES: Record<string, string> = {
  * 조회(GET)가 500·네트워크 오류로 실패했을 때의 문구 (chagok-frontend#280).
  * 「저장됐는지 확인」·「입력한 내용은 그대로」는 저장 요청의 처리라(05 POL-125·129, 08 0.2, 09 0장) 조회 실패에는 맞지 않는다.
  * 새 문구를 만들지 않고 위 기본 문구의 앞부분만 쓴다(RouteErrorPage·03 가드와 같은 방식).
- * 500은 서버 문구(ErrorCode.INTERNAL_ERROR 「…저장되었는지 확인한 뒤…」)도 조회에서는 이 문구로 바꾼다. 저장 요청은 그대로 둔다.
+ * 500은 서버 문구(ErrorCode.INTERNAL_ERROR, 「입력한 내용은 그대로」처럼 저장 화면 기준 — chagok-backend#280)도 조회에서는 이 문구로 바꾼다. 저장 요청은 그대로 둔다.
  */
 export const READ_FAILURE_MESSAGES: Record<string, string> = {
   INTERNAL_ERROR: '일시적인 오류가 발생했습니다.',
