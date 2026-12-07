@@ -15,13 +15,14 @@ import { adminRoutes, appRoutes, publicRoutes } from '@/app/routes'
 // - data router(createBrowserRouter): 이탈 확인(useBlocker)·스크롤 복원을 쓸 수 있게 골랐다 (설계 Q3). 둘 다 09에 없어 지금은 쓰지 않는다.
 // - 화면은 pages/Sxx/route.jsx 를 routes.js가 모은다. 화면 이슈는 이 파일을 고치지 않는다.
 //
-//   Root (UnauthorizedRedirect: 401·(P1) 계정 상태 403 → /login, from·reason) — errorElement: 화면을 그리다 예외가 나면 RouteErrorPage (#133 R2)
+//   Root (UnauthorizedRedirect: 401·(P1) 계정 상태 403 → /login, from·reason) — errorElement: 틀(레이아웃)이 깨지면 RouteErrorPage (#133 R2)
 //   ├─ 공개 라우트 (S-01 — P1 단계 화면·서비스 관리자 로그인 전환 포함)
 //   ├─ (P1) RequireAdmin (토큰 없으면 /login, from. 사장·정비사면 /) — #128 31-b
 //   │  └─ AdminLayout (정비소 메뉴 없음, 위쪽 줄 + Outlet)
 //   │     └─ 서비스 관리자 라우트 (S-10)
 //   └─ RequireAuth (서비스 관리자 토큰이면 S-10) (토큰 없으면 /login, from. (P1) 03에 남은 단계가 있으면 /login)
 //      └─ AppLayout (사이드바·위쪽 탭 + Outlet)
+//         └─ (경로 없는 층) errorElement: 화면 하나가 깨지면 본문 자리에만 RouteErrorPage — 메뉴는 남는다 (개선가이드 프론트_2 04)
 //         ├─ 화면 라우트 (S-02 …) — roles가 있으면 RequireRole(다른 역할 → /, #134)
 //         └─ *  NotFoundPage (로그인한 상태의 없는 주소)
 
@@ -50,14 +51,15 @@ const router = createBrowserRouter([
       ...publicRoutes.map(toRoute),
       {
         element: <RequireAdmin />,
-        children: [{ element: <AdminLayout />, children: adminRoutes.map(toRoute) }],
+        children: [{ element: <AdminLayout />, children: [{ errorElement: <RouteErrorPage />, children: adminRoutes.map(toRoute) }] }],
       },
       {
         element: <RequireAuth />,
         children: [
           {
             element: <AppLayout />,
-            children: [...appRoutes.map(toRoute), { path: '*', element: <NotFoundPage /> }],
+            // 화면을 그리다 예외가 나면 이 층이 받아 본문 자리에만 오류 안내를 그린다(메뉴는 남음). Root의 errorElement는 틀이 깨졌을 때만
+            children: [{ errorElement: <RouteErrorPage />, children: [...appRoutes.map(toRoute), { path: '*', element: <NotFoundPage /> }] }],
           },
         ],
       },
