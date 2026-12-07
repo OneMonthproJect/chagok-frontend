@@ -15,7 +15,7 @@ export const PATHS = {
   VISIT_DETAIL: '/vehicles/:vehicleId/visits/:visitKey',
   // 운영 분석 (P1-보완 04, 사장 전용, chagok-docs#317). 09 화면 ID는 문서 일괄 때 부여(❓, 가안 S-12)
   INSIGHTS: '/insights',
-  // 오늘 운영 브리핑 (P1-보완 04, 사장 전용 — 사용자 결정 2026-12-03: 예약 현황에서 빼고 정비소 관리 메뉴로). 09 화면 ID 가안 S-13(❓)
+  // 운영 브리핑 (P1-보완 04, 사장 전용 — 사용자 결정 2026-12-03: 예약 현황에서 빼고 정비소 관리 메뉴로). 09 화면 ID 가안 S-13(❓)
   BRIEFING: '/briefing',
   // S-14 재고관리 (P2-E4 1단계, 사장 전용 — 계약 chagok-docs#335 issuecomment-7396500191 확정값 2). 09 반영은 #335 문서 일괄(❓)
   INVENTORY: '/inventory',
