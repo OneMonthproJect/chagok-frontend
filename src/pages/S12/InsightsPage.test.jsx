@@ -546,5 +546,27 @@ describe('운영 분석 배치 (chagok-frontend#259)', () => {
     click(fold)
     expect(body.hidden).toBe(false)
   })
+
+  it('정비 결과와 후속(#269): 접어도 비교 표·두 숫자는 남고, 아래 차량 목록·요약 문장만 접힌다', async () => {
+    respond = () => ok(REPORT({
+      ...E3,
+      maintenance: {
+        ...E3.maintenance,
+        repeatReplacements: { count: 1, vehicles: 1, items: [{ vehicleId: 3, plateNumber: '12가3456', itemName: '엔진오일', previousDate: '2026-07-10', date: '2026-12-04' }] },
+      },
+    }))
+    await renderPage('/insights?tab=work')
+    const fold = document.querySelector('.report-fold')
+    const section = fold.closest('section')
+    const body = document.getElementById(fold.getAttribute('aria-controls'))
+    click(fold)
+    expect(body.hidden).toBe(true)
+    const table = section.querySelector('table')
+    expect(body.contains(table)).toBe(false) // 비교 표는 본문 밖
+    expect(table.closest('[hidden]')).toBeNull()
+    expect(section.querySelector('.report-metrics').closest('[hidden]')).toBeNull()
+    expect(section.querySelector('.report-section__note').closest('[hidden]')).toBeNull()
+    expect(body.textContent).toContain('12가3456 · 엔진오일') // 차량 목록은 접힘
+  })
 })
 

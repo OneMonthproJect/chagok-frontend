@@ -89,18 +89,15 @@ function withSample(note, base) {
 /**
  * 카드 하나. actions: 제목 줄 오른쪽에 둘 것(지금 확인할 것의 [이전]·[다음]).
  * collapsible: 제목 줄 오른쪽 [접기]·[펼치기](#259) — 처음에는 펼침, 접으면 안내·본문을 숨기고 제목 줄만 남는다.
+ * lead: 접어도 남는 윗부분(#269 — 정비 결과와 후속의 비교 표·숫자). 있으면 안내도 함께 남고 children만 접힌다.
  */
-function Section({ title, note, className = '', actions = null, collapsible = false, children }) {
+function Section({ title, note, className = '', actions = null, collapsible = false, lead = null, children }) {
   const id = useId()
   const bodyId = useId()
   const [open, setOpen] = useState(true)
   const heading = <h2 id={id} className="report-section__title">{title}</h2>
-  const content = (
-    <>
-      {note && <p className="report-section__note">{note}</p>}
-      {children}
-    </>
-  )
+  const noteEl = note && <p className="report-section__note">{note}</p>
+  const content = <>{noteEl}{lead}{children}</>
   return (
     <section className={`report-section${className ? ` ${className}` : ''}`} aria-labelledby={id}>
       {actions || collapsible ? (
@@ -117,7 +114,13 @@ function Section({ title, note, className = '', actions = null, collapsible = fa
           </div>
         </div>
       ) : heading}
-      {collapsible ? <div id={bodyId} className="report-section__body" hidden={!open}>{content}</div> : content}
+      {!collapsible ? content : lead ? (
+        <>
+          {noteEl}
+          {lead}
+          <div id={bodyId} className="report-section__body" hidden={!open}>{children}</div>
+        </>
+      ) : <div id={bodyId} className="report-section__body" hidden={!open}>{content}</div>}
     </section>
   )
 }
@@ -522,14 +525,18 @@ function MaintenanceSection({ report, vehicleLink, targetLink }) {
   const m = report.maintenance
   const typeKeys = Object.keys(RECORD_TYPE_WORDS)
   return (
-    <Section collapsible title="정비 결과와 후속" note="기록 수입니다(방문 수가 아님). 고객의 선택을 평가하지 않습니다.">
-      <SimpleTable caption="구분별 정비 기록 수 — 이번 기간과 직전 기간" head={['구분', '이번 기간', '직전 기간']}
-        rows={typeKeys.map((t) => [RECORD_TYPE_WORDS[t], `${m.byType[t]}건`, `${m.previousByType[t]}건`])} />
-      <dl className="report-metrics">
-        <Metric label="180일 안 다시 교체" value={`${m.repeatReplacements.count}건`} sub={`차량 ${m.repeatReplacements.vehicles}대`} />
-        <Metric label="거절 뒤 90일 안 교체" value={rateText(m.declineFollowUp.rate)} sample={sampleNote(m.declineFollowUp.observed)}
-          sub={recoverySub(m.declineFollowUp)} />
-      </dl>
+    // 접어도 비교 표·두 숫자는 남고, 아래 차량 목록·대상 목록 안내·요약 문장만 접힌다(#269)
+    <Section collapsible title="정비 결과와 후속" note="기록 수입니다(방문 수가 아님). 고객의 선택을 평가하지 않습니다." lead={(
+      <>
+        <SimpleTable caption="구분별 정비 기록 수 — 이번 기간과 직전 기간" head={['구분', '이번 기간', '직전 기간']}
+          rows={typeKeys.map((t) => [RECORD_TYPE_WORDS[t], `${m.byType[t]}건`, `${m.previousByType[t]}건`])} />
+        <dl className="report-metrics">
+          <Metric label="180일 안 다시 교체" value={`${m.repeatReplacements.count}건`} sub={`차량 ${m.repeatReplacements.vehicles}대`} />
+          <Metric label="거절 뒤 90일 안 교체" value={rateText(m.declineFollowUp.rate)} sample={sampleNote(m.declineFollowUp.observed)}
+            sub={recoverySub(m.declineFollowUp)} />
+        </dl>
+      </>
+    )}>
       {m.repeatReplacements.items.length > 0 && (
         <ul className="report-list">
           {m.repeatReplacements.items.map((i) => (
