@@ -149,7 +149,7 @@ export default function TargetsPage() {
 
       {contactNotice && <ErrorNotice tone="success" title={contactNotice} />}
 
-      <div aria-busy={state.kind === 'loading'}>
+      <div aria-busy={state.kind === 'loading' || state.refreshing === true}>
         {state.kind === 'loading' && <Skeleton label="재점검 대상을 불러오는 중…" sizes={[72, 72, 72]} />}
         {state.kind === 'error' && <ErrorNotice title={LOAD_FAILED_MESSAGE} error={state.error} onRetry={reload} />}
         {data && data.items.length === 0 && (
