@@ -15,6 +15,7 @@ import {
 import { MIN_MODEL_YEAR } from '../registerFlow'
 import { submitEdit } from '@/shared/lib/submitEdit'
 import { useEditForm } from '@/shared/lib/useEditForm'
+import { currentYearSeoul } from '@/shared/lib/date'
 import './customer.css'
 import './addVehicleInline.css'
 
@@ -32,7 +33,7 @@ import './addVehicleInline.css'
 export default function VehicleEditForm({ vehicle, refreshing = false, onSaved, onConflict, onCancel }) {
   const idPrefix = useId()
   const fieldId = (name) => `${idPrefix}-${name}`
-  const currentYear = new Date().getFullYear()
+  const currentYear = currentYearSeoul()
   const { form, errors, shown, notice, submitting, formRef, update, blur, save } = useEditForm({
     source: vehicleEditForm(vehicle),
     validate: (value) => validateVehicleEdit(value, vehicle, currentYear),
