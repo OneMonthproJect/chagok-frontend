@@ -14,7 +14,7 @@ import { formatDayLabel, nowSeoul, todaySeoul } from '../dates'
 import {
   createRequest, emptyForm, fieldOf, formFromReservation, updateRequest, validateForm,
 } from '../reservationForm'
-import { SLOT_COUNTS, durationLabel, endTimeOf } from '../slots'
+import { SLOT_COUNTS, crossesMidnight, durationLabel, endTimeOf, slotCountOf } from '../slots'
 import { useAssignees } from '../useAssignees'
 import AssigneeField from './AssigneeField.jsx'
 import PurposeFields from './PurposeFields.jsx'
@@ -90,13 +90,15 @@ export default function ReservationFormModal({
     setErrors((prev) => {
       const next = { ...prev }
       for (const key of Object.keys(patch)) delete next[ERROR_KEY[key] ?? key]
+      // 「24:00까지」 오류는 시작 시각에 따라 달라지므로 날짜·시각을 바꿔도 지운다(D-21 개정)
+      if ('date' in patch || 'time' in patch) delete next.slotCount
       return next
     })
   }
 
   // P2-E1 미리 알림: 날짜만 골랐으면 그날 휴무, 시각까지 골랐으면 그 시각부터 소요 칸 끝까지(변경에서 원래 일시·칸 그대로면 알리지 않음)
   const pickedValue = values.date && values.time ? `${values.date}T${values.time}` : ''
-  const keepsOriginal = isEdit && editTarget?.reservedAt?.startsWith(pickedValue) && values.slotCount === (editTarget?.slotCount ?? 1)
+  const keepsOriginal = isEdit && editTarget?.reservedAt?.startsWith(pickedValue) && values.slotCount === slotCountOf(editTarget)
   const pickedOff = pickedValue
     ? (keepsOriginal ? null : reservationOff(pickedValue, hours, values.slotCount))
     : (values.date ? dayOff(values.date, hours) : null)
@@ -186,7 +188,7 @@ export default function ReservationFormModal({
         purpose: panel.reservation.purpose,
         vehicle: { vehicleId: panel.vehicle.vehicleId, plateNumber: panel.vehicle.plateNumber, customerName: panel.customer.name },
         assignee: panel.reservation.assignee ?? null,
-        slotCount: panel.reservation.slotCount ?? 1,
+        slotCount: slotCountOf(panel.reservation),
       }
       setEditTarget(latest)
       setValues(formFromReservation(latest))
@@ -288,7 +290,7 @@ export default function ReservationFormModal({
               id={`${idPrefix}-duration`}
               label="소요 시간"
               error={errors.slotCount}
-              hint={values.time ? `${values.time}~${endTimeOf(values.time, values.slotCount)}` : '시각을 고르면 끝나는 시각을 보여 드립니다.'}
+              hint={values.time ? (crossesMidnight(values.time, values.slotCount) ? '24:00을 넘습니다. 시각이나 소요 시간을 줄여 주세요.' : `${values.time}~${endTimeOf(values.time, values.slotCount)}`) : '시각을 고르면 끝나는 시각을 보여 드립니다.'}
             >
               <select value={values.slotCount} onChange={(e) => update({ slotCount: Number(e.target.value) })}>
                 {SLOT_COUNTS.map((n) => (

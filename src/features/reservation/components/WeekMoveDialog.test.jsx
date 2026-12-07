@@ -120,6 +120,18 @@ describe('WeekMoveDialog', () => {
       expect(button('옮기기')).toBeUndefined()
     })
 
+    it('소요 칸(D-21 개정): 끝 칸이 영업 끝에 걸리면 안내, 일시는 범위로', () => {
+      // 토요일 13:00 닫음 — 11:30 3칸(~13:00)은 통과, 12:00 3칸(~13:30)은 끝 칸이 영업시간 밖
+      const slots = (reservedAt) => ({ ...props, move: { reservation: { ...move.reservation, slotCount: 3 }, reservedAt } })
+      render(<WeekMoveDialog {...slots('2026-12-05T11:30:00')} hours={HOURS} role="MECHANIC" />)
+      expect(document.querySelector('[role="status"]')).toBeNull()
+      expect(document.body.textContent).toContain('12월 5일 (토) 11:30~13:00 (1시간 30분)')
+      expect(document.body.textContent).toContain('소요 시간은 그대로')
+      cleanup()
+      render(<WeekMoveDialog {...slots('2026-12-05T12:00:00')} hours={HOURS} role="MECHANIC" />)
+      expect(document.querySelector('[role="status"]').textContent).toBe('영업시간 밖이라 예약할 수 없습니다.')
+    })
+
     it('운영시간 안이거나 69가 없으면 안내 없음', () => {
       render(<WeekMoveDialog {...props} />)
       expect(document.querySelector('[role="status"]')).toBeNull()

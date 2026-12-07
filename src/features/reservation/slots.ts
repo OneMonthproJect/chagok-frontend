@@ -1,10 +1,10 @@
-// 예약 소요 칸 (D-21 개정 제안 — 30분 칸 여러 개). 계약 전 임시: 필드 이름 slotCount·상한은 PM·DB 답에 따라 바뀔 수 있다
-// (chagok-docs#315 issuecomment-7467942299, chagok-backend#259 issuecomment-7467942667). 상한·칸 길이는 이 파일 한 곳.
+// 예약 소요 칸 (D-21 개정 — 30분 칸 여러 개, PM 승인 chagok-docs#315 issuecomment-7467969729, 계약 제안 chagok-docs#359,
+// BE V9 chagok-backend#259 issuecomment-7467942667). 상한·칸 길이는 이 파일 한 곳.
 // 서버가 slotCount를 주지 않으면(이전 서버) 1칸으로 본다. 순수 함수 — 날짜·시각 문자열만 다루고 시간대 변환은 하지 않는다.
 
 /** 한 칸 길이(분) — D-21 30분 단위 */
 export const SLOT_MINUTES = 30
-/** 소요 칸 상한 (제안값 4칸 = 2시간, ❓ PM 답 대기) */
+/** 소요 칸 상한 (4칸 = 2시간, PM 승인) */
 export const SLOT_COUNT_MAX = 4
 /** 하루 끝(분) — 예약은 그날 24:00을 넘을 수 없다 */
 const DAY_MINUTES = 24 * 60

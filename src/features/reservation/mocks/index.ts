@@ -7,7 +7,7 @@
 //   예외: 꼬리표(lastDecline·lastCaution, #29)는 시드 기록에서 계산한다(notesOf, Mock 전용 — F-CYC-02 판정은 서버 cycle의 일이고 화면은
 //   받은 값만 보인다). 고정값으로 두면 예약마다 차량이 바뀌어 seed.json에 차량별 표를 따로 둬야 하기 때문이다. 최근 방문의 source·inspectResult는 시드 그대로.
 // 39 방문 접수가 채운 차량 연식·주행거리, 40 정정·41 이력도 메모리에만 둔다(#33).
-// 소요 칸 slotCount(계약 전 임시, D-21 개정 제안 — chagok-docs#315 issuecomment-7467942299): 16·19가 받고 15·16·17·19가 돌려준다(시드는 모두 1칸).
+// 소요 칸 slotCount(D-21 개정 — PM 승인 chagok-docs#315 issuecomment-7467969729, 계약 제안 chagok-docs#359): 16·19가 받고 15·16·17·19가 돌려준다(시드는 모두 1칸).
 //   담당 중복은 같은 담당끼리 시간이 겹치면 409, 운영시간은 차지하는 칸마다 본다. 400 문구는 서버 계약 전이라 임시다.
 // LIMIT: Mock은 로그인 계정을 모른다. 40은 사장으로 보고(상태·메모 모두 허용) 이력의 바꾼 사람도 사장(owner_a)으로 둔다.
 //   정비사 권한·3일 기간(403 FORBIDDEN·EDIT_PERIOD_EXPIRED)은 백엔드 연결로 확인한다.
@@ -481,7 +481,7 @@ export function mockNoShow(reservationId: number, body: ReservationStatusChangeR
  * 지금 담당과 같은 assigneeId는 재배정이 아니다(마감·이력 없음). 그것만 보냈으면 바꿀 것이 없어 400(assigneeId).
  */
 export function mockUpdate(reservationId: number, body: ReservationUpdateRequest): MockResponse {
-  const hasChange = body?.reservedAt !== undefined || body?.slotCount !== undefined || body?.purpose !== undefined || body?.assigneeId !== undefined
+  const hasChange = body?.reservedAt !== undefined || body?.slotCount != null || body?.purpose !== undefined || body?.assigneeId !== undefined
   const invalid = invalidVersion(body?.version)
   if (invalid) return invalid
   if (!hasChange) return fail(400, 'INVALID_INPUT', '바꿀 내용이 없습니다.', 'reservedAt')
@@ -495,14 +495,18 @@ export function mockUpdate(reservationId: number, body: ReservationUpdateRequest
   const timeChanged = (body.reservedAt !== undefined && body.reservedAt !== r.reservedAt) || nextCount !== r.slotCount
   const inputError =
     (body.reservedAt !== undefined ? invalidSlot(body.reservedAt) : null) ??
-    (body.slotCount !== undefined ? invalidSlotCount(body.slotCount, nextAt) : null) ??
+    // 소요 칸: null·생략은 그대로(D-21 개정 제안 docs#359). 일시만 바꿔도 지금 칸 수로 24:00을 다시 본다
+    (body.slotCount != null || body.reservedAt !== undefined ? invalidSlotCount(nextCount, nextAt) : null) ??
     (body.assigneeId !== undefined ? invalidAssignee(body.assigneeId) : null) ??
     (body.reservedAt !== undefined ? pastDate(body.reservedAt) : null) ??
     // 19는 일시(또는 소요 칸)가 바뀔 때만 운영시간을 본다(담당·메모만 바꾸면 막지 않음, chagok-backend#252)
     (timeChanged ? outsideHours(nextAt, nextCount) : null)
   if (inputError) return inputError
+  if (body.slotCount != null && body.slotCount === r.slotCount && body.reservedAt === undefined && body.purpose === undefined && body.assigneeId === undefined) {
+    return fail(400, 'INVALID_INPUT', '바뀐 항목이 없습니다. 지금 소요 시간과 같습니다.', 'slotCount') // R14 — 같은 칸 수는 바꾸는 것이 아니다
+  }
   const reassign = body.assigneeId !== undefined && body.assigneeId !== r.assigneeStaffId
-  if (body.assigneeId !== undefined && !reassign && body.reservedAt === undefined && body.slotCount === undefined && body.purpose === undefined) {
+  if (body.assigneeId !== undefined && !reassign && body.reservedAt === undefined && (body.slotCount == null || body.slotCount === r.slotCount) && body.purpose === undefined) {
     return fail(400, 'INVALID_INPUT', '바뀐 항목이 없습니다. 지금 담당과 같습니다.', 'assigneeId')
   }
   const reason = body.reassignReason?.trim() ? body.reassignReason.trim() : null

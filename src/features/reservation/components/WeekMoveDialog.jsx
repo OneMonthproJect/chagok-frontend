@@ -4,10 +4,12 @@ import ConfirmDialog from '@/shared/ui/ConfirmDialog.jsx'
 import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
 import { updateReservation } from '../api'
 import { CONFIRM_BACK_LABEL, reservedAtText } from '../panelFlow'
+import { slotCountOf } from '../slots'
 import './ReservationPanel.css'
 
 // 주 보기 드래그 이동 확인 (P2-B2b, chagok-frontend#198). 대상(차량번호 · 고객)과 이전 → 새 일시를 보이고 확인하면 08 19 변경.
 // - 요청 본문은 { version, reservedAt }만 — 19는 보낸 필드만 바꾸므로 예약 목적·메모·담당은 그대로다(08 19).
+//   소요 칸(slotCount, D-21 개정)도 그대로라 운영시간 미리 알림·일시 글자는 그 칸 수로 본다.
 //   version은 주 보기 목록(15)이 준 값. 저장 중 두 번 눌러도 한 번(ConfirmDialog 잠금, POL-120).
 // - 성공: onMoved(19 응답) 뒤 닫는다. 실패: 대화상자 안에 서버 문구(ErrorNotice)를 보이고 닫지 않는다. 표는 저장 전에 바꾸지 않았으므로
 //   카드는 원래 자리에 그대로다.
@@ -24,7 +26,8 @@ const RELOAD_CODES = new Set(['CONCURRENT_MODIFICATION', 'INVALID_STATUS_TRANSIT
 export default function WeekMoveDialog({ move, onMoved, onConflict, onClose, hours = null, role = null }) {
   const [error, setError] = useState(null)
   const r = move.reservation
-  const off = reservationOff(move.reservedAt, hours)
+  const slots = slotCountOf(r)
+  const off = reservationOff(move.reservedAt, hours, slots)
   const final = error !== null && error.status >= 400 && error.status < 500
 
   async function save() {
@@ -56,10 +59,10 @@ export default function WeekMoveDialog({ move, onMoved, onConflict, onClose, hou
           {r.plateNumber} · {r.customerName}
         </strong>
         <span>
-          {reservedAtText(r.reservedAt)} → <b>{reservedAtText(move.reservedAt)}</b>
+          {reservedAtText(r.reservedAt, slots)} → <b>{reservedAtText(move.reservedAt, slots)}</b>
         </span>
       </p>
-      <p className="rsv-confirm__desc">예약 목적·메모·담당은 그대로 둡니다.</p>
+      <p className="rsv-confirm__desc">예약 목적·메모·담당·소요 시간은 그대로 둡니다.</p>
       {off && !error && <p className="rsv-confirm__desc" role="status">{offMessage(off, role)}</p>}
       {error && (
         <ErrorNotice

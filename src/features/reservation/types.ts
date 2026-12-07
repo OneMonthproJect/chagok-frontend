@@ -1,7 +1,8 @@
 // 08 15~21·39~42 (예약). 필드 이름·타입·nullable은 08 표·JSON 예시와 글자까지 같게 둔다 (features/reservation 첫 이슈 #24).
 // P0-나머지 필드(assignee, reassignReason, IN_PROGRESS 등)는 08에 맞춰 선택(optional)으로 둔다. 16 assigneeId는 P0-나머지 필수(#37).
 // 17 itemStatuses[]의 lastDecline·lastCaution, recentVisits[].records[]의 source·inspectResult는 08 10·11과 같은 모양(#29).
-// slotCount(소요 칸)는 08에 아직 없다 — 계약 전 임시(D-21 개정 제안, chagok-docs#315 issuecomment-7467942299). 이름·상한은 바뀔 수 있고,
+// slotCount(소요 칸, D-21 개정 — PM 승인 chagok-docs#315 issuecomment-7467969729)는 08 문서 PR chagok-docs#359(Draft, 계약 확정 대기)에 있다.
+// 08 제안은 응답 서버 필수 — BE V9가 머지되면 응답 타입을 필수로 바꾼다. 그 전에는 선택이고,
 // 응답에 없으면 1칸으로 본다(slots.slotCountOf). 요청은 2칸 이상이거나(16) 바꿨을 때만(19) 보낸다.
 
 /** 08 0.4 예약 상태. IN_PROGRESS·NO_SHOW는 P0-나머지부터 */

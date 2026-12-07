@@ -67,4 +67,24 @@ describe('Mock 19 소요 칸', () => {
     expect((mockGetPanel(a.reservationId).body as { data: { reservation: { slotCount: number; version: number } } }).data.reservation)
       .toMatchObject({ slotCount: 2, version: a.version + 1 })
   })
+
+  it('일시만 옮기면 칸 수를 유지하고, 옮긴 자리가 같은 담당과 겹치면 409(드래그 경로)', () => {
+    const a = bodyOf(mockCreateReservation({ vehicleId: 1, reservedAt: at('09:00'), assigneeId: 1, slotCount: 2 })).data!
+    mockCreateReservation({ vehicleId: 3, reservedAt: at('11:00'), assigneeId: 1 })
+    const moved = mockUpdate(a.reservationId, { version: a.version, reservedAt: at('13:00') })
+    expect(bodyOf(moved).data!.slotCount).toBe(2)
+    const into = mockUpdate(a.reservationId, { version: a.version + 1, reservedAt: at('10:30') }) // 10:30~11:30 ↔ 11:00
+    expect(bodyOf(into).error!.code).toBe('MECHANIC_SLOT_CONFLICT')
+    expect(mockUpdate(a.reservationId, { version: a.version + 1, reservedAt: at('10:00') }).status).toBe(200) // 끝 11:00 = 시작
+  })
+
+  it('null은 그대로, 같은 칸 수만 보내면 400 slotCount(R14), 일시만 바꿔도 지금 칸 수로 24:00 확인', () => {
+    const a = bodyOf(mockCreateReservation({ vehicleId: 1, reservedAt: at('10:00'), assigneeId: 1, slotCount: 3 })).data!
+    expect(bodyOf(mockUpdate(a.reservationId, { version: a.version, slotCount: null } as never)).error!.fieldErrors.map((f) => f.field)).toEqual(['reservedAt'])
+    expect(bodyOf(mockUpdate(a.reservationId, { version: a.version, slotCount: 3 })).error!.fieldErrors.map((f) => f.field)).toEqual(['slotCount'])
+    const late = mockUpdate(a.reservationId, { version: a.version, reservedAt: at('23:00') })
+    expect(late.status).toBe(400)
+    expect(bodyOf(late).error!.fieldErrors.map((f) => f.field)).toEqual(['slotCount'])
+  })
 })
+

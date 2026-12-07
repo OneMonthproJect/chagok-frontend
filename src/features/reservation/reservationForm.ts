@@ -2,7 +2,7 @@
 // 담당 정비사 칸을 열고 닫는 판단(재배정 가능 구간·사유 필요)은 assigneeRules.ts에 있고, 여기서는 값 검사와 요청 조립만 한다.
 
 import { ASSIGNEE_MESSAGES, REASSIGN_REASON_MAX } from './assigneeRules'
-import { SLOT_COUNT_MAX, crossesMidnight, isValidSlotCount } from './slots'
+import { SLOT_COUNT_MAX, crossesMidnight, isValidSlotCount, slotCountOf } from './slots'
 import type { Assignee, ReservationCreateRequest, ReservationUpdateRequest } from './types'
 
 export const MEMO_MAX = 200
@@ -66,7 +66,7 @@ export function formFromReservation(target: EditTarget): ReservationFormValues {
     memo: target.purpose.memo ?? '',
     assigneeId: target.assignee?.staffId ?? null,
     reassignReason: '',
-    slotCount: target.slotCount ?? 1,
+    slotCount: slotCountOf(target),
   }
 }
 
