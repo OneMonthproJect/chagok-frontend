@@ -36,13 +36,13 @@
 }
 .rsv-row__primary {
   display: grid;
-  grid-template-columns: 52px minmax(90px, max-content) 70px minmax(115px, 1fr);
+  grid-template-columns: minmax(52px, max-content) minmax(90px, max-content) 70px minmax(115px, 1fr); /* 시각 칸: 소요 칸 2 이상이면 「10:00~11:30」로 길어져 글자만큼 넓힌다(D-21 개정) */
   align-items: center;
   gap: 10px;
   font-size: var(--ck-fs-meta, 13px);
 }
 .rsv-row__primary strong,
-.rsv-row__primary b { color: #25282e; font-weight: 700; }
+.rsv-row__primary b { color: #25282e; font-weight: 700; white-space: nowrap; }
 .rsv-row__primary .license-plate { justify-self: start; }
 .rsv-row__primary span:not(.license-plate) { color: var(--ck-text-3, #5f646d); }
 .rsv-row__secondary {
@@ -92,11 +92,11 @@
 @media (max-width: 1023px) {
   .rsv-row { grid-template-columns: 1fr; gap: 8px; }
   .rsv-row__secondary { justify-content: flex-start; }
-  .rsv-row__primary { grid-template-columns: 46px minmax(80px, max-content) 64px minmax(108px, 1fr); }
+  .rsv-row__primary { grid-template-columns: minmax(46px, max-content) minmax(80px, max-content) 64px minmax(108px, 1fr); }
 }
 
 /* 우측 패널 안 목록 (#110 6절): 시각·번호판·고객명·연락처 / 목적·담당·상태를 두 줄로 */
 .rsv-list--panel .rsv-row { grid-template-columns: 1fr; gap: 8px; padding: 12px; }
-.rsv-list--panel .rsv-row__primary { grid-template-columns: 44px max-content minmax(0, 1fr); gap: 8px; }
+.rsv-list--panel .rsv-row__primary { grid-template-columns: minmax(44px, max-content) max-content minmax(0, 1fr); gap: 8px; }
 .rsv-list--panel .rsv-row__primary > span:last-child { grid-column: 2 / -1; }
 .rsv-list--panel .rsv-row__secondary { flex-wrap: wrap; justify-content: flex-start; }
