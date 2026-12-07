@@ -69,6 +69,7 @@
   border-radius: var(--ck-radius-md);
   font: inherit;
 }
+.rsv-form__when-side { display: flex; flex-direction: column; gap: 16px; } /* 날짜 + 소요 시간(D-21 개정) */
 .rsv-form__time { display: flex; flex-direction: column; gap: 8px; }
 
 /* 시각 */

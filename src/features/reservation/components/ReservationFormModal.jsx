@@ -279,9 +279,24 @@ export default function ReservationFormModal({
         )}
 
         <div className="rsv-form__when">
-          <FormField id={`${idPrefix}-date`} label="날짜" required error={errors.date} hint={values.date ? formatDayLabel(values.date) : undefined}>
-            <input type="date" min={today} value={values.date} onChange={(e) => update({ date: e.target.value, time: '' })} />
-          </FormField>
+          <div className="rsv-form__when-side">
+            <FormField id={`${idPrefix}-date`} label="날짜" required error={errors.date} hint={values.date ? formatDayLabel(values.date) : undefined}>
+              <input type="date" min={today} value={values.date} onChange={(e) => update({ date: e.target.value, time: '' })} />
+            </FormField>
+
+            <FormField
+              id={`${idPrefix}-duration`}
+              label="소요 시간"
+              error={errors.slotCount}
+              hint={values.time ? `${values.time}~${endTimeOf(values.time, values.slotCount)}` : '시각을 고르면 끝나는 시각을 보여 드립니다.'}
+            >
+              <select value={values.slotCount} onChange={(e) => update({ slotCount: Number(e.target.value) })}>
+                {SLOT_COUNTS.map((n) => (
+                  <option key={n} value={n}>{durationLabel(n)}</option>
+                ))}
+              </select>
+            </FormField>
+          </div>
 
           <div className="rsv-form__time">
             <p className="rsv-form__label" id={`${idPrefix}-time-label`}>시각 <span aria-hidden="true">*</span></p>
@@ -298,19 +313,6 @@ export default function ReservationFormModal({
             {errors.time && <p id={`${idPrefix}-time-error`} className="rsv-form__error">⚠ {errors.time}</p>}
             {!errors.time && pickedOff && <p className="rsv-form__hint" role="status">{offMessage(pickedOff, login?.role)}</p>}
           </div>
-
-          <FormField
-            id={`${idPrefix}-duration`}
-            label="소요 시간"
-            error={errors.slotCount}
-            hint={values.time ? `${values.time}~${endTimeOf(values.time, values.slotCount)}` : '시각을 고르면 끝나는 시각을 보여 드립니다.'}
-          >
-            <select value={values.slotCount} onChange={(e) => update({ slotCount: Number(e.target.value) })}>
-              {SLOT_COUNTS.map((n) => (
-                <option key={n} value={n}>{durationLabel(n)}</option>
-              ))}
-            </select>
-          </FormField>
         </div>
 
         <AssigneeField
