@@ -7,7 +7,7 @@ import Modal from '@/shared/ui/Modal.jsx'
 import Pagination from '@/shared/ui/Pagination.jsx'
 import { PAGE_SIZE } from '@/shared/lib/paging'
 import { setPartActive } from '../api'
-import { CATEGORY_LABEL, MOVEMENT_LABEL, formatDelta, formatQuantity, isStaleFailure } from '../inventoryRules'
+import { CATEGORY_LABEL, MOVEMENT_LABEL, formatDelta, formatQuantity, isStaleFailure, latestPart } from '../inventoryRules'
 import { useMovements, usePart } from '../useInventory'
 import MovementModal from './MovementModal.jsx'
 import PartFormModal from './PartFormModal.jsx'
@@ -33,7 +33,7 @@ export default function PartDetailModal({ partId, onClose, onChanged }) {
   const [dialog, setDialog] = useState(null) // 'edit' | 'move' | 'active'
   const [done, setDone] = useState(null)
   const [override, setOverride] = useState(null) // 저장 응답으로 받은 최신 Part
-  const part = override && override.partId === partId && (!detail.data || override.version >= detail.data.version) ? override : detail.data
+  const part = latestPart(override, detail.data, partId)
 
   const saved = (next, message) => {
     setOverride(next)

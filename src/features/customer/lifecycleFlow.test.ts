@@ -22,6 +22,10 @@ describe('lifecycleFlow', () => {
     expect(vehicleShownInactive(false, 'ACTIVE')).toBe(true)
     expect(vehicleShownInactive(true, 'INACTIVE')).toBe(true)
     expect(vehicleShownInactive(true)).toBe(false)
+    // #287 m5: 익명화 고객의 차량도 비활성으로 보인다(04 F-CUS-10 「비활성(또는 익명화) 고객의 차량은 … 이미 비활성으로 보인다」)
+    expect(vehicleShownInactive(true, 'ANONYMIZED')).toBe(true)
+    // active 값이 없으면 활성으로 둔다(S-05 차량 보기도 같은 판단)
+    expect(vehicleShownInactive(undefined, 'ACTIVE')).toBe(false)
   })
 
   it('삭제만 위험 색(되돌릴 수 없음), 버튼 글자는 09 그대로', () => {
