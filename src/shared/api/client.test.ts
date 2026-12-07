@@ -178,6 +178,62 @@ describe('request — 오류 (05 POL-121~129, 08 0.2)', () => {
     expect(listener.mock.calls).toEqual([[reason]])
   })
 
+  it.each([
+    [401, 'AUTH_REQUIRED'],
+    [403, 'ACCOUNT_INACTIVE'],
+    [403, 'SHOP_SUSPENDED'],
+  ])('(#285) 응답을 기다리는 사이 다른 계정으로 로그인했으면 늦게 온 %i %s는 새 토큰을 지우지 않고 알리지도 않는다', async (status, code) => {
+    setToken('token-old')
+    const listener = vi.fn()
+    const unsubscribe = onUnauthorized(listener)
+    let respond: (r: Response) => void = () => {}
+    fetchMock.mockReturnValue(new Promise<Response>((resolve) => { respond = resolve }))
+    const pending = caught(request('GET', '/api/home'))
+    setToken('token-new') // 로그아웃 뒤 다른 계정으로 로그인
+    respond(jsonResponse(status, errorBody(code, '오류')))
+    const e = await pending
+    unsubscribe()
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer token-old')
+    expect(e.code).toBe(code) // 오류는 그대로 던진다
+    expect(getToken()).toBe('token-new')
+    expect(listener).not.toHaveBeenCalled()
+  })
+
+  it('(#285) 토큰 없이 보낸 요청의 401이 로그인한 뒤 와도 새 토큰을 지우지 않는다', async () => {
+    const listener = vi.fn()
+    const unsubscribe = onUnauthorized(listener)
+    let respond: (r: Response) => void = () => {}
+    fetchMock.mockReturnValue(new Promise<Response>((resolve) => { respond = resolve }))
+    const pending = caught(request('GET', '/api/home'))
+    setToken('token-new')
+    respond(jsonResponse(401, errorBody('AUTH_REQUIRED', '로그인이 필요합니다.')))
+    await pending
+    unsubscribe()
+    expect(getToken()).toBe('token-new')
+    expect(listener).not.toHaveBeenCalled()
+  })
+
+  it('(#285) 토큰 없이 보낸 요청의 401은 지금도 토큰이 없으면 예전처럼 알린다', async () => {
+    const listener = vi.fn()
+    const unsubscribe = onUnauthorized(listener)
+    fetchMock.mockResolvedValue(jsonResponse(401, errorBody('AUTH_REQUIRED', '로그인이 필요합니다.')))
+    await caught(request('GET', '/api/home'))
+    unsubscribe()
+    expect(listener.mock.calls).toEqual([['expired']])
+  })
+
+  it('(#285) Mock 응답은 보낸 토큰을 모르므로 예전처럼 401에 토큰을 지우고 알린다', async () => {
+    setToken('mock-token')
+    const listener = vi.fn()
+    const unsubscribe = onUnauthorized(listener)
+    const mock = () => ({ status: 401, body: errorBody('AUTH_REQUIRED', '로그인이 필요합니다.') })
+    const e = await caught(request('GET', '/api/home', { mock }, { mockEnabled: true }))
+    unsubscribe()
+    expect(e.code).toBe('AUTH_REQUIRED')
+    expect(getToken()).toBeNull()
+    expect(listener.mock.calls).toEqual([['expired']])
+  })
+
   it('(P1) Mock 응답도 onboardingAllowed를 따른다 (실제 응답과 같은 해석)', async () => {
     setToken('step-token')
     const listener = vi.fn()

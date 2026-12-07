@@ -24,11 +24,12 @@ export type LoginRedirectState =
  * - suspended(403 SHOP_SUSPENDED, P2 S6): 정지된 정비소라 돌아갈 곳(from)을 넘기지 않는다. 로그인 화면이 안내를 보인다 (09 S-01)
  * - onboarding(403 PASSWORD_CHANGE_REQUIRED·TERMS_AGREEMENT_REQUIRED·(P2-E1) SHOP_PROFILE_REQUIRED): S-01이 03을 다시 불러 남은 단계를 보인다.
  *   단계를 마치면 S-02로 가므로 from을 넘기지 않는다 (09 S-01)
+ *   이미 S-01이면 null(이동하지 않음): 새 이동은 location.key를 바꿔 입력 중인 단계 폼을 비운다 (#285, 05 POL-122). 03은 S-01이 다시 부른다
  */
-export function unauthorizedState(location: CurrentLocation, loginPath: string, reason: AuthRedirectReason = 'expired'): LoginRedirectState {
+export function unauthorizedState(location: CurrentLocation, loginPath: string, reason: AuthRedirectReason = 'expired'): LoginRedirectState | null {
   if (reason === 'inactive') return { reason: 'inactive' }
   if (reason === 'suspended') return { reason: 'suspended' }
-  if (reason === 'onboarding') return { reason: 'onboarding' }
+  if (reason === 'onboarding') return location.pathname === loginPath ? null : { reason: 'onboarding' }
   if (location.pathname === loginPath) return earlierLogoutState(location.state) ?? { reason: 'expired' }
   return { reason: 'expired', from: location.pathname + (location.search ?? '') }
 }
