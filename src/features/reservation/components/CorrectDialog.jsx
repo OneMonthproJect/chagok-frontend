@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Button from '@/shared/ui/Button.jsx'
 import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
 import FormField from '@/shared/ui/FormField.jsx'
@@ -26,6 +26,13 @@ export default function CorrectDialog({ reservation, target, role, onSubmit, onC
   const [input, setInput] = useState({ status: '', memo: currentMemo ?? '', reason: '' })
   const [notice, setNotice] = useState(null) // { error } | { message }
   const [busy, setBusy] = useState(false)
+  const aliveRef = useRef(true)
+  useEffect(() => {
+    aliveRef.current = true
+    return () => {
+      aliveRef.current = false
+    }
+  }, [])
 
   function change(field, value) {
     setInput((prev) => ({ ...prev, [field]: value }))
@@ -40,6 +47,8 @@ export default function CorrectDialog({ reservation, target, role, onSubmit, onC
     setNotice(null)
     setBusy(true)
     const result = await onSubmit(body)
+    // 요청 중에 다른 예약으로 바뀌어 이 대화상자가 언마운트됐으면, 늦게 온 결과가 그사이 열린 다른 대화상자를 닫지 않게 한다(StartVisitDialog와 같음, #288 m12)
+    if (!aliveRef.current) return
     setBusy(false)
     if (result.kind === 'failed') setNotice({ error: result.error })
     else onClose()

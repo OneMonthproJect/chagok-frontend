@@ -83,7 +83,7 @@ export default function MonthCalendar({ date, today, state, onSelectDate, onPick
       <div className="mcal__weekdays" aria-hidden="true">
         {WEEKDAYS.map((w) => <span key={w}>{w}</span>)}
       </div>
-      <ol className="mcal__grid" aria-label={`${formatMonthLabel(date)} 예약 달력`} aria-busy={state.kind === 'loading'}>
+      <ol className="mcal__grid" aria-label={`${formatMonthLabel(date)} 예약 달력`} aria-busy={state.kind === 'loading' || state.refreshing === true}>
         {days.map((day) => {
           const summary = byDate[day]
           const counts = visibleCounts(summary)

@@ -80,6 +80,10 @@ export default function HomeReservationPanel({ reservationId, items, login, hour
             onEdited(saved)
           }}
           onClose={() => setEditTarget(null)}
+          onConflict={() => {
+            panel.reload()
+            onConflict()
+          }}
           onOpenExisting={(id) => {
             setEditTarget(null)
             onOpenReservation(id)

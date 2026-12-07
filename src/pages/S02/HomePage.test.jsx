@@ -706,7 +706,8 @@ describe('S-02 요약 숫자', () => {
   const homeWithToday = { ...home, todayReservations: [{ ...LIST_ITEM, assignee: { staffId: 2, name: '김정비', colorIndex: 1 } }] }
 
   it('[오늘 예약] 카드 → 같은 우측 패널이 오늘 예약 목록, 줄 → 상세, 카드 다시 → 목록, 닫기 (날짜·보기는 그대로)', async () => {
-    withHome(() => ok(homeWithToday))
+    // 요약 날짜가 오늘이어야 카드를 눌러도 다시 부르지 않는다(어제 날짜면 그때 한 번 다시 부름 — #288 m9, HomePage.staleSummary.test)
+    withHome(() => ok({ ...homeWithToday, date: todaySeoul() }))
     renderHome('/?date=2026-01-05&view=month')
     await settle()
     expect(todayCard().getAttribute('aria-pressed')).toBe('false')

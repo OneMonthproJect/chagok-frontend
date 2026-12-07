@@ -316,7 +316,7 @@ export default function WeekCalendar({
       )}
 
       <div className="wcal__scroll" ref={scrollRef}>
-        <table className="wcal__table" aria-label={`${label} 예약 주간 표`} aria-busy={state.kind === 'loading'}>
+        <table className="wcal__table" aria-label={`${label} 예약 주간 표`} aria-busy={state.kind === 'loading' || state.refreshing === true}>
           <thead>
             <tr>
               <th scope="col" className="wcal__corner"><span className="visually-hidden">시간</span></th>

@@ -255,8 +255,17 @@ export default function HomePage() {
     showPanel(params)
   }
 
+  /**
+   * 공유 요약(04)이 어제 날짜면 사람이 누른 이 시점에 한 번 다시 부른다(#288 m9). 홈을 열어 둔 채 자정을 넘기면
+   * 머리·캘린더는 새 날짜인데 「오늘 예약 N건」·오늘 패널은 어제 값으로 남기 때문. 타이머·주기 호출은 두지 않는다(05 POL-125).
+   */
+  function refreshSummaryIfStale() {
+    if (summary.state.kind === 'ok' && summary.state.data.date !== todaySeoul()) summary.reload()
+  }
+
   /** [오늘 예약] 카드: 우측 패널을 오늘 예약 목록으로 (#110 6절) */
   function openTodayList() {
+    refreshSummaryIfStale()
     const params = new URLSearchParams(searchParams)
     params.delete(QUERY.RESERVATION)
     params.set(QUERY.LIST, LIST_TODAY)
