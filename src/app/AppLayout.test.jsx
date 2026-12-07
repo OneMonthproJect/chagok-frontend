@@ -126,3 +126,17 @@ describe('AppLayout [+ 예약 등록] (#144 후속)', () => {
     expect(location.state).toEqual({ openCreate: true })
   })
 })
+
+describe('AppLayout 본문 바로가기 (개선가이드 프론트_2 05 접근성)', () => {
+  it('첫 초점 요소는 「본문 바로가기」이고 본문(main#main-content)을 가리킨다. 본문은 Tab 순서에 들어가지 않는다', async () => {
+    renderApp('/')
+    await settle()
+    const focusables = document.querySelectorAll('a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])')
+    const first = focusables[0]
+    expect(first.textContent).toBe('본문 바로가기')
+    expect(first.getAttribute('href')).toBe('#main-content')
+    const main = document.getElementById('main-content')
+    expect(main.tagName).toBe('MAIN')
+    expect(main.getAttribute('tabindex')).toBe('-1')
+  })
+})

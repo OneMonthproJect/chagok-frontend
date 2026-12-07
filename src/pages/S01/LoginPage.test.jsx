@@ -316,6 +316,40 @@ describe('S-01 P1 단계 (09 S-01)', () => {
     expect(getToken()).toBe('step-token')
   })
 
+  it('(#285) 단계 403으로 S-01에 온 뒤 비밀번호를 입력하는 중 늦은 단계 403이 와도 입력값이 남고 S-01을 다시 이동하지 않는다', async () => {
+    account = { ...OWNER, passwordChangeRequired: false, termsAgreementRequired: false, termsVersion: null }
+    setToken('step-token')
+    const router = renderAt('/customers')
+    await settle()
+    expect($('[data-testid="page"]').textContent).toBe('/customers')
+
+    account = { ...account, passwordChangeRequired: true } // 35 임시 비밀번호 재발급
+    fetchMock.mockImplementationOnce(() => Promise.resolve(fail(403, 'PASSWORD_CHANGE_REQUIRED')))
+    await act(async () => { await request('GET', '/api/customers').catch(() => {}) })
+    await settle()
+    expect(router.state.location.pathname).toBe(PATHS.LOGIN)
+    expect(passwordStepShown()).toBe(true)
+    const key = router.state.location.key
+    const meCalls = calls('/api/me').length
+
+    type($('#pw-step-currentPassword'), 'temp!234')
+    type($('#pw-step-newPassword'), 'newpass1!')
+    // 느린 prefetch 두 개가 늦게 403을 받는다
+    fetchMock.mockImplementationOnce(() => Promise.resolve(fail(403, 'PASSWORD_CHANGE_REQUIRED')))
+    fetchMock.mockImplementationOnce(() => Promise.resolve(fail(403, 'PASSWORD_CHANGE_REQUIRED')))
+    await act(async () => {
+      await Promise.all([request('GET', '/api/home').catch(() => {}), request('GET', '/api/targets').catch(() => {})])
+    })
+    await settle()
+
+    expect(router.state.location.key).toBe(key)
+    expect(passwordStepShown()).toBe(true)
+    expect($('#pw-step-currentPassword').value).toBe('temp!234')
+    expect($('#pw-step-newPassword').value).toBe('newpass1!')
+    expect(calls('/api/me').length).toBeLessThanOrEqual(meCalls + 1) // 요청 수만큼 다시 부르지 않는다
+    expect(getToken()).toBe('step-token')
+  })
+
   it('단계 도중 로그아웃: 토큰을 지우고 로그인 칸으로, 「로그아웃했습니다.」', async () => {
     setToken('step-token')
     renderAt(PATHS.LOGIN)

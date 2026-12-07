@@ -4,8 +4,8 @@ import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
 import { holidaysOn, uncoveredHolidayNotice } from '@/shared/lib/holidays'
 import LicensePlate from '@/shared/ui/LicensePlate.jsx'
 import { WEEKDAYS, addDays, formatDayLabel, formatWeekLabel, nowSeoul, weekRange, weekdayIndex } from '../dates'
-import { WEEK_SLOTS, hasItems, nowMarker, placeWeek } from '../weekCalendar'
-import { slotCountOf, timeRangeText } from '../slots'
+import { WEEK_END_TIME, WEEK_SLOTS, WEEK_START_TIME, hasItems, nowMarker, placeWeek } from '../weekCalendar'
+import { slotCountOf, slotStarts, timeRangeText } from '../slots'
 import { dayToneClasses } from '../dayTone'
 import { canDragReservation, canDropAt, slotDateTime } from '../weekDrag'
 import AssigneeLabel from './AssigneeLabel.jsx'
@@ -37,19 +37,37 @@ import './WeekCalendar.css'
 // 사용: <WeekCalendar date="2026-11-24" today="2026-11-24" state={week.state} selectedId={4}
 //        onSelectDate={...} onSelectReservation={...} onReload={week.reload} />
 
-function ReservationCard({ reservation, selected, onSelect, drag }) {
+/** 레인 하나의 가로 위치(칸 안쪽 2px 여백 안에서 1/lanes 폭). 카드 줄(grid)과 이어지는 띠(absolute)가 같은 식을 써서 세로로 맞는다 */
+function laneStyle({ lane, lanes }) {
+  const width = `(100% - 4px) / ${lanes}`
+  return { left: `calc(2px + ${width} * ${lane})`, width: lane < lanes - 1 ? `calc(${width} - 2px)` : `calc(${width})` }
+}
+
+/** 예약이 이 칸 아래로 이어지는지 (2칸 이상이고 다음 칸이 표 안) — 카드 아래 모서리를 띠와 붙인다 */
+function continuesBelow(r, slot) {
+  if (slotCountOf(r) < 2) return false
+  const next = slotStarts(r.reservedAt.slice(11, 16), slotCountOf(r))[1]
+  return slot === undefined ? next >= WEEK_START_TIME && next < WEEK_END_TIME : next < WEEK_END_TIME
+}
+
+function ReservationCard({ reservation, selected, onSelect, drag, lane = null, joined = false }) {
   const r = reservation
   const color = assigneeColorClass(r.assignee) // 색 띠는 라벨과 같은 색 클래스(규칙 한 곳)
   const classes = ['wcal-card']
   if (color) classes.push(color)
   if (r.status === 'CANCELED' || r.status === 'NO_SHOW') classes.push('is-ended')
   if (selected) classes.push('is-selected')
+  if (joined) classes.push('is-joined')
   const draggable = drag !== null && canDragReservation(r)
   if (draggable && drag.draggingId === r.reservationId) classes.push('is-dragging')
+  const itemClasses = []
+  if (draggable) itemClasses.push('wcal__card-item', 'is-draggable')
+  if (lane && lane.lane < lane.lanes - 1) itemClasses.push('wcal__card-item--gap')
   // draggable은 카드 버튼이 아니라 감싼 li에 둔다 — 브라우저(Firefox 등)에 따라 button 요소에서는 끌기가 시작되지 않는다(#204 리뷰)
   return (
     <li
-      className={draggable ? 'wcal__card-item is-draggable' : undefined}
+      className={itemClasses.length > 0 ? itemClasses.join(' ') : undefined}
+      style={lane ? { gridColumn: lane.lane + 1 } : undefined}
       draggable={draggable || undefined}
       onDragStart={
         draggable
@@ -84,22 +102,49 @@ function ReservationCard({ reservation, selected, onSelect, drag }) {
  * 한 칸(시각 × 날짜 또는 맨 위·맨 아래 줄)의 카드들. nowOffset: 현재 시각선의 칸 안 위치(0~1, 위에서 아래).
  * drop: 끄는 중일 때만 { ok, over, onOver, onLeave, onDrop } — ok면 놓을 수 있는 칸, over면 지금 그 위.
  */
-/** 앞 칸에서 이어지는 예약 띠(소요 칸 2칸 이상). 표시만 — 화면 읽기는 시작 칸 카드의 「10:00~11:30」으로 안다 */
-function Continued({ items }) {
+/**
+ * 2칸 이상 예약의 덩어리 띠(chagok-frontend#220 후속). 칸 안에 absolute로 칸 높이를 꽉 채워, 시작 칸 카드 아래부터 끝 칸까지
+ * 칸 경계 없이 한 덩어리로 보이게 한다. kind: 'head'(시작 칸, 카드 뒤에서 카드 아래를 채움) · 'mid' · 'end'(끝 칸, 아래 모서리 둥금).
+ * 화면 읽기는 시작 칸 카드의 「10:00~11:30」으로 안다(aria-hidden). 띠를 누르면 그 예약을 연다(마우스 지름길, 키보드는 카드).
+ */
+function Strips({ strips, lanes, onSelect }) {
   return (
-    <ul className="wcal__cont" aria-hidden="true">
-      {items.map((r) => {
-        const classes = ['wcal__cont-bar']
+    <ul className="wcal__strips" aria-hidden="true">
+      {strips.map(({ r, kind }) => {
+        const lane = lanes[r.reservationId] ?? { lane: 0, lanes: 1 }
+        const classes = ['wcal__strip', `wcal__strip--${kind}`]
         const color = assigneeColorClass(r.assignee)
         if (color) classes.push(color)
         if (r.status === 'CANCELED' || r.status === 'NO_SHOW') classes.push('is-ended')
-        return <li key={r.reservationId} className={classes.join(' ')} title={`${timeRangeText(r.reservedAt, slotCountOf(r))} ${r.customerName}`} />
+        return (
+          <li
+            key={r.reservationId}
+            className={classes.join(' ')}
+            style={laneStyle(lane)}
+            data-lane={`${lane.lane}/${lane.lanes}`}
+            title={`${timeRangeText(r.reservedAt, slotCountOf(r))} ${r.customerName}`}
+            onClick={() => onSelect(r.reservationId)}
+          />
+        )
       })}
     </ul>
   )
 }
 
-function Cell({ items, continued = null, selectedId, onSelect, nowOffset = null, isToday = false, drag, drop = null, off = null }) {
+/** 이 칸에서 덩어리 띠를 그릴 예약: 이어지는 예약(mid·end) + 이 칸에서 시작해 아래로 이어지는 예약(head) */
+function stripsOf(items, continued, slot) {
+  const strips = []
+  for (const r of continued ?? []) {
+    const last = slotStarts(r.reservedAt.slice(11, 16), slotCountOf(r)).at(-1)
+    strips.push({ r, kind: last === slot || slot === WEEK_SLOTS.at(-1) ? 'end' : 'mid' })
+  }
+  for (const r of items ?? []) if (continuesBelow(r, slot)) strips.push({ r, kind: 'head' })
+  return strips
+}
+
+function Cell({ items, continued = null, slot, lanes = {}, selectedId, onSelect, nowOffset = null, isToday = false, drag, drop = null, off = null }) {
+  const strips = stripsOf(items, continued, slot)
+  const laneCount = Math.max(1, ...[...(items ?? []), ...(continued ?? [])].map((r) => lanes[r.reservationId]?.lanes ?? 1))
   const line = nowOffset === null ? null : <span className="wcal__now" style={{ top: `${nowOffset * 100}%` }} aria-hidden="true" />
   const classes = ['wcal__cell']
   if (isToday) classes.push('is-today')
@@ -126,11 +171,22 @@ function Cell({ items, continued = null, selectedId, onSelect, nowOffset = null,
     <td className={classes.join(' ')} title={off ? OFF_LABEL[off] : undefined} {...dropProps}>
       {off && <span className="visually-hidden">{OFF_LABEL[off]}</span>}
       {line}
-      {continued && continued.length > 0 && <Continued items={continued} />}
+      {strips.length > 0 && <Strips strips={strips} lanes={lanes} onSelect={onSelect} />}
       {items && items.length > 0 && (
-        <ul className="wcal__cards">
+        <ul
+          className={laneCount > 1 ? 'wcal__cards wcal__cards--lanes' : 'wcal__cards'}
+          style={laneCount > 1 ? { gridTemplateColumns: `repeat(${laneCount}, minmax(0, 1fr))` } : undefined}
+        >
           {items.map((r) => (
-            <ReservationCard key={r.reservationId} reservation={r} selected={r.reservationId === selectedId} onSelect={onSelect} drag={drag} />
+            <ReservationCard
+              key={r.reservationId}
+              reservation={r}
+              selected={r.reservationId === selectedId}
+              onSelect={onSelect}
+              drag={drag}
+              lane={laneCount > 1 ? lanes[r.reservationId] ?? null : null}
+              joined={continuesBelow(r, slot)}
+            />
           ))}
         </ul>
       )}
@@ -226,6 +282,8 @@ export default function WeekCalendar({
       key={`${key}-${day}`}
       items={byDate?.[day]}
       continued={slot ? placement.continued[slot]?.[day] : null}
+      slot={slot}
+      lanes={placement.lanes}
       selectedId={selectedId}
       onSelect={onSelectReservation}
       nowOffset={marker && slot === marker.slot && day === marker.date ? marker.offset : null}
@@ -258,7 +316,7 @@ export default function WeekCalendar({
       )}
 
       <div className="wcal__scroll" ref={scrollRef}>
-        <table className="wcal__table" aria-label={`${label} 예약 주간 표`} aria-busy={state.kind === 'loading'}>
+        <table className="wcal__table" aria-label={`${label} 예약 주간 표`} aria-busy={state.kind === 'loading' || state.refreshing === true}>
           <thead>
             <tr>
               <th scope="col" className="wcal__corner"><span className="visually-hidden">시간</span></th>

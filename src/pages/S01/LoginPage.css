@@ -21,7 +21,7 @@
   justify-content: center; /* safe를 모르는 브라우저용 */
   justify-content: safe center;
   background: var(--login-bg);
-  font-family: var(--ck-font, Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif);
+  font-family: var(--ck-font, 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif);
 }
 .login-page__frame {
   width: min(1180px, 100%);
@@ -67,7 +67,8 @@
 .login-visual__copy { position: relative; z-index: 1; margin-top: 28px; }
 .login-visual__copy span {
   display: block;
-  color: var(--login-accent);
+  /* 작은 글자(12px)라 블루 #3B82F6은 바탕 대비 3.26:1로 부족해 한 단계 진한 블루(4.59:1, WCAG AA). 그림·점 강조색은 그대로 */
+  color: #2563eb;
   font-size: var(--ck-fs-caption, 12px);
   font-weight: 800;
   letter-spacing: 0.18em;

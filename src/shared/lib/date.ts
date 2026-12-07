@@ -10,6 +10,11 @@ export function todaySeoul(now: Date = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: SEOUL, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now)
 }
 
+/** 서울 기준 올해 연도 (연식 상한 등). 브라우저 시간대의 getFullYear()를 쓰지 않는다 */
+export function currentYearSeoul(now: Date = new Date()): number {
+  return Number(todaySeoul(now).slice(0, 4))
+}
+
 /** 서울 기준 지금 시각 HH:MM (24시간). 아침 알림 시각 비교에 쓴다 (F-NTF-01, #115) */
 export function nowTimeSeoul(now: Date = new Date()): string {
   return new Intl.DateTimeFormat('en-GB', { timeZone: SEOUL, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now)

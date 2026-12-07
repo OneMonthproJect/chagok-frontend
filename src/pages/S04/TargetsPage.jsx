@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import TargetList from '@/features/target/components/TargetList.jsx'
 import {
@@ -6,6 +6,8 @@ import {
   applyTargetListOptions, dueVehicleCount, effectiveItemFilter, hasTargetFilter, itemFilterFromUrl, itemFilterOptions, itemRows, reservationQuery, statusFilterFromUrl, vehicleOf,
 } from '@/features/target/targetFlow'
 import CustomerSearchBox from '@/features/customer/components/CustomerSearchBox.jsx'
+import { SEARCH_DELAY_MS } from '@/features/customer/searchFlow'
+import { useDebouncedValue } from '@/features/customer/useCustomerSearch'
 import ListControls from '@/shared/ui/ListControls.jsx'
 import Pagination from '@/shared/ui/Pagination.jsx'
 import { PAGE_SIZE, slicePage } from '@/shared/lib/paging'
@@ -18,7 +20,7 @@ import { contactSavedText, nextStepOf } from '@/features/contact/contactFlow'
 import ReservationFormModal from '@/features/reservation/components/ReservationFormModal.jsx'
 import { formatFullDate } from '@/features/reservation/dates'
 import EmptyState from '@/shared/ui/EmptyState.jsx'
-import mascotClipboard from '@/shared/ui/assets/mascot-clipboard.png'
+import mascotClipboard from '@/shared/ui/assets/mascot-clipboard.webp'
 import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
 import { PATHS, QUERY } from '@/app/paths'
 import { useItemOptions } from '@/features/maintenance/useItemOptions'
@@ -40,6 +42,9 @@ import Skeleton from '@/shared/ui/Skeleton.jsx'
 //   검색(고객 이름·연락처·차량번호) · 상태 필터(도래·임박) · 정비 항목 필터 · 정렬(기본 서버 순·다음 정비일·고객 이름·차량번호) · 표시 개수 · 아래 쪽 넘김.
 //   14가 전체를 주므로 화면에서 거르고 정렬한 결과를 slicePage로 자른다(targetFlow). 값은 주소 ?q=&filter=&item=&sort=&size=&page=
 //   (기본값은 뺌, 바꾸면 1쪽부터). 모양은 S-05 고객·차량 목록과 같은 검색창·ListControls·Pagination.
+// - 검색창(chagok-frontend#284): 입력 중 글자는 화면 상태, 멈춘 뒤 0.3초에 주소 ?q=로 옮긴다(S-05와 같은 방식 — 글자마다 주소를 바꾸면
+//   한글 조합 중 글자 누락·캐럿 이동이 날 수 있음). 기준은 주소다: 뒤로 가기 등으로 주소 q가 바뀌면 검색창도 그 값으로 바뀐다.
+// - 거르기·정렬 결과는 14 데이터와 조건이 바뀔 때만 다시 계산한다(useMemo, chagok-frontend#289 m10). 대화상자·알림 같은 상태 변경으로는 다시 정렬하지 않는다.
 // - 항목 목록(13)은 S-02와 같은 useItemOptions를 쓴다(M-02 예약 목적, #133 R1).
 /** 주소 page(1부터) → 0부터. 숫자가 아니거나 1보다 작으면 0 */
 function pageFromUrl(value) {
@@ -55,6 +60,18 @@ export default function TargetsPage() {
   const urlItemId = itemFilterFromUrl(searchParams.get(QUERY.ITEM))
   const size = sizeFromUrl(searchParams.get(QUERY.SIZE))
   const page = pageFromUrl(searchParams.get(QUERY.PAGE))
+  const urlQuery = searchParams.get(QUERY.Q) ?? ''
+
+  // 검색창(#284): 입력은 화면 상태, 0.3초 멈추면 주소로(S-05 CustomerListPage와 같은 방식)
+  const [input, setInput] = useState(urlQuery)
+  const settledInput = useDebouncedValue(input.trim(), SEARCH_DELAY_MS)
+  // 주소 q가 화면 밖에서 바뀌면(뒤로 가기·메뉴 다시 누름 등) 입력 칸을 주소에 맞춘다.
+  // 입력이 멈춰 이 화면이 옮긴 값(settledInput)이면 그대로 둔다 — 그 사이 더 친 글자·끝 공백을 지우지 않는다.
+  const [shownQuery, setShownQuery] = useState(urlQuery)
+  if (shownQuery !== urlQuery) {
+    setShownQuery(urlQuery)
+    if (urlQuery !== settledInput) setInput(urlQuery)
+  }
 
   /** 검색·필터·정렬·표시 개수: 기본값이면 주소에서 빼고, 바꾸면 1쪽부터(replace — 글자마다 기록이 쌓이지 않게) */
   function updateOption(key, value, defaultValue) {
@@ -64,6 +81,19 @@ export default function TargetsPage() {
     params.delete(QUERY.PAGE)
     setSearchParams(params, { replace: true })
   }
+
+  // 입력이 멈춰 값이 바뀌었을 때만 주소로 옮긴다(바꾸면 1쪽부터). 주소가 먼저 바뀐 경우는 되돌리지 않는다.
+  const lastSettled = useRef(settledInput)
+  useEffect(() => {
+    if (settledInput === lastSettled.current) return
+    lastSettled.current = settledInput
+    if (settledInput === urlQuery) return
+    const params = new URLSearchParams(searchParams)
+    if (settledInput) params.set(QUERY.Q, settledInput)
+    else params.delete(QUERY.Q)
+    params.delete(QUERY.PAGE)
+    setSearchParams(params, { replace: true })
+  }, [settledInput, urlQuery, searchParams, setSearchParams])
 
   function changePage(next) {
     const params = new URLSearchParams(searchParams)
@@ -125,14 +155,18 @@ export default function TargetsPage() {
   }
 
   const data = state.kind === 'ok' ? state.data : null
-  const itemOptions = data ? itemFilterOptions(data.items) : []
-  const listOptions = {
-    q: searchParams.get(QUERY.Q) ?? '',
-    status: statusFilterFromUrl(searchParams.get(QUERY.FILTER)),
-    itemId: effectiveItemFilter(urlItemId, itemOptions), // 선택지에 없는 항목이면 걸지 않는다(PM 리뷰 FE#262)
-    sort: sortFromUrl(searchParams.get(QUERY.SORT), TARGET_SORT_OPTIONS),
-  }
-  const filtered = data ? applyTargetListOptions(data.items, listOptions) : []
+  // #289 m10: 14 데이터·조건이 바뀔 때만 다시 계산한다
+  const itemOptions = useMemo(() => (data ? itemFilterOptions(data.items) : []), [data])
+  const dueCount = useMemo(() => (data ? dueVehicleCount(data.items) : 0), [data])
+  const q = urlQuery
+  const status = statusFilterFromUrl(searchParams.get(QUERY.FILTER))
+  const selectedItemId = effectiveItemFilter(urlItemId, itemOptions) // 선택지에 없는 항목이면 걸지 않는다(PM 리뷰 FE#262)
+  const sort = sortFromUrl(searchParams.get(QUERY.SORT), TARGET_SORT_OPTIONS)
+  const listOptions = { q, status, itemId: selectedItemId, sort }
+  const filtered = useMemo(
+    () => (data ? applyTargetListOptions(data.items, { q, status, itemId: selectedItemId, sort }) : []),
+    [data, q, status, selectedItemId, sort],
+  )
   const pageSlice = slicePage(filtered, page, size) // 쪽이 범위를 넘으면(연락 뒤 줄이 빠짐 등) 마지막 쪽을 보인다
   const filtering = hasTargetFilter(listOptions)
 
@@ -142,14 +176,14 @@ export default function TargetsPage() {
         <h1>재점검 대상</h1>
         {data && (
           <p>
-            기준일 {formatFullDate(data.asOf)} · 대상 차량 {data.items.length}대(도래 {dueVehicleCount(data.items)}대){filtering ? ` · 검색 결과 ${filtered.length}대` : ''} · 안내 수신 동의 고객만
+            기준일 {formatFullDate(data.asOf)} · 대상 차량 {data.items.length}대(도래 {dueCount}대){filtering ? ` · 검색 결과 ${filtered.length}대` : ''} · 안내 수신 동의 고객만
           </p>
         )}
       </header>
 
       {contactNotice && <ErrorNotice tone="success" title={contactNotice} />}
 
-      <div aria-busy={state.kind === 'loading'}>
+      <div aria-busy={state.kind === 'loading' || state.refreshing === true}>
         {state.kind === 'loading' && <Skeleton label="재점검 대상을 불러오는 중…" sizes={[72, 72, 72]} />}
         {state.kind === 'error' && <ErrorNotice title={LOAD_FAILED_MESSAGE} error={state.error} onRetry={reload} />}
         {data && data.items.length === 0 && (
@@ -158,8 +192,8 @@ export default function TargetsPage() {
         {data && data.items.length > 0 && (
           <div className="targets-page__toolbar">
             <CustomerSearchBox
-              value={listOptions.q}
-              onChange={(value) => updateOption(QUERY.Q, value, '')}
+              value={input}
+              onChange={setInput}
               label="재점검 대상 검색"
               placeholder="고객 이름·연락처·차량번호 검색"
               hint="일부만 입력해도 찾습니다. 띄어쓰기·하이픈은 무시합니다."

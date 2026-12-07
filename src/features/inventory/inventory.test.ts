@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { ApiError } from '@/shared/api/client'
 import { partListQuery } from './api'
-import { MSG, formatDelta, formatQuantity, inventoryFailure, parseQuantity, textError } from './inventoryRules'
+import { MSG, formatDelta, formatQuantity, inventoryFailure, latestPart, parseQuantity, textError } from './inventoryRules'
 import {
   mockCreateMovement,
   mockCreatePart,
@@ -316,5 +316,23 @@ describe('Mock 75~82 (계약대로)', () => {
     const items = body<{ items: Movement[] }>(mockListMovements(1)).data.items
     const times = items.map((m) => m.createdAt)
     expect(times).toEqual([...times].sort().reverse())
+  })
+})
+
+// #287 m3: 정비 사용 차감은 version을 올리지 않는다. 같은 version이면 다시 읽은 값(더 새로운 현재고)이 이긴다.
+describe('latestPart (부품 상세에 보일 값)', () => {
+  const base = { partId: 1, version: 3, currentQuantity: 10 } as Part
+  it('같은 version이면 다시 읽은 값이 이긴다(저장 응답이 새 현재고를 가리지 않음)', () => {
+    const fetched = { ...base, currentQuantity: 2 }
+    expect(latestPart(base, fetched, 1)).toBe(fetched)
+  })
+  it('저장 응답의 version이 더 크면 저장 응답', () => {
+    const saved = { ...base, version: 4, currentQuantity: 20 }
+    expect(latestPart(saved, base, 1)).toBe(saved)
+  })
+  it('다시 읽은 값이 아직 없으면 저장 응답, 다른 부품의 저장 응답은 쓰지 않는다', () => {
+    expect(latestPart(base, undefined, 1)).toBe(base)
+    expect(latestPart(base, undefined, 2)).toBeUndefined()
+    expect(latestPart(null, base, 1)).toBe(base)
   })
 })

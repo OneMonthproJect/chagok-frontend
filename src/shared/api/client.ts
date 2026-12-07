@@ -2,6 +2,7 @@
 // 응답 해석: 08 0.2 공통 응답 { success, data, error }. 오류 처리: 05 POL-120~129, 08 0.2 표.
 // - 성공이면 data를 돌려주고, 실패면 ApiError를 던진다. 화면은 ApiError.code로 갈라 처리한다.
 // - 401 AUTH_REQUIRED: 토큰을 지우고 onUnauthorized 구독자(app의 로그인 가드)에게 'expired'로 알린다. 라우터는 모른다.
+//   아래 403 세 가지와 함께, 보낸 토큰이 지금 토큰과 같을 때만 지우고 알린다 — 늦게 온 응답이 새로 로그인한 계정의 토큰을 지우지 않게 (#285).
 // - (P1) 계정 상태 403 세 가지 (08 0.2 표·0.6, 09 S-01 「단계 가드」). 공통 403 안내가 아니라 S-01로 보낸다:
 //   ACCOUNT_INACTIVE → 토큰을 지우고 'inactive'. (P2 S6) SHOP_SUSPENDED(정지 정비소) → 토큰을 지우고 'suspended'. PASSWORD_CHANGE_REQUIRED·TERMS_AGREEMENT_REQUIRED·(P2-E1) SHOP_PROFILE_REQUIRED → 토큰은 그대로 두고 'onboarding'
 //   (같은 토큰으로 03을 다시 불러 남은 단계를 보인다). 어느 경우든 ApiError는 그대로 던진다(화면의 입력값 유지, POL-122).
@@ -46,6 +47,17 @@ export const DEFAULT_MESSAGES: Record<string, string> = {
   NOT_FOUND: '찾을 수 없습니다.',
   INTERNAL_ERROR: '일시적인 오류가 발생했습니다. 입력한 내용은 그대로 있습니다.',
   [NETWORK_ERROR]: '서버에 연결하지 못했습니다. 저장됐는지 목록에서 확인한 뒤 다시 시도해 주세요.',
+}
+
+/**
+ * 조회(GET)가 500·네트워크 오류로 실패했을 때의 문구 (chagok-frontend#280).
+ * 「저장됐는지 확인」·「입력한 내용은 그대로」는 저장 요청의 처리라(05 POL-125·129, 08 0.2, 09 0장) 조회 실패에는 맞지 않는다.
+ * 새 문구를 만들지 않고 위 기본 문구의 앞부분만 쓴다(RouteErrorPage·03 가드와 같은 방식).
+ * 500은 서버 문구(ErrorCode.INTERNAL_ERROR, 「입력한 내용은 그대로」처럼 저장 화면 기준 — chagok-backend#280)도 조회에서는 이 문구로 바꾼다. 저장 요청은 그대로 둔다.
+ */
+export const READ_FAILURE_MESSAGES: Record<string, string> = {
+  INTERNAL_ERROR: '일시적인 오류가 발생했습니다.',
+  [NETWORK_ERROR]: '서버에 연결하지 못했습니다.',
 }
 
 /** 본문이 08 모양이 아닐 때 HTTP 상태로 정하는 코드 */
@@ -142,8 +154,8 @@ export interface RequestOptions {
   onboardingAllowed?: boolean
 }
 
-/** parseResponse가 쓰는 요청 정보 (RequestOptions 중 응답 해석에 필요한 것만) */
-export type ParseOptions = Pick<RequestOptions, 'onboardingAllowed'>
+/** parseResponse가 쓰는 요청 정보 (RequestOptions 중 응답 해석에 필요한 것만 + 조회인지 가르는 method, #280) */
+export type ParseOptions = Pick<RequestOptions, 'onboardingAllowed'> & { method?: HttpMethod }
 
 interface RequestConfig {
   /** 테스트에서만 바꾼다. 기본은 MOCK_ENABLED */
@@ -152,8 +164,11 @@ interface RequestConfig {
 
 export type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
 
-/** 응답 하나를 해석한다. 실제 응답과 Mock 응답이 모두 이 함수를 거친다. */
-export function parseResponse<T>(status: number, body: unknown, options: ParseOptions = {}): T {
+/**
+ * 응답 하나를 해석한다. 실제 응답과 Mock 응답이 모두 이 함수를 거친다.
+ * sentToken: 이 요청에 실어 보낸 토큰(없이 보냈으면 null). 모르면(Mock 응답) 넘기지 않는다
+ */
+export function parseResponse<T>(status: number, body: unknown, options: ParseOptions = {}, sentToken?: string | null): T {
   const envelope = isEnvelope(body) ? body : null
 
   if (status >= 200 && status < 300 && envelope?.success === true) {
@@ -162,19 +177,48 @@ export function parseResponse<T>(status: number, body: unknown, options: ParseOp
 
   const error = envelope?.error ?? null
   const code: ErrorCode = error?.code ?? CODE_BY_STATUS[status] ?? 'INTERNAL_ERROR'
-  const message = error?.message || DEFAULT_MESSAGES[code] || DEFAULT_MESSAGES.INTERNAL_ERROR
+  // 조회 실패 문구(#280)는 method가 GET일 때만. request()는 늘 method를 넘긴다.
+  // 직접 부르며 method를 빼면 서버 문구를 그대로 쓴다(send()는 fetch 기본값을 따라 method 없음 = GET, getServerHealth만 해당).
+  const readFailure = options.method === 'GET' ? READ_FAILURE_MESSAGES[code] : undefined
+  const message = readFailure || error?.message || DEFAULT_MESSAGES[code] || DEFAULT_MESSAGES.INTERNAL_ERROR
   const fieldErrors = Array.isArray(error?.fieldErrors) ? error.fieldErrors : []
   const details = error?.details ?? null
 
   // 토큰 없음·만료·위조, (P1) 계정 상태 403만 로그인 화면으로. 남은 단계(onboarding)는 같은 토큰을 계속 쓰므로 지우지 않는다 (08 0.6)
   // 03(onboardingAllowed)의 단계 403은 알리지 않는다 — 위 RequestOptions.onboardingAllowed 설명(반복 이동 방지)
+  // 보낸 토큰이 지금 토큰과 다르면(응답을 기다리는 사이 로그아웃·다른 계정 로그인) 앞 토큰의 응답이므로 지우지도 알리지도 않는다 (#285).
+  // sentToken이 undefined(Mock 응답·직접 호출)면 보낸 토큰을 모르므로 예전처럼 처리한다
   const redirect = authRedirectReason(status, code)
-  if (redirect !== null && !(redirect === 'onboarding' && options.onboardingAllowed === true)) {
+  const stale = sentToken !== undefined && getToken() !== sentToken
+  if (redirect !== null && !stale && !(redirect === 'onboarding' && options.onboardingAllowed === true)) {
     if (redirect !== 'onboarding') clearToken()
     unauthorizedListeners.forEach((listener) => listener(redirect))
   }
 
   throw new ApiError(status, code, message, fieldErrors, details)
+}
+
+// 쓰기 요청(GET이 아닌 것)이 성공하면 부른다 — 서버 상태 캐시(shared/api/queryClient)가 "이제 오래된 값"으로 표시하는 데 쓴다.
+// 실패한 쓰기는 알리지 않는다(서버 값이 바뀌지 않았으므로). 알림 처리기가 예외를 던져도 요청 결과에는 영향이 없다
+const writeListeners = new Set<(method: HttpMethod, path: string) => void>()
+
+/** 쓰기 요청이 성공할 때마다 부른다. 반환값을 부르면 구독을 끊는다 */
+export function onWriteSuccess(listener: (method: HttpMethod, path: string) => void): () => void {
+  writeListeners.add(listener)
+  return () => {
+    writeListeners.delete(listener)
+  }
+}
+
+function notifyWrite(method: HttpMethod, path: string): void {
+  if (method === 'GET') return
+  writeListeners.forEach((listener) => {
+    try {
+      listener(method, path)
+    } catch {
+      // 알림 실패는 무시한다
+    }
+  })
 }
 
 /**
@@ -190,7 +234,9 @@ export async function request<T>(
   const mockEnabled = config.mockEnabled ?? MOCK_ENABLED
   if (options.mock && mockEnabled) {
     const { status, body } = await options.mock()
-    return parseResponse<T>(status, body, options)
+    const data = parseResponse<T>(status, body, { ...options, method })
+    notifyWrite(method, path)
+    return data
   }
 
   const headers: Record<string, string> = { Accept: 'application/json' }
@@ -203,7 +249,9 @@ export async function request<T>(
     headers,
     body: options.body === undefined ? undefined : JSON.stringify(options.body),
   })
-  return parseResponse<T>(status, body, options)
+  const data = parseResponse<T>(status, body, { ...options, method }, token)
+  notifyWrite(method, path)
+  return data
 }
 
 /** 서버 확인용 (`/actuator/health`는 08 공통 응답이 아니라 { status }만 준다). 인증 없이 부른다. */
@@ -221,6 +269,7 @@ export const REQUEST_TIMEOUT_MS = 10_000
 /**
  * fetch 한 번 + 본문 읽기. 응답 없음·시간 초과·본문 읽기 실패는 모두 ApiError{0, NETWORK_ERROR}로 끝낸다 (POL-125).
  * 서버가 받았는지 알 수 없으므로 다시 보내지 않는다. 저장됐는지는 사람이 목록·이력에서 확인한다.
+ * 조회(GET, method를 주지 않으면 GET)는 저장 확인 문장이 없는 READ_FAILURE_MESSAGES 문구 (#280).
  */
 async function send(url: string, init: RequestInit): Promise<{ status: number; body: unknown }> {
   const controller = new AbortController()
@@ -229,7 +278,8 @@ async function send(url: string, init: RequestInit): Promise<{ status: number; b
     const response = await fetch(url, { ...init, signal: controller.signal })
     return { status: response.status, body: await readJson(response) }
   } catch {
-    throw new ApiError(0, NETWORK_ERROR, DEFAULT_MESSAGES[NETWORK_ERROR])
+    const read = (init.method ?? 'GET') === 'GET'
+    throw new ApiError(0, NETWORK_ERROR, read ? READ_FAILURE_MESSAGES[NETWORK_ERROR] : DEFAULT_MESSAGES[NETWORK_ERROR])
   } finally {
     clearTimeout(timer)
   }

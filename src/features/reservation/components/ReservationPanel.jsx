@@ -77,7 +77,8 @@ export default function ReservationPanel({ panel, role = null, onClose, onComple
     return onStart({})
   }
 
-  const target = data && { plateNumber: data.vehicle.plateNumber, customerName: data.customer.name, reservedAt: data.reservation.reservedAt }
+  // slotCount: 확인창(취소·노쇼·방문 시작)의 일시를 「10:00~11:30」 범위로 (D-21 개정)
+  const target = data && { plateNumber: data.vehicle.plateNumber, customerName: data.customer.name, reservedAt: data.reservation.reservedAt, slotCount: slotCountOf(data.reservation) }
 
   return (
     <aside className="rsv-panel" aria-labelledby="rsv-panel-title" onKeyDown={handleKeyDown}>

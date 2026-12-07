@@ -60,7 +60,9 @@ describe('AppMenu 사이드바 개선', () => {
     const groups = Array.from(document.querySelectorAll('.sidebar-group')).map((g) => g.getAttribute('aria-label'))
     expect(groups).toEqual(['예약 관리', '고객 관리', '정비소 관리'])
     expect(link('예약 현황').querySelector('.menu-count').textContent).toBe('3')
-    expect(link('예약 현황').getAttribute('aria-label')).toBe('예약 현황, 오늘 예약 3건')
+    // 링크 이름은 화면 글자 + 숨긴 보충 글자(WCAG 2.5.3 Label in Name — 보이는 「예약 현황」「3」이 이름 안에 그대로)
+    expect(link('예약 현황').getAttribute('aria-label')).toBeNull()
+    expect(link('예약 현황').textContent.replace(/\s+/g, ' ').trim()).toBe('예약 현황, 오늘 예약 3건')
     expect(link('재점검 대상').querySelector('.menu-count')).toBeNull() // 0건은 숨김
     expect(link('재점검 대상').getAttribute('aria-label')).toBeNull()
   })
@@ -80,6 +82,7 @@ describe('AppMenu 사이드바 개선', () => {
     expect(document.querySelector('.app-sidebar--collapsed .sidebar-brand .chagok-logo')).not.toBeNull()
     expect(document.querySelector('.sidebar-toggle').getAttribute('aria-label')).toBe('메뉴 펼치기')
     expect(link('예약 현황').getAttribute('data-tip')).toBe('예약 현황 · 오늘 예약 3건')
+    expect(link('예약 현황').getAttribute('aria-label')).toBe('예약 현황, 오늘 예약 3건') // 접히면 글자가 숨으므로 aria-label
     expect(document.querySelector('.sidebar-cta').getAttribute('data-tip')).toBe('예약 등록')
   })
 

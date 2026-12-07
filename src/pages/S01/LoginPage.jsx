@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import LoginForm from '@/features/auth/components/LoginForm.jsx'
 import PasswordChangeStep from '@/features/auth/components/PasswordChangeStep.jsx'
@@ -8,12 +8,13 @@ import { logout } from '@/features/auth/api'
 import { isAdminReturn, isOnboardingRedirect, loginNotice, returnPath } from '@/features/auth/loginFlow'
 import { nextOnboardingStep } from '@/features/auth/onboardingFlow'
 import { useOnboardingStep } from '@/features/auth/useOnboardingStep'
+import { onUnauthorized } from '@/shared/api/client'
 import { getAccountKind } from '@/shared/lib/tokenStore'
 import Button from '@/shared/ui/Button.jsx'
 import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
 import { PATHS } from '@/app/paths'
 import repairShopImage from './assets/login-repair-shop.webp'
-import mascotImage from './assets/login-mascot-wrench.png'
+import mascotImage from './assets/login-mascot-wrench.webp'
 import './LoginPage.css'
 
 // S-01 로그인 (09 S-01, D-68, 디자인 v3.0 S-01). 넓은 화면은 왼쪽 브랜드 영역 + 오른쪽 로그인 카드, 1023px 이하는 카드만(#144).
@@ -26,6 +27,8 @@ import './LoginPage.css'
 // - (P1) 「서비스 관리자 로그인」 전환 (09 S-01 💡, 08 02, #128 31-b): 같은 카드에서 02로 로그인하고 S-10으로 간다. 03·단계는 거치지 않는다.
 //   돌아갈 곳(from)이 관리자 화면이면(관리자 화면의 401·다른 탭 로그아웃·로그아웃) 관리자 로그인으로 연다(#128 결정 3).
 //   사람이 전환한 값은 이번 S-01 이동(location.key) 동안만 쓴다. 이미 관리자 토큰이 있으면 S-10으로 바로.
+//   사장·정비사 로그인 카드에는 「서비스 관리자 로그인」 버튼을 두지 않는다 — 관리자는 S-10 주소(/admin)로 들어와 관리자 로그인으로 연다.
+//   관리자 로그인 카드의 「정비소 계정으로 로그인」(되돌아가기)은 남긴다.
 // - 이미지: design/improved-v3.0/prototype/의 정비소 사진·마스코트(렌치)를 이 화면 전용으로 복사해 쓴다.
 //   글꼴 Pretendard는 공통 토큰(#18)이 정할 때까지 설치된 경우에만 쓰이고, 없으면 시스템 글꼴.
 
@@ -55,6 +58,19 @@ export default function LoginPage() {
   // 다시 부르는 동안에도 직전 단계를 그대로 보인다(같은 sessionKey의 data만 남음 — 비밀번호를 바꾼 뒤 03 재호출 사이)
   const step = nextOnboardingStep(onboarding.data)
 
+  // 이미 S-01에 있을 때 온 단계 403(onboarding): 로그인 가드는 이동하지 않으므로(#285) 같은 화면에서 03만 다시 부른다.
+  // 같은 sessionKey라 직전 단계 화면과 입력값이 남는다(05 POL-122). 03을 기다리는 중에 온 403은 그 응답으로 충분해 다시 부르지 않는다
+  const onboardingRef = useRef(onboarding)
+  useEffect(() => {
+    onboardingRef.current = onboarding
+  }, [onboarding])
+  useEffect(
+    () => onUnauthorized((reason) => {
+      if (reason === 'onboarding' && onboardingRef.current.status !== 'loading') onboardingRef.current.reload()
+    }),
+    [],
+  )
+
   const handleLogout = () => {
     logout()
     setSession((n) => n + 1)
@@ -70,7 +86,7 @@ export default function LoginPage() {
         mascotSrc={mascotImage}
         notice={loginNotice(location.state)}
         admin={adminMode}
-        onSwitchMode={() => setModeChoice({ key: location.key, admin: !adminMode })}
+        onSwitchMode={adminMode ? () => setModeChoice({ key: location.key, admin: false }) : undefined}
         onSuccess={() => setSession((n) => n + 1)}
       />
     )
@@ -128,7 +144,7 @@ export default function LoginPage() {
           </div>
           <div className="login-visual__shop">
             <div className="login-visual__art">
-              <img className="login-visual__image" src={repairShopImage} alt="" />
+              <img className="login-visual__image" src={repairShopImage} alt="" width="1280" height="1024" loading="lazy" decoding="async" />
               <span className="login-visual__dim" />
               <span className="login-visual__glow login-visual__glow--room" />
               <span className="login-visual__glow login-visual__glow--strip login-visual__glow--strip-l" />

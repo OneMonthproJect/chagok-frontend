@@ -15,7 +15,7 @@ import './LoginForm.css'
 // 사용: <LoginForm mascotSrc={img} notice={{ kind: 'expired', message: '…' }} admin={false} onSwitchMode={() => ...} onSuccess={(res) => ...} />
 //   mascotSrc: 카드 안 오른쪽 위(서비스명 옆)에 두는 마스코트 이미지(장식). 이미지 파일은 화면(pages)이 넘긴다.
 //   카드 안의 파란 로봇 로고는 두지 않는다(#144 후속 — 같은 로고가 브라우저 탭 파비콘이다). ChagokLogo는 메뉴·관리자 머리에서 쓴다.
-//   onSwitchMode가 없으면 전환 버튼을 그리지 않는다.
+//   onSwitchMode가 없으면 전환 버튼을 그리지 않는다(S-01은 관리자 로그인 카드에서만 넘긴다 — 사장·정비사 카드에는 버튼 없음).
 export default function LoginForm({ notice = null, mascotSrc = null, admin = false, onSwitchMode, onSuccess }) {
   const guardRef = useRef(null)
   if (guardRef.current === null) guardRef.current = createSubmitGuard()
@@ -58,7 +58,10 @@ export default function LoginForm({ notice = null, mascotSrc = null, admin = fal
           <p className="login-card__caption">{admin ? ADMIN_LOGIN_LABEL : '정비 기록을 차곡차곡, 다음 방문까지'}</p>
         </div>
         {mascotSrc && (
-          <span className="login-card__mascot" aria-hidden="true"><img src={mascotSrc} alt="" /></span>
+          // 로그인 화면에서 가장 큰 그림(LCP)이라 먼저 받게 하고(fetchpriority), 크기를 적어 자리가 흔들리지 않게 한다(CLS)
+          <span className="login-card__mascot" aria-hidden="true">
+            <img src={mascotSrc} alt="" width="132" height="132" fetchPriority="high" decoding="async" />
+          </span>
         )}
       </div>
 

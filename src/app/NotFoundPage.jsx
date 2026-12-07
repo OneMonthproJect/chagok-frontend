@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { menu } from '@/app/routes'
-import mascotClipboard from '@/shared/ui/assets/mascot-clipboard.png'
+import mascotClipboard from '@/shared/ui/assets/mascot-clipboard.webp'
 
 // 로그인한 상태에서 없는 주소 (FRONTEND_STRUCTURE 2장 Δ, 11-1 404). AppLayout 안이라 메뉴로 다른 화면에 갈 수 있다.
 // 갈 수 있는 화면이 메뉴에 있을 때만 이동 버튼을 보인다(연결 안 된 버튼 없음).

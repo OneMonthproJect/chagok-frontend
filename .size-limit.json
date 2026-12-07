@@ -1,0 +1,14 @@
+[
+  {
+    "name": "첫 화면 JS (dist/assets/index-*.js, gzip)",
+    "path": "dist/assets/index-*.js",
+    "gzip": true,
+    "limit": "130 kB"
+  },
+  {
+    "name": "첫 화면 CSS (dist/assets/index-*.css, gzip)",
+    "path": "dist/assets/index-*.css",
+    "gzip": true,
+    "limit": "25 kB"
+  }
+]
