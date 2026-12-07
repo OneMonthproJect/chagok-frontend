@@ -7,8 +7,8 @@
 //   예외: 꼬리표(lastDecline·lastCaution, #29)는 시드 기록에서 계산한다(notesOf, Mock 전용 — F-CYC-02 판정은 서버 cycle의 일이고 화면은
 //   받은 값만 보인다). 고정값으로 두면 예약마다 차량이 바뀌어 seed.json에 차량별 표를 따로 둬야 하기 때문이다. 최근 방문의 source·inspectResult는 시드 그대로.
 // 39 방문 접수가 채운 차량 연식·주행거리, 40 정정·41 이력도 메모리에만 둔다(#33).
-// 소요 칸 slotCount(D-21 개정 — PM 승인 chagok-docs#315 issuecomment-7467969729, 계약 제안 chagok-docs#359): 16·19가 받고 15·16·17·19가 돌려준다(시드는 모두 1칸).
-//   담당 중복은 같은 담당끼리 시간이 겹치면 409, 운영시간은 차지하는 칸마다 본다. 400 문구는 서버 계약 전이라 임시다.
+// 소요 칸 slotCount(D-21 개정 — PM 승인 chagok-docs#315 issuecomment-7467969729, 계약 확정 issuecomment-7469227091·chagok-docs#359): 16·19가 받고 15·16·17·19가 돌려준다(시드는 모두 1칸).
+//   담당 중복은 같은 담당끼리 시간이 겹치면 409(겹친 예약이 여럿이면 시작 순 첫 번째 번호), 운영시간은 차지하는 칸마다 본다.
 // LIMIT: Mock은 로그인 계정을 모른다. 40은 사장으로 보고(상태·메모 모두 허용) 이력의 바꾼 사람도 사장(owner_a)으로 둔다.
 //   정비사 권한·3일 기간(403 FORBIDDEN·EDIT_PERIOD_EXPIRED)은 백엔드 연결로 확인한다.
 // api.ts만 동적 import()로 부른다. 화면·pages는 import하지 않는다.
@@ -154,7 +154,7 @@ function invalidSlot(value: string): MockResponse | null {
   return null
 }
 
-/** 소요 칸 (계약 전 임시): 정수 1~상한, 그날 24:00까지. 400 slotCount — 문구는 서버 계약 전 임시 */
+/** 소요 칸 (08 16 R33): 정수 1~상한, 그날 24:00까지. 어긋나면 400 slotCount. 정수가 아닌 값은 이보다 먼저 notInteger로 fieldErrors [] */
 function invalidSlotCount(slotCount: unknown, reservedAt: string): MockResponse | null {
   if (!isValidSlotCount(slotCount)) return fail(400, 'INVALID_INPUT', `소요 칸은 1~${SLOT_COUNT_MAX}칸으로 입력해 주세요.`, 'slotCount')
   if (crossesMidnight(reservedAt.slice(11, 16), slotCount)) return fail(400, 'INVALID_INPUT', '예약은 그날 24:00까지 끝나야 합니다.', 'slotCount')
@@ -197,9 +197,12 @@ function invalidAssignee(assigneeId: unknown): MockResponse | null {
 
 const SLOT_CONFLICT_MESSAGE = '이 정비사는 해당 시각에 이미 예약이 있습니다. 다른 시각이나 다른 담당을 선택해 주세요.'
 
-/** 담당 중복 (R15·R18·R22): 같은 담당 + 시간이 겹치는 유효 예약(자기 자신 제외, 소요 칸 계약 전 임시 — 1칸끼리는 같은 시작 시각과 같다). 취소·완료·노쇼는 막지 않는다(R17) */
+/** 담당 중복 (R15·R18·R22·R34): 같은 담당 + 시간이 겹치는 유효 예약(자기 자신 제외 — 1칸끼리는 같은 시작 시각과 같다). 취소·완료·노쇼는 막지 않는다(R17).
+ *  겹친 예약이 여럿이면 서버(findSlotCandidates의 reservedAt → id 오름차순)와 같게 시작 순 첫 번째 번호를 준다 */
 function slotConflict(assigneeStaffId: number, reservedAt: string, slotCount: number, self?: MockReservation): MockResponse | null {
-  const other = reservations().find((x) => x !== self && x.assigneeStaffId === assigneeStaffId && overlaps(x.reservedAt, x.slotCount, reservedAt, slotCount) && isActive(x))
+  const other = reservations()
+    .filter((x) => x !== self && x.assigneeStaffId === assigneeStaffId && overlaps(x.reservedAt, x.slotCount, reservedAt, slotCount) && isActive(x))
+    .sort((a, b) => a.reservedAt.localeCompare(b.reservedAt) || a.reservationId - b.reservationId)[0]
   return other ? fail(409, 'MECHANIC_SLOT_CONFLICT', SLOT_CONFLICT_MESSAGE, undefined, { reservationId: other.reservationId }) : null
 }
 
@@ -243,6 +246,9 @@ export function mockGetReservationSummary(query: ReservationSummaryQuery): MockR
   return ok({ from, to, items: [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date)) })
 }
 
+/** 08 16·19 slotCount: 소수(1.5)·숫자가 아닌 값은 서버(Jackson)가 본문을 읽지 못해 400 + fieldErrors [](08 0.2). 0·5 같은 정수는 invalidSlotCount의 field slotCount */
+const notInteger = (v: unknown) => v != null && (typeof v !== 'number' || !Number.isInteger(v))
+
 /**
  * 08 16 형식 (chagok-docs#198): 필수 누락(vehicleId·reservedAt·assigneeId)·`purpose.memo` 200자 초과 → 400. 소유 확인보다 먼저.
  * 백엔드 `ReservationCreateRequest`의 Bean Validation과 같게 틀린 필드를 모두 모은다. 없는 번호(0·음수)는 형식이 아니라 404다.
@@ -252,7 +258,7 @@ function invalidCreateFormat(body: ReservationCreateRequest): MockResponse | nul
   const loose = body as unknown as Record<string, unknown>
   const notNumber = (v: unknown) => v != null && typeof v !== 'number'
   const notDateTime = (v: unknown) => v != null && (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(v))
-  if (notNumber(loose.vehicleId) || notNumber(loose.assigneeId) || notDateTime(loose.reservedAt)) {
+  if (notNumber(loose.vehicleId) || notNumber(loose.assigneeId) || notDateTime(loose.reservedAt) || notInteger(loose.slotCount)) {
     return fail(400, 'INVALID_INPUT', '입력값을 확인해 주세요.')
   }
   const required = '필수 입력입니다.'
@@ -481,6 +487,8 @@ export function mockNoShow(reservationId: number, body: ReservationStatusChangeR
  * 지금 담당과 같은 assigneeId는 재배정이 아니다(마감·이력 없음). 그것만 보냈으면 바꿀 것이 없어 400(assigneeId).
  */
 export function mockUpdate(reservationId: number, body: ReservationUpdateRequest): MockResponse {
+  // 본문을 읽지 못하는 값(소수·문자열 slotCount)은 다른 검사보다 먼저 400 + fieldErrors [] (08 0.2)
+  if (notInteger((body as unknown as Record<string, unknown> | undefined)?.slotCount)) return fail(400, 'INVALID_INPUT', '입력값을 확인해 주세요.')
   const hasChange = body?.reservedAt !== undefined || body?.slotCount != null || body?.purpose !== undefined || body?.assigneeId !== undefined
   const invalid = invalidVersion(body?.version)
   if (invalid) return invalid

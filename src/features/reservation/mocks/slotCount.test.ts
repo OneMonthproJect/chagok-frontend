@@ -3,7 +3,7 @@ import { setMockBusinessHours } from '@/shared/lib/mockBusinessHours'
 import { addDays, todaySeoul } from '../dates'
 import { mockCreateReservation, mockGetPanel, mockGetReservations, mockUpdate, resetReservationMocks } from './index'
 
-// Mock 16·19 소요 칸 (계약 전 임시, chagok-docs#315 issuecomment-7467942299): 같은 담당끼리 시간이 겹치면 409, 칸마다 운영시간, 400 slotCount.
+// Mock 16·19 소요 칸 (계약 확정 chagok-docs#315 issuecomment-7469227091, 08은 chagok-docs#359): 같은 담당끼리 시간이 겹치면 409, 칸마다 운영시간, 400 slotCount.
 // 시드의 유효 예약 차량(2·4·5·7)은 쓰지 않는다 — 같은 차량 유효 예약 409가 먼저 나기 때문이다.
 
 beforeEach(() => resetReservationMocks())
@@ -33,6 +33,24 @@ describe('Mock 16 소요 칸', () => {
     expect(bodyOf(overlap).error!.details!.reservationId).toBe(first.reservationId)
     expect(mockCreateReservation({ vehicleId: 3, reservedAt: at('11:30'), assigneeId: 1 }).status).toBe(200)
     expect(mockCreateReservation({ vehicleId: 6, reservedAt: at('10:30'), assigneeId: 2 }).status).toBe(200)
+  })
+
+  it('겹친 예약이 여럿이면 409 reservationId는 시작 순 첫 번째(서버 reservedAt → id 순과 같게)', () => {
+    const later = bodyOf(mockCreateReservation({ vehicleId: 1, reservedAt: at('11:00'), assigneeId: 1 })).data!
+    const earlier = bodyOf(mockCreateReservation({ vehicleId: 3, reservedAt: at('10:00'), assigneeId: 1 })).data!
+    expect(earlier.reservationId).toBeGreaterThan(later.reservationId) // 먼저 만든(배열 앞) 쪽이 늦은 시각
+    const wide = mockCreateReservation({ vehicleId: 6, reservedAt: at('10:00'), assigneeId: 1, slotCount: 4 })
+    expect(wide.status).toBe(409)
+    expect(bodyOf(wide).error!.details!.reservationId).toBe(earlier.reservationId)
+  })
+
+  it('소수·문자열 칸 수는 본문을 읽을 수 없는 400 — fieldErrors 빈 배열(08 0.2)', () => {
+    for (const slotCount of [1.5, '3']) {
+      const res = mockCreateReservation({ vehicleId: 1, reservedAt: at('10:00'), assigneeId: 1, slotCount } as never)
+      expect(res.status).toBe(400)
+      expect(bodyOf(res).error!.code).toBe('INVALID_INPUT')
+      expect(bodyOf(res).error!.fieldErrors).toEqual([])
+    }
   })
 
   it('칸 수가 범위 밖이거나 24:00을 넘기면 400 slotCount', () => {
@@ -85,6 +103,18 @@ describe('Mock 19 소요 칸', () => {
     const late = mockUpdate(a.reservationId, { version: a.version, reservedAt: at('23:00') })
     expect(late.status).toBe(400)
     expect(bodyOf(late).error!.fieldErrors.map((f) => f.field)).toEqual(['slotCount'])
+  })
+
+  it('소수·문자열 칸 수는 version·소유 확인보다 먼저 400 fieldErrors 빈 배열, 예약은 그대로', () => {
+    const a = bodyOf(mockCreateReservation({ vehicleId: 1, reservedAt: at('10:00'), assigneeId: 1 })).data!
+    for (const slotCount of [2.5, '2']) {
+      const res = mockUpdate(a.reservationId, { version: a.version, slotCount } as never)
+      expect(res.status).toBe(400)
+      expect(bodyOf(res).error!.fieldErrors).toEqual([])
+    }
+    expect(mockUpdate(999999, { version: 0, slotCount: 1.5 } as never).status).toBe(400) // 없는 예약도 404 전에 400
+    expect((mockGetPanel(a.reservationId).body as { data: { reservation: { slotCount: number; version: number } } }).data.reservation)
+      .toMatchObject({ slotCount: 1, version: a.version })
   })
 })
 
