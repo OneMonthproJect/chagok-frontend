@@ -13,7 +13,7 @@ import Button from '@/shared/ui/Button.jsx'
 import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
 import { PATHS } from '@/app/paths'
 import repairShopImage from './assets/login-repair-shop.webp'
-import mascotImage from './assets/login-mascot-wrench.png'
+import mascotImage from './assets/login-mascot-wrench.webp'
 import './LoginPage.css'
 
 // S-01 로그인 (09 S-01, D-68, 디자인 v3.0 S-01). 넓은 화면은 왼쪽 브랜드 영역 + 오른쪽 로그인 카드, 1023px 이하는 카드만(#144).
@@ -128,7 +128,7 @@ export default function LoginPage() {
           </div>
           <div className="login-visual__shop">
             <div className="login-visual__art">
-              <img className="login-visual__image" src={repairShopImage} alt="" />
+              <img className="login-visual__image" src={repairShopImage} alt="" width="1280" height="1024" loading="lazy" decoding="async" />
               <span className="login-visual__dim" />
               <span className="login-visual__glow login-visual__glow--room" />
               <span className="login-visual__glow login-visual__glow--strip login-visual__glow--strip-l" />
