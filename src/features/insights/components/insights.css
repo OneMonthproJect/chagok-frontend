@@ -570,10 +570,11 @@
   font-size: var(--ck-fs-small);
   cursor: pointer;
 }
+/* 요약 아래 「○○ 자세히 →」: 링크 사이를 넓게(#269) */
 .report-next {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--ck-space-3);
+  gap: var(--ck-space-3) var(--ck-space-6);
 }
 .report-next button,
 .report-next a {
