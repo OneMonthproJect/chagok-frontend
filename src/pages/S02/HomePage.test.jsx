@@ -1276,7 +1276,7 @@ describe('S-02 주 캘린더 (F-RSV-05, #36) — 기본 보기', () => {
     expect(viewButton('주').getAttribute('aria-pressed')).toBe('false')
     expect(listCalls().slice(before).map(([url]) => url)).toEqual(['/api/reservations?from=2030-03-13&to=2030-03-13'])
     expect(document.querySelector('.wcal')).toBeNull()
-    expect(document.querySelector('.home-day__title').textContent).toBe('이 날 예약2건')
+    expect(document.querySelector('.home-day__title').textContent).toBe('이 날 예약 2건')
     const rows = document.querySelectorAll('.home-day .rsv-list li')
     expect(rows).toHaveLength(2)
 
@@ -1291,7 +1291,7 @@ describe('S-02 주 캘린더 (F-RSV-05, #36) — 기본 보기', () => {
     handlers.list = () => ok({ from: 'x', to: 'x', items: [] })
     renderHome('/?view=day')
     await settle()
-    expect(document.querySelector('.home-day__title').textContent).toBe('오늘 할 일0건')
+    expect(document.querySelector('.home-day__title').textContent).toBe('오늘 할 일 0건')
     expect(document.body.textContent).toContain('오늘 예약이 없습니다.')
     expect(listCalls().at(-1)[0]).toBe(`/api/reservations?from=${today}&to=${today}`)
 
@@ -1306,6 +1306,23 @@ describe('S-02 주 캘린더 (F-RSV-05, #36) — 기본 보기', () => {
     await settle()
     expect(listCalls().length).toBe(failedCalls + 1)
     expect(document.body.textContent).toContain('이 날 예약이 없습니다.')
+    expect(button('예약 등록', document.querySelector('.home-day'))).toBeTruthy() // 오늘 이후 빈 날은 [예약 등록]
+  })
+
+  it('일 보기: 지난 빈 날은 [예약 등록]이 없다, 월 보기 그날 목록 패널(?list=day)은 [일]로 가면 지운다', async () => {
+    handlers.list = () => ok({ from: 'x', to: 'x', items: [] })
+    renderHome('/?date=2020-01-06&view=day')
+    await settle()
+    expect(document.body.textContent).toContain('이 날 예약이 없습니다.')
+    expect(button('예약 등록', document.querySelector('.home-day'))).toBeUndefined()
+    cleanup()
+
+    renderHome('/?date=2030-03-10&view=month&list=day')
+    await settle()
+    click(viewButton('일'))
+    await settle()
+    expect(location.search).toBe('?date=2030-03-10&view=day')
+    expect(panel()).toBeNull()
   })
 })
 
@@ -1552,6 +1569,15 @@ describe('S-02 "내 담당만" 토글 (F-RSV-05, #36, 월 보기 P2-E6 #225)', (
     click(mineSwitch())
     await settle()
     expect(new URLSearchParams(location.search).get('list')).toBe('today')
+  })
+
+  it('일 보기(#256)도 내 담당만: ?view=day&mine=1이면 그날 15에 assigneeId', async () => {
+    renderHome('/?date=2030-03-13&view=day&mine=1')
+    await settle()
+    expect(listUrls()).toEqual(['/api/reservations?from=2030-03-13&to=2030-03-13&assigneeId=2'])
+    click(mineSwitch())
+    await settle()
+    expect(listUrls().at(-1)).toBe('/api/reservations?from=2030-03-13&to=2030-03-13')
   })
 
   it('카드 → 패널, 예약이 바뀐 뒤 다시 부를 때도 내 담당만', async () => {

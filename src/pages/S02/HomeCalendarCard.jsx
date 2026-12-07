@@ -97,7 +97,7 @@ function DayTodo({ date, today, state, selectedId, onSelectDate, onSelectReserva
       <DateNavigator date={date} today={today} onChange={onSelectDate} />
       <h3 className="home-day__title">
         {title}
-        {state.kind === 'ok' && <span className="home-day__count">{`${state.items.length}건`}</span>}
+        {state.kind === 'ok' && <>{' '}<span className="home-day__count">{`${state.items.length}건`}</span></>}
       </h3>
       <div aria-busy={state.kind === 'loading'}>
         {state.kind === 'loading' && <Skeleton label="예약을 불러오는 중…" sizes={[64, 64, 64]} />}
@@ -113,4 +113,3 @@ function DayTodo({ date, today, state, selectedId, onSelectDate, onSelectReserva
     </div>
   )
 }
-

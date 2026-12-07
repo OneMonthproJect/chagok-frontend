@@ -190,6 +190,8 @@ export default function HomePage() {
     const params = new URLSearchParams(searchParams)
     if (next === VIEW_MONTH || next === VIEW_DAY) params.set(QUERY.VIEW, next)
     else params.delete(QUERY.VIEW)
+    // 그날 목록 패널(?list=day)은 월 보기 것 — 다른 보기로 가면 지운다(그대로 두면 [월]로 돌아올 때 패널이 다시 열림, PM 리뷰 FE#263)
+    if (next !== VIEW_MONTH && params.get(QUERY.LIST) === LIST_DAY) params.delete(QUERY.LIST)
     // 패널을 연 채 보기를 바꾸면 닫기는 뒤로 가기가 아니라 쿼리 지우기(뒤로 가면 이전 보기로 돌아가므로, changeDate와 같은 규칙)
     setSearchParams(params, { replace: true, state: null })
   }

@@ -14,4 +14,3 @@ export function emptyDayMessage(date: string, today: string): string {
 export function dayTodoTitle(date: string, today: string): string {
   return date === today ? '오늘 할 일' : '이 날 예약'
 }
-
