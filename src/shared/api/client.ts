@@ -48,6 +48,17 @@ export const DEFAULT_MESSAGES: Record<string, string> = {
   [NETWORK_ERROR]: '서버에 연결하지 못했습니다. 저장됐는지 목록에서 확인한 뒤 다시 시도해 주세요.',
 }
 
+/**
+ * 조회(GET)가 500·네트워크 오류로 실패했을 때의 문구 (chagok-frontend#280).
+ * 「저장됐는지 확인」·「입력한 내용은 그대로」는 저장 요청의 처리라(05 POL-125·129, 08 0.2, 09 0장) 조회 실패에는 맞지 않는다.
+ * 새 문구를 만들지 않고 위 기본 문구의 앞부분만 쓴다(RouteErrorPage·03 가드와 같은 방식).
+ * 500은 서버 문구(ErrorCode.INTERNAL_ERROR 「…저장되었는지 확인한 뒤…」)도 조회에서는 이 문구로 바꾼다. 저장 요청은 그대로 둔다.
+ */
+export const READ_FAILURE_MESSAGES: Record<string, string> = {
+  INTERNAL_ERROR: '일시적인 오류가 발생했습니다.',
+  [NETWORK_ERROR]: '서버에 연결하지 못했습니다.',
+}
+
 /** 본문이 08 모양이 아닐 때 HTTP 상태로 정하는 코드 */
 const CODE_BY_STATUS: Record<number, ErrorCode> = {
   400: 'INVALID_INPUT',
@@ -142,8 +153,8 @@ export interface RequestOptions {
   onboardingAllowed?: boolean
 }
 
-/** parseResponse가 쓰는 요청 정보 (RequestOptions 중 응답 해석에 필요한 것만) */
-export type ParseOptions = Pick<RequestOptions, 'onboardingAllowed'>
+/** parseResponse가 쓰는 요청 정보 (RequestOptions 중 응답 해석에 필요한 것만 + 조회인지 가르는 method, #280) */
+export type ParseOptions = Pick<RequestOptions, 'onboardingAllowed'> & { method?: HttpMethod }
 
 interface RequestConfig {
   /** 테스트에서만 바꾼다. 기본은 MOCK_ENABLED */
@@ -162,7 +173,8 @@ export function parseResponse<T>(status: number, body: unknown, options: ParseOp
 
   const error = envelope?.error ?? null
   const code: ErrorCode = error?.code ?? CODE_BY_STATUS[status] ?? 'INTERNAL_ERROR'
-  const message = error?.message || DEFAULT_MESSAGES[code] || DEFAULT_MESSAGES.INTERNAL_ERROR
+  const readFailure = options.method === 'GET' ? READ_FAILURE_MESSAGES[code] : undefined
+  const message = readFailure || error?.message || DEFAULT_MESSAGES[code] || DEFAULT_MESSAGES.INTERNAL_ERROR
   const fieldErrors = Array.isArray(error?.fieldErrors) ? error.fieldErrors : []
   const details = error?.details ?? null
 
@@ -190,7 +202,7 @@ export async function request<T>(
   const mockEnabled = config.mockEnabled ?? MOCK_ENABLED
   if (options.mock && mockEnabled) {
     const { status, body } = await options.mock()
-    return parseResponse<T>(status, body, options)
+    return parseResponse<T>(status, body, { ...options, method })
   }
 
   const headers: Record<string, string> = { Accept: 'application/json' }
@@ -203,7 +215,7 @@ export async function request<T>(
     headers,
     body: options.body === undefined ? undefined : JSON.stringify(options.body),
   })
-  return parseResponse<T>(status, body, options)
+  return parseResponse<T>(status, body, { ...options, method })
 }
 
 /** 서버 확인용 (`/actuator/health`는 08 공통 응답이 아니라 { status }만 준다). 인증 없이 부른다. */
@@ -221,6 +233,7 @@ export const REQUEST_TIMEOUT_MS = 10_000
 /**
  * fetch 한 번 + 본문 읽기. 응답 없음·시간 초과·본문 읽기 실패는 모두 ApiError{0, NETWORK_ERROR}로 끝낸다 (POL-125).
  * 서버가 받았는지 알 수 없으므로 다시 보내지 않는다. 저장됐는지는 사람이 목록·이력에서 확인한다.
+ * 조회(GET, method를 주지 않으면 GET)는 저장 확인 문장이 없는 READ_FAILURE_MESSAGES 문구 (#280).
  */
 async function send(url: string, init: RequestInit): Promise<{ status: number; body: unknown }> {
   const controller = new AbortController()
@@ -229,7 +242,8 @@ async function send(url: string, init: RequestInit): Promise<{ status: number; b
     const response = await fetch(url, { ...init, signal: controller.signal })
     return { status: response.status, body: await readJson(response) }
   } catch {
-    throw new ApiError(0, NETWORK_ERROR, DEFAULT_MESSAGES[NETWORK_ERROR])
+    const read = (init.method ?? 'GET') === 'GET'
+    throw new ApiError(0, NETWORK_ERROR, read ? READ_FAILURE_MESSAGES[NETWORK_ERROR] : DEFAULT_MESSAGES[NETWORK_ERROR])
   } finally {
     clearTimeout(timer)
   }

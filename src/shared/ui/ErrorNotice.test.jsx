@@ -55,6 +55,14 @@ describe('ErrorNotice', () => {
     expect(view.container.querySelector('button')).toBeNull()
   })
 
+  it('(#280) 403 FORBIDDEN은 onRetry가 있어도 다시 시도 버튼 없이 권한 안내만 (POL-127)', () => {
+    const onRetry = vi.fn()
+    const view = render(<ErrorNotice title="불러오지 못했습니다." error={forbidden} onRetry={onRetry} retryLabel="다시 불러오기" />)
+    expect(view.container.querySelector('.error-notice__body').textContent).toBe(forbidden.message)
+    expect(view.container.querySelector('button')).toBeNull()
+    expect(onRetry).not.toHaveBeenCalled()
+  })
+
   it('tone: warn은 alert, info는 status, 모르는 값은 error', () => {
     const warn = render(<ErrorNotice tone="warn" title="다른 사람이 먼저 수정했습니다." />)
     expect(warn.container.querySelector('.error-notice--warn[role="alert"]')).not.toBeNull()
