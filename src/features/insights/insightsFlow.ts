@@ -7,7 +7,7 @@ import type {
 } from './types'
 
 export const BRIEFING_TEXT = {
-  TITLE: '오늘 운영 브리핑',
+  TITLE: '운영 브리핑',
   // 머리 (i) 툴팁 안 — 예전 머리 안내·고객 수 설명 (chagok-frontend#226)
   DESC: '오늘 먼저 확인할 업무를 급한 순서대로 모았습니다. 숫자는 정비소에 쌓인 예약·연락·정비 기록으로 센 값입니다.',
   CUSTOMERS: (n: number) => `지금 바로 확인해야 할 고객이 ${n}명 있습니다. (중복 제외)`,

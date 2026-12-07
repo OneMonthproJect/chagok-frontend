@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, click, render } from '@/shared/lib/domTest'
 import BriefingPage from './BriefingPage.jsx'
 
-// 「오늘 운영 브리핑」 (P1-보완 04, API 57, 사장 전용 — 사용자 결정 2026-12-03: 예약 현황에서 빼고 별도 메뉴).
+// 「운영 브리핑」 (P1-보완 04, API 57, 사장 전용 — 사용자 결정 2026-12-03: 예약 현황에서 빼고 별도 메뉴).
 // 배치 #226(2×2·쪽넘김·요약 바·7일 막대), 업무는 서버 순서·건수 그대로, 0건은 「해당 없음」, 대상 줄 이동(처리 필요 → 그 예약 패널,
 // 재점검·취소 → S-07, 연락 후 미예약 → S-06, 외 n건 → S-04), 예약 적은 날 「적음」 글자, 실패 → 다시 불러오기.
 // P2-E2 57 확장(chagok-docs#335 issuecomment-7406155741): 오늘 먼저(topTask)·노쇼 후 미예약 카드·요약 바 today·재고·7일 휴무.
@@ -79,11 +79,11 @@ async function renderPage() {
 
 const taskEl = (key) => document.querySelector(`.briefing-task[data-key="${key}"]`)
 
-describe('오늘 운영 브리핑 (P1-보완 04, 배치 #226)', () => {
+describe('운영 브리핑 (P1-보완 04, 배치 #226)', () => {
   it('57을 한 번 부르고 머리에 고객 합집합 수·(i) 안내, 업무는 서버 순서·건수 그대로, 운영 분석 링크', async () => {
     await renderPage()
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(['/api/insights/briefing'])
-    expect(document.querySelector('h1').textContent).toBe('오늘 운영 브리핑')
+    expect(document.querySelector('h1').textContent).toBe('운영 브리핑')
     expect(document.querySelector('.briefing-page__summary').textContent).toContain('지금 바로 확인해야 할 고객이 6명 있습니다. (중복 제외)')
     expect(document.querySelector('.briefing-page__summary [role="tooltip"]').textContent).toContain('오늘 먼저 확인할 업무를 급한 순서대로')
     expect(document.querySelector('.briefing__total').textContent).toBe('전체 9건')
@@ -167,7 +167,7 @@ describe('오늘 운영 브리핑 (P1-보완 04, 배치 #226)', () => {
   })
 })
 
-describe('오늘 운영 브리핑 P2-E2 확장 (57, chagok-docs#335 issuecomment-7406155741)', () => {
+describe('운영 브리핑 P2-E2 확장 (57, chagok-docs#335 issuecomment-7406155741)', () => {
   it('머리 「오늘 먼저: {업무 이름} {카드와 같은 건수 글자}」는 서버 topTask 그대로, 누르면 그 업무 카드로 초점', async () => {
     await renderPage()
     const first = document.querySelector('.briefing-first')

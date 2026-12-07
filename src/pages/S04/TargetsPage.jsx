@@ -1,7 +1,15 @@
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useId, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import TargetList from '@/features/target/components/TargetList.jsx'
-import { LOAD_FAILED_MESSAGE, NO_TARGETS_MESSAGE, itemRows, reservationQuery, vehicleOf } from '@/features/target/targetFlow'
+import {
+  LOAD_FAILED_MESSAGE, NO_MATCH_MESSAGE, NO_TARGETS_MESSAGE, STATUS_FILTER_OPTIONS, TARGET_SORT_OPTIONS,
+  applyTargetListOptions, dueVehicleCount, effectiveItemFilter, hasTargetFilter, itemFilterFromUrl, itemFilterOptions, itemRows, reservationQuery, statusFilterFromUrl, vehicleOf,
+} from '@/features/target/targetFlow'
+import CustomerSearchBox from '@/features/customer/components/CustomerSearchBox.jsx'
+import ListControls from '@/shared/ui/ListControls.jsx'
+import Pagination from '@/shared/ui/Pagination.jsx'
+import { PAGE_SIZE, slicePage } from '@/shared/lib/paging'
+import { sizeFromUrl, sortFromUrl } from '@/shared/lib/listQuery'
 import { useTargets } from '@/features/target/useTargets'
 import { useMe } from '@/features/auth/useMe'
 import { useHomeSummaryContext } from '@/features/home/homeSummaryContext'
@@ -28,10 +36,41 @@ import Skeleton from '@/shared/ui/Skeleton.jsx'
 // - P1 (F-CON-01·02, #114, chagok-docs#263): 줄마다 [문자 초안](28)·[결과 기록](29). 저장되면 위에 완료 안내를 보이고 목록을 다시 불러
 //   「연락함(날짜)」 꼬리표(14 contactedAt)를 서버 값으로 바꾼다. 이어서 예약함 → M-02, 이미 정비함 → S-08(외부 정비 기록은 S-08에서 고른다),
 //   연락 거부 → 동의 해제 확인 대화상자(자동 해제 아님, 해제하면 목록을 다시 불러와 빠짐).
-// - 범위 밖(이 이슈에서 만들지 않음): 필터·정렬·검색 탭(09 S-04에 없음).
+// - 목록 도구(chagok-frontend#257, 사용자 요청 2026-12-07 — 예전 「필터·정렬·검색 없음·쪽 나누기 제외」를 바꿈):
+//   검색(고객 이름·연락처·차량번호) · 상태 필터(도래·임박) · 정비 항목 필터 · 정렬(기본 서버 순·다음 정비일·고객 이름·차량번호) · 표시 개수 · 아래 쪽 넘김.
+//   14가 전체를 주므로 화면에서 거르고 정렬한 결과를 slicePage로 자른다(targetFlow). 값은 주소 ?q=&filter=&item=&sort=&size=&page=
+//   (기본값은 뺌, 바꾸면 1쪽부터). 모양은 S-05 고객·차량 목록과 같은 검색창·ListControls·Pagination.
 // - 항목 목록(13)은 S-02와 같은 useItemOptions를 쓴다(M-02 예약 목적, #133 R1).
+/** 주소 page(1부터) → 0부터. 숫자가 아니거나 1보다 작으면 0 */
+function pageFromUrl(value) {
+  const n = Number(value)
+  return Number.isInteger(n) && n >= 1 ? n - 1 : 0
+}
+
 export default function TargetsPage() {
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const statusId = useId()
+  const itemId = useId()
+  const urlItemId = itemFilterFromUrl(searchParams.get(QUERY.ITEM))
+  const size = sizeFromUrl(searchParams.get(QUERY.SIZE))
+  const page = pageFromUrl(searchParams.get(QUERY.PAGE))
+
+  /** 검색·필터·정렬·표시 개수: 기본값이면 주소에서 빼고, 바꾸면 1쪽부터(replace — 글자마다 기록이 쌓이지 않게) */
+  function updateOption(key, value, defaultValue) {
+    const params = new URLSearchParams(searchParams)
+    if (value === defaultValue) params.delete(key)
+    else params.set(key, String(value))
+    params.delete(QUERY.PAGE)
+    setSearchParams(params, { replace: true })
+  }
+
+  function changePage(next) {
+    const params = new URLSearchParams(searchParams)
+    if (next > 0) params.set(QUERY.PAGE, String(next + 1))
+    else params.delete(QUERY.PAGE)
+    setSearchParams(params, { replace: true })
+  }
   const { state, reload } = useTargets()
   const items = useItemOptions()
   const { me } = useMe() // M-02 담당 기본값 (08 03, #37)
@@ -86,6 +125,16 @@ export default function TargetsPage() {
   }
 
   const data = state.kind === 'ok' ? state.data : null
+  const itemOptions = data ? itemFilterOptions(data.items) : []
+  const listOptions = {
+    q: searchParams.get(QUERY.Q) ?? '',
+    status: statusFilterFromUrl(searchParams.get(QUERY.FILTER)),
+    itemId: effectiveItemFilter(urlItemId, itemOptions), // 선택지에 없는 항목이면 걸지 않는다(PM 리뷰 FE#262)
+    sort: sortFromUrl(searchParams.get(QUERY.SORT), TARGET_SORT_OPTIONS),
+  }
+  const filtered = data ? applyTargetListOptions(data.items, listOptions) : []
+  const pageSlice = slicePage(filtered, page, size) // 쪽이 범위를 넘으면(연락 뒤 줄이 빠짐 등) 마지막 쪽을 보인다
+  const filtering = hasTargetFilter(listOptions)
 
   return (
     <div className="targets-page">
@@ -93,7 +142,7 @@ export default function TargetsPage() {
         <h1>재점검 대상</h1>
         {data && (
           <p>
-            기준일 {formatFullDate(data.asOf)} · 대상 차량 {data.items.length}대 · 안내 수신 동의 고객만
+            기준일 {formatFullDate(data.asOf)} · 대상 차량 {data.items.length}대(도래 {dueVehicleCount(data.items)}대){filtering ? ` · 검색 결과 ${filtered.length}대` : ''} · 안내 수신 동의 고객만
           </p>
         )}
       </header>
@@ -107,7 +156,55 @@ export default function TargetsPage() {
           <EmptyState title={NO_TARGETS_MESSAGE} illustration={<img src={mascotClipboard} alt="" width="96" height="96" />} />
         )}
         {data && data.items.length > 0 && (
-          <TargetList items={data.items} onReserve={setReserveTarget} onOpenReservation={openReservation} renderContact={renderContact} renderHistory={renderHistory} />
+          <div className="targets-page__toolbar">
+            <CustomerSearchBox
+              value={listOptions.q}
+              onChange={(value) => updateOption(QUERY.Q, value, '')}
+              label="재점검 대상 검색"
+              placeholder="고객 이름·연락처·차량번호 검색"
+              hint="일부만 입력해도 찾습니다. 띄어쓰기·하이픈은 무시합니다."
+            />
+            <div className="targets-page__options">
+              <div className="list-controls">
+                <label className="list-controls__field" htmlFor={statusId}>
+                  <span>상태</span>
+                  <select id={statusId} value={listOptions.status} onChange={(event) => updateOption(QUERY.FILTER, event.target.value, '')}>
+                    {STATUS_FILTER_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                  </select>
+                </label>
+                <label className="list-controls__field" htmlFor={itemId}>
+                  <span>정비 항목</span>
+                  <select id={itemId} value={listOptions.itemId ?? ''} onChange={(event) => updateOption(QUERY.ITEM, event.target.value, '')}>
+                    <option value="">전체 항목</option>
+                    {itemOptions.map((o) => <option key={o.itemId} value={o.itemId}>{o.name}</option>)}
+                  </select>
+                </label>
+              </div>
+              <ListControls
+                sort={listOptions.sort}
+                sortOptions={TARGET_SORT_OPTIONS}
+                onSortChange={(value) => updateOption(QUERY.SORT, value, TARGET_SORT_OPTIONS[0].value)}
+                size={size}
+                onSizeChange={(value) => updateOption(QUERY.SIZE, value, PAGE_SIZE)}
+              />
+            </div>
+          </div>
+        )}
+        {data && data.items.length > 0 && filtered.length === 0 && <EmptyState compact title={NO_MATCH_MESSAGE} />}
+        {pageSlice.items.length > 0 && (
+          <TargetList items={pageSlice.items} onReserve={setReserveTarget} onOpenReservation={openReservation} renderContact={renderContact} renderHistory={renderHistory} />
+        )}
+        {pageSlice.items.length > 0 && (
+          <Pagination
+            className="targets-page__footer"
+            page={pageSlice.page}
+            totalPages={pageSlice.totalPages}
+            total={pageSlice.total}
+            size={size}
+            count={pageSlice.items.length}
+            unit="대"
+            onChange={changePage}
+          />
         )}
       </div>
 

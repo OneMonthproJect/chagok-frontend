@@ -5,7 +5,7 @@
 import { MOCK_ENABLED, request } from '@/shared/api/client'
 import type { BriefingResponse, ReportQuery, ReportResponse } from './types'
 
-/** 57 오늘 운영 브리핑 */
+/** 57 운영 브리핑 */
 export function getBriefing(): Promise<BriefingResponse> {
   return request<BriefingResponse>('GET', '/api/insights/briefing', {
     mock: MOCK_ENABLED ? () => import('./mocks').then((m) => m.mockGetBriefing()) : undefined,

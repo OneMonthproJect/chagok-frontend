@@ -1,4 +1,4 @@
-// 04 운영 지원 — API 57 오늘 운영 브리핑·58 운영 분석 (P1-보완 04, 사장 전용, 계약 chagok-docs#317 issuecomment-7344348004·7344703034).
+// 04 운영 지원 — API 57 운영 브리핑·58 운영 분석 (P1-보완 04, 사장 전용, 계약 chagok-docs#317 issuecomment-7344348004·7344703034).
 // 필드 이름·null 가능 여부는 서버 응답(chagok-backend#205 BriefingResponse·ReportResponse)과 글자까지 같다. 계약 원본은 08 8.9(57)·8.10(58, P2-E2·E3는 「P2-E2·E3 확장」 절).
 // 비율(…Rate)은 분모가 0이면 null — 0%가 아니다(화면 「—」).
 // 57 P2-E2 확장(today·NO_SHOW_NOT_FOLLOWED·topTask·inventory·slots.days[].closed)은 계약 chagok-docs#335 issuecomment-7406155741(확정) — 08 반영은 최종 문서 때 일괄.

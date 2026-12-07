@@ -4,6 +4,7 @@ import { Outlet, RouterProvider, createMemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, click, render } from '@/shared/lib/domTest'
 import AppLayout from '@/app/AppLayout.jsx'
+import { PREFETCH_DELAY_MS } from '@/app/usePrefetchHeavyScreens'
 import RequireAuth from '@/app/RequireAuth.jsx'
 import UnauthorizedRedirect from '@/app/UnauthorizedRedirect.jsx'
 import { clearToken, getToken, setToken } from '@/shared/lib/tokenStore'
@@ -100,6 +101,23 @@ describe('AppLayout 03 공유 (#133 R8)', () => {
     await settle()
     expect(text('targets')).toBe('박사장·OWNER')
     expect(meCalls()).toBe(1)
+  })
+
+  it('틀이 뜬 뒤 무거운 화면을 미리 부른다: 사장은 14·57·58, 정비사는 14만 (usePrefetchHeavyScreens가 me.role을 받는다)', async () => {
+    const heavy = () => fetchMock.mock.calls.map(([url]) => String(url)).filter((url) => url.startsWith('/api/targets') || url.startsWith('/api/insights')).sort()
+    renderApp('/')
+    await settle()
+    expect(heavy()).toEqual([])
+    await act(() => new Promise((resolve) => setTimeout(resolve, PREFETCH_DELAY_MS + 100)))
+    expect(heavy()).toEqual(['/api/insights/briefing', '/api/insights/report', '/api/targets'])
+
+    cleanup()
+    fetchMock.mockClear()
+    meBody = ME('김정비', 'MECHANIC')
+    renderApp('/')
+    await settle()
+    await act(() => new Promise((resolve) => setTimeout(resolve, PREFETCH_DELAY_MS + 100)))
+    expect(heavy()).toEqual(['/api/targets'])
   })
 
   it('로그아웃(앱 틀을 벗어남) → 다른 계정 로그인이면 새로 불러 이전 사용자 값이 남지 않는다', async () => {
