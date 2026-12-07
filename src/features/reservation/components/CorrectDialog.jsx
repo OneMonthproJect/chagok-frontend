@@ -4,6 +4,7 @@ import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
 import FormField from '@/shared/ui/FormField.jsx'
 import Modal from '@/shared/ui/Modal.jsx'
 import { reservationStatusLabel } from '../status'
+import { slotCountOf } from '../slots'
 import {
   CONFIRM_BACK_LABEL,
   CORRECT_TEXT,
@@ -18,7 +19,7 @@ import './ReservationPanel.css'
 // 대상은 끝난 예약(완료·취소·노쇼). 상태 선택은 사장에게만 허용표대로 보이고(08 40, R27), 정비사는 메모만 고친다.
 // 메모 정정의 담당·기간(예약 날짜 + 3일) 판정은 서버가 하고, 403 문구(FORBIDDEN·EDIT_PERIOD_EXPIRED)를 이 대화상자에 그대로 보인다.
 // 보내기: 바뀐 것만 보낸다(없으면 보내지 않고 알림). 성공·409(패널이 다시 읽음)면 닫고, 그 밖의 실패는 열어 둔 채 입력값을 지킨다(POL-121).
-// reservation: { status, purpose: { memo }, reservedAt }, target: { plateNumber, customerName }, role: 'OWNER' | 'MECHANIC' | null
+// reservation: { status, purpose: { memo }, reservedAt, slotCount? }(2칸 이상이면 일시를 범위로, D-21 개정), target: { plateNumber, customerName }, role: 'OWNER' | 'MECHANIC' | null
 export default function CorrectDialog({ reservation, target, role, onSubmit, onClose }) {
   const currentMemo = reservation.purpose.memo
   const options = correctionStatusOptions(reservation.status, role)
@@ -69,7 +70,7 @@ export default function CorrectDialog({ reservation, target, role, onSubmit, onC
           {target.plateNumber} · {target.customerName}
         </strong>
         <span>
-          {reservedAtText(reservation.reservedAt)} · {reservationStatusLabel(reservation.status)}
+          {reservedAtText(reservation.reservedAt, slotCountOf(reservation))} · {reservationStatusLabel(reservation.status)}
         </span>
       </p>
       <p className="rsv-confirm__desc">{CORRECT_TEXT.description}</p>

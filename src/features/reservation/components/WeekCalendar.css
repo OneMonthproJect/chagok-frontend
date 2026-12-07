@@ -91,20 +91,40 @@
 /* 현재 시각선: 오늘 열의 지금 칸 안 가로선, 위치는 인라인 top(칸 안 0~100%) */
 .wcal__now { position: absolute; left: 0; right: 0; height: 2px; background: var(--ck-brand, #1f2bff); pointer-events: none; z-index: 1; }
 
-.wcal__cards { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
+.wcal__cards { position: relative; z-index: 1; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
+/* 레인(2칸 이상 예약이 낀 겹침 묶음): 칸을 레인 수만큼 같은 폭으로 나눈다. 폭은 띠(.wcal__strip, laneStyle)와 같은 식 — 간격은 오른쪽 2px */
+.wcal__cards--lanes { display: grid; gap: 2px 0; align-items: start; }
+.wcal__card-item--gap { padding-right: 2px; }
 
-/* 소요 칸(D-21 개정, chagok-docs#315 PM 승인): 카드가 칸 수만큼 이어져 보이게 이어지는 칸을 같은 담당 색 블록으로 채운다
-   (--assignee-color 띠 + --assignee-bg, 담당 없으면 회색). 표시만(aria-hidden) — 표 칸을 합치지 않는 이유는 weekCalendar.ts */
-.wcal__cont { margin: -2px 0 2px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
-.wcal__cont-bar {
+/* 소요 칸(D-21 개정, chagok-docs#315 PM 승인, chagok-frontend#220 후속): 시작 칸 카드부터 끝 칸까지 한 덩어리.
+   띠는 칸 안에 absolute로 칸 높이를 꽉 채우고(줄 높이가 늘어나도 끊기지 않음) 칸 경계선(1px) 위를 덮는다.
+   head: 시작 칸에서 카드 뒤(카드 아래 빈 곳을 채움) · mid: 가운데 칸 · end: 끝 칸(아래 모서리 둥금). 표 칸을 합치지 않는 이유는 weekCalendar.ts */
+.wcal__strips { margin: 0; padding: 0; list-style: none; }
+.wcal__strip {
+  position: absolute;
+  top: -1px;
+  bottom: 0;
   box-sizing: border-box;
-  height: 36px;
-  border: 1px solid var(--ck-border, #e3e5ea);
-  border-left: 3px solid var(--assignee-color, #c9cdd4);
-  border-radius: 6px;
+  border: 1px solid #ecedf1;
+  border-top: 0;
+  border-bottom: 0;
+  border-left: 4px solid var(--assignee-color, #c9cdd4);
+  background: var(--assignee-bg, var(--ck-surface-muted));
+  cursor: pointer;
+}
+.wcal__strip--head { top: 2px; border-top: 1px solid #ecedf1; border-radius: 8px 8px 0 0; }
+.wcal__strip--end { bottom: 2px; border-bottom: 1px solid #ecedf1; border-radius: 0 0 8px 8px; }
+.wcal__strip.is-ended { opacity: 0.6; }
+.wcal.is-dragging .wcal__strip { pointer-events: none; } /* 끄는 동안은 칸(td)이 놓기를 받는다 */
+
+/* 아래로 이어지는 카드: 아래 모서리·테두리를 띠와 붙이고 바탕을 띠와 같게 */
+.wcal-card.is-joined {
+  border-bottom-color: transparent;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
   background: var(--assignee-bg, var(--ck-surface-muted));
 }
-.wcal__cont-bar.is-ended { opacity: 0.6; }
+.wcal-card.is-joined .assignee-label { background: var(--ck-surface, #fff); } /* 담당 라벨이 같은 바탕에 묻히지 않게 */
 
 /* 카드: 왼쪽 담당 색 띠 + 이름 라벨(색만으로 구분하지 않음). 색은 AssigneeLabel.css의 .assignee-color--cN(--assignee-color), 담당 없으면 회색 */
 .wcal-card {
