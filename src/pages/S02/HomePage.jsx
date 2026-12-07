@@ -116,6 +116,7 @@ export default function HomePage() {
       if (wasCompact) row.classList.add('is-compact')
       layout.style.setProperty('--home-summary-c', `${compactHeight}px`)
       layout.style.setProperty('--home-summary-delta', wasCompact ? `${Math.max(0, fullHeight - compactHeight)}px` : '0px')
+      layout.style.setProperty('--home-summary-full', `${fullHeight}px`) // 일 보기 캘린더 카드 최소 높이(우측 패널을 주·월과 같은 높이로)
     }
     measure()
     if (typeof ResizeObserver === 'undefined') return undefined
@@ -321,7 +322,7 @@ export default function HomePage() {
 
       {/* 요약 줄(요약 카드 + 고객 집계)과 우측 패널은 같은 그리드의 첫 행에서 시작한다(#144). 둘 다 sticky top이 같아서
           요약 줄 높이(줄바꿈·폭·배율)가 바뀌어도 패널을 고정 높이만큼 내려 붙일 필요가 없다 */}
-      <div className="home-layout">
+      <div className={`home-layout${isDay ? ' is-day' : ''}`}>
         <div ref={summaryRowRef} className={`home-summary-row${summaryCompact ? ' is-compact' : ''}`}>
           <SummaryCards
             state={summary.state}
