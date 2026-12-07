@@ -3,7 +3,7 @@
   min-height: 100vh;
   background: var(--ck-bg, #f2f3f6);
   color: var(--ck-text-1, #111318);
-  font-family: var(--ck-font, Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif);
+  font-family: var(--ck-font, 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif);
 }
 
 /* ---- 사이드바 (≥1024) ---- */

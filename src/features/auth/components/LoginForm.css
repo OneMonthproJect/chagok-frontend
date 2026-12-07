@@ -10,7 +10,7 @@
   background: var(--ck-surface, #fff);
   border: 1px solid #e2e8f0; /* 플랫: 그림자 없이 1px 보더(#144 후속) */
   border-radius: 16px;
-  font-family: var(--ck-font, Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif);
+  font-family: var(--ck-font, 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif);
   color: var(--ck-text-1, #111318);
 }
 

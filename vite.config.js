@@ -7,12 +7,12 @@ import { fileURLToPath, URL } from 'node:url'
 // LIMIT: 실제 배포 서버에는 아직 없다(설정만, 실환경 검증 미완 — D-97 PM 조건). 배포 방식(리버스 프록시 / 백엔드가 dist 서빙)이 정해지면 같은 값을 그 서버에 옮기고 확인한다(11 5장).
 // LIMIT: `connect-src 'self'`라 VITE_API_BASE_URL을 다른 출처(예: 별도 API 도메인)로 두면 브라우저가 API 호출을 막는다. 그 경우 그 출처를 connect-src에 더하고
 //        백엔드 CORS 허용 출처(chagok.cors.allowed-origins)도 함께 맞춘다 — 배포 방식이 정해질 때 다시 확인(chagok-frontend#190 PM 사후 리뷰).
-// 외부 자원은 Pretendard 글꼴(cdn.jsdelivr.net, index.html)뿐이다. 외부 스크립트·자원을 더하면 여기 출처를 함께 더한다.
+// 외부 자원은 없다(글꼴 Pretendard도 npm 패키지로 함께 빌드해 같은 출처). 외부 스크립트·자원을 더하면 여기 출처를 함께 더한다.
 export const STATIC_CSP = [
   "default-src 'self'",
   "script-src 'self'",
-  "style-src 'self' https://cdn.jsdelivr.net",
-  "font-src 'self' https://cdn.jsdelivr.net",
+  "style-src 'self'",
+  "font-src 'self'",
   "img-src 'self'",
   "connect-src 'self'",
   "object-src 'none'",

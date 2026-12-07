@@ -21,7 +21,7 @@
   justify-content: center; /* safe를 모르는 브라우저용 */
   justify-content: safe center;
   background: var(--login-bg);
-  font-family: var(--ck-font, Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif);
+  font-family: var(--ck-font, 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif);
 }
 .login-page__frame {
   width: min(1180px, 100%);

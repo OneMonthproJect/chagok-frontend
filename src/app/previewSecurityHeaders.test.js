@@ -14,12 +14,12 @@ describe('vite preview 보안 헤더 (D-97)', () => {
     expect(STATIC_SECURITY_HEADERS['Referrer-Policy']).toBe('no-referrer')
   })
 
-  it('CSP: 스크립트는 자기 출처만(인라인·eval 없음), 외부는 글꼴 CDN(스타일·글꼴)만, 액자 차단', () => {
+  it('CSP: 스크립트는 자기 출처만(인라인·eval 없음), 외부 출처 없음(글꼴도 같은 출처), 액자 차단', () => {
     const directives = Object.fromEntries(STATIC_CSP.split('; ').map((d) => [d.split(' ')[0], d.split(' ').slice(1)]))
     expect(directives['script-src']).toEqual(["'self'"])
     expect(directives['default-src']).toEqual(["'self'"])
-    expect(directives['style-src']).toEqual(["'self'", 'https://cdn.jsdelivr.net'])
-    expect(directives['font-src']).toEqual(["'self'", 'https://cdn.jsdelivr.net'])
+    expect(directives['style-src']).toEqual(["'self'"])
+    expect(directives['font-src']).toEqual(["'self'"])
     expect(directives['connect-src']).toEqual(["'self'"])
     expect(directives['object-src']).toEqual(["'none'"])
     expect(directives['frame-ancestors']).toEqual(["'none'"])
