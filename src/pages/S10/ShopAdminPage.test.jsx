@@ -669,6 +669,50 @@ describe('S-10 정비소 정보 수정', () => {
     expect(document.body.textContent).toContain('정비소 정보를 수정했습니다.')
   })
 
+  it('(D-104) 409 뒤 53을 다시 부르는 동안 [저장] 잠금·Enter도 54 없음 → 실패(500)면 실패 안내 + 사람이 누르는 [다시 불러오기], 그동안 [저장] 잠금 → 누르면 최신 값으로 풀림', async () => {
+    routes['GET /api/admin/shops'] = ok(SHOPS)
+    routes['GET /api/admin/shops/1'] = ok(INFO_1)
+    routes['PATCH /api/admin/shops/1'] = fail(409, 'CONCURRENT_MODIFICATION', '다른 직원이 먼저 수정했습니다. 최신 내용을 다시 불러와 주세요.')
+    await openEdit()
+    type(fields().name, '차곡모터스')
+    let failReload
+    routes['GET /api/admin/shops/1'] = () =>
+      new Promise((resolve) => {
+        failReload = () => resolve(jsonResponse(500, { success: false, data: null, error: { code: 'INTERNAL_ERROR', message: '일시적인 오류입니다.', fieldErrors: [], details: null } }))
+      })
+    click(saveButton())
+    await settle()
+    await settle()
+    // 다시 부르는 중: 안내는 「불러오는 중」, [저장] 잠금, Enter 제출도 54를 보내지 않는다
+    expect(dialogs()[0].textContent).toContain('최신 정보를 다시 불러오는 중입니다.')
+    expect(dialogs()[0].textContent).not.toContain('최신 정보를 다시 불러왔습니다.')
+    expect(saveButton().disabled).toBe(true)
+    act(() => {
+      dialogs()[0].querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    })
+    await settle()
+    expect(calls('PATCH', '/api/admin/shops/1')).toHaveLength(1)
+
+    failReload()
+    await settle()
+    await settle()
+    expect(dialogs()[0].textContent).toContain('최신 정보를 불러오지 못했습니다.')
+    expect(saveButton().disabled).toBe(true)
+    expect(fields().name.value).toBe('차곡모터스')
+    expect(calls('GET', '/api/admin/shops/1')).toHaveLength(2) // 실패해도 다시 부르지 않음
+
+    routes['GET /api/admin/shops/1'] = ok({ ...INFO_1, phone: '02-0000-0077', version: 1 })
+    click(dialogButton('다시 불러오기'))
+    await settle()
+    await settle()
+    expect(calls('GET', '/api/admin/shops/1')).toHaveLength(3)
+    expect(dialogs()[0].textContent).toContain('최신 정보를 다시 불러왔습니다.')
+    expect(fields().name.value).toBe('차곡모터스')
+    expect(fields().phone.value).toBe('02-0000-0077')
+    expect(saveButton().disabled).toBe(false)
+    expect(calls('PATCH', '/api/admin/shops/1')).toHaveLength(1)
+  })
+
   it('(D-104) 54 409 CONFLICT + fieldErrors brn: 위 안내가 아니라 사업자등록번호 칸에 서버 문구, 입력·모달 유지, 다시 보내지 않음', async () => {
     routes['GET /api/admin/shops'] = ok(SHOPS)
     routes['GET /api/admin/shops/1'] = ok(INFO_1)
