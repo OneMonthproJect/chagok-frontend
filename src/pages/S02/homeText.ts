@@ -9,3 +9,9 @@ export function listTitle(date: string, today: string): string {
 export function emptyDayMessage(date: string, today: string): string {
   return date === today ? '오늘 예약이 없습니다.' : '이 날 예약이 없습니다.'
 }
+
+/** 일 보기 제목(#256): 오늘이면 "오늘 할 일", 다른 날은 "이 날 예약" */
+export function dayTodoTitle(date: string, today: string): string {
+  return date === today ? '오늘 할 일' : '이 날 예약'
+}
+

@@ -1253,11 +1253,59 @@ describe('S-02 주 캘린더 (F-RSV-05, #36) — 기본 보기', () => {
     expect(panel()).toBeNull()
   })
 
-  it('?view=에 month가 아닌 값이 오면 주 보기', async () => {
-    renderHome('/?date=2030-03-13&view=day')
+  it('?view=에 month·day가 아닌 값이 오면 주 보기', async () => {
+    renderHome('/?date=2030-03-13&view=year')
     await settle()
     expect(document.querySelector('.wcal')).not.toBeNull()
     expect(summaryCalls()).toHaveLength(0)
+  })
+
+  // chagok-frontend#256: [일][주][월] — 일 보기는 그날(기본 오늘) 할 일 = 그날 예약 목록(15 from=to=그날)
+  it('[일][주][월] 순서, [일] → ?view=day, 그날 15만 부르고 목록 → 줄을 누르면 상세 패널', async () => {
+    handlers.list = () => ok({ from: '2030-03-13', to: '2030-03-13', items: [at(4, '2030-03-13T10:00:00'), at(5, '2030-03-13T15:00:00')] })
+    renderHome('/?date=2030-03-13')
+    await settle()
+    expect(Array.from(document.querySelectorAll('.home-view-switch button')).map((b) => b.textContent)).toEqual(['일', '주', '월'])
+    expect(viewButton('주').getAttribute('aria-pressed')).toBe('true')
+
+    const before = listCalls().length
+    click(viewButton('일'))
+    await settle()
+    expect(location.search).toBe('?date=2030-03-13&view=day')
+    expect(viewButton('일').getAttribute('aria-pressed')).toBe('true')
+    expect(viewButton('주').getAttribute('aria-pressed')).toBe('false')
+    expect(listCalls().slice(before).map(([url]) => url)).toEqual(['/api/reservations?from=2030-03-13&to=2030-03-13'])
+    expect(document.querySelector('.wcal')).toBeNull()
+    expect(document.querySelector('.home-day__title').textContent).toBe('이 날 예약2건')
+    const rows = document.querySelectorAll('.home-day .rsv-list li')
+    expect(rows).toHaveLength(2)
+
+    click(rows[0].querySelector('button'))
+    await settle()
+    expect(location.search).toBe('?date=2030-03-13&view=day&reservation=4')
+    expect(panel()).not.toBeNull()
+  })
+
+  it('일 보기: 오늘이면 「오늘 할 일」, 날짜 이동 → 그날 15, 빈 날 문구, 실패 → 다시 시도', async () => {
+    const today = todaySeoul()
+    handlers.list = () => ok({ from: 'x', to: 'x', items: [] })
+    renderHome('/?view=day')
+    await settle()
+    expect(document.querySelector('.home-day__title').textContent).toBe('오늘 할 일0건')
+    expect(document.body.textContent).toContain('오늘 예약이 없습니다.')
+    expect(listCalls().at(-1)[0]).toBe(`/api/reservations?from=${today}&to=${today}`)
+
+    handlers.list = () => fail(500, 'INTERNAL_ERROR', '일시적인 오류가 발생했습니다.')
+    click(document.querySelector('.home-day [aria-label="다음 날짜"]'))
+    await settle()
+    expect(new URLSearchParams(location.search).get('view')).toBe('day')
+    expect(document.body.textContent).toContain('예약을 불러오지 못했습니다.')
+    const failedCalls = listCalls().length
+    handlers.list = () => ok({ from: 'x', to: 'x', items: [] })
+    click(button('다시 시도', document.querySelector('.home-day')))
+    await settle()
+    expect(listCalls().length).toBe(failedCalls + 1)
+    expect(document.body.textContent).toContain('이 날 예약이 없습니다.')
   })
 })
 
