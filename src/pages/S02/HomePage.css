@@ -70,6 +70,14 @@
     height: min(100%, calc(100dvh - var(--home-sticky-gap) - var(--app-main-pad-bottom, 24px)));
     max-height: none;
   }
+  /* 일 보기: 그날 목록이 짧으면 칸이 낮아져 우측 패널(예약 상세)이 주·월보다 짧아진다.
+     캘린더 카드를 「화면 높이 − 위 여백 − 아래 여백 − 요약 줄 높이」까지 늘려 칸 높이를 주·월과 같게 맞춘다(패널은 위 계산 그대로).
+     --home-summary-full은 HomePage가 잰 펼친 요약 줄 높이 */
+  .has-panel .home-layout.is-day .home-main {
+    min-height: calc(100vh - var(--home-sticky-gap) - var(--app-main-pad-bottom, 24px) - var(--home-summary-full, 0px));
+    min-height: calc(100dvh - var(--home-sticky-gap) - var(--app-main-pad-bottom, 24px) - var(--home-summary-full, 0px));
+  }
+  .has-panel .home-layout.is-day .home-main > .home-card { flex: 1 0 auto; }
 }
 
 .page-header {
@@ -212,3 +220,22 @@
   white-space: nowrap;
 }
 
+/* 일 보기(#256): 날짜 이동 → 「오늘 할 일 n건」 → 그날 예약 목록 */
+.home-day {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.home-day__title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  font-size: var(--ck-fs-body, 16px);
+  font-weight: 700;
+}
+.home-day__count {
+  color: var(--ck-text-3, #5f646d);
+  font-size: var(--ck-fs-small, 14px);
+  font-weight: 600;
+}

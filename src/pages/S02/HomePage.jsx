@@ -26,7 +26,10 @@ import './HomePage.css'
 // S-02 홈 — 캘린더(주 #36 · 월 #30, P0-나머지) + 우측 패널(오늘 예약·월 보기에서 고른 날짜의 예약 목록·예약 상세) + 예약 등록·변경 M-02
 //   (09 S-02·M-02, F-RSV-01·02·03·04·05·06·07, 디자인 v3.0 Home-Core-TodayList·Home-Week·Home-Month·Modal-Create·Modal-Edit).
 // - 날짜는 ?date=YYYY-MM-DD (없거나 잘못되면 오늘, 오늘이면 URL에서 뺌). 새로 고쳐도 같은 날짜.
-// - 보기는 ?view=month일 때만 월 보기, 그 밖에는 주 보기(09 S-02 기본 주 보기, #36). 캘린더 카드 오른쪽 위 [주][월]로 바꾼다.
+// - 보기는 ?view=month면 월, ?view=day면 일, 그 밖에는 주 보기(09 S-02 기본 주 보기, #36). 캘린더 카드 오른쪽 위 [일][주][월]로 바꾼다.
+//   · 일 보기(chagok-frontend#256, 사용자 요청 2026-12-07): 그날(기본 오늘) 할 일 = 그날 예약 목록(08 15 from=to=그날, 서버 순서·취소 포함)을
+//     캘린더 카드 안에 날짜 이동과 함께 보인다. 줄을 누르면 우측 패널이 예약 상세. 「내 담당만」은 주·월과 같다(15 assigneeId).
+//     월 보기 그날 목록 패널(?list=day)과 같은 15 조회(같은 날짜·담당)라 따로 부르지 않는다.
 //   날짜(?date=)·열린 패널(?reservation=)은 바꿔도 그대로다. 지금 보이는 보기의 API만 부른다.
 //   · 주 보기: 그 날짜가 속한 주(월요일 시작)를 08 15로 부르고 카드를 시각 칸에 놓는다. 카드를 누르면 상세 패널. 아래 날짜 목록은 없다.
 //   · 월 보기: 그 날짜가 속한 달(08 42 건수), 날짜 칸을 누르면 ?date=가 바뀌고 우측 패널이 그날 목록(08 15, P0-핵심 목록 재사용)이 된다.
@@ -61,8 +64,9 @@ import './HomePage.css'
 // - 주 보기 드래그 이동(P2-B2b, #198): 「예약」 카드를 30분 칸에 놓으면 확인 대화상자(WeekMoveDialog) → 08 19(일시 + 목록의 version).
 //   성공하면 목록·캘린더·요약과 열린 패널을 다시 부른다(등록·변경과 같은 reload). 409 동시 수정·상태 바뀜이면 다시 부르기만 한다.
 
-/** ?view= 값 (09 S-02 월/주 전환). 기본(주)은 URL에 넣지 않는다 */
+/** ?view= 값 (09 S-02 일/주/월 전환). 기본(주)은 URL에 넣지 않는다 */
 const VIEW_MONTH = 'month'
+const VIEW_DAY = 'day' // chagok-frontend#256
 
 /** ?mine= 값 ("내 담당만" 켬). 기본(전체)은 URL에 넣지 않는다 */
 const MINE_ON = '1'
@@ -112,6 +116,7 @@ export default function HomePage() {
       if (wasCompact) row.classList.add('is-compact')
       layout.style.setProperty('--home-summary-c', `${compactHeight}px`)
       layout.style.setProperty('--home-summary-delta', wasCompact ? `${Math.max(0, fullHeight - compactHeight)}px` : '0px')
+      layout.style.setProperty('--home-summary-full', `${fullHeight}px`) // 일 보기 캘린더 카드 최소 높이(우측 패널을 주·월과 같은 높이로)
     }
     measure()
     if (typeof ResizeObserver === 'undefined') return undefined
@@ -123,6 +128,7 @@ export default function HomePage() {
   const queryDate = searchParams.get(QUERY.DATE)
   const date = isValidDate(queryDate) ? queryDate : today
   const isMonth = searchParams.get(QUERY.VIEW) === VIEW_MONTH
+  const isDay = searchParams.get(QUERY.VIEW) === VIEW_DAY
   // 정정 상태 선택(#33)·M-02 담당 기본값·재배정 가능 구간(#37)·"내 담당만"(#36) — 08 03 staffId·role. 한 번만 부른다
   const { me, error: meError } = useMe()
   // P2-E1(67·69): 머리의 오늘 운영 정보와 캘린더 쉬는 칸. 실패하면 그 표시만 빠진다(홈의 다른 칸은 그대로, 오류 안내 없음 — 부가 정보)
@@ -137,10 +143,11 @@ export default function HomePage() {
   const dayListOpen = isMonth && reservationId === undefined && searchParams.get(QUERY.LIST) === LIST_DAY && (date !== today || mine)
   const mineReady = !mine || me !== null // ?mine=1이면 03 staffId를 받을 때까지 부르지 않는다
   const mineId = mine ? me?.staffId : undefined
-  const { state, reload: reloadList } = usePeriodReservations(date, date, dayListOpen && mineReady, mineId)
+  // 그날 목록(15): 월 보기 우측 패널(?list=day)과 일 보기 카드가 같은 조회를 쓴다(#256)
+  const { state, reload: reloadList } = usePeriodReservations(date, date, (dayListOpen || isDay) && mineReady, mineId)
   const month = useMonthSummary(date, isMonth && mineReady, mineId)
   const weekPeriod = weekRange(date)
-  const week = usePeriodReservations(weekPeriod.from, weekPeriod.to, !isMonth && mineReady, mineId)
+  const week = usePeriodReservations(weekPeriod.from, weekPeriod.to, !isMonth && !isDay && mineReady, mineId)
   const sharedSummary = useHomeSummaryContext()
   const ownSummary = useHomeSummary(sharedSummary === null) // 앱 틀 안이면 부르지 않는다
   const summary = sharedSummary ?? ownSummary
@@ -179,11 +186,13 @@ export default function HomePage() {
   reloadRef.current = reload
   const reloadLatest = () => reloadRef.current()
 
-  /** [주]·[월] 전환: 날짜·패널 쿼리는 그대로 두고 view만 바꾼다 */
+  /** [일]·[주]·[월] 전환: 날짜·패널 쿼리는 그대로 두고 view만 바꾼다(주는 기본이라 뺀다) */
   function changeView(next) {
     const params = new URLSearchParams(searchParams)
-    if (next === VIEW_MONTH) params.set(QUERY.VIEW, VIEW_MONTH)
+    if (next === VIEW_MONTH || next === VIEW_DAY) params.set(QUERY.VIEW, next)
     else params.delete(QUERY.VIEW)
+    // 그날 목록 패널(?list=day)은 월 보기 것 — 다른 보기로 가면 지운다(그대로 두면 [월]로 돌아올 때 패널이 다시 열림, PM 리뷰 FE#263)
+    if (next !== VIEW_MONTH && params.get(QUERY.LIST) === LIST_DAY) params.delete(QUERY.LIST)
     // 패널을 연 채 보기를 바꾸면 닫기는 뒤로 가기가 아니라 쿼리 지우기(뒤로 가면 이전 보기로 돌아가므로, changeDate와 같은 규칙)
     setSearchParams(params, { replace: true, state: null })
   }
@@ -313,7 +322,7 @@ export default function HomePage() {
 
       {/* 요약 줄(요약 카드 + 고객 집계)과 우측 패널은 같은 그리드의 첫 행에서 시작한다(#144). 둘 다 sticky top이 같아서
           요약 줄 높이(줄바꿈·폭·배율)가 바뀌어도 패널을 고정 높이만큼 내려 붙일 필요가 없다 */}
-      <div className="home-layout">
+      <div className={`home-layout${isDay ? ' is-day' : ''}`}>
         <div ref={summaryRowRef} className={`home-summary-row${summaryCompact ? ' is-compact' : ''}`}>
           <SummaryCards
             state={summary.state}
@@ -330,6 +339,10 @@ export default function HomePage() {
           <HomeCalendarCard
             hours={businessHours.data}
             isMonth={isMonth}
+            isDay={isDay}
+            dayState={state}
+            onReloadDay={reloadList}
+            onCreate={() => setCreateOpen(true)}
             mine={mine}
             meLoaded={me !== null}
             meFailed={meFailed}
