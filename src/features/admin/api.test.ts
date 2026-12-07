@@ -127,6 +127,9 @@ describe('Mock (08 31~35, 07 7.1 시드)', () => {
     expect(() => parse(mockUpdateShopInfo(3, noVersion as ShopInfoUpdateRequest))).toThrowError(
       expect.objectContaining({ code: 'INVALID_INPUT', fieldErrors: [{ field: 'version', reason: '필수 입력입니다.' }] }),
     )
+    expect(() => parse(mockUpdateShopInfo(3, { ...UPDATE, version: '0' } as unknown as ShopInfoUpdateRequest))).toThrowError(
+      expect.objectContaining({ code: 'INVALID_INPUT', fieldErrors: [] }),
+    )
     expect(() => parse(mockUpdateShopInfo(3, { ...UPDATE, version: 5 }))).toThrowError(expect.objectContaining({ code: 'CONCURRENT_MODIFICATION', status: 409 }))
     expect(() => parse(mockUpdateShopInfo(3, { ...UPDATE, brn: '000-00-00002' }))).toThrowError(
       expect.objectContaining({ code: 'CONFLICT', fieldErrors: [{ field: 'brn', reason: '다른 정비소에 등록된 사업자등록번호입니다.' }] }),

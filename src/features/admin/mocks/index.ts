@@ -96,7 +96,9 @@ export function mockUpdateShopInfo(shopId: number, body: ShopInfoUpdateRequest):
     const reason = shopFieldError(field, values[field])
     if (reason) fieldErrors.push({ field, reason })
   }
-  if (typeof body.version !== 'number') fieldErrors.push({ field: 'version', reason: '필수 입력입니다.' })
+  // 빠졌으면 칸 오류, 숫자가 아닌 값은 본문을 읽을 수 없는 400(fieldErrors 빈 배열, 08 0.2)
+  if (body.version === undefined || body.version === null) fieldErrors.push({ field: 'version', reason: '필수 입력입니다.' })
+  else if (typeof body.version !== 'number') return invalid([])
   if (fieldErrors.length > 0) return invalid(fieldErrors)
   const info = SHOP_INFOS.find((shop) => shop.shopId === shopId)
   if (!info) return notFound()
