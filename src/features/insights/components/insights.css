@@ -533,6 +533,13 @@
   font-size: var(--ck-fs-small);
   cursor: pointer;
 }
+/* 「지금 확인할 것」 넘김은 화살표만(#269) — 누르기 쉬운 정사각형 */
+.report-pager button {
+  min-width: 32px;
+  padding: 0 var(--ck-space-2);
+  font-size: var(--ck-fs-body, 1rem);
+  line-height: 1;
+}
 .report-pager button[aria-disabled='true'] {
   color: var(--ck-text-3);
   cursor: default;
