@@ -513,7 +513,7 @@ describe('운영 분석 배치 (chagok-frontend#259)', () => {
     expect(document.querySelector('.report-pager')).toBeNull()
   })
 
-  // 접기 3곳 — 정비 결과와 후속·누적 방문이 많은 차량은 P2-E3 필드가 있을 때만 그려지므로 그 값을 넣는다
+  // 접기 4곳 중 3곳(노쇼와 회복은 아래 #269 시험) — 정비 결과와 후속·누적 방문이 많은 차량은 P2-E3 필드가 있을 때만 그려지므로 그 값을 넣는다
   const E3 = {
     maintenance: {
       byType: { REPLACE: 1, INSPECT: 0, EXTERNAL: 0, DECLINE: 0 }, previousByType: { REPLACE: 0, INSPECT: 0, EXTERNAL: 0, DECLINE: 0 },
