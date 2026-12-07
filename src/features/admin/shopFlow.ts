@@ -214,7 +214,7 @@ export function shopCreateBody(values: ShopFormValues): ShopCreateRequest {
 }
 
 export interface ShopSubmitFailure {
-  /** 칸 오류 (400 fieldErrors, 409 CONFLICT → 아이디 칸) */
+  /** 칸 오류 (400 fieldErrors, 409 CONFLICT → fieldErrors에 brn이 있으면 사업자등록번호 칸(D-104), 없으면 아이디 칸) */
   fieldErrors: Partial<Record<ShopFormField, string>>
   /** 위쪽 공통 안내 — 칸 오류로만 끝나면 null */
   notice: ApiError | null
@@ -222,7 +222,10 @@ export interface ShopSubmitFailure {
 
 /** 32 실패 → 칸 오류·공통 안내. 입력값은 지우지 않는다(POL-121). 자동으로 다시 보내지 않는다(POL-125) */
 export function shopSubmitFailure(error: ApiError): ShopSubmitFailure {
-  if (error.code === 'CONFLICT') return { fieldErrors: { 'owner.loginId': LOGIN_ID_TAKEN }, notice: null }
+  if (error.code === 'CONFLICT') {
+    const brn = brnTakenReason(error)
+    return { fieldErrors: brn ? { brn } : { 'owner.loginId': LOGIN_ID_TAKEN }, notice: null }
+  }
   if (error.code === 'INVALID_INPUT' && error.fieldErrors.length > 0) {
     const fieldErrors: Partial<Record<ShopFormField, string>> = {}
     for (const { field, reason } of error.fieldErrors as FieldError[]) {
@@ -292,7 +295,10 @@ export function isShopInfoChanged(values: ShopInfoValues, info: ShopInfo): boole
   return SHOP_INFO_FIELDS.some((field) => comparable(field, values) !== comparable(field, original))
 }
 
-/** 54 요청 본문. 바뀐 칸이 없으면 null(보내지 않음). 네 칸 모두 보내고 앞뒤 공백만 뺀다(주소는 상세주소와 합침) — 사업자등록번호는 입력한 그대로(정규화는 서버) */
+/**
+ * 54 요청 본문. 바뀐 칸이 없으면 null(보내지 않음). 네 칸 모두 보내고 앞뒤 공백만 뺀다(주소는 상세주소와 합침) — 사업자등록번호는 입력한 그대로(정규화는 서버).
+ * version은 53에서 읽은 값(D-104) — 409 뒤 다시 불러온 info가 오면 그 version으로 바뀐다
+ */
 export function toShopInfoUpdate(values: ShopInfoValues, info: ShopInfo): ShopInfoUpdateRequest | null {
   if (!isShopInfoChanged(values, info)) return null
   return {
@@ -300,7 +306,17 @@ export function toShopInfoUpdate(values: ShopInfoValues, info: ShopInfo): ShopIn
     phone: values.phone.trim(),
     brn: values.brn.trim(),
     shopAddress: joinShopAddress(values.shopAddress, values.shopAddressDetail ?? ''),
+    version: info.version,
   }
+}
+
+/**
+ * 409 CONFLICT가 사업자등록번호 중복인가(D-104, 08 0.2 — 32·54·68 모두 fieldErrors brn을 싣는다). 그렇다면 서버 문구, 아니면 null.
+ * 32의 사장 아이디 중복 CONFLICT는 fieldErrors가 비어 있어 null이다.
+ */
+export function brnTakenReason(error: ApiError): string | null {
+  if (error.status !== 409 || error.code !== 'CONFLICT') return null
+  return error.fieldErrors.find((f) => f.field === 'brn')?.reason ?? null
 }
 
 /** 💡 수정 모달 문구 (09 S-10에 원문 없음 — chagok-docs#301 「09 S-10 한 줄」로 P1 종료 뒤 반영) */
@@ -317,6 +333,14 @@ export const SHOP_EDIT_TEXT = {
   discardBody: '입력한 내용은 저장되지 않습니다.',
   discardConfirm: '저장하지 않고 닫기',
   discardBack: '계속 수정',
+  /** 54 409 CONCURRENT_MODIFICATION(D-104, 09 S-10) — 최신 값을 다시 불러오고 고친 칸은 그대로 둔다 */
+  conflictTitle: '다른 곳에서 정비소 정보가 먼저 바뀌었습니다.',
+  conflictBody: '최신 정보를 다시 불러왔습니다. 확인한 뒤 다시 저장해 주세요. 입력한 내용은 그대로 있습니다.',
+  /** 53을 다시 부르는 중 */
+  conflictLoading: '최신 정보를 다시 불러오는 중입니다.',
+  /** 53 다시 부르기 실패(404 말고) — 최신 version이 없어 [저장]은 잠기고, 사람이 누르는 [다시 불러오기]만 */
+  conflictReloadFailed: '최신 정보를 불러오지 못했습니다. [다시 불러오기]를 눌러 주세요. 입력한 내용은 그대로 있습니다.',
+  conflictRetry: '다시 불러오기',
 } as const
 
 /** 💡 확인 대화상자·버튼 문구 (09 S-10에 확인 대화상자 여부가 없음 — S-09 재발급과 같게 확인을 둔다, #128 ❓) */

@@ -263,6 +263,25 @@ describe('S-10 정비소 관리', () => {
     expect(navState()).toBeNull() // 안내는 한 번만 — 기록의 state를 지웠다
   })
 
+  it('(D-104) 개설 409 CONFLICT + fieldErrors brn: 아이디 칸이 아니라 사업자등록번호 칸에 서버 문구, 값 유지, 다시 보내지 않음', async () => {
+    routes['GET /api/admin/shops'] = ok(SHOPS)
+    renderPage('/admin/shops/new')
+    await settle()
+    for (const [id, value] of Object.entries(FORM)) type(input(id), value)
+    routes['POST /api/admin/shops'] = fail(409, 'CONFLICT', '이미 사용 중인 값입니다.', [
+      { field: 'brn', reason: '다른 정비소에 등록된 사업자등록번호입니다.' },
+    ])
+    click(button('개설'))
+    await settle()
+    await settle()
+    expect(calls('POST', '/api/admin/shops')).toHaveLength(1)
+    expect(input('shop-brn').getAttribute('aria-invalid')).toBe('true')
+    expect(document.body.textContent).toContain('다른 정비소에 등록된 사업자등록번호입니다.')
+    expect(input('shop-owner.loginId').getAttribute('aria-invalid')).not.toBe('true')
+    expect(input('shop-brn').value).toBe('123-45-67890')
+    expect(pathname()).toBe('/admin/shops/new')
+  })
+
   it('개설 화면 주소로 바로 들어와도 열리고, [목록으로]는 요청 없이 목록, 모르는 하위 주소는 목록으로', async () => {
     routes['GET /api/admin/shops'] = ok(SHOPS)
     renderPage('/admin/shops/new')
@@ -435,8 +454,8 @@ describe('S-10 정비소 관리', () => {
 // 정비소 정보 수정 (chagok-docs#301 53·54, D-70 예외 chagok-docs#296): 버튼 순서, 53으로 채우기, 변경 없으면 [저장] 잠금,
 // 요청 한 번·네 칸 모두 전송, 400 칸 오류·응답 없음은 입력 유지·자동 재전송 없음, 404는 닫고 안내·목록 다시, 바뀐 채 닫으면 확인, 정지 정비소도 수정
 describe('S-10 정비소 정보 수정', () => {
-  const INFO_1 = { shopId: 1, name: '차곡카센터', phone: '02-0000-0001', brn: '0000000001', shopAddress: '서울특별시 시연구 차곡로 1' }
-  const INFO_3 = { shopId: 3, name: '새길카센터', phone: '02-0000-0003', brn: '', shopAddress: '' } // V2 이전처럼 빈 값
+  const INFO_1 = { shopId: 1, name: '차곡카센터', phone: '02-0000-0001', brn: '0000000001', shopAddress: '서울특별시 시연구 차곡로 1', version: 0 }
+  const INFO_3 = { shopId: 3, name: '새길카센터', phone: '02-0000-0003', brn: '', shopAddress: '', version: 0 } // V2 이전처럼 빈 값
 
   const dialogs = () => Array.from(document.querySelectorAll('[role="dialog"]'))
   const fields = () => {
@@ -495,7 +514,13 @@ describe('S-10 정비소 정보 수정', () => {
     await settle()
     expect(calls('PATCH', '/api/admin/shops/1')).toHaveLength(1)
     const [, init] = calls('PATCH', '/api/admin/shops/1')[0]
-    expect(JSON.parse(init.body)).toEqual({ name: '차곡카센터', phone: '02-0000-0011', brn: '000-00-00001', shopAddress: '서울특별시 시연구 차곡로 1' })
+    expect(JSON.parse(init.body)).toEqual({
+      name: '차곡카센터',
+      phone: '02-0000-0011',
+      brn: '000-00-00001',
+      shopAddress: '서울특별시 시연구 차곡로 1',
+      version: 0,
+    })
 
     resolveSave()
     await settle()
@@ -596,6 +621,116 @@ describe('S-10 정비소 정보 수정', () => {
     expect(dialogs()).toHaveLength(0)
     expect(document.body.textContent).toContain('찾을 수 없는 정비소입니다.')
     expect(calls('GET', '/api/admin/shops')).toHaveLength(2)
+  })
+
+  it('(D-104) 54에 53의 version을 싣는다 — 다시 불러온 뒤에는 새 version', async () => {
+    routes['GET /api/admin/shops'] = ok(SHOPS)
+    routes['GET /api/admin/shops/1'] = ok({ ...INFO_1, version: 4 })
+    routes['PATCH /api/admin/shops/1'] = ok({ ...INFO_1, name: '차곡모터스', version: 5 })
+    await openEdit()
+    type(fields().name, '차곡모터스')
+    click(saveButton())
+    await settle()
+    await settle()
+    expect(JSON.parse(calls('PATCH', '/api/admin/shops/1')[0][1].body).version).toBe(4)
+  })
+
+  it('(D-104) 409 CONCURRENT_MODIFICATION: 안내 + 53을 한 번 다시 부름(54는 다시 보내지 않음), 고친 칸은 그대로·손대지 않은 칸은 최신, 다음 저장은 새 version', async () => {
+    routes['GET /api/admin/shops'] = ok(SHOPS)
+    routes['GET /api/admin/shops/1'] = ok(INFO_1)
+    routes['PATCH /api/admin/shops/1'] = fail(409, 'CONCURRENT_MODIFICATION', '다른 직원이 먼저 수정했습니다. 최신 내용을 다시 불러와 주세요.')
+    await openEdit()
+    type(fields().name, '차곡모터스')
+    // 그사이 사장이 전화번호를 바꿨다(68) — 53을 다시 부르면 새 전화번호·version 1
+    const latest = { ...INFO_1, phone: '02-0000-0077', version: 1 }
+    click(saveButton())
+    routes['GET /api/admin/shops/1'] = ok(latest)
+    await settle()
+    await settle()
+    await settle()
+    expect(dialogs()).toHaveLength(1)
+    expect(dialogs()[0].textContent).toContain('다른 곳에서 정비소 정보가 먼저 바뀌었습니다.')
+    expect(calls('PATCH', '/api/admin/shops/1')).toHaveLength(1)
+    expect(calls('GET', '/api/admin/shops/1')).toHaveLength(2)
+    expect(fields().name.value).toBe('차곡모터스')
+    expect(fields().phone.value).toBe('02-0000-0077')
+
+    routes['PATCH /api/admin/shops/1'] = ok({ ...latest, name: '차곡모터스', version: 2 })
+    click(saveButton())
+    await settle()
+    await settle()
+    expect(JSON.parse(calls('PATCH', '/api/admin/shops/1')[1][1].body)).toEqual({
+      name: '차곡모터스',
+      phone: '02-0000-0077',
+      brn: '0000000001',
+      shopAddress: '서울특별시 시연구 차곡로 1',
+      version: 1,
+    })
+    expect(document.body.textContent).toContain('정비소 정보를 수정했습니다.')
+  })
+
+  it('(D-104) 409 뒤 53을 다시 부르는 동안 [저장] 잠금·Enter도 54 없음 → 실패(500)면 실패 안내 + 사람이 누르는 [다시 불러오기], 그동안 [저장] 잠금 → 누르면 최신 값으로 풀림', async () => {
+    routes['GET /api/admin/shops'] = ok(SHOPS)
+    routes['GET /api/admin/shops/1'] = ok(INFO_1)
+    routes['PATCH /api/admin/shops/1'] = fail(409, 'CONCURRENT_MODIFICATION', '다른 직원이 먼저 수정했습니다. 최신 내용을 다시 불러와 주세요.')
+    await openEdit()
+    type(fields().name, '차곡모터스')
+    let failReload
+    routes['GET /api/admin/shops/1'] = () =>
+      new Promise((resolve) => {
+        failReload = () => resolve(jsonResponse(500, { success: false, data: null, error: { code: 'INTERNAL_ERROR', message: '일시적인 오류입니다.', fieldErrors: [], details: null } }))
+      })
+    click(saveButton())
+    await settle()
+    await settle()
+    // 다시 부르는 중: 안내는 「불러오는 중」, [저장] 잠금, Enter 제출도 54를 보내지 않는다
+    expect(dialogs()[0].textContent).toContain('최신 정보를 다시 불러오는 중입니다.')
+    expect(dialogs()[0].textContent).not.toContain('최신 정보를 다시 불러왔습니다.')
+    expect(saveButton().disabled).toBe(true)
+    act(() => {
+      dialogs()[0].querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    })
+    await settle()
+    expect(calls('PATCH', '/api/admin/shops/1')).toHaveLength(1)
+
+    failReload()
+    await settle()
+    await settle()
+    expect(dialogs()[0].textContent).toContain('최신 정보를 불러오지 못했습니다.')
+    expect(saveButton().disabled).toBe(true)
+    expect(fields().name.value).toBe('차곡모터스')
+    expect(calls('GET', '/api/admin/shops/1')).toHaveLength(2) // 실패해도 다시 부르지 않음
+
+    routes['GET /api/admin/shops/1'] = ok({ ...INFO_1, phone: '02-0000-0077', version: 1 })
+    click(dialogButton('다시 불러오기'))
+    await settle()
+    await settle()
+    expect(calls('GET', '/api/admin/shops/1')).toHaveLength(3)
+    expect(dialogs()[0].textContent).toContain('최신 정보를 다시 불러왔습니다.')
+    expect(fields().name.value).toBe('차곡모터스')
+    expect(fields().phone.value).toBe('02-0000-0077')
+    expect(saveButton().disabled).toBe(false)
+    expect(calls('PATCH', '/api/admin/shops/1')).toHaveLength(1)
+  })
+
+  it('(D-104) 54 409 CONFLICT + fieldErrors brn: 위 안내가 아니라 사업자등록번호 칸에 서버 문구, 입력·모달 유지, 다시 보내지 않음', async () => {
+    routes['GET /api/admin/shops'] = ok(SHOPS)
+    routes['GET /api/admin/shops/1'] = ok(INFO_1)
+    routes['PATCH /api/admin/shops/1'] = fail(409, 'CONFLICT', '이미 사용 중인 값입니다.', [
+      { field: 'brn', reason: '다른 정비소에 등록된 사업자등록번호입니다.' },
+    ])
+    await openEdit()
+    type(fields().brn, '000-00-00002')
+    click(saveButton())
+    await settle()
+    await settle()
+    expect(dialogs()).toHaveLength(1)
+    expect(fields().brn.getAttribute('aria-invalid')).toBe('true')
+    expect(dialogs()[0].textContent).toContain('다른 정비소에 등록된 사업자등록번호입니다.')
+    expect(dialogs()[0].querySelector('.error-notice')).toBeNull()
+    expect(fields().brn.value).toBe('000-00-00002')
+    expect(calls('PATCH', '/api/admin/shops/1')).toHaveLength(1)
+    expect(calls('GET', '/api/admin/shops/1')).toHaveLength(1)
   })
 
   it('53 실패: 안내 + [다시 불러오기]를 누를 때만 다시, 404면 닫고 안내·목록 다시', async () => {

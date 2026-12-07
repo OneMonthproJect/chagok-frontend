@@ -14,7 +14,8 @@ import './shop.css'
 // 사업장 기본 정보 폼 (P2-E1 68, chagok-docs#335 issuecomment-7382745373) — S-09 「사업장정보」 탭과 S-01 최초 입력 단계가 같이 쓴다.
 // - 시작값은 67 응답(관리자가 개설 때 넣은 값 그대로, 없는 값은 빈 칸 — 지어내지 않음). 누락 안내는 서버 missingFields 그대로.
 // - 칸 검사는 blur 때 보이고, 보인 뒤에는 입력마다 다시(09 S-01 규칙). 막는 것은 서버 — 400 fieldErrors는 그 칸에 붙인다.
-// - 409 CONCURRENT_MODIFICATION: 입력값을 둔 채 안내 + 「다시 불러오기」(자동 재전송 없음, POL-129). 409 CONFLICT(BRN 중복 ❓1)·그 밖은 서버 문구.
+// - 409 CONCURRENT_MODIFICATION: 입력값을 둔 채 안내 + 「다시 불러오기」(자동 재전송 없음, POL-129). 409 CONFLICT(BRN 중복, D-104)는
+//   fieldErrors brn 문구를 그 칸에 + 서비스 관리자 문의 안내, 그 밖은 서버 문구.
 // - BRN을 바꿨는데 국세청 조회를 못 했으면(brnCheck UNCHECKED, ❓2 가안) 저장은 됐다고 알리고 「확인하지 못함」을 숨기지 않는다.
 // props: profile(67), onSaved(68 응답), onReload()
 
@@ -65,9 +66,11 @@ export default function ShopProfileForm({ profile, onSaved, onReload }) {
     } else if (outcome.kind === 'conflict') {
       setNotice({ tone: 'warn', text: T.conflictReload, reload: true })
     } else if (outcome.kind === 'failed') {
-      // 409 CONFLICT = 사업자등록번호 중복(❓1 가안) — 일반 안내가 아니라 BRN 칸에 서버 문구를 붙인다
+      // 409 CONFLICT = 사업자등록번호 중복(D-104, 08 0.2 — fieldErrors brn) — 일반 안내가 아니라 BRN 칸에 서버 문구를 붙인다
       if (outcome.error?.status === 409 && outcome.error?.code === 'CONFLICT') {
-        setServerErrors({ brn: outcome.error.message })
+        const brnError = outcome.error.fieldErrors?.find((f) => f.field === 'brn')
+        setServerErrors({ brn: brnError?.reason ?? outcome.error.message })
+        setNotice({ tone: 'warn', text: T.brnTakenHelp })
         return
       }
       setFailure(outcome.error)

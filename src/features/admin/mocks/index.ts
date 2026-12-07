@@ -32,6 +32,12 @@ function error(status: number, code: string, message: string, fieldErrors: Field
 const invalid = (fieldErrors: FieldError[]) => error(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', fieldErrors)
 const notFound = () => error(404, 'NOT_FOUND', '찾을 수 없습니다.')
 const transition = () => error(409, 'INVALID_STATUS_TRANSITION', '지금 상태에서는 할 수 없는 변경입니다.')
+/** D-104 — 다른 정비소에 같은 사업자등록번호(08 0.2: 409 CONFLICT + fieldErrors brn) */
+const brnTaken = () => error(409, 'CONFLICT', '이미 사용 중인 값입니다.', [{ field: 'brn', reason: '다른 정비소에 등록된 사업자등록번호입니다.' }])
+const digits = (brn: string) => brn.trim().replaceAll('-', '')
+/** 빈 값은 중복이 아니고(V2 이전 정비소), 자기 정비소(exceptShopId)는 빼고 본다 */
+const brnUsedByOther = (brn: string, exceptShopId?: number) =>
+  digits(brn) !== '' && SHOP_INFOS.some((shop) => shop.shopId !== exceptShopId && shop.brn === digits(brn))
 const findShop = (shopId: number) => SHOPS.find((shop) => shop.shopId === shopId)
 
 /** 08 31 */
@@ -39,7 +45,7 @@ export function mockListShops(): MockResponse {
   return ok(SHOPS)
 }
 
-/** 08 32 — 형식(400, 칸 오류를 모아서) → 아이디 중복(409, 정비소도 만들지 않음) → 성공 */
+/** 08 32 — 형식(400, 칸 오류를 모아서) → 사업자등록번호 중복(409 fieldErrors brn, D-104) → 아이디 중복(409, 정비소도 만들지 않음) → 성공 */
 export function mockCreateShop(body: ShopCreateRequest): MockResponse {
   const values: Record<ShopFormField, string> = {
     name: body.name ?? '',
@@ -57,6 +63,8 @@ export function mockCreateShop(body: ShopCreateRequest): MockResponse {
     if (reason) fieldErrors.push({ field, reason: field === 'owner.temporaryPassword' ? NEW_PASSWORD_ERROR : reason })
   }
   if (fieldErrors.length > 0) return invalid(fieldErrors)
+  // 정비소 3은 08 32 예시로 「만들어진」 정비소(53 예시)라 개설 비교에서 뺀다 — 상태를 쌓지 않는 Mock이 예시 개설을 막지 않게
+  if (brnUsedByOther(values.brn, 3)) return brnTaken()
   if (TAKEN_LOGIN_IDS.includes(values['owner.loginId'].toLowerCase())) return error(409, 'CONFLICT', '이미 사용 중인 값입니다.')
   return ok(NEXT_SHOP)
 }
@@ -66,9 +74,9 @@ export function mockCreateShop(body: ShopCreateRequest): MockResponse {
  * 수정(54)해도 쌓지 않으므로 다시 조회하면 이 값으로 돌아온다.
  */
 const SHOP_INFOS: ShopInfo[] = [
-  { shopId: 1, name: '차곡카센터', phone: '02-0000-0001', brn: '0000000001', shopAddress: '서울특별시 시연구 차곡로 1 (시연용)' },
-  { shopId: 2, name: '바른카센터', phone: '02-0000-0002', brn: '0000000002', shopAddress: '서울특별시 시연구 바른로 2 (시연용)' },
-  { shopId: 3, name: '새길카센터', phone: '02-0000-0003', brn: '1234567890', shopAddress: '서울시 새길구 새길로 1' },
+  { shopId: 1, name: '차곡카센터', phone: '02-0000-0001', brn: '0000000001', shopAddress: '서울특별시 시연구 차곡로 1 (시연용)', version: 0 },
+  { shopId: 2, name: '바른카센터', phone: '02-0000-0002', brn: '0000000002', shopAddress: '서울특별시 시연구 바른로 2 (시연용)', version: 0 },
+  { shopId: 3, name: '새길카센터', phone: '02-0000-0003', brn: '1234567890', shopAddress: '서울시 새길구 새길로 1', version: 0 },
 ]
 
 /** 53 — 없는 정비소 404 */
@@ -77,7 +85,10 @@ export function mockGetShopInfo(shopId: number): MockResponse {
   return info ? ok(info) : notFound()
 }
 
-/** 54 — 형식(400, 네 칸 오류를 모아서) → 없는 정비소(404) → 바뀐 뒤 값(사업자등록번호는 하이픈을 뺀 숫자, 공백은 뺀 값) */
+/**
+ * 54 — 형식(400, 칸 오류를 모아서, version 포함) → 없는 정비소(404) → version 다름(409 CONCURRENT_MODIFICATION) → 다른 정비소 사업자등록번호
+ * (409 CONFLICT fieldErrors brn, 자기 번호 유지는 통과) → 바뀐 뒤 값(사업자등록번호는 하이픈을 뺀 숫자, 공백은 뺀 값, version +1). D-104
+ */
 export function mockUpdateShopInfo(shopId: number, body: ShopInfoUpdateRequest): MockResponse {
   const values: ShopInfoValues = { name: body.name ?? '', phone: body.phone ?? '', brn: body.brn ?? '', shopAddress: body.shopAddress ?? '' }
   const fieldErrors: FieldError[] = []
@@ -85,15 +96,17 @@ export function mockUpdateShopInfo(shopId: number, body: ShopInfoUpdateRequest):
     const reason = shopFieldError(field, values[field])
     if (reason) fieldErrors.push({ field, reason })
   }
+  // 빠졌으면 칸 오류, 숫자가 아닌 값은 본문을 읽을 수 없는 400(fieldErrors 빈 배열, 08 0.2)
+  if (body.version === undefined || body.version === null) fieldErrors.push({ field: 'version', reason: '필수 입력입니다.' })
+  else if (typeof body.version !== 'number') return invalid([])
   if (fieldErrors.length > 0) return invalid(fieldErrors)
-  if (!SHOP_INFOS.some((shop) => shop.shopId === shopId)) return notFound()
-  return ok({
-    shopId,
-    name: values.name.trim(),
-    phone: values.phone.trim(),
-    brn: values.brn.trim().replaceAll('-', ''),
-    shopAddress: values.shopAddress.trim(),
-  })
+  const info = SHOP_INFOS.find((shop) => shop.shopId === shopId)
+  if (!info) return notFound()
+  if (body.version !== info.version) return error(409, 'CONCURRENT_MODIFICATION', '다른 직원이 먼저 수정했습니다. 최신 내용을 다시 불러와 주세요.')
+  if (digits(values.brn) !== info.brn && brnUsedByOther(values.brn, shopId)) return brnTaken()
+  const next = { shopId, name: values.name.trim(), phone: values.phone.trim(), brn: digits(values.brn), shopAddress: values.shopAddress.trim() }
+  const changed = next.name !== info.name || next.phone !== info.phone || next.brn !== info.brn || next.shopAddress !== info.shopAddress
+  return ok({ ...next, version: changed ? info.version + 1 : info.version })
 }
 
 /** 08 33 — 이미 정지면 409 */

@@ -1,7 +1,7 @@
 // 개발용 Mock (CONVENTIONS 7장 「Mock」) — 08 8.14(API 67~73)의 사본이며 계약의 기준은 08이다.
 // 서버 없이 저장 흐름을 손으로 확인할 수 있게 개발 서버 메모리에만 값을 둔다(새로 고침하면 처음으로).
 // 시작값은 07 시드 A 정비소 모양에 관리자 개설 값만 있고 대표자·운영시간이 비어 있는 「최초 입력 전」 상태다(값을 지어내지 않음).
-// 시험용 BRN: 9999999999 = 다른 정비소와 중복(❓1 가안 409), 1111111111 = 폐업(400), 2222222222 = 상태조회 불가(❓2 가안 UNCHECKED).
+// 시험용 BRN: 9999999999 = 다른 정비소와 중복(D-104 409 + fieldErrors brn), 1111111111 = 폐업(400), 2222222222 = 상태조회 불가(❓2 가안 UNCHECKED).
 // LIMIT: Mock은 역할·정비소를 가리지 않는다(정비사에게도 대표자 칸이 가고 68·70·71·72에 403이 없으며 owner_b도 A 정비소 값을 본다).
 //   auth Mock의 03 shopProfileRequired는 늘 false이고 403 SHOP_PROFILE_REQUIRED도 없다(S-01 단계 확인은 auth/mocks의 값을 고쳐서).
 //   권한별 표시·403·격리·S-01 진입은 실서버로 확인한다.
@@ -110,7 +110,7 @@ export function mockSaveShopProfile(body: ShopProfileRequest): MockResponse {
   const brn = brnFromInput(body.brn)
   let brnCheck: SavedShopProfile['brnCheck'] = null
   if (brn !== state.profile.brn) {
-    if (brn === '9999999999') return fail(409, 'CONFLICT', '이미 사용 중인 값입니다.')
+    if (brn === '9999999999') return fail(409, 'CONFLICT', '이미 사용 중인 값입니다.', [{ field: 'brn', reason: '다른 정비소에 등록된 사업자등록번호입니다.' }])
     if (brn === '1111111111') {
       return fail(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', [{ field: 'brn', reason: '휴업·폐업했거나 등록되지 않은 사업자입니다.' }])
     }

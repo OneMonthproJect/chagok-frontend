@@ -40,8 +40,8 @@ const CREATE: ShopCreateRequest = {
 }
 
 /** chagok-docs#301 53·54 JSON 예시 */
-const INFO: ShopInfo = { shopId: 3, name: '새길카센터', phone: '02-0000-0003', brn: '1234567890', shopAddress: '서울시 새길구 새길로 1' }
-const UPDATE: ShopInfoUpdateRequest = { name: '새길카센터', phone: '02-0000-0033', brn: '123-45-67890', shopAddress: '서울시 새길구 새길로 2' }
+const INFO: ShopInfo = { shopId: 3, name: '새길카센터', phone: '02-0000-0003', brn: '1234567890', shopAddress: '서울시 새길구 새길로 1', version: 0 }
+const UPDATE: ShopInfoUpdateRequest = { name: '새길카센터', phone: '02-0000-0033', brn: '123-45-67890', shopAddress: '서울시 새길구 새길로 2', version: 0 }
 
 describe('API 호출 (08 31~35, 53·54)', () => {
   it('경로·메서드·본문이 08 그대로, data를 돌려준다', async () => {
@@ -52,7 +52,7 @@ describe('API 호출 (08 31~35, 53·54)', () => {
       [() => resumeShop(3), 'POST', '/api/admin/shops/3/resume', undefined, { shopId: 3, status: 'ACTIVE' }],
       [() => resetOwnerPassword(3, { temporaryPassword: 'Temp1234!' }), 'POST', '/api/admin/shops/3/owner-password-reset', { temporaryPassword: 'Temp1234!' }, null],
       [() => getShopInfo(3), 'GET', '/api/admin/shops/3', undefined, INFO],
-      [() => updateShopInfo(3, UPDATE), 'PATCH', '/api/admin/shops/3', UPDATE, { ...INFO, phone: '02-0000-0033', shopAddress: '서울시 새길구 새길로 2' }],
+      [() => updateShopInfo(3, UPDATE), 'PATCH', '/api/admin/shops/3', UPDATE, { ...INFO, phone: '02-0000-0033', shopAddress: '서울시 새길구 새길로 2', version: 1 }],
     ]
     for (const [call, method, url, body, data] of cases) {
       fetchMock.mockResolvedValueOnce(okResponse(data))
@@ -83,7 +83,11 @@ describe('Mock (08 31~35, 07 7.1 시드)', () => {
       }),
     )
     expect(() => parse(mockCreateShop({ ...CREATE, owner: { ...CREATE.owner, loginId: 'owner_a' } }))).toThrowError(
-      expect.objectContaining({ code: 'CONFLICT', status: 409 }),
+      expect.objectContaining({ code: 'CONFLICT', status: 409, fieldErrors: [] }),
+    )
+    // D-104: 다른 정비소(시드 A)의 사업자등록번호면 아이디보다 먼저 409 + fieldErrors brn
+    expect(() => parse(mockCreateShop({ ...CREATE, brn: '000-00-00001', owner: { ...CREATE.owner, loginId: 'owner_a' } }))).toThrowError(
+      expect.objectContaining({ code: 'CONFLICT', fieldErrors: [{ field: 'brn', reason: '다른 정비소에 등록된 사업자등록번호입니다.' }] }),
     )
     expect(parse(mockCreateShop(CREATE))).toEqual({ shopId: 4, ownerStaffId: 5 })
   })
@@ -96,10 +100,10 @@ describe('Mock (08 31~35, 07 7.1 시드)', () => {
     expect(() => parse(mockSuspendShop(99))).toThrowError(expect.objectContaining({ code: 'NOT_FOUND', status: 404 }))
   })
 
-  it('53: 계약 예시 모양 { shopId, name, phone, brn, shopAddress }(상태·생성일 없음), 없는 정비소 404', () => {
+  it('53: 계약 예시 모양 { shopId, name, phone, brn, shopAddress, version }(상태·생성일 없음), 없는 정비소 404', () => {
     const info = parse<ShopInfo>(mockGetShopInfo(3))
     expect(info).toEqual(INFO)
-    expect(Object.keys(parse<ShopInfo>(mockGetShopInfo(1))).join()).toBe('shopId,name,phone,brn,shopAddress')
+    expect(Object.keys(parse<ShopInfo>(mockGetShopInfo(1))).join()).toBe('shopId,name,phone,brn,shopAddress,version')
     expect(() => parse(mockGetShopInfo(99))).toThrowError(expect.objectContaining({ code: 'NOT_FOUND', status: 404 }))
   })
 
@@ -114,7 +118,23 @@ describe('Mock (08 31~35, 07 7.1 시드)', () => {
       }),
     )
     expect(() => parse(mockUpdateShopInfo(99, UPDATE))).toThrowError(expect.objectContaining({ code: 'NOT_FOUND' }))
-    expect(parse(mockUpdateShopInfo(3, UPDATE))).toEqual({ ...INFO, phone: '02-0000-0033', shopAddress: '서울시 새길구 새길로 2' })
+    expect(parse(mockUpdateShopInfo(3, UPDATE))).toEqual({ ...INFO, phone: '02-0000-0033', shopAddress: '서울시 새길구 새길로 2', version: 1 })
+  })
+
+  it('54 (D-104): version이 없으면 400, 다르면 409 CONCURRENT_MODIFICATION, 다른 정비소 번호면 409 CONFLICT + fieldErrors brn, 자기 번호·같은 값은 통과', () => {
+    const noVersion: Partial<ShopInfoUpdateRequest> = { ...UPDATE }
+    delete noVersion.version
+    expect(() => parse(mockUpdateShopInfo(3, noVersion as ShopInfoUpdateRequest))).toThrowError(
+      expect.objectContaining({ code: 'INVALID_INPUT', fieldErrors: [{ field: 'version', reason: '필수 입력입니다.' }] }),
+    )
+    expect(() => parse(mockUpdateShopInfo(3, { ...UPDATE, version: '0' } as unknown as ShopInfoUpdateRequest))).toThrowError(
+      expect.objectContaining({ code: 'INVALID_INPUT', fieldErrors: [] }),
+    )
+    expect(() => parse(mockUpdateShopInfo(3, { ...UPDATE, version: 5 }))).toThrowError(expect.objectContaining({ code: 'CONCURRENT_MODIFICATION', status: 409 }))
+    expect(() => parse(mockUpdateShopInfo(3, { ...UPDATE, brn: '000-00-00002' }))).toThrowError(
+      expect.objectContaining({ code: 'CONFLICT', fieldErrors: [{ field: 'brn', reason: '다른 정비소에 등록된 사업자등록번호입니다.' }] }),
+    )
+    expect(parse<ShopInfo>(mockUpdateShopInfo(1, { name: '차곡카센터', phone: '02-0000-0001', brn: '0000000001', shopAddress: '서울특별시 시연구 차곡로 1 (시연용)', version: 0 })).version).toBe(0)
   })
 
   it('35: 비밀번호 규칙(400 temporaryPassword) → 없는 정비소 404 → data null, 정비소 상태와 관계없음', () => {

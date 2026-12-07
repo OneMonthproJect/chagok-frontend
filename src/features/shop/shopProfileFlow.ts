@@ -24,6 +24,8 @@ export const PROFILE_TEXT = {
   reload: '다시 불러오기',
   // ❓2 가안(가) — 상태조회를 못 해도 저장하고 UNCHECKED로 남긴다(chagok-docs#335 issuecomment-7382745373, 미정)
   brnUnchecked: '국세청 사업자 상태를 확인하지 못했습니다. 저장은 되었습니다.',
+  /** 409 CONFLICT 사업자등록번호 중복(D-104) — 종사업장 예외 없음, 서비스 관리자에게 문의(chagok-docs#349 PM 결정 ❓A) */
+  brnTakenHelp: '같은 사업자등록번호로 여러 사업장을 운영한다면(종사업장·사업자단위과세) 서비스 관리자에게 문의해 주세요.',
   missing: '아직 입력하지 않은 필수 정보가 있습니다',
   adminValueNote: '서비스 관리자가 개설 때 입력한 값이 기본으로 들어 있습니다. 비어 있는 칸만 새로 입력하면 됩니다.',
   conflictsTitle: '새 운영시간에 걸리는 예약',
