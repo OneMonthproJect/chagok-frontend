@@ -19,6 +19,9 @@ export const STATIC_CSP = [
   "base-uri 'self'",
   "form-action 'self'",
   "frame-ancestors 'none'",
+  // Trusted Types: innerHTML·eval 같은 위험한 DOM 대입을 브라우저가 막는다(DOM 기반 XSS 차단). 우리 코드·React는 이 대입을 쓰지 않는다
+  // (dangerouslySetInnerHTML 0건, 11개 화면을 강제 모드로 돌려 위반 0건 — 개선가이드 프론트_2 07 보안). 새로 쓰면 브라우저 콘솔에 위반이 뜬다
+  "require-trusted-types-for 'script'",
 ].join('; ')
 
 export const STATIC_SECURITY_HEADERS = {
@@ -27,7 +30,12 @@ export const STATIC_SECURITY_HEADERS = {
   'X-Frame-Options': 'DENY',
   'Referrer-Policy': 'no-referrer',
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+  // 다른 출처 창(window.open 등)과 창 참조를 끊는다(탭 가로채기·창 간 정보 누출 방지). 우리 화면은 다른 출처 팝업을 쓰지 않는다
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  // 우리 정적 파일(JS·글꼴·그림)을 다른 출처 페이지가 끌어다 쓰지 못하게 한다
+  'Cross-Origin-Resource-Policy': 'same-origin',
 }
+// LIMIT: HSTS(Strict-Transport-Security)는 HTTPS 배포 서버에서만 뜻이 있어 여기(로컬 http preview)에 두지 않는다. 배포 방식이 정해지면 그 서버에 더한다
 
 // 개발 서버와 preview 서버는 /api·/actuator 요청을 백엔드로 넘긴다 (CORS 설정 없이 같은 주소처럼 사용).
 export default defineConfig(({ mode }) => {

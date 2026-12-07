@@ -12,9 +12,11 @@ describe('vite preview 보안 헤더 (D-97)', () => {
     expect(STATIC_SECURITY_HEADERS['X-Content-Type-Options']).toBe('nosniff')
     expect(STATIC_SECURITY_HEADERS['X-Frame-Options']).toBe('DENY')
     expect(STATIC_SECURITY_HEADERS['Referrer-Policy']).toBe('no-referrer')
+    expect(STATIC_SECURITY_HEADERS['Cross-Origin-Opener-Policy']).toBe('same-origin')
+    expect(STATIC_SECURITY_HEADERS['Cross-Origin-Resource-Policy']).toBe('same-origin')
   })
 
-  it('CSP: 스크립트는 자기 출처만(인라인·eval 없음), 외부 출처 없음(글꼴도 같은 출처), 액자 차단', () => {
+  it('CSP: 스크립트는 자기 출처만(인라인·eval 없음), 외부 출처 없음(글꼴도 같은 출처), 액자 차단, Trusted Types 강제', () => {
     const directives = Object.fromEntries(STATIC_CSP.split('; ').map((d) => [d.split(' ')[0], d.split(' ').slice(1)]))
     expect(directives['script-src']).toEqual(["'self'"])
     expect(directives['default-src']).toEqual(["'self'"])
@@ -23,6 +25,7 @@ describe('vite preview 보안 헤더 (D-97)', () => {
     expect(directives['connect-src']).toEqual(["'self'"])
     expect(directives['object-src']).toEqual(["'none'"])
     expect(directives['frame-ancestors']).toEqual(["'none'"])
+    expect(directives['require-trusted-types-for']).toEqual(["'script'"])
     expect(STATIC_CSP).not.toContain('unsafe-inline')
     expect(STATIC_CSP).not.toContain('unsafe-eval')
   })
