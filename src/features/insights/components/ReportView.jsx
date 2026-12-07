@@ -163,7 +163,7 @@ export const SUGGESTIONS_PER_PAGE = 4
 
 /**
  * 「지금 확인할 것」 — 요약 탭에서 「운영 분석」 제목 아래 전체 너비(#259). 테두리 한 칸 안의 줄 목록(#269 — 카드에서 바꿈):
- * 줄마다 왼쪽 문장(+ 대안 한 줄), 오른쪽 「확인하기 →」.
+ * 줄마다 왼쪽 문장(+ 대안 한 줄), 오른쪽 「확인하기 →」. 넓은 화면은 2열(왼쪽 1·2번, 오른쪽 3·4번), 좁으면 한 열.
  * 4개가 넘으면 제목 줄 오른쪽 [이전]·[다음]으로 넘긴다(서버 순서 그대로 4개씩). 막을 때는 aria-disabled — 초점이 빠지지 않게(Pagination과 같음)
  */
 function Suggestions({ report, onChangeTab, suggestionTarget }) {
