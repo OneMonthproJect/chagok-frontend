@@ -307,7 +307,7 @@ describe('운영 분석 (P1-보완 04)', () => {
     expect(Array.from(tables[0].querySelectorAll('tbody tr')[0].children).map((c) => c.textContent)).toEqual(['김정비', '15건', '10건'])
   })
 
-  it('제안: R2 → 고객·연락 탭, R3 → 오늘 운영 브리핑 / 기간 버튼 7일 → from·to로 다시 조회', async () => {
+  it('제안: R2 → 고객·연락 탭, R3 → 운영 브리핑 / 기간 버튼 7일 → from·to로 다시 조회', async () => {
     await renderPage()
     const [r2, r3] = Array.from(document.querySelectorAll('.report-suggestions li'))
     expect(r3.querySelector('a').getAttribute('href')).toBe('/briefing')

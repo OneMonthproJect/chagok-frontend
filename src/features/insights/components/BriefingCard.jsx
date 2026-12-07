@@ -6,7 +6,7 @@ import { BRIEFING_TEXT, STATUS_LABELS, TASK_LABELS, TASK_PAGE_SIZE, relativeDay,
 import InfoTip from './InfoTip.jsx'
 import './briefing.css'
 
-// 「오늘 운영 브리핑」 본문 (P1-보완 04, API 57, 사장 전용 — 계약 chagok-docs#317 issuecomment-7344348004). 화면(pages/S13)이 놓는다.
+// 「운영 브리핑」 본문 (P1-보완 04, API 57, 사장 전용 — 계약 chagok-docs#317 issuecomment-7344348004). 화면(pages/S13)이 놓는다.
 // 배치는 chagok-frontend#226 목업(2026-12-04):
 // - 업무 카드 2열: 미처리 예약·재점검 임박·연락 후 미예약·취소 후 미예약·노쇼 후 미예약(서버 순서 그대로 골라 놓음, 5장이라 마지막 카드는 한 줄 전체). 판정 문구는 제목 옆 (?) 툴팁.
 //   재점검 도래·미연락은 1건 이상이면 카드 묶음 위 전체 폭 카드(서버 우선순위 2번째라 묻지 않음), 0건이면 아래 요약 바에 「해당 없음」.

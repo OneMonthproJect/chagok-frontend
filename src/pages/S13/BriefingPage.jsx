@@ -7,7 +7,7 @@ import { useBriefing } from '@/features/insights/useInsights'
 import '@/features/insights/components/insights.css'
 import '@/features/insights/components/briefing.css'
 
-// 「오늘 운영 브리핑」 (S-13, P1-보완 04, API 57, 사장 전용 — 계약 chagok-docs#317).
+// 「운영 브리핑」 (S-13, 옛 이름 「오늘 운영 브리핑」 — 사용자 결정 2026-12-07 chagok-frontend#258, P1-보완 04, API 57, 사장 전용 — 계약 chagok-docs#317).
 // - 사용자 결정(2026-12-03): 예약 현황(S-02)이 복잡해 보이지 않게 홈에서 빼고 「정비소 관리」 아래 별도 메뉴로 둔다.
 // - 배치는 chagok-frontend#226 목업(2026-12-04): 머리에 「지금 바로 확인해야 할 고객이 n명」 + (i) 안에 예전 머리 안내, 오른쪽 위 운영 분석.
 // - 대상 줄 이동: 처리 필요 → 그 날짜·그 예약 패널(S-02), 재점검 미연락·취소 후 미재예약 → S-07, 연락 후 미예약 → S-06,
