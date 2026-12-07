@@ -539,6 +539,12 @@
   outline: 2px solid var(--ck-brand);
   outline-offset: 2px;
 }
+/* 차량 목록 쪽 넘김(#269): 목록 아래 오른쪽 */
+.report-list-pager {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--ck-space-2);
+}
 .report-pager__count {
   color: var(--ck-text-3);
   font-size: var(--ck-fs-small);
@@ -570,10 +576,11 @@
   font-size: var(--ck-fs-small);
   cursor: pointer;
 }
+/* 요약 아래 「○○ 자세히 →」: 링크 사이를 넓게(#269) */
 .report-next {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--ck-space-3);
+  gap: var(--ck-space-3) var(--ck-space-6);
 }
 .report-next button,
 .report-next a {

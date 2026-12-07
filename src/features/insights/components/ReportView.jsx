@@ -89,18 +89,15 @@ function withSample(note, base) {
 /**
  * 카드 하나. actions: 제목 줄 오른쪽에 둘 것(지금 확인할 것의 [이전]·[다음]).
  * collapsible: 제목 줄 오른쪽 [접기]·[펼치기](#259) — 처음에는 펼침, 접으면 안내·본문을 숨기고 제목 줄만 남는다.
+ * lead: 접어도 남는 윗부분(#269 — 정비 결과와 후속의 비교 표·숫자). 있으면 안내도 함께 남고 children만 접힌다.
  */
-function Section({ title, note, className = '', actions = null, collapsible = false, children }) {
+function Section({ title, note, className = '', actions = null, collapsible = false, lead = null, children }) {
   const id = useId()
   const bodyId = useId()
   const [open, setOpen] = useState(true)
   const heading = <h2 id={id} className="report-section__title">{title}</h2>
-  const content = (
-    <>
-      {note && <p className="report-section__note">{note}</p>}
-      {children}
-    </>
-  )
+  const noteEl = note && <p className="report-section__note">{note}</p>
+  const content = <>{noteEl}{lead}{children}</>
   return (
     <section className={`report-section${className ? ` ${className}` : ''}`} aria-labelledby={id}>
       {actions || collapsible ? (
@@ -117,10 +114,47 @@ function Section({ title, note, className = '', actions = null, collapsible = fa
           </div>
         </div>
       ) : heading}
-      {collapsible ? <div id={bodyId} className="report-section__body" hidden={!open}>{content}</div> : content}
+      {!collapsible ? content : lead ? (
+        <>
+          {noteEl}
+          {lead}
+          <div id={bodyId} className="report-section__body" hidden={!open}>{children}</div>
+        </>
+      ) : <div id={bodyId} className="report-section__body" hidden={!open}>{content}</div>}
     </section>
   )
 }
+
+/** [←] n / m [→] — 「지금 확인할 것」과 목록 쪽 넘김이 같이 쓴다. 막을 때는 aria-disabled(초점이 빠지지 않게) */
+function Pager({ label, current, pages, onGo }) {
+  if (pages <= 1) return null
+  return (
+    <div className="report-pager" role="group" aria-label={label}>
+      <button type="button" aria-label="이전" aria-disabled={current === 0 || undefined} onClick={() => onGo(current - 1)}><span aria-hidden="true">←</span></button>
+      <span className="report-pager__count" aria-live="polite">{`${current + 1} / ${pages}`}</span>
+      <button type="button" aria-label="다음" aria-disabled={current === pages - 1 || undefined} onClick={() => onGo(current + 1)}><span aria-hidden="true">→</span></button>
+    </div>
+  )
+}
+
+/** 차량 목록 쪽 넘김(#269): perPage개씩, 넘치면 목록 아래 오른쪽 [←]·[→]. 서버 순서 그대로. 기간을 바꿔 줄면 마지막 쪽으로 */
+function PagedList({ items, perPage, label, children }) {
+  const [page, setPage] = useState(0)
+  const pages = Math.max(1, Math.ceil(items.length / perPage))
+  const current = Math.min(page, pages - 1)
+  const go = (next) => { if (next >= 0 && next < pages) setPage(next) }
+  return (
+    <>
+      <ul className="report-list">{items.slice(current * perPage, (current + 1) * perPage).map(children)}</ul>
+      {pages > 1 && <div className="report-list-pager"><Pager label={label} current={current} pages={pages} onGo={go} /></div>}
+    </>
+  )
+}
+
+/** 목록 한 쪽 수(#269): 노쇼·정비는 5개, 취소 후 미재예약은 10개 */
+export const NO_SHOW_PER_PAGE = 5
+export const MAINTENANCE_PER_PAGE = 5
+export const CANCELED_PER_PAGE = 10
 
 function TableView({ children }) {
   return (
@@ -173,13 +207,7 @@ function Suggestions({ report, onChangeTab, suggestionTarget }) {
   const current = Math.min(page, pages - 1) // 기간을 바꿔 제안이 줄면 마지막 쪽으로
   const shown = report.suggestions.slice(current * SUGGESTIONS_PER_PAGE, (current + 1) * SUGGESTIONS_PER_PAGE)
   const go = (next) => { if (next >= 0 && next < pages) setPage(next) }
-  const pager = pages > 1 && (
-    <div className="report-pager" role="group" aria-label="지금 확인할 것 넘기기">
-      <button type="button" aria-label="이전" aria-disabled={current === 0 || undefined} onClick={() => go(current - 1)}><span aria-hidden="true">←</span></button>
-      <span className="report-pager__count" aria-live="polite">{`${current + 1} / ${pages}`}</span>
-      <button type="button" aria-label="다음" aria-disabled={current === pages - 1 || undefined} onClick={() => go(current + 1)}><span aria-hidden="true">→</span></button>
-    </div>
-  )
+  const pager = <Pager label="지금 확인할 것 넘기기" current={current} pages={pages} onGo={go} />
   return (
     <Section title="지금 확인할 것" className="report-section--suggestions" actions={pager}>
       {total === 0 ? (
@@ -353,7 +381,8 @@ function OutcomeHeatmapSection({ report }) {
 function NoShowsSection({ report, vehicleLink, suggestionTarget, onChangeTab }) {
   const n = report.noShows
   return (
-    <Section title="노쇼와 회복" note="노쇼율은 시각이 지난 예약(취소 제외) 기준입니다. 회복은 관찰 기간이 끝난 노쇼만 셉니다(관찰 중은 따로 표시).">
+    // 접어도 숫자는 남고 아래 차량 목록·요약만 접힌다(#269)
+    <Section collapsible title="노쇼와 회복" note="노쇼율은 시각이 지난 예약(취소 제외) 기준입니다. 회복은 관찰 기간이 끝난 노쇼만 셉니다(관찰 중은 따로 표시)." lead={(
       <dl className="report-metrics">
         <Metric label="노쇼" value={`${n.count}건`} sub={`노쇼율 ${rateText(report.reservations.noShowRate)} · 첫 방문 예정 ${n.firstVisitPlanned}건`} />
         <Metric label="반복 노쇼 차량" value={`${n.repeatVehicles}대`} sub="최근 12개월 2회 이상" />
@@ -365,16 +394,17 @@ function NoShowsSection({ report, vehicleLink, suggestionTarget, onChangeTab }) 
           sub={recoverySub(n.visitedWithin30Days)} />
         <Metric label="같은 시각 다른 방문" value={`${n.slotReused}건`} sub="같은 담당·시각에 방문 완료가 있던 노쇼" />
       </dl>
+    )}>
       <h3 className="report-subtitle">{`다시 예약·방문·연락이 없는 차량 ${n.notRecovered.count}대`}</h3>
       {n.notRecovered.items.length === 0 ? <p className="report-empty">해당 차량이 없습니다.</p> : (
-        <ul className="report-list">
-          {n.notRecovered.items.map((item) => (
+        <PagedList items={n.notRecovered.items} perPage={NO_SHOW_PER_PAGE} label="노쇼 차량 목록 넘기기">
+          {(item) => (
             <li key={item.vehicleId}>
               <Link to={vehicleLink(item.vehicleId)}>{`${item.customerName} · ${item.plateNumber}`}</Link>
               <span className="report-muted">노쇼 {dateDotText(item.noShowDate)}</span>
             </li>
-          ))}
-        </ul>
+          )}
+        </PagedList>
       )}
       <ChartNote report={report} chart="NO_SHOWS" suggestionTarget={suggestionTarget} onChangeTab={onChangeTab} />
     </Section>
@@ -462,14 +492,14 @@ function CustomersTab({ report, vehicleLink, suggestionTarget, onChangeTab }) {
       </div>
       <Section collapsible title={`취소 후 미재예약 ${report.canceledNotRebooked.count}대`} note={REPORT_TEXT.CANCEL_NOTE}>
         {report.canceledNotRebooked.items.length === 0 ? <p className="report-empty">해당 차량이 없습니다.</p> : (
-          <ul className="report-list">
-            {report.canceledNotRebooked.items.map((item) => (
+          <PagedList items={report.canceledNotRebooked.items} perPage={CANCELED_PER_PAGE} label="취소 후 미재예약 차량 넘기기">
+            {(item) => (
               <li key={item.vehicleId}>
                 <Link to={vehicleLink(item.vehicleId)}>{`${item.customerName} · ${item.plateNumber}`}</Link>
                 <span className="report-muted">취소된 예약 {dateDotText(item.canceledReservationDate)}</span>
               </li>
-            ))}
-          </ul>
+            )}
+          </PagedList>
         )}
         <ChartNote report={report} chart="CANCELED_NOT_REBOOKED" suggestionTarget={suggestionTarget} onChangeTab={onChangeTab} />
       </Section>
@@ -522,24 +552,28 @@ function MaintenanceSection({ report, vehicleLink, targetLink }) {
   const m = report.maintenance
   const typeKeys = Object.keys(RECORD_TYPE_WORDS)
   return (
-    <Section collapsible title="정비 결과와 후속" note="기록 수입니다(방문 수가 아님). 고객의 선택을 평가하지 않습니다.">
-      <SimpleTable caption="구분별 정비 기록 수 — 이번 기간과 직전 기간" head={['구분', '이번 기간', '직전 기간']}
-        rows={typeKeys.map((t) => [RECORD_TYPE_WORDS[t], `${m.byType[t]}건`, `${m.previousByType[t]}건`])} />
-      <dl className="report-metrics">
-        <Metric label="180일 안 다시 교체" value={`${m.repeatReplacements.count}건`} sub={`차량 ${m.repeatReplacements.vehicles}대`} />
-        <Metric label="거절 뒤 90일 안 교체" value={rateText(m.declineFollowUp.rate)} sample={sampleNote(m.declineFollowUp.observed)}
-          sub={recoverySub(m.declineFollowUp)} />
-      </dl>
-      {m.repeatReplacements.items.length > 0 && (
-        <ul className="report-list">
-          {m.repeatReplacements.items.map((i) => (
-            <li key={`${i.vehicleId}-${i.itemName}-${i.date}`}>
-              <Link to={vehicleLink(i.vehicleId)}>{`${i.plateNumber} · ${i.itemName}`}</Link>
-              <span className="report-muted">{`${dateDotText(i.previousDate)} → ${dateDotText(i.date)}`}</span>
-            </li>
-          ))}
-        </ul>
-      )}
+    // 접어도 비교 표·두 숫자·차량 목록(5개씩)은 남고, 대상 목록 안내·요약 문장만 접힌다(#269)
+    <Section collapsible title="정비 결과와 후속" note="기록 수입니다(방문 수가 아님). 고객의 선택을 평가하지 않습니다." lead={(
+      <>
+        <SimpleTable caption="구분별 정비 기록 수 — 이번 기간과 직전 기간" head={['구분', '이번 기간', '직전 기간']}
+          rows={typeKeys.map((t) => [RECORD_TYPE_WORDS[t], `${m.byType[t]}건`, `${m.previousByType[t]}건`])} />
+        <dl className="report-metrics">
+          <Metric label="180일 안 다시 교체" value={`${m.repeatReplacements.count}건`} sub={`차량 ${m.repeatReplacements.vehicles}대`} />
+          <Metric label="거절 뒤 90일 안 교체" value={rateText(m.declineFollowUp.rate)} sample={sampleNote(m.declineFollowUp.observed)}
+            sub={recoverySub(m.declineFollowUp)} />
+        </dl>
+        {m.repeatReplacements.items.length > 0 && (
+          <PagedList items={m.repeatReplacements.items} perPage={MAINTENANCE_PER_PAGE} label="다시 교체 차량 넘기기">
+            {(i) => (
+              <li key={`${i.vehicleId}-${i.itemName}-${i.date}`}>
+                <Link to={vehicleLink(i.vehicleId)}>{`${i.plateNumber} · ${i.itemName}`}</Link>
+                <span className="report-muted">{`${dateDotText(i.previousDate)} → ${dateDotText(i.date)}`}</span>
+              </li>
+            )}
+          </PagedList>
+        )}
+      </>
+    )}>
       {targetLink && <p className="report-section__note">재점검 예정·경과 차량은 <Link to={targetLink}>대상 목록</Link>에서 확인합니다.</p>}
       <ChartNote report={report} chart="MAINTENANCE" />
     </Section>
