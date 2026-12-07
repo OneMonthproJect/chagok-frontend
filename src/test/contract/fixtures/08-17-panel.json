@@ -1,0 +1,115 @@
+{
+  "_comment": "08 6장 17 GET /api/reservations/{reservationId}/panel 의 JSON 예시 그대로(itemStatuses는 6개 중 2개만 적힌 예시). 출처: chagok-docs docs/08_api_API명세서.md (develop 607d2ed, 2026-12-07). 08 예시가 바뀌면 이 파일도 08에서 다시 복사한다. 계약 시험 chagok-frontend#290.",
+  "response": {
+    "success": true,
+    "data": {
+      "reservation": {
+        "reservationId": 4,
+        "reservedAt": "2026-11-23T15:00:00",
+        "slotCount": 1,
+        "status": "RESERVED",
+        "needsAction": true,
+        "version": 0,
+        "purpose": {
+          "items": [
+            {
+              "itemId": 6,
+              "name": "배터리"
+            }
+          ],
+          "other": false,
+          "memo": null
+        }
+      },
+      "customer": {
+        "customerId": 10,
+        "name": "오세훈",
+        "phone": "010-0000-0010",
+        "consent": true
+      },
+      "vehicle": {
+        "vehicleId": 10,
+        "plateNumber": "55차0010",
+        "model": "쏘나타",
+        "modelYear": 2018,
+        "latestMileage": 97000
+      },
+      "recentVisits": [
+        {
+          "visitKey": "5eed0000-0000-4000-8000-000000000015",
+          "visitDate": "2026-10-24",
+          "mileage": null,
+          "staffName": "김정비",
+          "records": [
+            {
+              "recordId": 16,
+              "itemId": 1,
+              "itemName": "엔진오일",
+              "type": "REPLACE",
+              "date": "2026-10-24",
+              "memo": null
+            }
+          ]
+        },
+        {
+          "visitKey": "5eed0000-0000-4000-8000-000000000014",
+          "visitDate": "2026-08-24",
+          "mileage": null,
+          "staffName": "김정비",
+          "records": [
+            {
+              "recordId": 14,
+              "itemId": 2,
+              "itemName": "에어클리너",
+              "type": "REPLACE",
+              "date": "2026-08-24",
+              "memo": null
+            },
+            {
+              "recordId": 15,
+              "itemId": 3,
+              "itemName": "에어컨필터",
+              "type": "REPLACE",
+              "date": "2026-08-24",
+              "memo": null
+            }
+          ]
+        }
+      ],
+      "totalVisitCount": 3,
+      "itemStatuses": [
+        {
+          "itemId": 1,
+          "code": "ENGINE_OIL",
+          "name": "엔진오일",
+          "status": "AHEAD",
+          "dueReason": null,
+          "baseRecord": {
+            "date": "2026-10-24",
+            "mileage": null,
+            "type": "REPLACE"
+          },
+          "nextDueDate": "2027-04-24",
+          "nextDueMileage": null,
+          "highlighted": false
+        },
+        {
+          "itemId": 6,
+          "code": "BATTERY",
+          "name": "배터리",
+          "status": "SOON",
+          "dueReason": null,
+          "baseRecord": {
+            "date": "2023-12-14",
+            "mileage": null,
+            "type": "REPLACE"
+          },
+          "nextDueDate": "2026-12-14",
+          "nextDueMileage": null,
+          "highlighted": true
+        }
+      ]
+    },
+    "error": null
+  }
+}
