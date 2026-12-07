@@ -552,7 +552,7 @@ function MaintenanceSection({ report, vehicleLink, targetLink }) {
   const m = report.maintenance
   const typeKeys = Object.keys(RECORD_TYPE_WORDS)
   return (
-    // 접어도 비교 표·두 숫자·차량 목록(5개씩)은 남고, 대상 목록 안내·요약 문장만 접힌다(#269)
+    // 접어도 비교 표·두 숫자는 남고, 차량 목록(5개씩)·대상 목록 안내·요약 문장은 접힌다(#269)
     <Section collapsible title="정비 결과와 후속" note="기록 수입니다(방문 수가 아님). 고객의 선택을 평가하지 않습니다." lead={(
       <>
         <SimpleTable caption="구분별 정비 기록 수 — 이번 기간과 직전 기간" head={['구분', '이번 기간', '직전 기간']}
@@ -562,18 +562,18 @@ function MaintenanceSection({ report, vehicleLink, targetLink }) {
           <Metric label="거절 뒤 90일 안 교체" value={rateText(m.declineFollowUp.rate)} sample={sampleNote(m.declineFollowUp.observed)}
             sub={recoverySub(m.declineFollowUp)} />
         </dl>
-        {m.repeatReplacements.items.length > 0 && (
-          <PagedList items={m.repeatReplacements.items} perPage={MAINTENANCE_PER_PAGE} label="다시 교체 차량 넘기기">
-            {(i) => (
-              <li key={`${i.vehicleId}-${i.itemName}-${i.date}`}>
-                <Link to={vehicleLink(i.vehicleId)}>{`${i.plateNumber} · ${i.itemName}`}</Link>
-                <span className="report-muted">{`${dateDotText(i.previousDate)} → ${dateDotText(i.date)}`}</span>
-              </li>
-            )}
-          </PagedList>
-        )}
       </>
     )}>
+      {m.repeatReplacements.items.length > 0 && (
+        <PagedList items={m.repeatReplacements.items} perPage={MAINTENANCE_PER_PAGE} label="다시 교체 차량 넘기기">
+          {(i) => (
+            <li key={`${i.vehicleId}-${i.itemName}-${i.date}`}>
+              <Link to={vehicleLink(i.vehicleId)}>{`${i.plateNumber} · ${i.itemName}`}</Link>
+              <span className="report-muted">{`${dateDotText(i.previousDate)} → ${dateDotText(i.date)}`}</span>
+            </li>
+          )}
+        </PagedList>
+      )}
       {targetLink && <p className="report-section__note">재점검 예정·경과 차량은 <Link to={targetLink}>대상 목록</Link>에서 확인합니다.</p>}
       <ChartNote report={report} chart="MAINTENANCE" />
     </Section>

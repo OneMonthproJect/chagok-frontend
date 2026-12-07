@@ -551,7 +551,7 @@ describe('운영 분석 배치 (chagok-frontend#259)', () => {
   const listTexts = (section) => Array.from(section.querySelectorAll('.report-list li a')).map((a) => a.textContent)
   const listPager = (section, label) => Array.from(section.querySelectorAll('.report-list-pager button')).find((b) => b.getAttribute('aria-label') === label)
 
-  it('정비 결과와 후속(#269): 접어도 비교 표·두 숫자·차량 목록(5개씩)은 남고, 대상 목록 안내·요약만 접힌다', async () => {
+  it('정비 결과와 후속(#269): 접어도 비교 표·두 숫자는 남고, 차량 목록(5개씩)·대상 목록 안내·요약은 접힌다', async () => {
     respond = () => ok(REPORT({
       ...E3,
       maintenance: { ...E3.maintenance, repeatReplacements: { count: 7, vehicles: 7, items: [1, 2, 3, 4, 5, 6, 7].map(repeatItem) } },
@@ -566,10 +566,11 @@ describe('운영 분석 배치 (chagok-frontend#259)', () => {
     expect(listTexts(section)).toEqual(['12가0006 · 엔진오일', '12가0007 · 엔진오일'])
     click(fold)
     expect(body.hidden).toBe(true)
-    for (const el of [section.querySelector('table'), section.querySelector('.report-metrics'), section.querySelector('.report-list'), section.querySelector('.report-section__note')]) {
+    for (const el of [section.querySelector('table'), section.querySelector('.report-metrics'), section.querySelector('.report-section__note')]) {
       expect(el.closest('[hidden]')).toBeNull() // 접어도 남음
     }
-    expect(listTexts(section)).toHaveLength(2)
+    expect(body.contains(section.querySelector('.report-list'))).toBe(true) // 차량 목록은 접힘
+    expect(body.contains(section.querySelector('.report-list-pager'))).toBe(true)
   })
 
   it('노쇼와 회복(#269): 접기 — 숫자는 남고 차량 목록만 접힘, 목록은 5개씩', async () => {
