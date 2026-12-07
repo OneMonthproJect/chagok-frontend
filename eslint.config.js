@@ -12,7 +12,7 @@ const FEATURE_PATTERNS = [
 const MOCKS_PATTERN = { group: ['**/mocks/**', '**/mocks'], message: 'Mock은 api.ts에서만 고릅니다 (CONVENTIONS 7장 Mock)' }
 
 export default tseslint.config(
-  { ignores: ['dist'] },
+  { ignores: ['dist', 'test-results', 'playwright-report', 'blob-report'] },
   {
     files: ['**/*.{js,jsx,ts,tsx}'],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],

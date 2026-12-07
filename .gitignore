@@ -31,6 +31,10 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
+# Playwright E2E 결과(npm run e2e)
+/test-results/
+/playwright-report/
+/blob-report/
 
 ### 원천 데이터 (차종 추천 등) — 원본 CSV·xlsx는 커밋하지 않는다. 생성 방법은 tools/vehicle-models/README.md ###
 *.csv
