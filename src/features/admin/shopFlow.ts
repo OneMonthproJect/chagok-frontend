@@ -9,13 +9,12 @@ import { NETWORK_ERROR } from '@/shared/api/client'
 import type { ApiError, FieldError } from '@/shared/api/client'
 import { NEW_PASSWORD_ERROR, NEW_PASSWORD_HINT, isValidNewLoginId, isValidNewPassword } from '@/shared/lib/accountRules'
 import { dateDotText } from '@/shared/lib/date'
+import { ADDRESS_MAX_ERROR, ADDRESS_SEARCH_TEXT as SHARED_ADDRESS_SEARCH_TEXT, BRN_ERROR, REQUIRED } from '@/shared/lib/shopRules'
 import type { BusinessStatusResponse, ShopCreateRequest, ShopInfo, ShopInfoUpdateRequest, ShopStatus } from './types'
 
-export const REQUIRED = '필수 입력입니다.'
-/** 08 8.1 32 brn 문구 (09 S-10 원문) */
-export const BRN_ERROR = '사업자등록번호는 숫자 10자리로 입력해 주세요.'
-/** 08 8.1 32 shopAddress 문구 (09 S-10 원문) */
-export const ADDRESS_MAX_ERROR = '200자 이하로 입력해 주세요.'
+// 필수·사업자등록번호(08 8.1 32)·정비소 주소 문구와 59 검색어 검사는 사장 사업장정보(68)와 같은 shared/lib/shopRules 한 곳(CONVENTIONS 11장, #275)
+export { ADDRESS_MAX_ERROR, BRN_ERROR, REQUIRED }
+export { addressKeywordError } from '@/shared/lib/shopRules'
 /** 💡 07 3.2 shop.name·3.3 staff.name VARCHAR(50) */
 export const NAME_MAX_ERROR = '50자 이하로 입력해 주세요.'
 /** 08 8.1 32 정비소 phone = 06 고객 연락처와 같은 형식(숫자·하이픈 9~20자, chagok-docs#288) — 문구도 06 서버 문구와 같다 */
@@ -372,32 +371,11 @@ export function shopActionErrorNotice(code: string): ShopActionNotice {
 // 참고 조회만 한다: 고른 주소는 칸 값이 될 뿐이고, 상태 조회 결과는 저장하지 않으며 개설(32)·수정(54)을 막지 않는다.
 // 확인하지 못한 것(UNAVAILABLE)을 확인된 것처럼 보이지 않는다(#277 안전장치 7). 문구는 계약 댓글의 화면 표시 그대로.
 
-/** 59 검색어 검사 (서버와 같은 규칙: 앞뒤 공백을 뺀 뒤 2~80자). 통과면 undefined */
-export function addressKeywordError(keyword: string): string | undefined {
-  const trimmed = keyword.trim()
-  if (trimmed.length < 2) return '2자 이상 입력해 주세요.'
-  return trimmed.length > 80 ? '80자 이하로 입력해 주세요.' : undefined
-}
-
+/** 59 주소 검색 문구는 shared와 같고, S-10은 상세주소 칸이 따로 있어(FE#239) 안내 한 줄만 다르다 */
 export const ADDRESS_SEARCH_TEXT = {
-  open: '주소 검색',
-  title: '주소 검색',
+  ...SHARED_ADDRESS_SEARCH_TEXT,
   subtitle: '도로명주소를 고르면 정비소 주소 칸에 들어갑니다. 동·층·호수는 상세주소 칸에 입력해 주세요.',
-  keyword: '검색어',
-  keywordHint: '도로명·건물명·지번 (예: 세종대로 110)',
-  search: '검색',
-  pick: '선택',
-  close: '닫기',
-  unavailable: '지금은 주소 검색을 쓸 수 없습니다. 직접 입력해 주세요.',
-  empty: '검색 결과가 없습니다. 검색어를 바꾸거나 직접 입력해 주세요.',
-  searchError: '주소를 검색하지 못했습니다.',
-  listLabel: '주소 검색 결과',
 } as const
-
-/** 결과 한 줄 [선택] 버튼의 접근 이름 — 같은 글자 버튼이 여러 개라 주소를 붙인다 */
-export function addressPickLabel(roadAddress: string): string {
-  return `${roadAddress} 선택`
-}
 
 export const BUSINESS_STATUS_TEXT = {
   check: '국세청 상태 확인',

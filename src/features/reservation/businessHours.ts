@@ -66,11 +66,20 @@ export function reservationOff(dateTime: string, hours: BusinessHoursView | null
   return null
 }
 
-/**
- * 예약 화면 안내 문구 — 서버가 거절할 시간임을 알린다. 「설정에서 바꿀 수 있다」는 S-09에 들어갈 수 있는 사장에게만 붙인다
- * (정비사는 사업장정보를 바꿀 수 없다, dyk816 FE#236 리뷰).
- */
-export function offMessage(reason: OffReason, role?: string | null): string {
-  const base = `${OFF_LABEL[reason]}이라 예약할 수 없습니다.`
+/** 「설정에서 바꿀 수 있다」는 S-09에 들어갈 수 있는 사장에게만 붙인다(정비사는 사업장정보를 바꿀 수 없다, dyk816 FE#236 리뷰) */
+function withOwnerTip(base: string, role?: string | null): string {
   return role === 'OWNER' ? `${base} 운영시간은 정비소 설정 「사업장정보」에서 바꿀 수 있습니다.` : base
+}
+
+/**
+ * 사전 안내 — 화면이 가진 69 값(홈을 연 때 읽음, 낡을 수 있음)으로 본 것이라 「예약할 수 없다」고 단정하지 않는다.
+ * 저장·드롭은 막지 않고 서버 16·19가 판정한다(08 8.14 「서버가 최종」, dyk816 FE#236 사후 리뷰 2번, #275).
+ */
+export function offHint(reason: OffReason, role?: string | null): string {
+  return withOwnerTip(`${OFF_LABEL[reason]}입니다. 예약할 때 운영시간을 다시 확인합니다.`, role)
+}
+
+/** 확정 문구 — 서버가 400 OUTSIDE_BUSINESS_HOURS(details.reason)로 거절했을 때만 쓴다 */
+export function offMessage(reason: OffReason, role?: string | null): string {
+  return withOwnerTip(`${OFF_LABEL[reason]}이라 예약할 수 없습니다.`, role)
 }

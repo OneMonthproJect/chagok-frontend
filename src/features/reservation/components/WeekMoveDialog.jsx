@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { offMessage, reservationOff } from '../businessHours'
+import { offHint, offMessage, reservationOff } from '../businessHours'
 import ConfirmDialog from '@/shared/ui/ConfirmDialog.jsx'
 import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
 import { updateReservation } from '../api'
@@ -63,7 +63,7 @@ export default function WeekMoveDialog({ move, onMoved, onConflict, onClose, hou
         </span>
       </p>
       <p className="rsv-confirm__desc">예약 목적·메모·담당·소요 시간은 그대로 둡니다.</p>
-      {off && !error && <p className="rsv-confirm__desc" role="status">{offMessage(off, role)}</p>}
+      {off && !error && <p className="rsv-confirm__desc" role="status">{offHint(off, role)}</p>}
       {error && (
         <ErrorNotice
           error={error}
