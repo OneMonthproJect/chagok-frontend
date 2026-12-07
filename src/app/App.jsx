@@ -1,4 +1,6 @@
+import { Suspense } from 'react'
 import { Outlet, RouterProvider, createBrowserRouter } from 'react-router-dom'
+import Skeleton from '@/shared/ui/Skeleton.jsx'
 import RequireAuth from '@/app/RequireAuth.jsx'
 import RequireAdmin from '@/app/RequireAdmin.jsx'
 import RequireRole from '@/app/RequireRole.jsx'
@@ -33,10 +35,12 @@ function Root() {
 }
 
 // roles가 있는 화면(S-09 사장 전용)은 RequireRole로 감싼다 — 다른 역할이 주소로 열면 S-02 (#134, 06 「메뉴·라우팅으로도」)
-const toRoute = ({ path, element, roles }) => ({
-  path,
-  element: roles ? <RequireRole roles={roles}>{element}</RequireRole> : element,
-})
+// 화면(S-02~S-14)은 route.jsx에서 lazy로 나눠 받으므로, 받는 동안 화면 자리에 공용 Skeleton을 보여 준다(메뉴·위쪽 줄은 그대로).
+// S-01 로그인은 모든 사용자의 첫 화면이라 나누지 않는다(받는 단계가 하나 더 생기지 않게).
+const toRoute = ({ path, element, roles }) => {
+  const page = <Suspense fallback={<Skeleton shape="cards" label="화면을 불러오는 중" />}>{element}</Suspense>
+  return { path, element: roles ? <RequireRole roles={roles}>{page}</RequireRole> : page }
+}
 
 const router = createBrowserRouter([
   {
