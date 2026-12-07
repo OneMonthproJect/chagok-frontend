@@ -93,6 +93,16 @@
 
 .wcal__cards { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
 
+/* 소요 칸(계약 전 임시): 앞 칸에서 이어지는 예약 띠 — 카드와 같은 담당 색(--assignee-color), 담당 없으면 회색. 표시만(aria-hidden) */
+.wcal__cont { margin: 0 0 2px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
+.wcal__cont-bar {
+  height: 8px;
+  border-left: 3px solid var(--assignee-color, #c9cdd4);
+  border-radius: 0 4px 4px 0;
+  background: var(--assignee-bg, var(--ck-surface-muted));
+}
+.wcal__cont-bar.is-ended { opacity: 0.6; }
+
 /* 카드: 왼쪽 담당 색 띠 + 이름 라벨(색만으로 구분하지 않음). 색은 AssigneeLabel.css의 .assignee-color--cN(--assignee-color), 담당 없으면 회색 */
 .wcal-card {
   box-sizing: border-box;

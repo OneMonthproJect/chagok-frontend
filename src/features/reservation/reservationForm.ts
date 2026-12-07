@@ -2,6 +2,7 @@
 // 담당 정비사 칸을 열고 닫는 판단(재배정 가능 구간·사유 필요)은 assigneeRules.ts에 있고, 여기서는 값 검사와 요청 조립만 한다.
 
 import { ASSIGNEE_MESSAGES, REASSIGN_REASON_MAX } from './assigneeRules'
+import { SLOT_COUNT_MAX, crossesMidnight, isValidSlotCount } from './slots'
 import type { Assignee, ReservationCreateRequest, ReservationUpdateRequest } from './types'
 
 export const MEMO_MAX = 200
@@ -32,9 +33,11 @@ export interface ReservationFormValues {
   assigneeId: number | null
   /** 당일 사장 재배정 사유 (08 19 reassignReason) */
   reassignReason: string
+  /** 소요 칸 수 (계약 전 임시 — slots.ts). 기본 1 */
+  slotCount: number
 }
 
-export type FormErrors = Partial<Record<'vehicle' | 'date' | 'time' | 'purpose' | 'memo' | 'assignee' | 'reassignReason', string>>
+export type FormErrors = Partial<Record<'vehicle' | 'date' | 'time' | 'slotCount' | 'purpose' | 'memo' | 'assignee' | 'reassignReason', string>>
 
 /** 변경 모드가 읽어 온 예약 (17 패널의 reservation + 차량·고객 일부) */
 export interface EditTarget {
@@ -45,10 +48,12 @@ export interface EditTarget {
   vehicle: FormVehicle
   /** 08 17 reservation.assignee (P0-나머지). 없으면 담당을 모르는 것으로 보고 칸을 비워 둔다 */
   assignee?: Assignee | null
+  /** (계약 전 임시) 17 reservation.slotCount. 없으면 1칸 */
+  slotCount?: number
 }
 
 export function emptyForm(date: string, vehicle: FormVehicle | null = null): ReservationFormValues {
-  return { vehicle, date, time: '', itemIds: [], other: false, memo: '', assigneeId: null, reassignReason: '' }
+  return { vehicle, date, time: '', itemIds: [], other: false, memo: '', assigneeId: null, reassignReason: '', slotCount: 1 }
 }
 
 export function formFromReservation(target: EditTarget): ReservationFormValues {
@@ -61,6 +66,7 @@ export function formFromReservation(target: EditTarget): ReservationFormValues {
     memo: target.purpose.memo ?? '',
     assigneeId: target.assignee?.staffId ?? null,
     reassignReason: '',
+    slotCount: target.slotCount ?? 1,
   }
 }
 
@@ -93,6 +99,8 @@ export function validateForm(
   if (!values.time) errors.time = '시각을 골라 주세요.'
   else if (!/^\d{2}:(00|30)$/.test(values.time)) errors.time = '시각은 30분 단위로 골라 주세요.'
   else if (!keepsReservedAt && values.date && !errors.date && isPastSlot(values.date, values.time, today, nowTime)) errors.time = '지난 시각은 고를 수 없습니다.'
+  if (!isValidSlotCount(values.slotCount)) errors.slotCount = `소요 시간은 30분 단위로 ${SLOT_COUNT_MAX}칸까지 고를 수 있습니다.`
+  else if (values.time && !errors.time && crossesMidnight(values.time, values.slotCount)) errors.slotCount = '예약은 그날 24:00까지 끝나야 합니다.'
   if (values.memo.length > MEMO_MAX) errors.memo = `메모는 ${MEMO_MAX}자까지 입력할 수 있습니다.`
   if (reasonRequired) {
     const reason = values.reassignReason.trim()
@@ -105,15 +113,17 @@ export function validateForm(
 const reservedAt = (v: ReservationFormValues) => `${v.date}T${v.time}:00`
 const sameIds = (a: number[], b: number[]) => a.length === b.length && [...a].sort().every((x, i) => x === [...b].sort()[i])
 
-/** 16 요청 (P0-나머지: assigneeId 필수, R19·D-51). validateForm을 통과한 값만 넘긴다 */
+/** 16 요청 (P0-나머지: assigneeId 필수, R19·D-51). validateForm을 통과한 값만 넘긴다. 소요 칸은 2칸 이상일 때만 보낸다(계약 전 임시) */
 export function createRequest(values: ReservationFormValues): ReservationCreateRequest {
   const memo = values.memo.trim()
-  return {
+  const body: ReservationCreateRequest = {
     vehicleId: values.vehicle!.vehicleId,
     reservedAt: reservedAt(values),
     assigneeId: values.assigneeId!,
     purpose: { itemIds: values.itemIds, other: values.other, memo: memo === '' ? null : memo },
   }
+  if (values.slotCount > 1) body.slotCount = values.slotCount
+  return body
 }
 
 /**
@@ -129,6 +139,7 @@ export function updateRequest(
   const before = formFromReservation(original)
   const body: ReservationUpdateRequest = { version: original.version }
   if (reservedAt(values) !== reservedAt(before)) body.reservedAt = reservedAt(values)
+  if (values.slotCount !== before.slotCount) body.slotCount = values.slotCount
   const memo = values.memo.trim()
   if (!sameIds(values.itemIds, before.itemIds) || values.other !== before.other || memo !== before.memo.trim()) {
     body.purpose = { itemIds: values.itemIds, other: values.other, memo }
@@ -137,13 +148,14 @@ export function updateRequest(
     body.assigneeId = values.assigneeId
     if (reasonRequired) body.reassignReason = values.reassignReason.trim()
   }
-  return body.reservedAt === undefined && body.purpose === undefined && body.assigneeId === undefined ? null : body
+  return body.reservedAt === undefined && body.slotCount === undefined && body.purpose === undefined && body.assigneeId === undefined ? null : body
 }
 
 /** 서버 400 fieldErrors의 필드 이름 → 칸 */
 export function fieldOf(serverField: string): keyof FormErrors | null {
   if (serverField === 'vehicleId') return 'vehicle'
   if (serverField === 'reservedAt') return 'time'
+  if (serverField === 'slotCount') return 'slotCount'
   if (serverField === 'assigneeId') return 'assignee'
   if (serverField === 'reassignReason') return 'reassignReason'
   if (serverField.startsWith('purpose.memo')) return 'memo'

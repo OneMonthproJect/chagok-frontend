@@ -3,8 +3,9 @@ import { useEffect, useRef, useState } from 'react'
 import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
 import { holidaysOn, uncoveredHolidayNotice } from '@/shared/lib/holidays'
 import LicensePlate from '@/shared/ui/LicensePlate.jsx'
-import { WEEKDAYS, addDays, formatDayLabel, formatTime, formatWeekLabel, nowSeoul, weekRange, weekdayIndex } from '../dates'
+import { WEEKDAYS, addDays, formatDayLabel, formatWeekLabel, nowSeoul, weekRange, weekdayIndex } from '../dates'
 import { WEEK_SLOTS, hasItems, nowMarker, placeWeek } from '../weekCalendar'
+import { slotCountOf, timeRangeText } from '../slots'
 import { dayToneClasses } from '../dayTone'
 import { canDragReservation, canDropAt, slotDateTime } from '../weekDrag'
 import AssigneeLabel from './AssigneeLabel.jsx'
@@ -68,7 +69,7 @@ function ReservationCard({ reservation, selected, onSelect, drag }) {
         data-reservation-id={r.reservationId}
         onClick={() => onSelect(r.reservationId)}
       >
-        <span className="wcal-card__time">{formatTime(r.reservedAt)}</span>
+        <span className="wcal-card__time">{timeRangeText(r.reservedAt, slotCountOf(r))}</span>
         <LicensePlate number={r.plateNumber} compact className="wcal-card__plate" />
         <span className="wcal-card__name">{r.customerName}</span>
         <AssigneeLabel assignee={r.assignee} />
@@ -83,7 +84,22 @@ function ReservationCard({ reservation, selected, onSelect, drag }) {
  * 한 칸(시각 × 날짜 또는 맨 위·맨 아래 줄)의 카드들. nowOffset: 현재 시각선의 칸 안 위치(0~1, 위에서 아래).
  * drop: 끄는 중일 때만 { ok, over, onOver, onLeave, onDrop } — ok면 놓을 수 있는 칸, over면 지금 그 위.
  */
-function Cell({ items, selectedId, onSelect, nowOffset = null, isToday = false, drag, drop = null, off = null }) {
+/** 앞 칸에서 이어지는 예약 띠(소요 칸 2칸 이상). 표시만 — 화면 읽기는 시작 칸 카드의 「10:00~11:30」으로 안다 */
+function Continued({ items }) {
+  return (
+    <ul className="wcal__cont" aria-hidden="true">
+      {items.map((r) => {
+        const classes = ['wcal__cont-bar']
+        const color = assigneeColorClass(r.assignee)
+        if (color) classes.push(color)
+        if (r.status === 'CANCELED' || r.status === 'NO_SHOW') classes.push('is-ended')
+        return <li key={r.reservationId} className={classes.join(' ')} title={`${timeRangeText(r.reservedAt, slotCountOf(r))} ${r.customerName}`} />
+      })}
+    </ul>
+  )
+}
+
+function Cell({ items, continued = null, selectedId, onSelect, nowOffset = null, isToday = false, drag, drop = null, off = null }) {
   const line = nowOffset === null ? null : <span className="wcal__now" style={{ top: `${nowOffset * 100}%` }} aria-hidden="true" />
   const classes = ['wcal__cell']
   if (isToday) classes.push('is-today')
@@ -110,6 +126,7 @@ function Cell({ items, selectedId, onSelect, nowOffset = null, isToday = false, 
     <td className={classes.join(' ')} title={off ? OFF_LABEL[off] : undefined} {...dropProps}>
       {off && <span className="visually-hidden">{OFF_LABEL[off]}</span>}
       {line}
+      {continued && continued.length > 0 && <Continued items={continued} />}
       {items && items.length > 0 && (
         <ul className="wcal__cards">
           {items.map((r) => (
@@ -208,6 +225,7 @@ export default function WeekCalendar({
     <Cell
       key={`${key}-${day}`}
       items={byDate?.[day]}
+      continued={slot ? placement.continued[slot]?.[day] : null}
       selectedId={selectedId}
       onSelect={onSelectReservation}
       nowOffset={marker && slot === marker.slot && day === marker.date ? marker.offset : null}

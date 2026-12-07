@@ -50,6 +50,7 @@ export default function HomeReservationPanel({ reservationId, items, login, hour
       purpose: data.reservation.purpose,
       vehicle: { vehicleId: data.vehicle.vehicleId, plateNumber: data.vehicle.plateNumber, customerName: data.customer.name },
       assignee: data.reservation.assignee ?? null,
+      slotCount: data.reservation.slotCount ?? 1, // 소요 칸(계약 전 임시)
     })
   }
 

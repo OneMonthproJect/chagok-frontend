@@ -59,7 +59,8 @@
   gap: 20px;
   align-items: start;
 }
-.rsv-form__when input[type='date'] {
+.rsv-form__when input[type='date'],
+.rsv-form__when select {
   box-sizing: border-box;
   width: 100%;
   height: var(--ck-control-h);

@@ -1,4 +1,4 @@
-import { formatTime } from '../dates'
+import { slotCountOf, timeRangeText } from '../slots'
 import LicensePlate from '@/shared/ui/LicensePlate.jsx'
 import AssigneeLabel from './AssigneeLabel.jsx'
 import ReservationStatusBadge from './ReservationStatusBadge.jsx'
@@ -19,7 +19,7 @@ export default function ReservationRow({ reservation, selected = false, onSelect
         onClick={() => onSelect(r.reservationId)}
       >
         <span className="rsv-row__primary">
-          <strong>{formatTime(r.reservedAt)}</strong>
+          <strong>{timeRangeText(r.reservedAt, slotCountOf(r))}</strong>
           <LicensePlate number={r.plateNumber} compact />
           <span>{r.customerName}</span>
           <span>{r.phone}</span>
