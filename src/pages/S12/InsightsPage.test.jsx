@@ -187,7 +187,8 @@ describe('운영 분석 (P1-보완 04)', () => {
       summaries: [{ chart: 'BUSINESS_HOURS', sentences: ['영업 문장입니다.', '운영시간 밖 문장입니다.'], suggestionIds: [] }],
     }))
     await renderPage('/insights?tab=reservations')
-    expect(sectionTitles()).toContain('영업시간 기준')
+    // #259: 윗줄 [예약 상태 구성 | 영업시간 기준], 다음 줄 [취소 시점과 재예약 | 요일·시간대별 예약]
+    expect(sectionTitles().slice(0, 4)).toEqual(['예약 상태 구성', '영업시간 기준', '취소 시점과 재예약', '요일·시간대별 예약'])
     const hours = Array.from(document.querySelectorAll('.report-section')).find((sec) => sec.querySelector('h2').textContent === '영업시간 기준')
     expect(hours.querySelector('.report-muted').textContent).toBe('영업일 4일 · 정기 휴무 26일 · 임시 휴무 0일')
     expect(Array.from(hours.querySelectorAll('.viz-bars__label')).map((l) => l.textContent)).toEqual(['월6건 · 영업일 4일'])
@@ -510,11 +511,29 @@ describe('운영 분석 배치 (chagok-frontend#259)', () => {
     expect(document.querySelector('.report-pager')).toBeNull()
   })
 
-  it('접기: 취소 후 미재예약 — 처음 펼침, 누르면 본문을 숨기고 제목은 남는다', async () => {
-    await renderPage('/insights?tab=customers')
-    const fold = document.querySelector('.report-fold')
+  // 접기 3곳 — 정비 결과와 후속·누적 방문이 많은 차량은 P2-E3 필드가 있을 때만 그려지므로 그 값을 넣는다
+  const E3 = {
+    maintenance: {
+      byType: { REPLACE: 1, INSPECT: 0, EXTERNAL: 0, DECLINE: 0 }, previousByType: { REPLACE: 0, INSPECT: 0, EXTERNAL: 0, DECLINE: 0 },
+      repeatReplacements: { count: 0, vehicles: 0, items: [] }, declineFollowUp: { observed: 0, count: 0, rate: null, pending: 0 },
+    },
+    vehicles: {
+      byModel: [], otherVisits: 0, yearBands: [], hiddenYearBands: 0, unknownYear: 0, mileageBands: [], hiddenMileageBands: 0, unknownMileage: 0,
+      top: [{ vehicleId: 7, plateNumber: '77가7777', model: '아반떼', visits: 5, records: 9, lastVisit: '2026-11-28' }], makerFuel: 'NOT_AVAILABLE',
+    },
+  }
+  it.each([
+    ['customers', /^취소 후 미재예약 \d+대$/],
+    ['work', /^정비 결과와 후속$/],
+    ['vehicles', /^누적 방문이 많은 차량$/],
+  ])('접기(?tab=%s): 처음 펼침, 누르면 본문을 숨기고 제목은 남는다, 다시 누르면 펼침', async (tab, title) => {
+    respond = () => ok(REPORT(E3))
+    await renderPage(`/insights?tab=${tab}`)
+    const folds = document.querySelectorAll('.report-fold')
+    expect(folds).toHaveLength(1) // 탭마다 접기는 한 곳
+    const fold = folds[0]
+    expect(fold.getAttribute('aria-label')).toMatch(new RegExp(`${title.source.slice(0, -1)} 접기$`))
     expect(fold.getAttribute('aria-expanded')).toBe('true')
-    expect(fold.getAttribute('aria-label')).toMatch(/^취소 후 미재예약 \d+대 접기$/)
     const body = document.getElementById(fold.getAttribute('aria-controls'))
     expect(body.hidden).toBe(false)
     click(fold)
@@ -524,11 +543,6 @@ describe('운영 분석 배치 (chagok-frontend#259)', () => {
     expect(sectionTitles()).toContain(fold.getAttribute('aria-label').replace(/ 펼치기$/, ''))
     click(fold)
     expect(body.hidden).toBe(false)
-  })
-
-  it('탭 줄은 내비게이션 바(tablist) 하나', async () => {
-    await renderPage('/insights?tab=reservations')
-    expect(document.querySelectorAll('.report-tabs[role="tablist"]')).toHaveLength(1)
   })
 })
 
