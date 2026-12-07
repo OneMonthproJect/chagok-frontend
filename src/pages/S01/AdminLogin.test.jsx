@@ -108,16 +108,19 @@ async function submit(loginId, password = '1234') {
   await settle()
 }
 
-describe('S-01 서비스 관리자 로그인 전환 (09 S-01 💡, 08 02)', () => {
-  it('처음에는 사장·정비사 로그인이고 전환 버튼은 「서비스 관리자 로그인」', () => {
+describe('S-01 서비스 관리자 로그인 (09 S-01 💡, 08 02)', () => {
+  // 사장·정비사 카드에는 전환 버튼이 없다. 관리자 로그인은 S-10 주소(/admin)에서 온 경우(from)에만 열린다.
+  const openAdminLogin = () => renderAt(PATHS.LOGIN, { from: PATHS.ADMIN })
+
+  it('처음에는 사장·정비사 로그인이고 「서비스 관리자 로그인」 버튼이 없다', () => {
     renderAt(PATHS.LOGIN)
     expect($('.login-card__caption').textContent).not.toContain('서비스 관리자')
-    expect(switchButton().textContent).toBe('서비스 관리자 로그인')
+    expect(switchButton()).toBeNull()
+    expect(document.body.textContent).not.toContain('서비스 관리자 로그인')
   })
 
-  it('전환 → 02로 로그인 → S-10(/admin). 01·03은 부르지 않고, 토큰은 관리자 종류로 저장된다', async () => {
-    const router = renderAt(PATHS.LOGIN)
-    click(switchButton())
+  it('from /admin → 관리자 로그인 → 02로 로그인 → S-10(/admin). 01·03은 부르지 않고, 토큰은 관리자 종류로 저장된다', async () => {
+    const router = openAdminLogin()
     expect($('.login-card__caption').textContent).toBe('서비스 관리자 로그인')
     expect(switchButton().textContent).toBe('정비소 계정으로 로그인')
 
@@ -132,10 +135,9 @@ describe('S-01 서비스 관리자 로그인 전환 (09 S-01 💡, 08 02)', () =
     expect($('.admin-shell .top-bar__account').textContent).toContain('서비스 관리자')
   })
 
-  it('02 실패는 01과 같은 문구 하나, 토큰 없음. 전환하면 아이디는 남고 비밀번호·실패 문구는 지운다 (POL-122, #164 리뷰)', async () => {
+  it('02 실패는 01과 같은 문구 하나, 토큰 없음. 「정비소 계정으로 로그인」을 누르면 아이디는 남고 비밀번호·실패 문구는 지운다 (POL-122, #164 리뷰)', async () => {
     server['/api/admin/auth/login'] = () => fail(401, 'LOGIN_FAILED', '아이디 또는 비밀번호를 확인해 주세요.')
-    renderAt(PATHS.LOGIN)
-    click(switchButton())
+    openAdminLogin()
     await submit('admin', 'wrong')
 
     expect($('.login-error').textContent).toBe('아이디 또는 비밀번호를 확인해 주세요.')
@@ -146,12 +148,12 @@ describe('S-01 서비스 관리자 로그인 전환 (09 S-01 💡, 08 02)', () =
     expect($('#login-id').value).toBe('admin')
     expect($('#login-pw').value).toBe('')
     expect($('.login-card__caption').textContent).not.toContain('서비스 관리자')
+    expect(switchButton()).toBeNull()
   })
 
   it('D-97: 02가 429 LOGIN_TOO_MANY_ATTEMPTS면 서버 문구 그대로, 아이디 유지, 자동으로 다시 보내지 않는다 (09 S-01)', async () => {
     server['/api/admin/auth/login'] = () => fail(429, 'LOGIN_TOO_MANY_ATTEMPTS', '로그인 시도가 너무 많습니다. 잠시 뒤 다시 시도해 주세요.')
-    renderAt(PATHS.LOGIN)
-    click(switchButton())
+    openAdminLogin()
     await submit('admin', 'wrong')
     await settle()
 
@@ -161,15 +163,16 @@ describe('S-01 서비스 관리자 로그인 전환 (09 S-01 💡, 08 02)', () =
     expect(calls('/api/admin/auth/login')).toHaveLength(1)
   })
 
-  it('다시 「정비소 계정으로 로그인」으로 바꾸면 01로 로그인한다', async () => {
-    const router = renderAt(PATHS.LOGIN)
-    click(switchButton())
+  it('관리자 로그인에서 「정비소 계정으로 로그인」으로 바꾸면 01로 로그인한다', async () => {
+    const router = openAdminLogin()
     click(switchButton())
     await submit('owner_a')
 
     expect(calls('/api/auth/login')).toHaveLength(1)
     expect(calls('/api/admin/auth/login')).toHaveLength(0)
     expect(getAccountKind()).toBe('staff')
+    await settle()
+    // from이 /admin이어도 사장·정비사 토큰이라 관리자 가드가 홈(S-02)으로 보낸다
     expect(router.state.location.pathname).toBe(PATHS.HOME)
   })
 })
