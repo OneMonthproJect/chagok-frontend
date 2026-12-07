@@ -1,4 +1,4 @@
-import { useId, useRef } from 'react'
+import { useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { dateDotText } from '@/shared/lib/date'
 import {
@@ -19,11 +19,15 @@ import './insights.css'
 // - P2-E2 1단계(chagok-frontend#221): 차트마다 서버가 만든 요약 1~2문장(summaries)을 그래프 아래에, 주요 지표에 직전 기간 비교(comparison).
 //   문장·비교 판단은 서버 값 그대로 — 화면에서 문구를 만들거나 증감을 계산하지 않는다.
 // props: report(58 data), tab, onChangeTab(key), presetDays, onChangePreset(n), suggestionTarget(s) → { tab } | { to, note? } | null,
-//        vehicleLink(id) → 주소, targetLink, header(제목 줄 — 넓은 화면에서 「지금 확인할 것」이 그 오른쪽에 놓이도록 화면이 넘김), loading
+//        vehicleLink(id) → 주소, targetLink, header(제목 줄 — 요약 탭이면 그 바로 아래에 「지금 확인할 것」이 놓이도록 화면이 넘김, #259), loading
 // - P2-E2 2단계: 예약 탭에 노쇼(취소와 따로)·취소·노쇼 히트맵·노쇼 미회복 목록, 취소 시점에 30일 방문 회복·반복 취소, 연락 결과에 부재 뒤 재연락.
 //   회복 지표는 관찰 기간이 끝난 것만 분모(서버 observed), 관찰 중(pending)은 따로 적는다. 제안 아래 대안 2개(서버 evidence).
 // - P2-E3(chagok-frontend#222): 정비·담당 탭에 정비 결과 비교·반복 교체·거절 뒤 교체·담당 부하(평가 아님), 새 「차량」 탭(차종·연식·주행거리 구간·
 //   누적 상위). 제조사·연료는 차량 기록에 없어 「정보 없음」, 재점검 예정·경과는 새로 세지 않고 대상 목록(S-04, targetLink)으로 잇는다.
+// - 배치 개편(chagok-frontend#259, 사용자 요청 2026-12-07): 「지금 확인할 것」은 제목 아래 전체 너비 2열 카드(한 화면 4개, 넘치면 [이전]·[다음]),
+//   길어지는 목록 3곳(취소 후 미재예약·정비 결과와 후속·누적 방문이 많은 차량)은 접기, 탭 줄은 넓은 화면에서 위에 붙는 내비게이션 바,
+//   정비·담당 탭은 [담당별 예약 부하 | 담당별 배정] / [항목별 정비 기록 | 정비 결과와 후속],
+//   예약 탭은 [예약 상태 구성 | 영업시간 기준] / [취소 시점과 재예약 | 요일·시간대별 예약] 순서. 같은 줄 두 카드는 높이를 맞춘다(그리드 stretch).
 
 const STATUS_ORDER = ['COMPLETED', 'RESERVED', 'IN_PROGRESS', 'CANCELED', 'NO_SHOW']
 const CONTACT_ORDER = ['RESERVED', 'ABSENT', 'CONTACTED', 'ALREADY_DONE', 'WRONG_NUMBER', 'REFUSED']
@@ -81,13 +85,38 @@ function withSample(note, base) {
   return sample ? `${note} · ${sample}` : note
 }
 
-function Section({ title, note, className = '', children }) {
+/**
+ * 카드 하나. actions: 제목 줄 오른쪽에 둘 것(지금 확인할 것의 [이전]·[다음]).
+ * collapsible: 제목 줄 오른쪽 [접기]·[펼치기](#259) — 처음에는 펼침, 접으면 안내·본문을 숨기고 제목 줄만 남는다.
+ */
+function Section({ title, note, className = '', actions = null, collapsible = false, children }) {
   const id = useId()
-  return (
-    <section className={`report-section${className ? ` ${className}` : ''}`} aria-labelledby={id}>
-      <h2 id={id} className="report-section__title">{title}</h2>
+  const bodyId = useId()
+  const [open, setOpen] = useState(true)
+  const heading = <h2 id={id} className="report-section__title">{title}</h2>
+  const content = (
+    <>
       {note && <p className="report-section__note">{note}</p>}
       {children}
+    </>
+  )
+  return (
+    <section className={`report-section${className ? ` ${className}` : ''}`} aria-labelledby={id}>
+      {actions || collapsible ? (
+        <div className="report-section__head">
+          {heading}
+          <div className="report-section__actions">
+            {actions}
+            {collapsible && (
+              <button type="button" className="report-fold" aria-expanded={open} aria-controls={bodyId}
+                aria-label={`${title} ${open ? '접기' : '펼치기'}`} onClick={() => setOpen((v) => !v)}>
+                {open ? '접기' : '펼치기'}
+              </button>
+            )}
+          </div>
+        </div>
+      ) : heading}
+      {collapsible ? <div id={bodyId} className="report-section__body" hidden={!open}>{content}</div> : content}
     </section>
   )
 }
@@ -128,15 +157,34 @@ function NextTabs({ current, onChangeTab }) {
   )
 }
 
-/** 「지금 확인할 것」 — 요약 탭에서 제목·기간 줄 오른쪽 위에 놓인다(넓은 화면). 좁으면 탭 아래로 쌓인다 */
+/** 「지금 확인할 것」 한 화면 카드 수 — 2열 × 2줄 (#259) */
+export const SUGGESTIONS_PER_PAGE = 4
+
+/**
+ * 「지금 확인할 것」 — 요약 탭에서 「운영 분석」 제목 아래 전체 너비(#259). 넓은 화면은 2열 카드(왼쪽 2 + 오른쪽 2), 좁으면 한 열.
+ * 4개가 넘으면 제목 줄 오른쪽 [이전]·[다음]으로 넘긴다(서버 순서 그대로 4개씩). 막을 때는 aria-disabled — 초점이 빠지지 않게(Pagination과 같음)
+ */
 function Suggestions({ report, onChangeTab, suggestionTarget }) {
+  const [page, setPage] = useState(0)
+  const total = report.suggestions.length
+  const pages = Math.max(1, Math.ceil(total / SUGGESTIONS_PER_PAGE))
+  const current = Math.min(page, pages - 1) // 기간을 바꿔 제안이 줄면 마지막 쪽으로
+  const shown = report.suggestions.slice(current * SUGGESTIONS_PER_PAGE, (current + 1) * SUGGESTIONS_PER_PAGE)
+  const go = (next) => { if (next >= 0 && next < pages) setPage(next) }
+  const pager = pages > 1 && (
+    <div className="report-pager" role="group" aria-label="지금 확인할 것 넘기기">
+      <button type="button" aria-disabled={current === 0 || undefined} onClick={() => go(current - 1)}>이전</button>
+      <span className="report-pager__count" aria-live="polite">{`${current + 1} / ${pages}`}</span>
+      <button type="button" aria-disabled={current === pages - 1 || undefined} onClick={() => go(current + 1)}>다음</button>
+    </div>
+  )
   return (
-    <Section title="지금 확인할 것" className="report-section--suggestions">
-      {report.suggestions.length === 0 ? (
+    <Section title="지금 확인할 것" className="report-section--suggestions" actions={pager}>
+      {total === 0 ? (
         <p className="report-empty">{REPORT_TEXT.NO_SUGGESTION}</p>
       ) : (
-        <ul className="report-suggestions">
-          {report.suggestions.map((s) => (
+        <ul className="report-suggestions report-suggestions--cards">
+          {shown.map((s) => (
             <li key={s.id}>
               <span className="report-suggestions__message">
                 {s.message}
@@ -212,6 +260,8 @@ function ReservationsTab({ report, vehicleLink, suggestionTarget, onChangeTab })
         />
         <ChartNote report={report} chart="STATUS" />
       </Section>
+      {report.businessHours && <BusinessHoursSection report={report} />}
+      <CancellationsSection report={report} />
       <Section title="요일·시간대별 예약"
         note={`진할수록 예약이 많습니다(취소 제외). ${hoursKnown ? `${REPORT_TEXT.HEATMAP_CLOSED_NOTE} ` : ''}${REPORT_TEXT.WEEKDAY_NOTE}`}>
         {cols.length === 0 ? <p className="report-empty">기간 안 예약이 없습니다.</p> : (
@@ -235,8 +285,6 @@ function ReservationsTab({ report, vehicleLink, suggestionTarget, onChangeTab })
         </TableView>
         <ChartNote report={report} chart="WEEKDAY_HOUR" />
       </Section>
-      {report.businessHours && <BusinessHoursSection report={report} />}
-      <CancellationsSection report={report} />
       {report.byWeekdayHourOutcome && <OutcomeHeatmapSection report={report} />}
       {report.noShows && <NoShowsSection report={report} vehicleLink={vehicleLink} suggestionTarget={suggestionTarget} onChangeTab={onChangeTab} />}
     </div>
@@ -410,7 +458,7 @@ function CustomersTab({ report, vehicleLink, suggestionTarget, onChangeTab }) {
           <ChartNote report={report} chart="CONTACTS" suggestionTarget={suggestionTarget} onChangeTab={onChangeTab} />
         </Section>
       </div>
-      <Section title={`취소 후 미재예약 ${report.canceledNotRebooked.count}대`} note={REPORT_TEXT.CANCEL_NOTE}>
+      <Section collapsible title={`취소 후 미재예약 ${report.canceledNotRebooked.count}대`} note={REPORT_TEXT.CANCEL_NOTE}>
         {report.canceledNotRebooked.items.length === 0 ? <p className="report-empty">해당 차량이 없습니다.</p> : (
           <ul className="report-list">
             {report.canceledNotRebooked.items.map((item) => (
@@ -431,21 +479,7 @@ function WorkTab({ report, vehicleLink, targetLink }) {
   const typeKeys = Object.keys(RECORD_TYPE_WORDS)
   return (
     <div className="report-grid report-grid--two">
-      <Section title="항목별 정비 기록" note={REPORT_TEXT.ITEM_NOTE}>
-        {report.byItem.length === 0 ? <p className="report-empty">기간 안 정비 기록이 없습니다.</p> : (
-          <BarChart
-            stacked
-            ariaLabel="항목별·구분별 정비 기록 누적 막대"
-            series={typeKeys.map((t, i) => ({ label: RECORD_TYPE_WORDS[t], color: SERIES[i] }))}
-            rows={report.byItem.map((item) => ({ label: item.name, values: typeKeys.map((t) => item.byType[t]) }))}
-          />
-        )}
-        <TableView>
-          <SimpleTable caption="항목별·구분별 정비 기록 수" head={['항목', '합계', ...typeKeys.map((t) => RECORD_TYPE_WORDS[t])]}
-            rows={report.byItem.map((item) => [item.name, `${item.total}건`, ...typeKeys.map((t) => item.byType[t])])} />
-        </TableView>
-        <ChartNote report={report} chart="ITEMS" />
-      </Section>
+      {report.assigneeLoads && <AssigneeLoadSection loads={report.assigneeLoads} />}
       <Section title="담당별 배정" note={REPORT_TEXT.ASSIGNEE_NOTE}>
         {report.byAssignee.length === 0 ? <p className="report-empty">기간 안 예약이 없습니다.</p> : (
           <BarChart
@@ -461,8 +495,22 @@ function WorkTab({ report, vehicleLink, targetLink }) {
         </TableView>
         <ChartNote report={report} chart="ASSIGNEES" />
       </Section>
+      <Section title="항목별 정비 기록" note={REPORT_TEXT.ITEM_NOTE}>
+        {report.byItem.length === 0 ? <p className="report-empty">기간 안 정비 기록이 없습니다.</p> : (
+          <BarChart
+            stacked
+            ariaLabel="항목별·구분별 정비 기록 누적 막대"
+            series={typeKeys.map((t, i) => ({ label: RECORD_TYPE_WORDS[t], color: SERIES[i] }))}
+            rows={report.byItem.map((item) => ({ label: item.name, values: typeKeys.map((t) => item.byType[t]) }))}
+          />
+        )}
+        <TableView>
+          <SimpleTable caption="항목별·구분별 정비 기록 수" head={['항목', '합계', ...typeKeys.map((t) => RECORD_TYPE_WORDS[t])]}
+            rows={report.byItem.map((item) => [item.name, `${item.total}건`, ...typeKeys.map((t) => item.byType[t])])} />
+        </TableView>
+        <ChartNote report={report} chart="ITEMS" />
+      </Section>
       {report.maintenance && <MaintenanceSection report={report} vehicleLink={vehicleLink} targetLink={targetLink} />}
-      {report.assigneeLoads && <AssigneeLoadSection loads={report.assigneeLoads} />}
     </div>
   )
 }
@@ -472,7 +520,7 @@ function MaintenanceSection({ report, vehicleLink, targetLink }) {
   const m = report.maintenance
   const typeKeys = Object.keys(RECORD_TYPE_WORDS)
   return (
-    <Section title="정비 결과와 후속" note="기록 수입니다(방문 수가 아님). 고객의 선택을 평가하지 않습니다.">
+    <Section collapsible title="정비 결과와 후속" note="기록 수입니다(방문 수가 아님). 고객의 선택을 평가하지 않습니다.">
       <SimpleTable caption="구분별 정비 기록 수 — 이번 기간과 직전 기간" head={['구분', '이번 기간', '직전 기간']}
         rows={typeKeys.map((t) => [RECORD_TYPE_WORDS[t], `${m.byType[t]}건`, `${m.previousByType[t]}건`])} />
       <dl className="report-metrics">
@@ -550,7 +598,7 @@ function VehiclesTab({ report, vehicleLink }) {
         </p>
         <ChartNote report={report} chart="VEHICLE_BANDS" />
       </Section>
-      <Section title="누적 방문이 많은 차량" note="전체 기간 누적(방문은 외부 기록만 있는 날 제외). 비활성·익명화 고객 차량은 빠집니다.">
+      <Section collapsible title="누적 방문이 많은 차량" note="전체 기간 누적(방문은 외부 기록만 있는 날 제외). 비활성·익명화 고객 차량은 빠집니다.">
         {v.top.length === 0 ? <p className="report-empty">해당 차량이 없습니다.</p> : (
           <ul className="report-list">
             {v.top.map((t) => (
@@ -588,8 +636,13 @@ export default function ReportView({
     tabRefs.current[target.key]?.focus()
   }
   return (
-    <div className={`report${showSuggestions ? ' report--with-suggestions' : ''}${loading ? ' is-loading' : ''}`} aria-busy={loading}>
+    <div className={`report${loading ? ' is-loading' : ''}`} aria-busy={loading}>
       {header}
+      {showSuggestions && (
+        <div className="report-suggestions-slot">
+          <Suggestions report={report} onChangeTab={onChangeTab} suggestionTarget={suggestionTarget} />
+        </div>
+      )}
       <div className="report-period">
         <div className="report-period__presets" role="group" aria-label="기간">
           {PERIOD_PRESETS.map((days) => (
@@ -611,11 +664,6 @@ export default function ReportView({
           </button>
         ))}
       </div>
-      {showSuggestions && (
-        <div className="report-suggestions-slot">
-          <Suggestions report={report} onChangeTab={onChangeTab} suggestionTarget={suggestionTarget} />
-        </div>
-      )}
       <div className="report-panel" role="tabpanel" id={`${tabId}-panel`} aria-labelledby={`${tabId}-${tab}`}>
         {tab === 'summary' && <SummaryTab report={report} onChangeTab={onChangeTab} />}
         {tab === 'reservations' && <ReservationsTab report={report} vehicleLink={vehicleLink} suggestionTarget={suggestionTarget} onChangeTab={onChangeTab} />}

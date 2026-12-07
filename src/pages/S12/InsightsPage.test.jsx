@@ -128,12 +128,12 @@ describe('운영 분석 (P1-보완 04)', () => {
     await renderPage()
     click(tabButton('예약'))
     expect(location.search).toBe('?tab=reservations')
-    expect(sectionTitles()).toEqual(['예약 상태 구성', '요일·시간대별 예약', '취소 시점과 재예약'])
+    expect(sectionTitles()).toEqual(['예약 상태 구성', '취소 시점과 재예약', '요일·시간대별 예약']) // #259 자리 바꿈
     click(tabButton('요약'))
     expect(location.search).toBe('')
     cleanup()
     await renderPage('/insights?tab=work')
-    expect(sectionTitles()).toEqual(['항목별 정비 기록', '담당별 배정'])
+    expect(sectionTitles()).toEqual(['담당별 배정', '항목별 정비 기록'])
   })
 
   it('기간은 주소 ?days=(30일이면 뺌), 탭과 함께 남아 S-07에 갔다 뒤로 오면 그대로다(#221)', async () => {
@@ -296,13 +296,14 @@ describe('운영 분석 (P1-보완 04)', () => {
     expect(document.querySelector('.report-list a').getAttribute('href')).toBe('/vehicles/3')
     click(tabButton('정비·담당'))
     const legends = Array.from(document.querySelectorAll('.viz-legend')).map((l) => l.textContent)
-    expect(legends[0]).toBe('교체점검외부거절')
-    expect(legends[1]).toBe('배정(취소 제외)방문 완료')
+    // #259: 윗줄 담당(부하·배정) → 아랫줄 항목별 정비 기록·정비 결과
+    expect(legends[0]).toBe('배정(취소 제외)방문 완료')
+    expect(legends[1]).toBe('교체점검외부거절')
     expect(document.body.textContent).toContain('업무 평가에 쓰지 않습니다')
     // 두 그래프 모두 「표로 보기」 — 담당별 표: 담당·배정·방문 완료
     const tables = Array.from(document.querySelectorAll('.report-table'))
     expect(tables).toHaveLength(2)
-    expect(Array.from(tables[1].querySelectorAll('tbody tr')[0].children).map((c) => c.textContent)).toEqual(['김정비', '15건', '10건'])
+    expect(Array.from(tables[0].querySelectorAll('tbody tr')[0].children).map((c) => c.textContent)).toEqual(['김정비', '15건', '10건'])
   })
 
   it('제안: R2 → 고객·연락 탭, R3 → 오늘 운영 브리핑 / 기간 버튼 7일 → from·to로 다시 조회', async () => {
@@ -402,7 +403,8 @@ describe('운영 분석 (P1-보완 04)', () => {
       },
     }))
     await renderPage('/insights?tab=work')
-    expect(sectionTitles()).toEqual(expect.arrayContaining(['정비 결과와 후속', '담당별 예약 부하']))
+    // #259: [담당별 예약 부하 | 담당별 배정] / [항목별 정비 기록 | 정비 결과와 후속]
+    expect(sectionTitles()).toEqual(['담당별 예약 부하', '담당별 배정', '항목별 정비 기록', '정비 결과와 후속'])
     expect(metric('거절 뒤 90일 안 교체').textContent).toContain('관찰 중 3건')
     expect(Array.from(document.querySelectorAll('.report-list a')).find((a) => a.textContent === '99하9999 · 엔진오일').getAttribute('href'))
       .toBe('/vehicles/9')
@@ -476,3 +478,57 @@ describe('P2-E2 3단계 — 취소 사유 구성·연락 → 예약 연결 (계�
     expect(document.querySelector('.report-subblock')).toBeNull()
   })
 })
+
+describe('운영 분석 배치 (chagok-frontend#259)', () => {
+  const suggestion = (n) => ({ id: `S${n}`, message: `제안 ${n}`, evidence: {}, link: 'WORK_TAB' })
+  const messages = () => Array.from(document.querySelectorAll('.report-suggestions__message')).map((m) => m.textContent)
+  const pagerButton = (label) => Array.from(document.querySelectorAll('.report-pager button')).find((b) => b.textContent === label)
+
+  it('지금 확인할 것: 제목 바로 아래 2열 카드, 한 화면 4개 — 넘치면 [이전]·[다음](서버 순서), 4개 이하면 넘김 없음', async () => {
+    respond = () => ok(REPORT({ suggestions: [1, 2, 3, 4, 5, 6].map(suggestion) }))
+    await renderPage()
+    const report = document.querySelector('.report')
+    expect(report.firstElementChild.classList.contains('page-header')).toBe(true)
+    expect(report.children[1].classList.contains('report-suggestions-slot')).toBe(true)
+    expect(document.querySelector('.report-suggestions--cards')).not.toBeNull()
+    expect(messages()).toEqual(['제안 1', '제안 2', '제안 3', '제안 4'])
+    expect(document.querySelector('.report-pager__count').textContent).toBe('1 / 2')
+    expect(pagerButton('이전').getAttribute('aria-disabled')).toBe('true')
+    click(pagerButton('이전'))
+    expect(messages()).toEqual(['제안 1', '제안 2', '제안 3', '제안 4'])
+    click(pagerButton('다음'))
+    expect(messages()).toEqual(['제안 5', '제안 6'])
+    expect(document.querySelector('.report-pager__count').textContent).toBe('2 / 2')
+    expect(pagerButton('다음').getAttribute('aria-disabled')).toBe('true')
+    click(pagerButton('이전'))
+    expect(messages()).toEqual(['제안 1', '제안 2', '제안 3', '제안 4'])
+
+    cleanup()
+    respond = () => ok(REPORT({ suggestions: [1, 2, 3, 4].map(suggestion) }))
+    await renderPage()
+    expect(messages()).toHaveLength(4)
+    expect(document.querySelector('.report-pager')).toBeNull()
+  })
+
+  it('접기: 취소 후 미재예약 — 처음 펼침, 누르면 본문을 숨기고 제목은 남는다', async () => {
+    await renderPage('/insights?tab=customers')
+    const fold = document.querySelector('.report-fold')
+    expect(fold.getAttribute('aria-expanded')).toBe('true')
+    expect(fold.getAttribute('aria-label')).toMatch(/^취소 후 미재예약 \d+대 접기$/)
+    const body = document.getElementById(fold.getAttribute('aria-controls'))
+    expect(body.hidden).toBe(false)
+    click(fold)
+    expect(fold.getAttribute('aria-expanded')).toBe('false')
+    expect(fold.textContent).toBe('펼치기')
+    expect(body.hidden).toBe(true)
+    expect(sectionTitles()).toContain(fold.getAttribute('aria-label').replace(/ 펼치기$/, ''))
+    click(fold)
+    expect(body.hidden).toBe(false)
+  })
+
+  it('탭 줄은 내비게이션 바(tablist) 하나', async () => {
+    await renderPage('/insights?tab=reservations')
+    expect(document.querySelectorAll('.report-tabs[role="tablist"]')).toHaveLength(1)
+  })
+})
+
