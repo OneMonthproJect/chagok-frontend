@@ -10,6 +10,8 @@
 |---|---|
 | `README.md` | 이 문서 — 구간·조건·핵심 결과·비교 한계 |
 | `PERF_ABCD_FE_2026-12-08.csv` | 프론트 지표 15줄의 A·B·C·D 값, 변화율, 조건, 비교 한계 (UTF-8 BOM) |
+| `images/abcd_mixed_load_lighthouse.png` | A·B·C·D 그래프 — 혼합 부하(k6)와 `/login` Lighthouse (아래 4.4) |
+| `images/study2_A_*`·`study2_B_*` | 프론트 개선 스터디 2회차의 개선 전(A)·후(B) 화면 캡처 — `/login` Lighthouse 지표, 화면 오류 격리 (아래 4.5) |
 
 Lighthouse HTML 보고서·원본 JSON은 크기 때문에 Git에 넣지 않았다(형상관리자 PC 로컬 보관).
 
@@ -69,6 +71,26 @@ FCP는 B 2,513 → C·D 약 2,785 ms(+10.8%)로, 조용한 상태의 D에서도 
 |---|---|---|---|---|
 | 첫 진입 JS kB (gzip) | 766.95 (238.80) | 371.48 (121.25) | 371.45 (121.22) | 373.33 (gzip9 121.00) — 같은 방법의 C 120.61 대비 +0.5% |
 | size-limit JS / CSS kB (gzip, 예산 130 / 25) | 검사 없음 | 120.89 / 22.62 | 121.05 / 22.56 | 미측정 |
+
+### 4.4 그래프 (A·B·C·D)
+
+![혼합 부하와 /login Lighthouse A·B·C·D](images/abcd_mixed_load_lighthouse.png)
+
+위 표와 같은 값으로 그린 그래프다(M4 최종 통합검증 「05 전체 비교」, 2026-12-08 19:33 생성). 백엔드 쪽 그래프(DB 쿼리·API 지연)는 chagok-backend `docs/performance/`에 있다.
+
+### 4.5 개선 전·후 캡처 (프론트 개선 스터디 2회차, A→B)
+
+조건: 스터디 기준 `b0bd4fb`(A) → chagok-frontend#298 적용(B), Lighthouse 12.8.2 모바일, 2026-12-07. 캡처는 9회 중 **LCP가 중앙값인 회차 한 번**의 보고서 화면이라, 다른 지표는 4.1 표(지표별 9회 중앙값)와 다를 수 있다. 예: B 캡처의 FCP 2.8 s는 그 회차 값이고, 표의 B FCP는 2,513 ms(9회 중앙값)다.
+
+| A 개선 전 — `/login` | B 개선 후 — `/login` |
+|---|---|
+| ![A /login 지표](images/study2_A_login_metrics.png) | ![B /login 지표](images/study2_B_login_metrics.png) |
+
+화면 오류 격리(#298): 한 화면 안에서 예외가 나면 A는 메뉴까지 전체가 빈 오류 화면이 되고, B는 메뉴·머리는 남고 본문만 「일시적인 오류」 안내로 바뀐다(다른 메뉴로 이동 가능).
+
+| A 개선 전 | B 개선 후 |
+|---|---|
+| ![A 오류 시 전체 화면](images/study2_A_error_isolation.png) | ![B 오류 시 본문만](images/study2_B_error_isolation.png) |
 
 ## 5. 측정하지 않은 것 (미측정)
 

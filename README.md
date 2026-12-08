@@ -9,6 +9,8 @@
 | 브랜치·이슈·PR·릴리스 | `chagok-docs/CONTRIBUTING.md` |
 | 처음 보는 팀원 안내 | `chagok-docs/docs/guide/GUIDE_레포구조_협업규칙_AI스킬안내.md` |
 | 디자인 기준 (v3.0 화면·컴포넌트 구조·API 매핑, 참조용) | [`design/README.md`](design/README.md) — 주요 페이지 9 캡처·Mock 프로토타입·변경 기록(`design/CHANGELOG.md`). 정책 기준은 chagok-docs |
+| 실제 구현 화면 (코드 동결 SHA 캡처 19장) | [`docs/screenshots/final-2026-12-08/`](docs/screenshots/final-2026-12-08/README.md) — 아래 「실제 화면」 |
+| 성능 측정 (A·B·C·D) | [`docs/performance/`](docs/performance/README.md) |
 
 ## 지금 상태
 
@@ -29,6 +31,22 @@ P0·P1·P1-보완과 승인된 P2(A·B, E1~E6 — E4는 1단계만, 2단계는 �
 | S-14 | 재고관리(P2-E4 1단계, 사장) |
 
 모달은 M-01·M-02·M-03입니다. 화면별 범위·문구는 `chagok-docs/docs/09`가 기준이고, 다음 단계는 `chagok-docs` README 「지금 단계」를 봅니다.
+
+### 실제 화면 (코드 동결 `309519c`)
+
+M4 최종 통합검증 3회차(2026-12-08)에 동결 SHA로 찍은 화면입니다. 데이터는 시연용 가상 데이터, PC 폭 1440×900입니다. 19장 전체와 화면별 설명은 [`docs/screenshots/final-2026-12-08/`](docs/screenshots/final-2026-12-08/README.md)에 있습니다.
+
+| S-02 홈 (주 보기) | S-04 재점검 대상 |
+|---|---|
+| ![S-02 홈 주 보기](docs/screenshots/final-2026-12-08/S-02_home_week.png) | ![S-04 재점검 대상](docs/screenshots/final-2026-12-08/S-04_reinspection.png) |
+| **M-02 예약 등록** | **S-07 차량 상세 (약식 도면)** |
+| ![M-02 예약 등록](docs/screenshots/final-2026-12-08/M-02_reservation_form.png) | ![S-07 차량 상세](docs/screenshots/final-2026-12-08/S-07_vehicle_detail.png) |
+| **S-12 운영 분석 (사장)** | **S-14 재고관리 (사장)** |
+| ![S-12 운영 분석](docs/screenshots/final-2026-12-08/S-12_report.png) | ![S-14 재고관리](docs/screenshots/final-2026-12-08/S-14_inventory.png) |
+
+그 밖의 화면: [S-01 로그인](docs/screenshots/final-2026-12-08/S-01_login.png) · [S-02 월 보기](docs/screenshots/final-2026-12-08/S-02_home_month.png) · [S-02 예약 상세 패널](docs/screenshots/final-2026-12-08/S-02_reservation_panel.png) · [S-04 문자 초안](docs/screenshots/final-2026-12-08/S-04_message_draft.png) · [S-05 고객·차량 목록](docs/screenshots/final-2026-12-08/S-05_customers.png) · [S-06 고객 상세](docs/screenshots/final-2026-12-08/S-06_customer_detail.png) · [S-08 방문·정비 기록](docs/screenshots/final-2026-12-08/S-08_visit_record.png) · [S-09 사업장정보](docs/screenshots/final-2026-12-08/S-09_settings_business.png) · [S-10 정비소 개설](docs/screenshots/final-2026-12-08/S-10_admin_create_shop.png) · [S-11 방문 상세](docs/screenshots/final-2026-12-08/S-11_visit_detail.png) · [S-13 운영 브리핑](docs/screenshots/final-2026-12-08/S-13_briefing.png) · [S-14 부품 상세](docs/screenshots/final-2026-12-08/S-14_part_detail.png) · [404](docs/screenshots/final-2026-12-08/not_found_404.png)
+
+구현 전 디자인(v3.0, 2026-11-25)은 [`design/`](design/README.md)에 있고, 실제 동작은 위 캡처가 기준입니다.
 
 ```text
 src/
@@ -56,7 +74,7 @@ src/
 
 ### 디자인과 기술
 
-- **디자인**: 최종 디자인 v3.0(`design/`)을 따릅니다. 토큰(색·여백·글꼴)은 `src/shared/ui/theme.css` 한 곳에만 두고(값의 출처 `design/references/COMPONENT_SPEC.md` 1장), 컴포넌트 CSS는 그 변수를 씁니다. 상태 색은 09 0장(미확인 회색·여유 파랑·임박 주황·도래 빨강)이고 글자를 함께 보입니다. 디자인 자료의 화면·프로토타입은 **기준**이고, 실제 구현 여부는 위 「지금 상태」가 기준입니다(P1 화면은 디자인만 있음).
+- **디자인**: 최종 디자인 v3.0(`design/`)을 따릅니다. 토큰(색·여백·글꼴)은 `src/shared/ui/theme.css` 한 곳에만 두고(값의 출처 `design/references/COMPONENT_SPEC.md` 1장), 컴포넌트 CSS는 그 변수를 씁니다. 상태 색은 09 0장(미확인 회색·여유 파랑·임박 주황·도래 빨강)이고 글자를 함께 보입니다. 디자인 자료의 화면·프로토타입은 구현 전 **기준**이고, 실제 구현 여부는 위 「지금 상태」와 「실제 화면」이 기준입니다(P1·승인된 P2 화면까지 구현됨. v3.0에 없는 S-11~S-14는 09와 구현을 따름).
 - **버전**(`package.json`): React 19.1 · React Router 7.18 · Vite 6.4 · TypeScript 5.8 · Vitest 5.1(jsdom) · ESLint 9. Node 22 LTS(CI와 같음).
 - **JS와 TS**: 화면 컴포넌트는 `.jsx`, API 타입·클라이언트는 `.ts`. `tsconfig.json`의 `allowJs`로 함께 쓰고, `npm run build`가 타입 검사(`tsc --noEmit`) 후 빌드합니다.
 - **DB는 직접 쓰지 않습니다.** 데이터는 모두 백엔드 REST API(08)로만 받습니다.
