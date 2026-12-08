@@ -14,6 +14,8 @@ import { useTargets } from '@/features/target/useTargets'
 export default function HomeCreateModals({ initialDate, items, login, hours = null, onSaved, onClose, onOpenExisting }) {
   const [registerQuery, setRegisterQuery] = useState(null) // M-01을 열 때의 검색어 (null = 닫힘)
   const pickVehicleRef = useRef(null) // M-02 안의 차량 선택 함수 (M-01로 새로 등록한 차량을 채울 때)
+  // LIMIT: 추천 2대를 보이려고 14 전체를 부른다(#289 m11). 3000명 시드(demo D) 실측: 대상 94행·32KB, 캐시가 빈 첫 호출 0.18~0.41초,
+  //   60초 캐시 안 0.01초 — 등록 창을 막지 않아 그대로 둔다. 대상이 수천 행으로 커지거나 첫 호출이 1초를 넘으면 14에 추천 개수 제한(계약 변경, 결정 이슈)을 검토한다.
   const { state: targets } = useTargets()
   const featured = targets.kind === 'ok' ? { status: 'ready', options: recommendedVehicles(targets.data.items) }
     : { status: targets.kind === 'loading' ? 'loading' : 'error', options: [] }
