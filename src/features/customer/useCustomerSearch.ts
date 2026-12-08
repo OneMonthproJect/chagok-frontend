@@ -19,6 +19,8 @@ export interface CustomerSearchState {
   requestedPage?: number
   /** A5 FE-2: 실패했을 때 그 직전에 보이던(성공한) 결과. S-05는 이것을 둔 채 오류를 안내한다(09 0장 「보이던 쪽을 둔 채」). 실패가 아니면 null */
   kept?: CustomerSearchResponse | null
+  /** kept 결과의 검색어(S-05 건수 문구용). `query`는 늘 지금 요청의 검색어 그대로다 — VehiclePicker가 보기 모드를 정하는 값이라 바꾸지 않는다 */
+  keptQuery?: string | null
   reload: () => void
 }
 
@@ -75,8 +77,8 @@ export function useCustomerSearch(
     data: result.isError ? null : (result.data ?? null),
     error: result.isError ? result.error : null,
     kept: kept?.data ?? null,
-    // 보이던 결과를 둘 때는 그 결과의 검색어(건수 문구가 지금 보이는 표와 맞도록)
-    query: kept ? kept.q : (shown?.q ?? debouncedQuery),
+    keptQuery: kept?.q ?? null,
+    query: shown?.q ?? debouncedQuery,
     ...(result.data || result.isError ? { requestedPage: shown?.page ?? page } : {}),
     reload: () => {
       void result.refetch()

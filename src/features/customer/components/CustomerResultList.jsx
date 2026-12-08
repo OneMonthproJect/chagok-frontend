@@ -15,10 +15,12 @@ import Skeleton from '@/shared/ui/Skeleton.jsx'
 const SKELETON_ROWS = 5
 
 export default function CustomerResultList({ search, onRegister, rowLink }) {
-  const { status, error, query, reload } = search
-  // A5 FE-2: 쪽 이동 등이 실패해도 보이던 목록(kept)은 둔 채 위에 오류를 안내한다(09 0장). 처음부터 실패면 안내만
+  const { status, error, reload } = search
+  // A5 FE-2: 쪽 이동 등이 실패해도 보이던 목록(kept)은 둔 채 위에 오류를 안내한다(09 0장). 처음부터 실패면 안내만.
+  // kept는 실패한 뒤에만 있다 — [다시 불러오기] 중에도 표를 Skeleton으로 바꾸지 않고 흐리게 둔다
   const failed = status === 'error'
-  const data = search.data ?? (failed ? (search.kept ?? null) : null)
+  const data = search.data ?? search.kept ?? null
+  const query = search.data ? search.query : (search.keptQuery ?? search.query)
 
   const notice = failed ? (
     <div className="customer-results__state">

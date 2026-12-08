@@ -326,7 +326,38 @@ describe('S-05 고객·차량 목록', () => {
     expect(button('2')).toBeTruthy() // 쪽 번호도 그대로
     expect(fetchMock).toHaveBeenCalledTimes(2) // 자동 재전송 없음(POL-125)
 
+    // 다시 불러오는 동안에도 표를 Skeleton으로 바꾸지 않는다
+    let release
+    fetchMock.mockImplementationOnce((url) => new Promise((resolve) => {
+      release = () => resolve(jsonResponse(200, listBody([KIM], 45, Number(new URL(url, 'http://x').searchParams.get('page')))))
+    }))
     click(button('다시 불러오기'))
+    await settle()
+    expect(document.querySelectorAll('.customer-table tbody tr')).toHaveLength(1)
+    await act(async () => { release() })
+    await waitSearch()
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect(new URL(fetchMock.mock.calls[2][0], 'http://x').searchParams.get('page')).toBe('1')
+    expect(document.body.textContent).not.toContain('불러오지 못했습니다.')
+  })
+
+  it('(A5 FE-2) 실패한 쪽 번호를 다시 누르면 그 쪽을 다시 부른다(주소가 같아도, 사람이 누를 때만)', async () => {
+    let failNext = false
+    fetchMock.mockImplementation((url) => {
+      if (failNext) {
+        failNext = false
+        return Promise.reject(new TypeError('Failed to fetch'))
+      }
+      return Promise.resolve(jsonResponse(200, listBody([KIM], 45, Number(new URL(url, 'http://x').searchParams.get('page')))))
+    })
+    renderPage('/customers')
+    await waitSearch()
+    failNext = true
+    click(button('2'))
+    await waitSearch()
+    expect(document.body.textContent).toContain('불러오지 못했습니다.')
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    click(button('2'))
     await waitSearch()
     expect(fetchMock).toHaveBeenCalledTimes(3)
     expect(new URL(fetchMock.mock.calls[2][0], 'http://x').searchParams.get('page')).toBe('1')

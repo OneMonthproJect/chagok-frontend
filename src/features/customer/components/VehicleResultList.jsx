@@ -18,10 +18,12 @@ const SKELETON_ROWS = 5
 const dash = (value) => (value === null || value === undefined || value === '' ? '-' : value)
 
 export default function VehicleResultList({ list, rowLink }) {
-  const { status, error, query, reload } = list
-  // A5 FE-2: 쪽 이동 등이 실패해도 보이던 목록(kept)은 둔 채 위에 오류를 안내한다(09 0장). 처음부터 실패면 안내만
+  const { status, error, reload } = list
+  // A5 FE-2: 쪽 이동 등이 실패해도 보이던 목록(kept)은 둔 채 위에 오류를 안내한다(09 0장). 처음부터 실패면 안내만.
+  // kept는 실패한 뒤에만 있다 — [다시 불러오기] 중에도 표를 Skeleton으로 바꾸지 않고 흐리게 둔다
   const failed = status === 'error'
-  const data = list.data ?? (failed ? (list.kept ?? null) : null)
+  const data = list.data ?? list.kept ?? null
+  const query = list.data ? list.query : (list.keptQuery ?? list.query)
 
   const notice = failed ? (
     <div className="customer-results__state">

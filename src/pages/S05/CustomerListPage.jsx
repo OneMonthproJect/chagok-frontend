@@ -124,6 +124,7 @@ export default function CustomerListPage() {
   const data = list.data
   // A5 FE-2: 쪽 이동이 실패하면 보이던 쪽(kept)의 건수·쪽 번호를 그대로 둔다(09 0장)
   const shown = list.data ?? list.kept ?? null
+  const countQuery = list.data ? list.query : (list.keptQuery ?? list.query)
   const requestedPage = list.requestedPage
   useEffect(() => {
     if (!data || page === 0) return
@@ -173,7 +174,7 @@ export default function CustomerListPage() {
           <h1 className="s05__title">고객·차량</h1>
           {shown && (
             <p className="s05__count">
-              {(isVehicles ? vehicleCountText : countText)(list.query, shown.totalElements, shown.totalAll)}
+              {(isVehicles ? vehicleCountText : countText)(countQuery, shown.totalElements, shown.totalAll)}
             </p>
           )}
         </div>
@@ -237,7 +238,8 @@ export default function CustomerListPage() {
             count={shown.items.length}
             unit={isVehicles ? '대' : '명'}
             busy={list.status === 'loading'}
-            onChange={(p) => updateUrl(urlQuery, p)}
+            // 실패한 쪽을 다시 누르면 주소가 같아 아무 일도 없으므로 그 쪽을 다시 부른다(사람이 누를 때만, POL-125)
+            onChange={(p) => (p === page && list.status === 'error' ? list.reload() : updateUrl(urlQuery, p))}
           />
         )}
       </section>

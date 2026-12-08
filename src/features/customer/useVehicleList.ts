@@ -17,6 +17,8 @@ export interface VehicleListState {
   requestedPage?: number
   /** A5 FE-2: 실패했을 때 그 직전에 보이던(성공한) 결과 — S-05가 둔 채 안내한다. 실패가 아니면 null */
   kept?: VehicleListResponse | null
+  /** kept 결과의 검색어(S-05 건수 문구용). `query`는 지금 요청의 검색어 그대로 */
+  keptQuery?: string | null
   reload: () => void
 }
 
@@ -39,7 +41,8 @@ export function useVehicleList(params: VehicleListParams, enabled = true): Vehic
           // A5 FE-2: 보이던 결과(와 그 검색어)는 kept로 둔다 — 처음부터 실패면 kept 없음
           setResult((prev) => {
             const kept = prev.data ?? prev.kept ?? null
-            return { status: 'error', data: null, error, query: kept ? prev.query : q, requestedPage: page, kept }
+            const keptQuery = prev.data ? prev.query : (prev.keptQuery ?? null)
+            return { status: 'error', data: null, error, query: q, requestedPage: page, kept, keptQuery: kept ? keptQuery : null }
           })
         }
       },
