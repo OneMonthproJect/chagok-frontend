@@ -88,7 +88,7 @@ describe('placeWeek — 이어지는 칸', () => {
   const days = ['2030-03-11', '2030-03-12', '2030-03-13', '2030-03-14', '2030-03-15', '2030-03-16', '2030-03-17']
   const item = (id: number, reservedAt: string, slotCount?: number): ReservationListItem => ({
     reservationId: id, reservedAt, status: 'RESERVED', needsAction: false, version: 0, vehicleId: id, plateNumber: `12가000${id}`,
-    customerId: id, customerName: `고객${id}`, phone: '010-****-0000', purposeSummary: null, slotCount: slotCount ?? 1,
+    customerId: id, customerName: `고객${id}`, phone: '010-****-0000', purposeSummary: null, slotCount: slotCount ?? 1, assignee: { staffId: 1, name: '박사장', colorIndex: 0 },
   })
 
   it('카드는 시작 칸에만, 다음 칸들에는 이어짐으로 둔다', () => {

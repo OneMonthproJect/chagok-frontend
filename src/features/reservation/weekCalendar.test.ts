@@ -49,7 +49,7 @@ describe('브라우저 시간대가 달라도 같은 주 (08 0.1)', () => {
 
 const item = (id: number, reservedAt: string, extra: Partial<ReservationListItem> = {}): ReservationListItem => ({
   reservationId: id, reservedAt, status: 'RESERVED', needsAction: false, version: 0,
-  vehicleId: id, plateNumber: `12가${id}`, customerId: id, customerName: `고객${id}`, phone: '010-****-0000', purposeSummary: null, slotCount: 1,
+  vehicleId: id, plateNumber: `12가${id}`, customerId: id, customerName: `고객${id}`, phone: '010-****-0000', purposeSummary: null, slotCount: 1, assignee: { staffId: 1, name: '박사장', colorIndex: 0 },
   ...extra,
 })
 

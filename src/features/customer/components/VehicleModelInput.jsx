@@ -104,6 +104,38 @@ export default function VehicleModelInput({ value, onChange, onBlur, placeholder
     setActive(-1)
   }
 
+  // A5 FE-1: 목록은 칸 아래에 펼쳐져(겹쳐 띄우지 않음) 닫히면 모달 본문 높이가 준다. 목록이 열린 채 [등록]·[저장]을 마우스로
+  // 누르면 누르는 순간(mousedown) 칸 초점이 빠져 목록이 닫히고, 버튼이 위로 올라가 손을 뗄 때(mouseup) 다른 곳이라 클릭이 성립하지 않았다.
+  // 바깥을 누르는 중에 초점이 빠졌으면 손을 뗀 뒤(그 클릭이 버튼에 전달된 다음) 닫는다. 키보드(Tab)로 빠지면 바로 닫는다.
+  const pointerDown = useRef(false)
+  useEffect(() => {
+    if (!open) return undefined
+    const down = () => { pointerDown.current = true }
+    const up = () => { pointerDown.current = false }
+    window.addEventListener('pointerdown', down, true)
+    window.addEventListener('pointerup', up, true)
+    window.addEventListener('pointercancel', up, true)
+    return () => {
+      window.removeEventListener('pointerdown', down, true)
+      window.removeEventListener('pointerup', up, true)
+      window.removeEventListener('pointercancel', up, true)
+    }
+  }, [open])
+
+  function closeAfterPointer() {
+    if (!pointerDown.current) {
+      close()
+      return
+    }
+    const done = () => {
+      window.removeEventListener('pointerup', done, true)
+      window.removeEventListener('pointercancel', done, true)
+      setTimeout(close, 0) // 같은 손동작의 click이 먼저 버튼에 닿게
+    }
+    window.addEventListener('pointerup', done, true)
+    window.addEventListener('pointercancel', done, true)
+  }
+
   function choose(row) {
     if (row.kind === 'shop') {
       onChange(row.entry.model)
@@ -157,7 +189,7 @@ export default function VehicleModelInput({ value, onChange, onBlur, placeholder
   const shopTruncated = shop !== null && shop.totalModels > shop.items.length
 
   return (
-    <div className="vm-combo" onBlur={(event) => !event.currentTarget.contains(event.relatedTarget) && close()}>
+    <div className="vm-combo" onBlur={(event) => !event.currentTarget.contains(event.relatedTarget) && closeAfterPointer()}>
       <input
         {...inputProps}
         ref={inputRef}

@@ -70,7 +70,11 @@ describe('저장 실패 안내 (POL-121·125)', () => {
 
   it('403은 서버 문구 그대로(제목 없음), 그 밖은 일반 실패', () => {
     expect(templateErrorNotice('FORBIDDEN').title).toBeUndefined()
-    expect(templateErrorNotice('SERVER_ERROR').title).toBe('저장하지 못했습니다.')
+    expect(templateErrorNotice('INTERNAL_ERROR').title).toBe('저장하지 못했습니다.') // 08 0.3: 500은 INTERNAL_ERROR (CTR-7)
+  })
+
+  it('08에 없는 모르는 코드도 일반 실패로 보인다(서버가 새 코드를 보내도 화면이 깨지지 않게)', () => {
+    expect(templateErrorNotice('SOMETHING_NEW').title).toBe('저장하지 못했습니다.')
   })
 })
 

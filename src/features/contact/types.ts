@@ -24,7 +24,7 @@ export interface ContactCreateResponse {
   contactId: number
 }
 
-// P2-A2 문자 템플릿 (chagok-docs#323 계약, API 62~65 — 08에는 동결 뒤 일괄 반영, 추적: chagok-docs#371). 사장 전용. 필드 이름은 계약 그대로.
+// P2-A2 문자 템플릿 (chagok-docs#323 계약, API 62~65 — 08 8.15 `docs/08_api/08-05_재점검_연락_문자템플릿.md`). 사장 전용. 필드 이름은 계약 그대로.
 
 /** 템플릿 유형. 지금은 주기 안내 하나(A1 제외). 이 밖의 값은 서버가 400 INVALID_INPUT */
 export type MessageTemplateType = 'CYCLE'

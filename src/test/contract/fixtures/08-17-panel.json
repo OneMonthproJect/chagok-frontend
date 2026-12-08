@@ -1,5 +1,5 @@
 {
-  "_comment": "08 6장 17 GET /api/reservations/{reservationId}/panel 의 JSON 예시 그대로(itemStatuses는 6개 중 2개만 적힌 예시). 출처: chagok-docs docs/08_api_API명세서.md (develop 2434c74, 2026-12-08 — noShowCount는 chagok-docs#392). 08 예시가 바뀌면 이 파일도 08에서 다시 복사한다. 계약 시험 chagok-frontend#290.",
+  "_comment": "08 6장 17 GET /api/reservations/{reservationId}/panel 의 JSON 예시 그대로(itemStatuses는 6개 중 2개만 적힌 예시). 출처: chagok-docs docs/08_api/08-06_예약.md(chagok-docs#410 묶음 H 브랜치 docs/#410-m4-h-contract-erd d73b1f5에서 다시 복사 — 그 PR이 develop에 먼저 머지된다). 08 예시가 바뀌면 이 파일도 08에서 다시 복사한다. 계약 시험 chagok-frontend#290.",
   "response": {
     "success": true,
     "data": {
@@ -19,6 +19,11 @@
           ],
           "other": false,
           "memo": null
+        },
+        "assignee": {
+          "staffId": 1,
+          "name": "박사장",
+          "colorIndex": 0
         }
       },
       "customer": {
@@ -48,7 +53,16 @@
               "itemName": "엔진오일",
               "type": "REPLACE",
               "date": "2026-10-24",
-              "memo": null
+              "memo": null,
+              "source": "SHOP",
+              "inspectResult": null,
+              "version": 0,
+              "edited": false,
+              "staff": {
+                "staffId": 2,
+                "name": "김정비"
+              },
+              "mileage": null
             }
           ]
         },
@@ -64,7 +78,16 @@
               "itemName": "에어클리너",
               "type": "REPLACE",
               "date": "2026-08-24",
-              "memo": null
+              "memo": null,
+              "source": "SHOP",
+              "inspectResult": null,
+              "version": 0,
+              "edited": false,
+              "staff": {
+                "staffId": 2,
+                "name": "김정비"
+              },
+              "mileage": null
             },
             {
               "recordId": 15,
@@ -72,7 +95,16 @@
               "itemName": "에어컨필터",
               "type": "REPLACE",
               "date": "2026-08-24",
-              "memo": null
+              "memo": null,
+              "source": "SHOP",
+              "inspectResult": null,
+              "version": 0,
+              "edited": false,
+              "staff": {
+                "staffId": 2,
+                "name": "김정비"
+              },
+              "mileage": null
             }
           ]
         }
@@ -92,6 +124,8 @@
           },
           "nextDueDate": "2027-04-24",
           "nextDueMileage": null,
+          "lastDecline": null,
+          "lastCaution": null,
           "highlighted": false
         },
         {
@@ -107,6 +141,8 @@
           },
           "nextDueDate": "2026-12-14",
           "nextDueMileage": null,
+          "lastDecline": null,
+          "lastCaution": null,
           "highlighted": true
         }
       ]

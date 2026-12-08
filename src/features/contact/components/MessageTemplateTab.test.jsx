@@ -69,7 +69,7 @@ describe('MessageTemplateTab — 불러오기', () => {
   })
 
   it('불러오기 실패 → 안내 + [다시 불러오기](사람이 누를 때만 다시 보낸다)', async () => {
-    await renderTab(fail(500, 'SERVER_ERROR'))
+    await renderTab(fail(500, 'INTERNAL_ERROR'))
     expect(document.body.textContent).toContain('문자 템플릿을 불러오지 못했습니다.')
     expect(calls()).toHaveLength(1)
     click(btn('다시 불러오기'))
@@ -207,7 +207,7 @@ describe('MessageTemplateTab — 미리보기(65)·되돌리기(64)', () => {
     type($('textarea'), '{차량목록} 고치는 중')
     click(btn('기본 문장으로 되돌리기'))
     await settle()
-    queue.push(fail(500, 'SERVER_ERROR'))
+    queue.push(fail(500, 'INTERNAL_ERROR'))
     click(btn('되돌리기', true))
     await settle()
     expect(calls()[1]).toBe('DELETE /api/message-templates/CYCLE')

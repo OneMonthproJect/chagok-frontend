@@ -155,6 +155,21 @@ describe('VehiclePicker', () => {
     expect(plates()).toEqual(['12가0021', '34나0022'])
   })
 
+  it('추천을 보이다가 검색어를 넣고 검색이 실패하면 추천 대신 오류 안내 (A5 FE-2 수정이 M-02에 번지지 않게)', async () => {
+    let fail = false
+    fetchMock.mockImplementation(() => (fail
+      ? Promise.reject(new TypeError('Failed to fetch'))
+      : Promise.resolve(jsonResponse(listBody(ITEMS)))))
+    render(<VehiclePicker value={null} onChange={() => {}} featured={{ status: 'ready', options: FEATURED }} />)
+    await wait()
+    expect(heading()).toBe('재점검 추천 차량')
+    fail = true
+    typeSearch('12가')
+    await wait()
+    expect(document.body.textContent).toContain('불러오지 못했습니다.')
+    expect(heading()).toBeNull()
+  })
+
   it('featured를 넘기지 않으면(S-08) 예전처럼 제목 없이 최근 2대', async () => {
     fetchMock.mockImplementation(() => Promise.resolve(jsonResponse(listBody(ITEMS))))
     render(<VehiclePicker value={null} onChange={() => {}} />)

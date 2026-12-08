@@ -15,7 +15,7 @@ import panel08 from './fixtures/08-17-panel.json'
 //        fixtures/는 08을 손으로 복사한 것이라 08 예시가 바뀌어도 자동으로 따라가지 않는다(_comment의 커밋 기준).
 //
 // 허용 사유
-// - documented: 08 본문(표·문장)에는 있지만 JSON 예시에만 빠진 P0-나머지 필드. 예시를 갱신하면 지운다.
+// - documented: 08 본문(표·문장)에는 있지만 JSON 예시에만 빠진 P0-나머지 필드. 예시를 갱신하면 지운다(지금 0건 — 묶음 H로 04·15·17 예시 모두 갱신).
 // - knownDiff: 08에 아직 없는 필드(Mock·BE가 앞섬). 08 반영은 chagok-docs#371에서 한다.
 //   지금은 0건이다(17 noShowCount가 chagok-docs#392로 08에 들어가 지움, #290). 새로 생기면 08 문서 PR 링크와 함께 적는다.
 type Allowed = ShapeDiff & { reason: 'documented' | 'knownDiff'; note: string }
@@ -23,20 +23,9 @@ type Allowed = ShapeDiff & { reason: 'documented' | 'knownDiff'; note: string }
 const ALLOWED: Record<'04' | '15' | '17', Allowed[]> = {
   // 04 예시는 P0-나머지 모양(assignee·slotCount 포함 — slotCount는 chagok-docs#370에서 예시 반영).
   '04': [],
-  '15': [
-    { path: 'data.items[].assignee', kind: 'extra', reason: 'documented', note: '08 15: P0-나머지부터 items[]에 assignee가 더해진다(예시는 P0-핵심 모양)' },
-  ],
-  '17': [
-    { path: 'data.itemStatuses[].lastCaution', kind: 'extra', reason: 'documented', note: '08 17: itemStatuses = 10 items 모양, 08 10: P0-나머지부터 lastDecline·lastCaution' },
-    { path: 'data.itemStatuses[].lastDecline', kind: 'extra', reason: 'documented', note: '위와 같음' },
-    { path: 'data.recentVisits[].records[].edited', kind: 'extra', reason: 'documented', note: '08 11: P0-나머지부터 records[]에 붙고 17 recentVisits[].records[]도 같은 모양' },
-    { path: 'data.recentVisits[].records[].inspectResult', kind: 'extra', reason: 'documented', note: '위와 같음' },
-    { path: 'data.recentVisits[].records[].mileage', kind: 'extra', reason: 'documented', note: '위와 같음' },
-    { path: 'data.recentVisits[].records[].source', kind: 'extra', reason: 'documented', note: '위와 같음' },
-    { path: 'data.recentVisits[].records[].staff', kind: 'extra', reason: 'documented', note: '위와 같음' },
-    { path: 'data.recentVisits[].records[].version', kind: 'extra', reason: 'documented', note: '위와 같음' },
-    { path: 'data.reservation.assignee', kind: 'extra', reason: 'documented', note: '08 17: P0-나머지부터 reservation에 assignee가 더해진다' },
-  ],
+  // 15·17 예시도 P0-나머지 모양으로 갱신돼(chagok-docs#410 묶음 H, CTR-4) documented 10건을 지웠다
+  '15': [],
+  '17': [],
 }
 
 const strip = ({ path, kind, detail }: ShapeDiff): ShapeDiff => (detail === undefined ? { path, kind } : { path, kind, detail })

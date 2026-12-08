@@ -304,6 +304,66 @@ describe('S-05 고객·차량 목록', () => {
     expect(document.querySelectorAll('tbody tr')).toHaveLength(1)
   })
 
+  it('(A5 FE-2) 다른 쪽을 부르다 실패하면 보이던 쪽의 목록·건수·쪽 번호는 둔 채 오류를 안내하고, 「다시 불러오기」로 그 쪽을 부른다 (09 0장)', async () => {
+    let failNext = false
+    fetchMock.mockImplementation((url) => {
+      if (failNext) {
+        failNext = false
+        return Promise.reject(new TypeError('Failed to fetch'))
+      }
+      return Promise.resolve(jsonResponse(200, listBody([KIM], 45, Number(new URL(url, 'http://x').searchParams.get('page')))))
+    })
+    renderPage('/customers')
+    await waitSearch()
+    const countBefore = document.querySelector('.s05__count').textContent
+    failNext = true
+    click(button('2'))
+    await waitSearch()
+
+    expect(document.body.textContent).toContain('불러오지 못했습니다.')
+    expect(document.querySelectorAll('.customer-table tbody tr')).toHaveLength(1) // 1쪽 목록 그대로
+    expect(document.querySelector('.s05__count')?.textContent).toBe(countBefore)
+    expect(button('2')).toBeTruthy() // 쪽 번호도 그대로
+    expect(fetchMock).toHaveBeenCalledTimes(2) // 자동 재전송 없음(POL-125)
+
+    // 다시 불러오는 동안에도 표를 Skeleton으로 바꾸지 않는다
+    let release
+    fetchMock.mockImplementationOnce((url) => new Promise((resolve) => {
+      release = () => resolve(jsonResponse(200, listBody([KIM], 45, Number(new URL(url, 'http://x').searchParams.get('page')))))
+    }))
+    click(button('다시 불러오기'))
+    await settle()
+    expect(document.querySelectorAll('.customer-table tbody tr')).toHaveLength(1)
+    await act(async () => { release() })
+    await waitSearch()
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect(new URL(fetchMock.mock.calls[2][0], 'http://x').searchParams.get('page')).toBe('1')
+    expect(document.body.textContent).not.toContain('불러오지 못했습니다.')
+  })
+
+  it('(A5 FE-2) 실패한 쪽 번호를 다시 누르면 그 쪽을 다시 부른다(주소가 같아도, 사람이 누를 때만)', async () => {
+    let failNext = false
+    fetchMock.mockImplementation((url) => {
+      if (failNext) {
+        failNext = false
+        return Promise.reject(new TypeError('Failed to fetch'))
+      }
+      return Promise.resolve(jsonResponse(200, listBody([KIM], 45, Number(new URL(url, 'http://x').searchParams.get('page')))))
+    })
+    renderPage('/customers')
+    await waitSearch()
+    failNext = true
+    click(button('2'))
+    await waitSearch()
+    expect(document.body.textContent).toContain('불러오지 못했습니다.')
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    click(button('2'))
+    await waitSearch()
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect(new URL(fetchMock.mock.calls[2][0], 'http://x').searchParams.get('page')).toBe('1')
+    expect(document.body.textContent).not.toContain('불러오지 못했습니다.')
+  })
+
   // ---------------------------------------------------------------- P2-E5 정렬·표시 개수 (chagok-frontend#224)
 
   function choose(label, value) {
@@ -476,6 +536,29 @@ describe('S-05 고객·차량 목록', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
     expect(fetchMock.mock.calls.at(-1)[0]).toBe('/api/vehicles?page=0&size=10')
     expect(document.querySelectorAll('.vehicle-table tbody tr')).toHaveLength(1)
+  })
+
+  it('(A5 FE-2) 「차량」 보기도 다른 쪽을 부르다 실패하면 보이던 쪽의 목록·건수·쪽 번호를 둔 채 안내한다', async () => {
+    let failNext = false
+    fetchMock.mockImplementation((url) => {
+      if (failNext) {
+        failNext = false
+        return Promise.reject(new TypeError('Failed to fetch'))
+      }
+      return Promise.resolve(jsonResponse(200, vehicleBody([SONATA], 45, Number(new URL(url, 'http://x').searchParams.get('page')))))
+    })
+    renderPage('/customers?view=vehicles')
+    await waitSearch()
+    const countBefore = document.querySelector('.s05__count').textContent
+    failNext = true
+    click(button('2'))
+    await waitSearch()
+
+    expect(document.body.textContent).toContain('불러오지 못했습니다.')
+    expect(document.querySelectorAll('.vehicle-table tbody tr')).toHaveLength(1)
+    expect(document.querySelector('.s05__count')?.textContent).toBe(countBefore)
+    expect(button('2')).toBeTruthy()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
   it('(P2-E5) 「차량」 보기에서 「고객」을 누르면 view·sort가 빠지고 05를 다시 부른다, 차량이 없으면 「등록된 차량이 없습니다.」', async () => {

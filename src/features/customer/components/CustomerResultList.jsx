@@ -15,15 +15,20 @@ import Skeleton from '@/shared/ui/Skeleton.jsx'
 const SKELETON_ROWS = 5
 
 export default function CustomerResultList({ search, onRegister, rowLink }) {
-  const { status, data, error, query, reload } = search
+  const { status, error, reload } = search
+  // A5 FE-2: 쪽 이동 등이 실패해도 보이던 목록(kept)은 둔 채 위에 오류를 안내한다(09 0장). 처음부터 실패면 안내만.
+  // kept는 실패한 뒤에만 있다 — [다시 불러오기] 중에도 표를 Skeleton으로 바꾸지 않고 흐리게 둔다
+  const failed = status === 'error'
+  const data = search.data ?? search.kept ?? null
+  const query = search.data ? search.query : (search.keptQuery ?? search.query)
 
-  if (status === 'error') {
-    return (
-      <div className="customer-results__state">
-        <ErrorNotice title={LOAD_FAILED_MESSAGE} error={error} onRetry={reload} retryLabel={RELOAD_LABEL} />
-      </div>
-    )
-  }
+  const notice = failed ? (
+    <div className="customer-results__state">
+      <ErrorNotice title={LOAD_FAILED_MESSAGE} error={error} onRetry={reload} retryLabel={RELOAD_LABEL} />
+    </div>
+  ) : null
+
+  if (failed && !data) return notice
 
   if (!data) {
     return <Skeleton className="customer-results__state" sizes={Array.from({ length: SKELETON_ROWS }, () => 44)} />
@@ -42,25 +47,28 @@ export default function CustomerResultList({ search, onRegister, rowLink }) {
   }
 
   return (
-    <div className={`customer-results${status === 'loading' ? ' customer-results--refreshing' : ''}`} aria-busy={status === 'loading'}>
-      <table className="customer-table">
-        <thead>
-          <tr>
-            <th scope="col">고객명</th>
-            <th scope="col">연락처</th>
-            <th scope="col">안내 수신</th>
-            <th scope="col">최근 방문</th>
-            <th scope="col">방문 횟수</th>
-            <th scope="col">점검 예정</th>
-            <th scope="col">차량</th>
-          </tr>
-        </thead>
-        <tbody>
-          {data.items.map((customer) => (
-            <CustomerRow key={customer.customerId} customer={customer} link={rowLink?.(customer)} />
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <>
+      {notice}
+      <div className={`customer-results${status === 'loading' ? ' customer-results--refreshing' : ''}`} aria-busy={status === 'loading'}>
+        <table className="customer-table">
+          <thead>
+            <tr>
+              <th scope="col">고객명</th>
+              <th scope="col">연락처</th>
+              <th scope="col">안내 수신</th>
+              <th scope="col">최근 방문</th>
+              <th scope="col">방문 횟수</th>
+              <th scope="col">점검 예정</th>
+              <th scope="col">차량</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.items.map((customer) => (
+              <CustomerRow key={customer.customerId} customer={customer} link={rowLink?.(customer)} />
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
   )
 }

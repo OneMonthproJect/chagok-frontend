@@ -146,7 +146,7 @@ export interface InsufficientStockDetails {
 }
 
 // ---- 2단계: 방문 사용 부품 — 12 `parts`·83·84 (chagok-docs#335 issuecomment-7396500191 2·3장, 계획 7398845126, chagok-backend#255) ----
-// 08에는 2단계 PR 뒤 일괄로 들어간다(08 8.13 머리, 추적: chagok-docs#371). 필드 이름·순서는 계약 댓글과 BE VisitPartsResponse·UsageInput에 맞췄다.
+// 08 8.13 83·84(`docs/08_api/08-07_부품재고.md`)에 들어 있다. 필드 이름·순서는 계약 댓글과 BE VisitPartsResponse·UsageInput에 맞췄다.
 
 /** 사용 부품 출처. STOCK(정비소 재고)만 현재고를 줄인다 — EXTERNAL(외부 구매)·CUSTOMER(고객 지참)은 사용 기록만 남긴다 */
 export type UsageSource = 'STOCK' | 'EXTERNAL' | 'CUSTOMER'
