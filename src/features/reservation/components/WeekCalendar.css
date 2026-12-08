@@ -10,25 +10,33 @@
 
 .wcal__status { margin: 0; color: var(--ck-text-3, #5f646d); font-size: var(--ck-fs-small, 14px); }
 
-/* 가로 타임라인(#83): 표만 가로·세로로 스크롤한다(세로는 시간 머리줄 고정을 위해 높이 제한).
-   relative: 머리칸의 visually-hidden(absolute) 글자가 이 상자 밖으로 나가 페이지 가로 스크롤을 만들지 않게 */
-.wcal__scroll { position: relative; overflow: auto; max-height: 70vh; }
+/* 세로 타임라인: 표 안 스크롤 없이 전체 높이로 펼쳐 페이지 세로 스크롤로 본다. 폭이 모자랄 때만 표를 가로로 스크롤한다.
+   relative: 머리칸의 visually-hidden(absolute) 글자가 이 상자 밖으로 나가 페이지 가로 스크롤을 만들지 않게.
+   container: 아래 @container가 이 칸 폭을 보고 가로 스크롤 상자를 풀어, 폭이 충분할 때 날짜 머리줄이 페이지 위에 붙게 한다
+   (overflow가 auto인 상자 안의 sticky top은 페이지가 아니라 그 상자에 붙기 때문) */
+.wcal { container-type: inline-size; }
+.wcal__scroll { position: relative; overflow-x: auto; }
 .wcal__table {
-  width: max-content;
+  width: 100%;
+  min-width: calc(64px + 7 * 112px);
+  table-layout: fixed;
   border-collapse: separate; /* sticky 칸의 테두리가 스크롤 때 따라오게 collapse를 쓰지 않는다 */
   border-spacing: 0;
 }
+@container (min-width: 860px) {
+  .wcal__scroll { overflow: visible; }
+}
 
-/* 고정: 왼쪽 날짜·요일 열(z 2), 위 시간 머리줄(z 2), 둘이 만나는 모서리(z 3). 배경이 있어야 아래 카드가 비치지 않는다 */
+/* 고정: 위 날짜·요일 머리줄(z 2), 왼쪽 시간 열(z 2, 가로 스크롤일 때), 둘이 만나는 모서리(z 3). 배경이 있어야 아래 카드가 비치지 않는다.
+   머리줄이 붙는 높이는 홈의 요약 줄 아래(--wcal-sticky-top, HomePage가 요약 줄 높이를 넣음). 없으면 0 */
 .wcal__corner,
-.wcal__day { position: sticky; left: 0; z-index: 2; width: 64px; min-width: 64px; background: var(--ck-surface, #fff); }
-.wcal__table thead th { position: sticky; top: 0; z-index: 2; background: var(--ck-surface, #fff); border-bottom: 1px solid #ecedf1; }
+.wcal__time { position: sticky; left: 0; z-index: 2; width: 64px; min-width: 64px; background: var(--ck-surface, #fff); }
+.wcal__table thead th { position: sticky; top: var(--wcal-sticky-top, 0px); z-index: 2; background: var(--ck-surface, #fff); border-bottom: 1px solid #ecedf1; }
 .wcal__table thead .wcal__corner { z-index: 3; }
 
-.wcal__day {
+.wcal__table thead .wcal__day {
   padding: 6px 4px;
-  border-bottom: 1px solid #f0f1f4;
-  border-right: 1px solid #ecedf1;
+  border-left: 1px solid #f0f1f4;
   color: var(--ck-text-4, #626770);
   font-size: var(--ck-fs-caption, 12px);
   font-weight: 600;
@@ -42,7 +50,7 @@
 .wcal__day.is-saturday .wcal__date { color: var(--ck-cal-saturday); }
 .wcal__day.is-holiday .wcal__weekday,
 .wcal__day.is-holiday .wcal__date { color: var(--ck-cal-holiday); }
-.wcal__day.is-today .wcal__date { border-radius: 999px; background: var(--ck-brand, #1f2bff); color: #fff; }
+.wcal__day.is-today .wcal__date { border-radius: 999px; background: var(--ck-brand, #1f2bff); color: var(--ck-text-inverse, #fff); }
 /* 공휴일 이름 (#110 9절): 날짜 아래 작은 상자. 날짜 열 폭(64px)을 넘기지 않고 줄을 바꾼다 */
 .wcal__holiday {
   display: block;
@@ -51,38 +59,72 @@
   border-radius: 4px;
   background: var(--ck-cal-holiday-bg);
   color: var(--ck-cal-holiday-name);
-  font-size: 10px;
+  font-size: var(--ck-fs-caption);
   font-weight: 600;
   line-height: 1.3;
   word-break: keep-all;
+  overflow-wrap: anywhere; /* 12px에서 「대체공휴일(부처님오신날)」처럼 띄어쓰기 없는 긴 이름이 열 밖으로 넘치지 않게 (#133 R4) */
 }
 .wcal__holiday-notice { margin: 0; color: var(--ck-text-3); font-size: var(--ck-fs-caption, 12px); }
 
-/* 시간 머리줄: 30분 칸마다 한 칸(정시는 굵게), 맨 앞·맨 뒤 열은 안내 글자 */
+/* 시간 열: 30분 칸마다 한 줄(정시는 굵게), 맨 위·맨 아래 줄은 안내 글자 */
 .wcal__time {
-  width: 120px;
-  min-width: 120px;
   padding: 6px 6px;
-  border-left: 1px solid #f0f1f4;
+  border-top: 1px solid #f0f1f4;
+  border-right: 1px solid #ecedf1;
   color: var(--ck-text-4, #626770);
-  font-size: 11px;
+  font-size: var(--ck-fs-caption);
   font-weight: 500;
-  text-align: left;
+  text-align: right;
   white-space: nowrap;
+  vertical-align: top;
 }
-.wcal__time.is-hour { border-left-color: #ecedf1; color: #25282e; font-weight: 700; }
+.wcal__time.is-hour { border-top-color: #ecedf1; color: #25282e; font-weight: 700; }
 .wcal__time--edge { font-weight: 700; background: var(--ck-surface-muted, #f7f8fa); }
 
 /* 칸: 예약은 시작 칸 하나만 차지하고, 같은 칸 여러 건은 칸 안에서 쌓여 줄 높이가 늘어난다.
    relative: 현재 시각선(.wcal__now)의 기준 */
-.wcal__cell { position: relative; min-width: 120px; height: 44px; padding: 2px; border-bottom: 1px solid #f0f1f4; border-left: 1px solid #f0f1f4; vertical-align: top; }
-.wcal__table tbody tr.is-today .wcal__cell { background: var(--ck-brand-tint, #f0f1ff); }
-.wcal__table tbody tr.is-today .wcal__day { background: var(--ck-brand-tint, #f0f1ff); }
+.wcal__cell { position: relative; min-width: 0; height: 40px; padding: 2px; border-top: 1px solid #f0f1f4; border-left: 1px solid #f0f1f4; vertical-align: top; }
+.wcal__cell.is-today,
+.wcal__table thead .wcal__day.is-today { background: var(--ck-brand-tint, #f0f1ff); }
 
-/* 현재 시각선: 오늘 줄의 지금 칸 안, 위치는 인라인 left(칸 안 0~100%) */
-.wcal__now { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--ck-brand, #1f2bff); pointer-events: none; z-index: 1; }
+/* 현재 시각선: 오늘 열의 지금 칸 안 가로선, 위치는 인라인 top(칸 안 0~100%) */
+.wcal__now { position: absolute; left: 0; right: 0; height: 2px; background: var(--ck-brand, #1f2bff); pointer-events: none; z-index: 1; }
 
-.wcal__cards { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
+.wcal__cards { position: relative; z-index: 1; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
+/* 레인(2칸 이상 예약이 낀 겹침 묶음): 칸을 레인 수만큼 같은 폭으로 나눈다. 폭은 띠(.wcal__strip, laneStyle)와 같은 식 — 간격은 오른쪽 2px */
+.wcal__cards--lanes { display: grid; gap: 2px 0; align-items: start; }
+.wcal__card-item--gap { padding-right: 2px; }
+
+/* 소요 칸(D-21 개정, chagok-docs#315 PM 승인, chagok-frontend#220 후속): 시작 칸 카드부터 끝 칸까지 한 덩어리.
+   띠는 칸 안에 absolute로 칸 높이를 꽉 채우고(줄 높이가 늘어나도 끊기지 않음) 칸 경계선(1px) 위를 덮는다.
+   head: 시작 칸에서 카드 뒤(카드 아래 빈 곳을 채움) · mid: 가운데 칸 · end: 끝 칸(아래 모서리 둥금). 표 칸을 합치지 않는 이유는 weekCalendar.ts */
+.wcal__strips { margin: 0; padding: 0; list-style: none; }
+.wcal__strip {
+  position: absolute;
+  top: -1px;
+  bottom: 0;
+  box-sizing: border-box;
+  border: 1px solid #ecedf1;
+  border-top: 0;
+  border-bottom: 0;
+  border-left: 4px solid var(--assignee-color, #c9cdd4);
+  background: var(--assignee-bg, var(--ck-surface-muted));
+  cursor: pointer;
+}
+.wcal__strip--head { top: 2px; border-top: 1px solid #ecedf1; border-radius: 8px 8px 0 0; }
+.wcal__strip--end { bottom: 2px; border-bottom: 1px solid #ecedf1; border-radius: 0 0 8px 8px; }
+.wcal__strip.is-ended { opacity: 0.6; }
+.wcal.is-dragging .wcal__strip { pointer-events: none; } /* 끄는 동안은 칸(td)이 놓기를 받는다 */
+
+/* 아래로 이어지는 카드: 아래 모서리·테두리를 띠와 붙이고 바탕을 띠와 같게 */
+.wcal-card.is-joined {
+  border-bottom-color: transparent;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  background: var(--assignee-bg, var(--ck-surface-muted));
+}
+.wcal-card.is-joined .assignee-label { background: var(--ck-surface, #fff); } /* 담당 라벨이 같은 바탕에 묻히지 않게 */
 
 /* 카드: 왼쪽 담당 색 띠 + 이름 라벨(색만으로 구분하지 않음). 색은 AssigneeLabel.css의 .assignee-color--cN(--assignee-color), 담당 없으면 회색 */
 .wcal-card {
@@ -113,5 +155,20 @@
 .wcal-card__time { color: var(--ck-text-3, #5f646d); font-weight: 600; }
 .wcal-card__plate { max-width: 100%; }
 .wcal-card__name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wcal-card__needs-action { color: var(--ck-needs-action-fg); font-size: 11px; font-style: normal; font-weight: 700; }
+.wcal-card__needs-action { color: var(--ck-needs-action-fg); font-size: var(--ck-fs-caption); font-style: normal; font-weight: 700; }
 
+
+/* 드래그 이동 (P2-B2b, #198): 끄는 동안 놓을 수 있는 칸은 점선, 막힌 칸(지난 날짜·오늘의 지난 칸·같은 칸·맨 위/아래 줄)은 흐리게,
+   지금 위에 있는 칸은 브랜드 테두리. 색만으로 구분하지 않게 막힌 칸은 커서도 바꾼다 */
+.wcal__card-item.is-draggable .wcal-card { cursor: grab; }
+.wcal-card.is-dragging { opacity: 0.5; }
+.wcal.is-dragging .wcal__cell.is-drop-ok { outline: 1px dashed var(--ck-select-border); outline-offset: -3px; }
+.wcal.is-dragging .wcal__cell.is-drop-blocked { background: var(--ck-surface-muted); cursor: not-allowed; }
+.wcal.is-dragging .wcal__cell.is-drop-over { outline: 2px solid var(--ck-brand); outline-offset: -3px; background: var(--ck-brand-tint); }
+
+/* P2-E1 영업시간 밖·휴게·휴무 칸 — 빗금 음영 + 칸 제목·화면 읽기 글자(색만으로 알리지 않음). 막는 것은 서버 16·19 */
+.wcal__cell.is-off {
+  background-color: var(--ck-surface-muted);
+  background-image: repeating-linear-gradient(135deg, transparent 0 6px, var(--ck-border-soft) 6px 7px);
+}
+.wcal__off { display: block; color: var(--ck-text-3); font-size: var(--ck-fs-caption); }

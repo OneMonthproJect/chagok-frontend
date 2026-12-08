@@ -1,0 +1,486 @@
+/* 운영 브리핑(S-13) — chagok-frontend#226 목업. 색·크기는 theme 토큰, 토큰에 없는 주황·노랑·회색 강조만 여기 둔다.
+   색만으로 구분하지 않는다: 업무는 제목, 기한은 글자(D+2 경과·오늘·D-19·4일 전), 적은 날은 글자 「적음」 */
+.briefing-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ck-space-6);
+  --brf-orange: #ea6a1f;
+  --brf-orange-bg: #fdeee3;
+  --brf-orange-fg: #a5480f;
+  --brf-amber-bg: #fdf3d3;
+  --brf-amber-fg: #7d5b06;
+  --brf-slate: #9aa4b2;
+}
+
+.briefing-page__header {
+  margin-bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--ck-space-2);
+}
+.briefing-page__header h1 {
+  margin: 0;
+}
+.briefing-page__summary {
+  display: flex;
+  align-items: center;
+  gap: var(--ck-space-1);
+  margin: var(--ck-space-1) 0 0;
+  color: var(--ck-text-2);
+}
+.briefing-page__report {
+  color: var(--ck-accent);
+  font-weight: var(--ck-fw-semibold);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.briefing-page__report:hover {
+  color: var(--ck-accent-hover);
+  text-decoration: underline;
+}
+.briefing-page a:focus-visible,
+.briefing-page button:focus-visible {
+  outline: 2px solid var(--ck-brand);
+  outline-offset: 2px;
+}
+
+/* (?)·(i) 설명 */
+.info-tip {
+  position: relative;
+  display: inline-flex;
+}
+.info-tip__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1.5px solid var(--ck-text-3);
+  border-radius: var(--ck-radius-pill);
+  background: transparent;
+  color: var(--ck-text-3);
+  font-size: var(--ck-fs-caption);
+  font-weight: var(--ck-fw-bold);
+  line-height: 1;
+  cursor: pointer;
+}
+.info-tip__text {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  z-index: var(--ck-z-tooltip);
+  display: none;
+  width: max-content;
+  max-width: 280px;
+  padding: var(--ck-space-2) var(--ck-space-3);
+  border-radius: var(--ck-radius-sm);
+  background: var(--ck-dark-card);
+  color: var(--ck-text-inverse);
+  font-size: var(--ck-fs-meta);
+  font-weight: var(--ck-fw-regular);
+  line-height: var(--ck-lh-body);
+  transform: translateX(-50%);
+  box-shadow: var(--ck-shadow-pop);
+}
+.info-tip:hover .info-tip__text,
+.info-tip:focus-within .info-tip__text,
+.info-tip.is-open .info-tip__text {
+  display: block;
+}
+
+/* 확인할 업무 */
+.briefing {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ck-space-3);
+}
+.briefing__header {
+  display: flex;
+  align-items: center;
+  gap: var(--ck-space-2);
+}
+.briefing__title {
+  margin: 0;
+  color: var(--ck-text-1);
+  font-size: var(--ck-fs-card-title);
+  font-weight: var(--ck-fw-bold);
+}
+.briefing__note {
+  margin: 0;
+  color: var(--ck-text-3);
+  font-size: var(--ck-fs-meta);
+}
+.briefing__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ck-space-3);
+}
+.briefing__body.is-loading {
+  opacity: 0.6;
+  transition: opacity 0.15s;
+}
+.briefing__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ck-space-3);
+}
+@media (min-width: 768px) {
+  .briefing__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  /* 업무 카드가 홀수(P2-E2: 노쇼 후 미예약 추가로 5장)면 마지막 카드는 한 줄 전체 — 빈 칸을 남기지 않음 */
+  .briefing__grid > .briefing-task:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .briefing__grid > .briefing-task:last-child:nth-child(odd) .briefing-task__items {
+    min-height: 0;
+  }
+}
+
+/* 오늘 먼저 (서버 topTask) */
+.briefing-first {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ck-space-2);
+  margin: 0;
+  padding: var(--ck-space-3) var(--ck-space-4);
+  border: 1px solid var(--ck-border-soft);
+  border-left: 4px solid var(--ck-accent);
+  border-radius: var(--ck-radius-md);
+  background: var(--ck-surface);
+  font-size: var(--ck-fs-body);
+}
+.briefing-first__label {
+  color: var(--ck-text-2);
+  font-weight: var(--ck-fw-semibold);
+}
+.briefing-first__go {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ck-text-1);
+  font: inherit;
+  font-weight: var(--ck-fw-bold);
+  cursor: pointer;
+}
+.briefing-first__go:hover {
+  text-decoration: underline;
+}
+.briefing-task:focus-visible {
+  outline: 2px solid var(--ck-accent);
+  outline-offset: 2px;
+}
+
+.briefing-task {
+  --tone: var(--brf-slate);
+  display: flex;
+  flex-direction: column;
+  gap: var(--ck-space-2);
+  padding: var(--ck-space-4) var(--ck-space-5);
+  border: 1px solid var(--ck-border-soft);
+  border-left: 4px solid var(--tone);
+  border-radius: var(--ck-radius-md);
+  background: var(--ck-surface);
+}
+.briefing-task.tone-danger { --tone: var(--ck-due-dot); }
+.briefing-task.tone-warn { --tone: var(--brf-orange); }
+.briefing-task.tone-caution { --tone: var(--ck-soon-dot); }
+.briefing-task.tone-muted { --tone: var(--brf-slate); }
+
+.briefing-task__head {
+  display: flex;
+  align-items: center;
+  gap: var(--ck-space-2);
+}
+.briefing-task__label {
+  margin: 0;
+  color: var(--ck-text-1);
+  font-size: var(--ck-fs-body);
+  font-weight: var(--ck-fw-bold);
+}
+.briefing-task__side {
+  display: flex;
+  align-items: center;
+  gap: var(--ck-space-2);
+  margin-left: auto;
+}
+.briefing-task__count {
+  padding: 2px 10px;
+  border-radius: var(--ck-radius-sm);
+  background: var(--ck-tone-muted-bg);
+  color: var(--ck-tone-muted-fg);
+  font-size: var(--ck-fs-small);
+  white-space: nowrap;
+}
+.briefing-task.tone-danger .briefing-task__count { background: var(--ck-tone-danger-bg); color: var(--ck-tone-danger-fg); }
+.briefing-task.tone-warn .briefing-task__count { background: var(--brf-orange-bg); color: var(--brf-orange-fg); }
+.briefing-task.tone-caution .briefing-task__count { background: var(--brf-amber-bg); color: var(--brf-amber-fg); }
+
+.briefing-pager {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--ck-text-2);
+  font-size: var(--ck-fs-caption);
+}
+.briefing-pager button {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--ck-border);
+  border-radius: var(--ck-radius-sm);
+  background: var(--ck-surface);
+  color: var(--ck-text-1);
+  font-size: var(--ck-fs-small);
+  line-height: 1;
+  cursor: pointer;
+}
+.briefing-pager button:disabled {
+  color: var(--ck-text-disabled);
+  cursor: default;
+}
+
+/* 목록: 1~3건이어도 늘 3줄 높이(네 카드 크기 같음) */
+.briefing-task__items {
+  --row-h: 40px;
+  display: flex;
+  flex-direction: column;
+  min-height: calc(var(--row-h) * 3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.briefing-row {
+  min-height: var(--row-h);
+  border-top: 1px solid var(--ck-border-soft);
+}
+.briefing-row > a,
+.briefing-row__static {
+  display: flex;
+  align-items: center;
+  gap: var(--ck-space-2);
+  min-height: var(--row-h);
+  color: var(--ck-text-1);
+  font-size: var(--ck-fs-small);
+  text-decoration: none;
+}
+.briefing-row > a:hover .briefing-row__who {
+  text-decoration: underline;
+}
+.briefing-row .briefing-icon {
+  flex: none;
+  color: var(--ck-text-3);
+}
+.briefing-row .briefing-icon:last-child {
+  margin-left: auto;
+}
+.briefing-row__who {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.briefing-row__date {
+  flex: none;
+  padding-left: var(--ck-space-2);
+  border-left: 1px solid var(--ck-border);
+  color: var(--ck-text-2);
+}
+.briefing-badge {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: var(--ck-radius-sm);
+  font-size: var(--ck-fs-caption);
+  font-weight: var(--ck-fw-semibold);
+  white-space: nowrap;
+}
+.briefing-badge.tone-danger { background: var(--ck-tone-danger-bg); color: var(--ck-tone-danger-fg); }
+.briefing-badge.tone-warn { background: var(--brf-orange-bg); color: var(--brf-orange-fg); }
+.briefing-badge.tone-caution { background: var(--brf-amber-bg); color: var(--brf-amber-fg); }
+.briefing-badge.tone-today { background: var(--ck-ahead-bg); color: var(--ck-ahead-fg); }
+.briefing-badge.tone-muted { background: var(--ck-tone-muted-bg); color: var(--ck-tone-muted-fg); }
+.briefing-task__none {
+  display: flex;
+  align-items: center;
+  min-height: var(--row-h);
+  border-top: 1px solid var(--ck-border-soft);
+  color: var(--ck-text-3);
+  font-size: var(--ck-fs-small);
+}
+.briefing-task__more {
+  margin: 0;
+  font-size: var(--ck-fs-meta);
+}
+.briefing-task__more a {
+  color: var(--ck-accent);
+  font-weight: var(--ck-fw-semibold);
+}
+
+/* 요약 바: 도래 미연락(0건) | 오늘 예약 */
+.briefing-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ck-space-3) var(--ck-space-5);
+  padding: var(--ck-space-3) var(--ck-space-4);
+  border: 1px solid var(--ck-border-soft);
+  border-radius: var(--ck-radius-md);
+  background: var(--ck-surface);
+}
+.briefing-bar__item {
+  display: flex;
+  flex: 1 1 260px;
+  align-items: center;
+  gap: var(--ck-space-2);
+  margin: 0;
+  color: var(--ck-text-1);
+  font-size: var(--ck-fs-small);
+}
+.briefing-bar__item + .briefing-bar__item {
+  padding-left: var(--ck-space-5);
+  border-left: 1px solid var(--ck-border);
+}
+.briefing-bar__item a {
+  color: var(--ck-text-1);
+}
+.briefing-bar__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--ck-radius-pill);
+  font-size: var(--ck-fs-caption);
+  font-weight: var(--ck-fw-bold);
+}
+.briefing-bar__icon.is-ok { background: var(--ck-tone-ok-fg); color: var(--ck-text-inverse); }
+.briefing-bar__icon.is-alert { background: var(--ck-tone-danger-fg); color: var(--ck-text-inverse); }
+.briefing-bar__today .briefing-icon {
+  color: var(--ck-text-3);
+}
+.briefing-bar__today {
+  flex-wrap: wrap;
+}
+.briefing-bar__status {
+  color: var(--ck-text-2);
+  font-size: var(--ck-fs-meta);
+}
+.briefing-bar .briefing-bar__more {
+  margin-left: auto;
+  color: var(--ck-accent);
+  font-weight: var(--ck-fw-semibold);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.briefing-bar__more:hover {
+  text-decoration: underline;
+}
+@media (max-width: 767px) {
+  .briefing-bar__item + .briefing-bar__item {
+    padding-left: 0;
+    border-left: 0;
+  }
+}
+
+/* 향후 7일 */
+.briefing-slots {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ck-space-2);
+}
+.briefing-slots__title {
+  margin: 0;
+  color: var(--ck-text-1);
+  font-size: var(--ck-fs-card-title);
+  font-weight: var(--ck-fw-bold);
+}
+.briefing-slots__days {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ck-space-2);
+  margin: var(--ck-space-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+@media (min-width: 768px) {
+  .briefing-slots__days {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1100px) {
+  .briefing-slots__days {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+}
+.briefing-slots__days li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ck-space-2);
+  padding: var(--ck-space-3);
+  border: 1px solid var(--ck-border-soft);
+  border-radius: var(--ck-radius-md);
+  background: var(--ck-surface);
+  font-size: var(--ck-fs-small);
+}
+.briefing-slots__days li.is-low {
+  border-color: var(--ck-tone-ok-fg);
+}
+.briefing-slots__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ck-space-1);
+}
+.briefing-slots__date {
+  color: var(--ck-text-1);
+  font-weight: var(--ck-fw-semibold);
+}
+.briefing-slots__count {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ck-space-1);
+  color: var(--ck-text-2);
+}
+.briefing-slots__days li.is-zero .briefing-slots__count strong {
+  color: var(--ck-tone-ok-fg);
+}
+.briefing-slots__tag {
+  padding: 0 6px;
+  border-radius: var(--ck-radius-sm);
+  background: var(--ck-tone-ok-bg);
+  color: var(--ck-tone-ok-fg);
+  font-size: var(--ck-fs-caption);
+}
+.briefing-slots__tag.is-closed {
+  background: var(--ck-tone-muted-bg);
+  color: var(--ck-tone-muted-fg);
+}
+.briefing-slots__days li.is-closed {
+  background: var(--ck-surface-muted);
+}
+.briefing-slots__days li.is-closed .briefing-slots__count strong {
+  color: var(--ck-text-3);
+}
+.briefing-slots__bar {
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--ck-radius-pill);
+  background: var(--ck-surface-muted);
+}
+.briefing-slots__bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--brf-slate);
+}
+.briefing-slots__hint {
+  margin: 0;
+  color: var(--ck-text-1);
+  font-size: var(--ck-fs-small);
+}

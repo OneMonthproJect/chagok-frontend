@@ -3,10 +3,12 @@ import {
   ApiError,
   DEFAULT_MESSAGES,
   NETWORK_ERROR,
+  READ_FAILURE_MESSAGES,
   REQUEST_TIMEOUT_MS,
   getServerHealth,
   isMockEnabled,
   onUnauthorized,
+  onWriteSuccess,
   parseResponse,
   request,
 } from '@/shared/api/client'
@@ -82,6 +84,37 @@ describe('request — 성공', () => {
   })
 })
 
+// 서버 상태 캐시 무효화용 알림 (chagok-frontend#291): 성공한 쓰기만 알린다. 실패·409는 서버 값이 바뀌지 않았으므로 알리지 않는다
+describe('onWriteSuccess', () => {
+  it('성공한 쓰기만 알리고, GET·409·실패는 알리지 않으며, 구독을 끊으면 더 부르지 않는다', async () => {
+    const listener = vi.fn()
+    const off = onWriteSuccess(listener)
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, { success: true, data: { customerId: 5 }, error: null }))
+    await request('POST', '/api/customers', { body: {} })
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, { success: true, data: [], error: null }))
+    await request('GET', '/api/customers')
+    fetchMock.mockResolvedValueOnce(jsonResponse(409, errorBody('RESERVATION_ACTIVE_EXISTS', '이미 예약이 있습니다.')))
+    await caught(request('POST', '/api/reservations', { body: {} }))
+    fetchMock.mockResolvedValueOnce(jsonResponse(500, errorBody('INTERNAL_ERROR', '일시적인 오류가 발생했습니다.')))
+    await caught(request('PATCH', '/api/customers/5', { body: {} }))
+    expect(listener.mock.calls).toEqual([['POST', '/api/customers']])
+
+    off()
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, { success: true, data: null, error: null }))
+    await request('DELETE', '/api/customers/5')
+    expect(listener).toHaveBeenCalledTimes(1)
+  })
+
+  it('알림 처리기가 예외를 던져도 요청 결과는 그대로', async () => {
+    const off = onWriteSuccess(() => {
+      throw new Error('boom')
+    })
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, { success: true, data: { customerId: 5 }, error: null }))
+    await expect(request('POST', '/api/customers', { body: {} })).resolves.toEqual({ customerId: 5 })
+    off()
+  })
+})
+
 describe('request — 오류 (05 POL-121~129, 08 0.2)', () => {
   it('400 INVALID_INPUT: fieldErrors를 전달한다 (POL-121)', async () => {
     fetchMock.mockResolvedValue(jsonResponse(400, errorBody('INVALID_INPUT', '입력값을 확인해 주세요.', [{ field: 'reservedAt', reason: '30분 단위로 입력해 주세요.' }])))
@@ -102,6 +135,174 @@ describe('request — 오류 (05 POL-121~129, 08 0.2)', () => {
     expect(e.code).toBe('AUTH_REQUIRED')
     expect(getToken()).toBeNull()
     expect(listener).toHaveBeenCalledTimes(1)
+    expect(listener).toHaveBeenCalledWith('expired')
+  })
+
+  it('(P1) 403 ACCOUNT_INACTIVE: 토큰을 지우고 inactive로 알린다, 오류는 그대로 던진다 (08 0.2 표·0.6)', async () => {
+    setToken('inactive-token')
+    const listener = vi.fn()
+    const unsubscribe = onUnauthorized(listener)
+    fetchMock.mockResolvedValue(jsonResponse(403, errorBody('ACCOUNT_INACTIVE', '사용할 수 없는 계정입니다.')))
+    const e = await caught(request('GET', '/api/customers'))
+    unsubscribe()
+    expect([e.status, e.code]).toEqual([403, 'ACCOUNT_INACTIVE'])
+    expect(getToken()).toBeNull()
+    expect(listener.mock.calls).toEqual([['inactive']])
+  })
+
+  it('(P2 S6) 403 SHOP_SUSPENDED: 토큰을 지우고 suspended로 한 번만 알린다, 오류는 그대로 던진다 (08 0.6 1b)', async () => {
+    setToken('suspended-token')
+    const listener = vi.fn()
+    const unsubscribe = onUnauthorized(listener)
+    fetchMock.mockResolvedValue(jsonResponse(403, errorBody('SHOP_SUSPENDED', '정지된 정비소입니다. 서비스 관리자에게 문의해 주세요.')))
+    const e = await caught(request('GET', '/api/customers'))
+    unsubscribe()
+    expect([e.status, e.code]).toEqual([403, 'SHOP_SUSPENDED'])
+    expect(getToken()).toBeNull()
+    expect(listener.mock.calls).toEqual([['suspended']])
+    expect(fetchMock).toHaveBeenCalledTimes(1) // 자동 재시도 없음 (POL-125)
+  })
+
+  it.each(['PASSWORD_CHANGE_REQUIRED', 'TERMS_AGREEMENT_REQUIRED', 'SHOP_PROFILE_REQUIRED'])(
+    '(P1) 403 %s: 토큰은 그대로 두고 onboarding으로 알린다 — 같은 토큰으로 03·24·52를 부른다 (08 0.6)',
+    async (code) => {
+      setToken('step-token')
+      const listener = vi.fn()
+      const unsubscribe = onUnauthorized(listener)
+      fetchMock.mockResolvedValue(jsonResponse(403, errorBody(code, '먼저 마칠 단계가 있습니다.')))
+      const e = await caught(request('POST', '/api/customers', { body: { name: '정우성' } }))
+      unsubscribe()
+      expect([e.status, e.code]).toEqual([403, code])
+      expect(getToken()).toBe('step-token')
+      expect(listener.mock.calls).toEqual([['onboarding']])
+      expect(fetchMock).toHaveBeenCalledTimes(1) // 다시 보내지 않는다 (POL-125)
+    },
+  )
+
+  it.each(['PASSWORD_CHANGE_REQUIRED', 'TERMS_AGREEMENT_REQUIRED', 'SHOP_PROFILE_REQUIRED'])(
+    '(P1) onboardingAllowed(03)의 403 %s: 알리지 않고 토큰 유지, 오류만 던진다 — S-01↔03 반복 이동 방지 (08 0.6)',
+    async (code) => {
+      setToken('step-token')
+      const listener = vi.fn()
+      const unsubscribe = onUnauthorized(listener)
+      fetchMock.mockResolvedValue(jsonResponse(403, errorBody(code, '먼저 마칠 단계가 있습니다.')))
+      const e = await caught(request('GET', '/api/me', { onboardingAllowed: true }))
+      unsubscribe()
+      expect([e.status, e.code]).toEqual([403, code])
+      expect(getToken()).toBe('step-token')
+      expect(listener).not.toHaveBeenCalled()
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+    },
+  )
+
+  it.each([
+    [401, 'AUTH_REQUIRED', 'expired'],
+    [403, 'ACCOUNT_INACTIVE', 'inactive'],
+    [403, 'SHOP_SUSPENDED', 'suspended'],
+  ])('(P1) onboardingAllowed여도 %i %s는 그대로 토큰을 지우고 %s로 알린다 (인증·비활성 처리는 바꾸지 않음)', async (status, code, reason) => {
+    setToken('some-token')
+    const listener = vi.fn()
+    const unsubscribe = onUnauthorized(listener)
+    fetchMock.mockResolvedValue(jsonResponse(status, errorBody(code, '오류')))
+    const e = await caught(request('GET', '/api/me', { onboardingAllowed: true }))
+    unsubscribe()
+    expect(e.code).toBe(code)
+    expect(getToken()).toBeNull()
+    expect(listener.mock.calls).toEqual([[reason]])
+  })
+
+  it.each([
+    [401, 'AUTH_REQUIRED'],
+    [403, 'ACCOUNT_INACTIVE'],
+    [403, 'SHOP_SUSPENDED'],
+  ])('(#285) 응답을 기다리는 사이 다른 계정으로 로그인했으면 늦게 온 %i %s는 새 토큰을 지우지 않고 알리지도 않는다', async (status, code) => {
+    setToken('token-old')
+    const listener = vi.fn()
+    const unsubscribe = onUnauthorized(listener)
+    let respond: (r: Response) => void = () => {}
+    fetchMock.mockReturnValue(new Promise<Response>((resolve) => { respond = resolve }))
+    const pending = caught(request('GET', '/api/home'))
+    setToken('token-new') // 로그아웃 뒤 다른 계정으로 로그인
+    respond(jsonResponse(status, errorBody(code, '오류')))
+    const e = await pending
+    unsubscribe()
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer token-old')
+    expect(e.code).toBe(code) // 오류는 그대로 던진다
+    expect(getToken()).toBe('token-new')
+    expect(listener).not.toHaveBeenCalled()
+  })
+
+  it('(#285) 토큰 없이 보낸 요청의 401이 로그인한 뒤 와도 새 토큰을 지우지 않는다', async () => {
+    const listener = vi.fn()
+    const unsubscribe = onUnauthorized(listener)
+    let respond: (r: Response) => void = () => {}
+    fetchMock.mockReturnValue(new Promise<Response>((resolve) => { respond = resolve }))
+    const pending = caught(request('GET', '/api/home'))
+    setToken('token-new')
+    respond(jsonResponse(401, errorBody('AUTH_REQUIRED', '로그인이 필요합니다.')))
+    await pending
+    unsubscribe()
+    expect(getToken()).toBe('token-new')
+    expect(listener).not.toHaveBeenCalled()
+  })
+
+  it('(#285) 토큰 없이 보낸 요청의 401은 지금도 토큰이 없으면 예전처럼 알린다', async () => {
+    const listener = vi.fn()
+    const unsubscribe = onUnauthorized(listener)
+    fetchMock.mockResolvedValue(jsonResponse(401, errorBody('AUTH_REQUIRED', '로그인이 필요합니다.')))
+    await caught(request('GET', '/api/home'))
+    unsubscribe()
+    expect(listener.mock.calls).toEqual([['expired']])
+  })
+
+  it('(#285) Mock 응답은 보낸 토큰을 모르므로 예전처럼 401에 토큰을 지우고 알린다', async () => {
+    setToken('mock-token')
+    const listener = vi.fn()
+    const unsubscribe = onUnauthorized(listener)
+    const mock = () => ({ status: 401, body: errorBody('AUTH_REQUIRED', '로그인이 필요합니다.') })
+    const e = await caught(request('GET', '/api/home', { mock }, { mockEnabled: true }))
+    unsubscribe()
+    expect(e.code).toBe('AUTH_REQUIRED')
+    expect(getToken()).toBeNull()
+    expect(listener.mock.calls).toEqual([['expired']])
+  })
+
+  it('(P1) Mock 응답도 onboardingAllowed를 따른다 (실제 응답과 같은 해석)', async () => {
+    setToken('step-token')
+    const listener = vi.fn()
+    const unsubscribe = onUnauthorized(listener)
+    const mock = () => ({ status: 403, body: errorBody('PASSWORD_CHANGE_REQUIRED', '먼저 마칠 단계가 있습니다.') })
+    const allowed = await caught(request('GET', '/api/me', { mock, onboardingAllowed: true }, { mockEnabled: true }))
+    expect(listener).not.toHaveBeenCalled()
+    const other = await caught(request('GET', '/api/customers', { mock }, { mockEnabled: true }))
+    unsubscribe()
+    expect([allowed.code, other.code]).toEqual(['PASSWORD_CHANGE_REQUIRED', 'PASSWORD_CHANGE_REQUIRED'])
+    expect(listener.mock.calls).toEqual([['onboarding']])
+    expect(getToken()).toBe('step-token')
+  })
+
+  it('403 FORBIDDEN·그 밖의 403은 알리지 않고 토큰도 그대로 (공통 403 안내, POL-127)', async () => {
+    setToken('keep')
+    const listener = vi.fn()
+    const unsubscribe = onUnauthorized(listener)
+    fetchMock.mockResolvedValueOnce(jsonResponse(403, errorBody('FORBIDDEN', '권한이 없습니다.')))
+    fetchMock.mockResolvedValueOnce(jsonResponse(403, errorBody('EDIT_PERIOD_EXPIRED', '수정 기간이 지났습니다.')))
+    await caught(request('GET', '/api/customers'))
+    await caught(request('PATCH', '/api/records/1', { body: {} }))
+    unsubscribe()
+    expect(getToken()).toBe('keep')
+    expect(listener).not.toHaveBeenCalled()
+  })
+
+  it('계정 상태 코드라도 상태가 403이 아니면(예: 400 PASSWORD_CHANGE_REQUIRED) 알리지 않는다 — 08 0.3의 상태·코드 짝만', async () => {
+    setToken('keep')
+    const listener = vi.fn()
+    const unsubscribe = onUnauthorized(listener)
+    fetchMock.mockResolvedValue(jsonResponse(400, errorBody('PASSWORD_CHANGE_REQUIRED', 'x')))
+    await caught(request('GET', '/api/x'))
+    unsubscribe()
+    expect(getToken()).toBe('keep')
+    expect(listener).not.toHaveBeenCalled()
   })
 
   it('401 LOGIN_FAILED: 토큰·이동 신호를 건드리지 않고 화면에 넘긴다 (08 0.3)', async () => {
@@ -154,6 +355,48 @@ describe('request — 오류 (05 POL-121~129, 08 0.2)', () => {
     const e = await caught(request('POST', '/api/reservations', { body: {} }))
     expect([e.status, e.code]).toEqual([0, NETWORK_ERROR])
     expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  // #280: 조회 실패에는 저장 확인 문장(「저장됐는지 확인」·「입력한 내용은 그대로」)을 쓰지 않는다 (09 0장, 05 POL-125·129)
+  it('(#280) GET 네트워크 오류는 조회 문구, 저장(POST) 네트워크 오류는 저장 확인 문구', async () => {
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))
+    const read = await caught(request('GET', '/api/customers'))
+    expect([read.status, read.code, read.message]).toEqual([0, NETWORK_ERROR, READ_FAILURE_MESSAGES[NETWORK_ERROR]])
+    expect(read.message).not.toContain('저장')
+    const save = await caught(request('POST', '/api/customers', { body: {} }))
+    expect(save.message).toBe(DEFAULT_MESSAGES[NETWORK_ERROR])
+  })
+
+  it('(#280) GET 500은 서버 문구 대신 조회 문구, 저장 500은 서버 문구 그대로', async () => {
+    const serverMessage = '처리 중 오류가 발생했습니다. 저장되었는지 확인한 뒤 다시 시도해 주세요.'
+    fetchMock.mockImplementation(async () => jsonResponse(500, errorBody('INTERNAL_ERROR', serverMessage)))
+    const read = await caught(request('GET', '/api/customers'))
+    expect([read.status, read.code, read.message]).toEqual([500, 'INTERNAL_ERROR', READ_FAILURE_MESSAGES.INTERNAL_ERROR])
+    const save = await caught(request('PUT', '/api/customers/1', { body: {} }))
+    expect(save.message).toBe(serverMessage)
+  })
+
+  it.each([
+    [403, 'FORBIDDEN', '권한이 없습니다.'],
+    [404, 'NOT_FOUND', '찾을 수 없습니다.'],
+    [409, 'CONFLICT', '이미 있는 항목 이름입니다.'],
+  ])('(#280) GET이라도 500·네트워크 밖의 오류(%i)는 서버 문구 그대로', async (status, code, message) => {
+    fetchMock.mockResolvedValue(jsonResponse(status, errorBody(code, message)))
+    const e = await caught(request('GET', '/api/customers/11'))
+    expect([e.status, e.code, e.message]).toEqual([status, code, message])
+  })
+
+  it('(#280) GET의 본문 없는 5xx(프록시 502 등)도 INTERNAL_ERROR 조회 문구', async () => {
+    fetchMock.mockResolvedValue(new Response('<html>Bad Gateway</html>', { status: 502 }))
+    const e = await caught(request('GET', '/api/home'))
+    expect([e.status, e.code, e.message]).toEqual([502, 'INTERNAL_ERROR', READ_FAILURE_MESSAGES.INTERNAL_ERROR])
+  })
+
+  it('(#280) Mock 응답도 같은 해석 — GET 500은 조회 문구', async () => {
+    const e = await caught(
+      request('GET', '/api/home', { mock: () => ({ status: 500, body: errorBody('INTERNAL_ERROR', '서버 문구') }) }, { mockEnabled: true }),
+    )
+    expect(e.message).toBe(READ_FAILURE_MESSAGES.INTERNAL_ERROR)
   })
 
   it('오류 응답에도 다시 보내지 않는다 (fetch 1회)', async () => {

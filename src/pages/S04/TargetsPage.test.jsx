@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act } from 'react'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, click, render } from '@/shared/lib/domTest'
 import TargetsPage from './TargetsPage.jsx'
@@ -10,6 +10,7 @@ import TargetsPage from './TargetsPage.jsx'
 
 let fetchMock
 let location
+let navigate
 let handlers
 
 const jsonResponse = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -52,6 +53,7 @@ afterEach(() => {
 
 function LocationProbe() {
   location = useLocation()
+  navigate = useNavigate()
   return null
 }
 
@@ -72,6 +74,60 @@ const button = (text, root = document) => Array.from(root.querySelectorAll('butt
 const rows = () => Array.from(document.querySelectorAll('.target-row'))
 
 describe('S-04 재점검 대상', () => {
+  it('행동 순서: [점검 이력] → 문자 초안 → 결과 기록 → 예약 → 펼치기 (P1-보완 03)', async () => {
+    renderPage()
+    await settle()
+    const action = rows()[1].querySelector('.target-row__action')
+    const labels = Array.from(action.querySelectorAll('button')).map((b) => b.textContent.trim() || b.getAttribute('aria-label'))
+    expect(labels[0]).toBe('점검 이력')
+    expect(labels.slice(-2)).toEqual(['예약 등록', '12가0001 대상 항목 펼치기'])
+    expect(labels.indexOf('점검 이력')).toBeLessThan(labels.indexOf('예약 등록'))
+    expect(action.querySelector('button').getAttribute('aria-label')).toBe('12가0001 점검 이력')
+  })
+
+  it('[점검 이력] → 그 차량의 공통 정비 이력(09로 차종·연식 채움, 재점검 대상 항목 꼬리표), 닫아도 펼침·위치 그대로 (P1-보완 03)', async () => {
+    const extra = {
+      '/api/vehicles/1': { vehicleId: 1, plateNumber: '12가0001', model: '아반떼', modelYear: 2019, latestMileage: 60000, version: 0, active: true, customer: { customerId: 1, name: '김민수', phone: '010-0000-0001', consent: true } },
+      '/api/vehicles/1/visits?page=0&size=10': {
+        items: [{
+          visitKey: '5eed0000-0000-4000-8000-000000000001', visitDate: '2026-05-17', mileage: 52000, staffName: '김정비',
+          records: [
+            { recordId: 1, itemId: 1, itemName: '엔진오일', type: 'REPLACE', date: '2026-05-17', memo: null, source: 'SHOP', inspectResult: null, version: 0, edited: false, staff: { staffId: 2, name: '김정비' }, mileage: null },
+            { recordId: 2, itemId: 2, itemName: '에어클리너', type: 'INSPECT', date: '2026-05-17', memo: null, source: 'SHOP', inspectResult: 'GOOD', version: 0, edited: false, staff: { staffId: 2, name: '김정비' }, mileage: null },
+          ],
+        }],
+        page: 0, size: 20, totalElements: 1, totalPages: 1, visitCount: 1,
+      },
+    }
+    const base = fetchMock.getMockImplementation()
+    fetchMock.mockImplementation((url) => (url in extra ? Promise.resolve(ok(extra[url])) : base(url)))
+    renderPage()
+    await settle()
+
+    click(rows()[0].querySelector('.target-row__toggle')) // 첫 줄을 펼쳐 둔다
+    click(button('점검 이력', rows()[1]))
+    await settle()
+    await settle()
+
+    const dialog = document.querySelector('[role="dialog"]')
+    expect(dialog.textContent).toContain('12가0001')
+    expect(dialog.textContent).toContain('김민수')
+    expect(dialog.textContent).not.toContain('010-0000-0001') // 대화상자에는 연락처를 넣지 않는다
+    expect(Array.from(dialog.querySelectorAll('.history-dialog__facts dd')).map((dd) => dd.textContent)).toEqual(['아반떼 · 2019년식', '60,000 km', '1회'])
+    const tagged = Array.from(dialog.querySelectorAll('.visit-record')).filter((li) => li.querySelector('.visit-record__target'))
+    expect(tagged.map((li) => li.querySelector('.visit-record__item').textContent)).toEqual(['엔진오일'])
+    expect(dialog.querySelector('.visit-record__edit')).toBeNull()
+
+    click(dialog.querySelector('.modal__close'))
+    await settle()
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+    expect(location.pathname).toBe('/targets')
+    expect(rows()[0].querySelector('.target-row__toggle').getAttribute('aria-expanded')).toBe('true')
+    expect(rows()[1].querySelector('.target-row__toggle').getAttribute('aria-expanded')).toBe('false')
+    // 대상 목록(14)은 다시 부르지 않는다 — 목록 순서·위치가 바뀌지 않음
+    expect(fetchMock.mock.calls.filter((c) => c[0] === '/api/targets')).toHaveLength(1)
+  })
+
   it('P0-나머지 꼬리표 (#29, F-CYC-02): 펼치면 항목 옆에 "지난 방문 거절"·"지난 점검 주의(메모)", 상태는 서버 값 그대로', async () => {
     const withNotes = structuredClone(EXAMPLE)
     withNotes.items[0].targetItems[0].lastDecline = { date: '2026-10-24', memo: null }
@@ -186,3 +242,119 @@ describe('S-04 재점검 대상', () => {
     expect(rows()).toHaveLength(2)
   })
 })
+
+// chagok-frontend#257: 검색·필터 2개·정렬·표시 개수·아래 쪽 넘김 — 값은 주소, 바꾸면 1쪽부터
+describe('S-04 목록 도구 (#257)', () => {
+  const many = Array.from({ length: 12 }, (_, i) => ({
+    customerId: i + 1, customerName: `고객${String(i + 1).padStart(2, '0')}`, phone: `010-****-${String(i + 1).padStart(4, '0')}`,
+    vehicleId: i + 1, plateNumber: `${10 + i}가${String(i + 1).padStart(4, '0')}`,
+    targetItems: [{ itemId: i % 2 === 0 ? 1 : 4, name: i % 2 === 0 ? '엔진오일' : '브레이크패드', status: i < 6 ? 'DUE' : 'SOON', nextDueDate: `2026-11-${String(28 - i).padStart(2, '0')}`, baseDate: '2026-05-20' }],
+    activeReservation: null, contactedAt: null,
+  }))
+  const setValue = (el, value) => act(() => {
+    const proto = el.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype
+    Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, value)
+    el.dispatchEvent(new Event(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }))
+  })
+  const select = (label) => Array.from(document.querySelectorAll('.list-controls__field')).find((f) => f.querySelector('span').textContent === label).querySelector('select')
+  const names = () => rows().map((r) => r.querySelector('.target-row__customer b').textContent)
+  const header = () => document.querySelector('.targets-page__header p').textContent
+  const search = () => document.querySelector('input[type="search"]')
+  /** 검색 멈춤(0.3초) + 주소 반영까지(#284, S-05 시험과 같은 방식) */
+  const waitSearch = () => act(() => new Promise((resolve) => setTimeout(resolve, 400)))
+
+  function renderAt(entry) {
+    render(
+      <MemoryRouter initialEntries={[entry]}>
+        <Routes><Route path="/targets" element={<TargetsPage />} /></Routes>
+        <LocationProbe />
+      </MemoryRouter>,
+    )
+  }
+
+  it('10대씩 쪽 넘김(아래), 검색 → 1쪽부터·「검색 결과 n대」, 필터 2개, 정렬, 결과 없음', async () => {
+    handlers.targets = () => ok({ asOf: '2026-11-24', items: many })
+    renderAt('/targets')
+    await settle()
+    expect(rows()).toHaveLength(10)
+    expect(document.querySelector('.pager__range').textContent).toBe('12대 중 1–10')
+    click(document.querySelector('[aria-label="2 쪽"]'))
+    expect(location.search).toBe('?page=2')
+    expect(names()).toEqual(['고객11', '고객12'])
+
+    setValue(search(), '고객0')
+    expect(search().value).toBe('고객0')
+    expect(location.search).toBe('?page=2') // 치는 동안은 주소를 바꾸지 않는다(#284)
+    await waitSearch()
+    expect(new URLSearchParams(location.search).get('q')).toBe('고객0')
+    expect(new URLSearchParams(location.search).get('page')).toBeNull()
+    expect(rows()).toHaveLength(9)
+    expect(header()).toContain('대상 차량 12대(도래 6대) · 검색 결과 9대')
+
+    setValue(search(), '')
+    await waitSearch()
+    setValue(select('상태'), 'SOON')
+    expect(names()).toEqual(['고객07', '고객08', '고객09', '고객10', '고객11', '고객12'])
+    setValue(select('정비 항목'), '4')
+    expect(location.search).toBe('?filter=SOON&item=4')
+    expect(names()).toEqual(['고객08', '고객10', '고객12'])
+    // 다음 정비일은 뒤 차량일수록 이르다 → 기본(서버 순서)과 거꾸로
+    setValue(select('정렬'), 'nextDue')
+    expect(location.search).toBe('?filter=SOON&item=4&sort=nextDue')
+    expect(names()).toEqual(['고객12', '고객10', '고객08'])
+    setValue(select('정렬'), 'server')
+    expect(location.search).toBe('?filter=SOON&item=4')
+    expect(names()).toEqual(['고객08', '고객10', '고객12'])
+
+    setValue(search(), '없는고객')
+    await waitSearch()
+    expect(document.body.textContent).toContain('조건에 맞는 대상 차량이 없습니다.')
+    expect(document.querySelector('.pager')).toBeNull()
+  })
+
+  it('검색어는 멈춘 뒤 주소 ?q=로 옮기고, 뒤로 가기·주소 변경이면 검색창도 주소 값 (#284)', async () => {
+    handlers.targets = () => ok({ asOf: '2026-11-24', items: many })
+    renderAt('/targets?q=%EA%B3%A0%EA%B0%9D01')
+    await settle()
+    expect(search().value).toBe('고객01')
+    expect(names()).toEqual(['고객01'])
+
+    setValue(search(), '고객1')
+    setValue(search(), '고객12')
+    expect(new URLSearchParams(location.search).get('q')).toBe('고객01')
+    await waitSearch()
+    expect(new URLSearchParams(location.search).get('q')).toBe('고객12')
+    expect(names()).toEqual(['고객12'])
+
+    // 메뉴 다시 누름처럼 같은 라우트로 이동 — 검색창도 비고, 비운 검색창이 옛 검색어를 주소로 되돌리지 않는다
+    act(() => navigate('/targets'))
+    await waitSearch()
+    expect(search().value).toBe('')
+    expect(location.search).toBe('')
+    expect(rows()).toHaveLength(10)
+
+    act(() => navigate(-1))
+    await waitSearch()
+    expect(search().value).toBe('고객12')
+    expect(names()).toEqual(['고객12'])
+  })
+
+  it('선택지에 없는 ?item=(직접 입력·항목이 빠짐)이면 필터를 걸지 않는다 — 선택창 「전체 항목」과 목록이 같다', async () => {
+    handlers.targets = () => ok({ asOf: '2026-11-24', items: many })
+    renderAt('/targets?item=99')
+    await settle()
+    expect(select('정비 항목').value).toBe('')
+    expect(rows()).toHaveLength(10)
+    expect(header()).not.toContain('검색 결과')
+  })
+
+  it('주소로 바로 열면 같은 조건 — 범위를 넘는 쪽은 마지막 쪽', async () => {
+    handlers.targets = () => ok({ asOf: '2026-11-24', items: many })
+    renderAt('/targets?item=1&size=20&page=9')
+    await settle()
+    expect(select('정비 항목').value).toBe('1')
+    expect(select('표시 개수').value).toBe('20')
+    expect(names()).toEqual(['고객01', '고객03', '고객05', '고객07', '고객09', '고객11'])
+  })
+})
+

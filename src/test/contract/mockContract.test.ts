@@ -1,0 +1,80 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import { mockGetHome } from '@/features/home/mocks'
+import { mockGetPanel, mockGetReservations, resetReservationMocks } from '@/features/reservation/mocks'
+import { addDays, todaySeoul } from '@/features/reservation/dates'
+import { diffShape, uniqueDiffs, type ShapeDiff } from './shape'
+import home08 from './fixtures/08-04-home.json'
+import reservations08 from './fixtures/08-15-reservations.json'
+import panel08 from './fixtures/08-17-panel.json'
+
+// 얇은 계약 시험 (chagok-frontend#290). Mock이 Mock 자신만 검증하던 것을 08 JSON 예시와 대조한다.
+// fixtures/는 08 예시를 그대로 복사한 것이다(_comment에 08 절). 값이 아니라 필드 이름·타입(키 집합, 재귀)만 본다 — shape.ts.
+// 차이는 아래 ALLOWED에 이유와 함께 적힌 것만 허용한다. 목록에 없는 차이가 생기거나, 목록의 차이가 없어져도 실패한다
+// (Mock이나 08이 고쳐졌으면 목록에서 지운다). 08이 기준이므로 Mock을 08에 맞추는 방향으로 줄여 간다.
+// LIMIT: 허용한 extra 필드 아래의 모양과, documented 줄이 08 본문에 실제로 적혀 있는지는 보지 않는다(사람이 08 표와 대조).
+//        fixtures/는 08을 손으로 복사한 것이라 08 예시가 바뀌어도 자동으로 따라가지 않는다(_comment의 커밋 기준).
+//
+// 허용 사유
+// - documented: 08 본문(표·문장)에는 있지만 JSON 예시에만 빠진 P0-나머지 필드. 예시를 갱신하면 지운다(지금 0건 — 묶음 H로 04·15·17 예시 모두 갱신).
+// - knownDiff: 08에 아직 없는 필드(Mock·BE가 앞섬). 08 반영은 chagok-docs#371에서 한다.
+//   지금은 0건이다(17 noShowCount가 chagok-docs#392로 08에 들어가 지움, #290). 새로 생기면 08 문서 PR 링크와 함께 적는다.
+type Allowed = ShapeDiff & { reason: 'documented' | 'knownDiff'; note: string }
+
+const ALLOWED: Record<'04' | '15' | '17', Allowed[]> = {
+  // 04 예시는 P0-나머지 모양(assignee·slotCount 포함 — slotCount는 chagok-docs#370에서 예시 반영).
+  '04': [],
+  // 15·17 예시도 P0-나머지 모양으로 갱신돼(chagok-docs#410 묶음 H, CTR-4) documented 10건을 지웠다
+  '15': [],
+  '17': [],
+}
+
+const strip = ({ path, kind, detail }: ShapeDiff): ShapeDiff => (detail === undefined ? { path, kind } : { path, kind, detail })
+const expectOnlyAllowed = (diffs: ShapeDiff[], allowed: Allowed[]) =>
+  expect(uniqueDiffs(diffs).map(strip)).toEqual(uniqueDiffs(allowed.map(strip)))
+
+beforeEach(() => resetReservationMocks())
+
+describe('계약: Mock 응답 모양 = 08 JSON 예시 (#290)', () => {
+  it('04 GET /api/home', () => {
+    const res = mockGetHome()
+    expect(res.status).toBe(200)
+    const body = res.body as { data: { todayReservations: unknown[] } }
+    expect(body.data.todayReservations.length).toBeGreaterThan(0) // 배열 항목까지 비교되도록
+    expectOnlyAllowed(diffShape(home08.response, body), ALLOWED['04'])
+  })
+
+  it('15 GET /api/reservations?from=&to=', () => {
+    const today = todaySeoul()
+    const res = mockGetReservations({ from: addDays(today, -7), to: addDays(today, 7) })
+    expect(res.status).toBe(200)
+    const body = res.body as { data: { items: unknown[] } }
+    expect(body.data.items.length).toBeGreaterThan(0)
+    expectOnlyAllowed(diffShape(reservations08.response, body), ALLOWED['15'])
+  })
+
+  it('17 GET /api/reservations/{reservationId}/panel', () => {
+    const res = mockGetPanel(panel08.response.data.reservation.reservationId) // 08 예시와 같은 예약(4, 55차0010, 07 7.2 기록 있음)
+    expect(res.status).toBe(200)
+    const body = res.body as { data: { recentVisits: { records: unknown[] }[]; itemStatuses: unknown[] } }
+    expect(body.data.recentVisits.length).toBeGreaterThan(0)
+    expect(body.data.recentVisits[0].records.length).toBeGreaterThan(0)
+    expect(body.data.itemStatuses.length).toBeGreaterThan(0)
+    expectOnlyAllowed(diffShape(panel08.response, body), ALLOWED['17'])
+  })
+})
+
+describe('diffShape (계약 시험 도구)', () => {
+  it('빠진 키·더한 키·타입 차이를 경로와 함께 찾는다', () => {
+    const diffs = diffShape({ a: 1, b: { c: 'x' }, list: [{ id: 1 }] }, { a: '1', b: {}, list: [{ id: 2, extra: true }], more: 0 })
+    expect(uniqueDiffs(diffs)).toEqual([
+      { path: 'a', kind: 'type', detail: '08 number / Mock string' },
+      { path: 'b.c', kind: 'missing' },
+      { path: 'list[].extra', kind: 'extra' },
+      { path: 'more', kind: 'extra' },
+    ])
+  })
+
+  it('null은 어느 쪽이든 타입을 비교하지 않는다', () => {
+    expect(diffShape({ a: null, b: { c: 1 } }, { a: { x: 1 }, b: null })).toEqual([])
+  })
+})

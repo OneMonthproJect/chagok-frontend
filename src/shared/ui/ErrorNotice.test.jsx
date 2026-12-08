@@ -5,7 +5,7 @@ import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
 import { ApiError, DEFAULT_MESSAGES, NETWORK_ERROR } from '@/shared/api/client'
 import { cleanup, render } from '@/shared/lib/domTest'
 
-// 공통 오류 안내: 문구는 ApiError.message(=서버 문구 또는 DEFAULT_MESSAGES), 다시 시도는 사람이 누를 때만 (05 POL-125)
+// 공통 오류 안내: 문구는 ApiError.message(=서버 문구 또는 DEFAULT_MESSAGES, 조회 500·네트워크는 READ_FAILURE_MESSAGES), 다시 시도는 사람이 누를 때만 (05 POL-125)
 
 afterEach(cleanup)
 
@@ -53,6 +53,14 @@ describe('ErrorNotice', () => {
   it('onRetry가 없으면 버튼이 없다 (연결 안 된 버튼 없음)', () => {
     const view = render(<ErrorNotice error={forbidden} />)
     expect(view.container.querySelector('button')).toBeNull()
+  })
+
+  it('(#280) 403 FORBIDDEN은 onRetry가 있어도 다시 시도 버튼 없이 권한 안내만 (POL-127)', () => {
+    const onRetry = vi.fn()
+    const view = render(<ErrorNotice title="불러오지 못했습니다." error={forbidden} onRetry={onRetry} retryLabel="다시 불러오기" />)
+    expect(view.container.querySelector('.error-notice__body').textContent).toBe(forbidden.message)
+    expect(view.container.querySelector('button')).toBeNull()
+    expect(onRetry).not.toHaveBeenCalled()
   })
 
   it('tone: warn은 alert, info는 status, 모르는 값은 error', () => {

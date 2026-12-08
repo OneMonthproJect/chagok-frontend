@@ -1,8 +1,7 @@
 import { useRef, useState } from 'react'
 import { createSubmitGuard } from '@/shared/lib/submitGuard'
-import { login } from '../api'
+import { loginAnyAccount } from '../api'
 import { emptyFieldErrors, loginErrorMessage } from '../loginFlow'
-import ChagokLogo from './ChagokLogo.jsx'
 import './LoginForm.css'
 
 // S-01 로그인 카드 (09 S-01, 디자인 v3.0 S-01 상태 01~07).
@@ -10,8 +9,12 @@ import './LoginForm.css'
 //   응답 없음은 연결 확인 문구(상태 05), 만료·로그아웃 안내는 notice로 받는다(상태 06·07).
 // - 입력값은 컴포넌트 상태에만 둔다(브라우저 저장소에 두지 않음). 실패해도 입력값을 지우지 않는다 (05 POL-122).
 // - Enter로도 보내고, 요청 중 두 번 보내지 않는다 (05 POL-120).
-// 사용: <LoginForm mascotSrc={img} notice={{ kind: 'expired', message: '…' }} onSuccess={(res) => ...} />
-//   mascotSrc: 카드 위에 걸치는 마스코트 이미지(장식). 이미지 파일은 화면(pages)이 넘긴다.
+// - (P1) 403 ACCOUNT_INACTIVE, (P2 S6) 403 SHOP_SUSPENDED는 폼 아래 문구를 비운다 — client가 로그인 화면으로 다시 보내 notice(kind 'inactive'·'suspended')로 한 번만 보인다.
+// - 정비소·서비스 관리자 한 카드: 전환 버튼 없이 아이디로 가른다(api.loginAnyAccount — 01 먼저, 아이디·비밀번호 실패면 02).
+//   칸·검사·실패 문구는 두 종류가 같다(08 02). 성공하면 onSuccess({ kind: 'staff' | 'admin', data }).
+// 사용: <LoginForm mascotSrc={img} notice={{ kind: 'expired', message: '…' }} onSuccess={(result) => ...} />
+//   mascotSrc: 카드 안 오른쪽 위(서비스명 옆)에 두는 마스코트 이미지(장식). 이미지 파일은 화면(pages)이 넘긴다.
+//   카드 안의 파란 로봇 로고는 두지 않는다(#144 후속 — 같은 로고가 브라우저 탭 파비콘이다). ChagokLogo는 메뉴·관리자 머리에서 쓴다.
 export default function LoginForm({ notice = null, mascotSrc = null, onSuccess }) {
   const guardRef = useRef(null)
   if (guardRef.current === null) guardRef.current = createSubmitGuard()
@@ -32,7 +35,7 @@ export default function LoginForm({ notice = null, mascotSrc = null, onSuccess }
     setPending(true)
     setError(null)
     guardRef.current
-      .run(() => login({ loginId: loginId.trim(), password }))
+      .run(() => loginAnyAccount({ loginId: loginId.trim(), password }))
       .then((response) => onSuccess?.(response))
       .catch((e) => setError(loginErrorMessage(e)))
       .finally(() => setPending(false))
@@ -47,12 +50,19 @@ export default function LoginForm({ notice = null, mascotSrc = null, onSuccess }
 
   return (
     <form className="login-card" onSubmit={handleSubmit} noValidate aria-busy={pending}>
-      {mascotSrc && (
-        <span className="login-card__mascot" aria-hidden="true"><img src={mascotSrc} alt="" /></span>
-      )}
-      <ChagokLogo size={72} />
-      <h1 className="login-card__title">차곡</h1>
-      <p className="login-card__caption">정비 기록을 차곡차곡, 다음 방문까지</p>
+      <div className="login-card__head">
+        <div className="login-card__brand">
+          <h1 className="login-card__title">차곡</h1>
+          <p className="login-card__title-en" lang="en">CHAGOK</p>
+          <p className="login-card__caption">정비 기록을 차곡차곡, 다음 방문까지</p>
+        </div>
+        {mascotSrc && (
+          // 로그인 화면에서 가장 큰 그림(LCP)이라 먼저 받게 하고(fetchpriority), 크기를 적어 자리가 흔들리지 않게 한다(CLS)
+          <span className="login-card__mascot" aria-hidden="true">
+            <img src={mascotSrc} alt="" width="132" height="132" fetchPriority="high" decoding="async" />
+          </span>
+        )}
+      </div>
 
       {notice && (
         <p className={`login-notice${notice.kind === 'logout' ? ' login-notice--logout' : ''}`} role="status">

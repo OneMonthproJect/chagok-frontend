@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, NETWORK_ERROR, parseResponse } from '@/shared/api/client'
-import { getItemStatus, getItems, getRecordRevisions, getVisits, itemStatusQuery, saveVisit, updateRecord, visitListQuery } from './api'
-import { mockGetItemStatus, mockGetItems, mockGetRecordRevisions, mockGetVisits, mockSaveVisit, mockUpdateRecord, type ItemStatusPreviewFixture } from './mocks'
+import { createItem, getItemStatus, getItems, getRecordRevisions, getVisit, getVisits, itemStatusQuery, saveVisit, updateRecord, visitListQuery } from './api'
+import { mockCreateItem, mockGetItemStatus, mockGetItems, mockGetRecordRevisions, mockGetVisit, mockGetVisits, mockSaveVisit, mockUpdateRecord, type ItemStatusPreviewFixture } from './mocks'
 import itemStatusPreviewFixture from './mocks/item-status-preview.json'
 import itemStatusFixture from './mocks/item-status.json'
 import itemsOk from './mocks/items.json'
@@ -132,6 +132,31 @@ describe('API 호출 (08 10~13)', () => {
     expect(error.code).toBe(NETWORK_ERROR)
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
+
+  it('55 GET /api/vehicles/{id}/visits/{visitKey} 는 방문 한 건(11 items[] 한 줄 모양)을 그대로 돌려준다 (P1-보완 03-3)', async () => {
+    const visit = FIXTURES[1]['10'][0]
+    fetchMock.mockResolvedValue(jsonResponse(200, okBody(visit)))
+    await expect(getVisit(10, visit.visitKey)).resolves.toEqual(visit)
+    expect(fetchMock.mock.calls[0][0]).toBe(`/api/vehicles/10/visits/${visit.visitKey}`)
+    expect(fetchMock.mock.calls[0][1].method).toBe('GET')
+  })
+})
+
+describe('Mock 55 방문 한 건 (P1-보완 03-3, 서버와 같은 확인 순서)', () => {
+  const KEY = '5eed0000-0000-4000-8000-000000000015' // 차량 10의 최신 방문 (08 11 예시)
+
+  it('그 차량의 방문이면 visits.json의 그 방문 그대로 — 11 같은 방문과 같다', () => {
+    expect(parse<Visit>(mockGetVisit(10, KEY))).toEqual(parse<VisitListResponse>(mockGetVisits(10)).items[0])
+  })
+
+  it('형식 400(visitKey)이 차량 404보다 먼저, 남의 차량·없는 차량 404, 같은 정비소 다른 차량의 방문도 404', () => {
+    const bad = parseError(mockGetVisit(12, 'not-a-key'))
+    expect([bad.status, bad.code, bad.fieldErrors.map((f) => f.field)]).toEqual([400, 'INVALID_INPUT', ['visitKey']])
+    expect(parseError(mockGetVisit(12, KEY)).code).toBe('NOT_FOUND')
+    expect(parseError(mockGetVisit(999, KEY)).code).toBe('NOT_FOUND')
+    expect(parseError(mockGetVisit(4, KEY)).code).toBe('NOT_FOUND')
+    expect(parseError(mockGetVisit(10, '5eed0000-0000-4000-8000-0000000000ff')).code).toBe('NOT_FOUND')
+  })
 })
 
 describe('Mock (CONVENTIONS 7장, 07 7.2·7.4 시드)', () => {
@@ -239,8 +264,50 @@ describe('Mock (CONVENTIONS 7장, 07 7.2·7.4 시드)', () => {
     expect(records.find((r) => r.recordId === 11)).toMatchObject({ type: 'INSPECT', inspectResult: 'CAUTION', memo: '타이어 트레드 마모 진행, 다음 방문 때 교체 권장' })
   })
 
+  it('11 visitCount(chagok-docs#317 ⑳): 서버처럼 외부 기록만 있는 방문은 세지 않고 쪽과 무관하다 (차량 7)', () => {
+    const first = parse<VisitListResponse>(mockGetVisits(7, { size: 1 }))
+    expect(first.totalElements).toBe(2)
+    expect(first.visitCount).toBe(1)
+    expect(parse<VisitListResponse>(mockGetVisits(7, { page: 1, size: 1 })).visitCount).toBe(1)
+  })
+
+  it('11 필터 쿼리(03-2): 값이 있을 때만 itemId·from·to를 붙인다(필터 없으면 지금과 같은 주소)', () => {
+    expect(visitListQuery({})).toBe('')
+    expect(visitListQuery({ page: 1, size: 20 })).toBe('?page=1&size=20')
+    expect(visitListQuery({ itemId: 3, from: '2026-01-01', to: '2026-12-31' })).toBe('?itemId=3&from=2026-01-01&to=2026-12-31')
+    expect(visitListQuery({ from: '', to: '2026-06-30' })).toBe('?to=2026-06-30')
+  })
+
+  it('11 Mock 필터(03-2): 서버처럼 방문일 기간·항목으로 거르고 건수는 거른 결과, visitCount는 그대로, from>to는 400(from)', () => {
+    const all = parse<VisitListResponse>(mockGetVisits(10))
+    const firstItem = all.items[0].records[0].itemId
+    const byItem = parse<VisitListResponse>(mockGetVisits(10, { itemId: firstItem }))
+    expect(byItem.items.every((v) => v.records.every((r) => r.itemId === firstItem))).toBe(true)
+    expect(byItem.recordCount).toBe(byItem.items.reduce((n, v) => n + v.records.length, 0))
+    expect(byItem.visitCount).toBe(all.visitCount)
+    const lastDate = all.items[0].visitDate
+    const onlyLast = parse<VisitListResponse>(mockGetVisits(10, { from: lastDate, to: lastDate }))
+    expect(onlyLast.items.map((v) => v.visitDate)).toEqual(all.items.filter((v) => v.visitDate === lastDate).map((v) => v.visitDate))
+    const bad = mockGetVisits(10, { from: '2026-12-31', to: '2026-01-01' })
+    expect(bad.status).toBe(400)
+    expect((bad.body as { error: { fieldErrors: { field: string }[] } }).error.fieldErrors[0].field).toBe('from')
+  })
+
+  it('11 Mock 검사 순서·형식(03-2, contract-checker 지적): 형식 400 → from>to 400 → 남의 차량 404, 형식 오류 field는 그 쿼리', () => {
+    const fieldOf = (r: { body: unknown }) => (r.body as { error: { fieldErrors: { field: string }[] } }).error.fieldErrors[0].field
+    // B 정비소 차량 12에도 from>to는 404보다 먼저 400(서버 순서)
+    const swapped = mockGetVisits(12, { from: '2026-12-31', to: '2026-01-01' })
+    expect(swapped.status).toBe(400)
+    expect(fieldOf(swapped)).toBe('from')
+    expect(mockGetVisits(12).status).toBe(404)
+    expect(fieldOf(mockGetVisits(10, { itemId: 1.5 }))).toBe('itemId')
+    expect(fieldOf(mockGetVisits(10, { from: '2026-13-01' }))).toBe('from')
+    expect(fieldOf(mockGetVisits(10, { to: '20261231' }))).toBe('to')
+    expect(mockGetVisits(10, { from: '2024-02-29', to: '2026-12-31' }).status).toBe(200) // 윤년 날짜는 통과
+  })
+
   it('11 기록이 없는 차량은 items [] (90마0005)', () => {
-    expect(parse<VisitListResponse>(mockGetVisits(5))).toEqual({ items: [], page: 0, size: 20, totalElements: 0, totalPages: 0 })
+    expect(parse<VisitListResponse>(mockGetVisits(5))).toEqual({ items: [], page: 0, size: 20, totalElements: 0, totalPages: 0, visitCount: 0, recordCount: 0 })
   })
 
   it('11 쪽 나누기: size만큼 자르고, 쪽 오류는 404보다 먼저 400', () => {
@@ -249,6 +316,10 @@ describe('Mock (CONVENTIONS 7장, 07 7.2·7.4 시드)', () => {
     expect(first.items).toHaveLength(2)
     expect(first.totalPages).toBe(2)
     expect(second.items.map((v) => v.visitDate)).toEqual(['2023-12-14'])
+    // 범위 밖 쪽은 마지막 쪽(P2-E5 규약 chagok-docs#335, 응답 page가 실제 쪽)
+    const beyond = parse<VisitListResponse>(mockGetVisits(10, { page: 9, size: 2 }))
+    expect(beyond.page).toBe(1)
+    expect(beyond.items).toEqual(second.items)
     expect(parse<VisitListResponse>(mockGetVisits(10, { size: 100 })).size).toBe(50)
     expect(parseError(mockGetVisits(12, { page: -1 })).code).toBe('INVALID_INPUT')
   })
@@ -449,5 +520,24 @@ describe('37·38 정비 기록 수정·수정 이력 (P0-나머지 #34, 08 7.1 3
     expect(parseError(mockGetRecordRevisions(999)).code).toBe('NOT_FOUND')
     const edited = Object.values(FIXTURES[1]).flat().flatMap((v) => v.records).filter((r) => r.edited)
     expect(edited.map((r) => r.recordId)).toEqual([16])
+  })
+})
+
+describe('56 새 항목 추가 (P1-보완 03-4, chagok-docs#316)', () => {
+  it('POST /api/items 에 본문 그대로, 응답은 13의 항목 하나', async () => {
+    const created = { itemId: 7, code: 'CUSTOM_1', name: '냉각수', cycleMonths: 24, cycleKm: 40000, active: true, sortOrder: 7 }
+    fetchMock.mockResolvedValue(jsonResponse(200, okBody(created)))
+    await expect(createItem({ name: '냉각수', cycleMonths: 24, cycleKm: 40000 })).resolves.toEqual(created)
+    const [path, init] = fetchMock.mock.calls[0]
+    expect([path, init.method, JSON.parse(init.body)]).toEqual(['/api/items', 'POST', { name: '냉각수', cycleMonths: 24, cycleKm: 40000 }])
+  })
+
+  it('Mock: 서버와 같은 순서 — 형식 400(필드마다) → 같은 이름 409 CONFLICT, 정상이면 CUSTOM_1·맨 뒤·사용', () => {
+    const bad = parseError(mockCreateItem({ name: ' ', cycleMonths: 0, cycleKm: 40000 }))
+    expect(bad.fieldErrors).toEqual([{ field: 'name', reason: '필수 입력입니다.' }, { field: 'cycleMonths', reason: '1 이상이어야 합니다.' }])
+    expect(parseError(mockCreateItem({ name: '엔진오일', cycleMonths: 6, cycleKm: 10000 })).code).toBe('CONFLICT')
+    expect(parse<ServiceItem>(mockCreateItem({ name: ' 냉각수 ', cycleMonths: 24, cycleKm: 40000 }))).toEqual(
+      { itemId: 7, code: 'CUSTOM_1', name: '냉각수', cycleMonths: 24, cycleKm: 40000, active: true, sortOrder: 7 },
+    )
   })
 })

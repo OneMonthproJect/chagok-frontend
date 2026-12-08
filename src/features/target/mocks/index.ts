@@ -44,6 +44,8 @@ export function mockGetTargets(): MockResponse {
     activeReservation: t.activeReservation
       ? { reservationId: t.activeReservation.reservationId, reservedAt: `${shift(today, 0, t.activeReservation.dayOffset)}T${t.activeReservation.time}` }
       : null,
+    // P1 08 14: 연락 기록일(30일 판정은 서버 몫 — Mock은 픽스처 값만 옮긴다)
+    contactedAt: 'contactedDaysAgo' in t ? shift(today, 0, -(t.contactedDaysAgo as number)) : null,
   }))
   return { status: 200, body: { success: true, data: { asOf: today, items }, error: null } }
 }

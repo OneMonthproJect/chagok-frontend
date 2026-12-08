@@ -62,6 +62,10 @@
   border: 1px solid var(--ck-border-soft);
   background: var(--ck-surface);
 }
+/* 약식 도면 카드: 함께 보기의 sticky가 동작하게 스크롤 상자를 만들지 않고 잘라만 낸다 */
+.s07__card--diagram {
+  overflow: clip;
+}
 .s07__card--padded {
   padding: var(--ck-space-6);
 }
@@ -72,6 +76,14 @@
 .s07__section-header {
   padding: var(--ck-space-5);
   border-bottom: 1px solid var(--ck-border-soft);
+}
+/* 머리 오른쪽에 보기 전환 버튼(약식 도면, #113) */
+.s07__section-header--split {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--ck-space-3);
 }
 .s07__section-title {
   margin: 0;
@@ -88,27 +100,8 @@
   padding: var(--ck-space-5);
 }
 .s07__section-loading {
-  display: block;
-  height: 240px;
+  /* 불러오는 중 자리(shared/ui/Skeleton)의 카드 안 여백 */
   margin: var(--ck-space-5);
-  border-radius: var(--ck-radius-md);
-  background: var(--ck-surface-muted);
-}
-.s07__skeleton {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ck-space-5);
-}
-.s07__skeleton-block {
-  border-radius: var(--ck-radius-xl);
-  border: 1px solid var(--ck-border-soft);
-  background: var(--ck-surface);
-}
-.s07__skeleton-block--header {
-  height: 150px;
-}
-.s07__skeleton-block--body {
-  height: 360px;
 }
 
 /* 차량 수정 인라인 입력 (#32) */

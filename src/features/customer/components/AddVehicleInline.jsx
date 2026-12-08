@@ -2,7 +2,9 @@ import { useEffect, useId, useRef, useState } from 'react'
 import Button from '@/shared/ui/Button.jsx'
 import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
 import FormField from '@/shared/ui/FormField.jsx'
+import VehicleModelInput from './VehicleModelInput.jsx'
 import { ApiError, DEFAULT_MESSAGES } from '@/shared/api/client'
+import { currentYearSeoul } from '@/shared/lib/date'
 import { addVehicle } from '../api'
 import {
   MIN_MODEL_YEAR,
@@ -29,7 +31,7 @@ const EMPTY = { plateNumber: '', model: '', modelYear: '', mileage: '' }
 export default function AddVehicleInline({ customerId, onAdded, onCancel }) {
   const idPrefix = useId()
   const fieldId = (name) => `${idPrefix}-${name}`
-  const currentYear = new Date().getFullYear()
+  const currentYear = currentYearSeoul()
 
   const [form, setForm] = useState(EMPTY)
   const [errors, setErrors] = useState({})
@@ -139,7 +141,7 @@ export default function AddVehicleInline({ customerId, onAdded, onCancel }) {
           {textInput('plateNumber', { placeholder: '예) 12가3456' })}
         </FormField>
         <FormField id={fieldId('model')} label="차종" required error={shown.model ? errors.model : undefined}>
-          {textInput('model', { placeholder: '예) 아반떼' })}
+          <VehicleModelInput value={form.model} onChange={(v) => update('model', v)} onBlur={() => blur('model')} placeholder="예) 아반떼" />
         </FormField>
         <FormField id={fieldId('modelYear')} label="연식" suffix="년" error={shown.modelYear ? errors.modelYear : undefined}>
           {textInput('modelYear', { inputMode: 'numeric', placeholder: `${MIN_MODEL_YEAR}~${currentYear + 1}` })}

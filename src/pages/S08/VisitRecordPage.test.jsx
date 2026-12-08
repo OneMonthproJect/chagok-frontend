@@ -11,6 +11,7 @@ import VisitRecordPage from './VisitRecordPage.jsx'
 // 주행거리 경계(0·2,000,000 / 2,000,001·-1), 미래 방문일, 404 → 찾을 수 없음,
 // 저장 전 미리보기(10, #35)는 방문 정보 아래에 있고 실패해도 저장을 막지 않음(자세한 동작은 VisitPreview.test.jsx),
 // P0-나머지 #29: 거절·외부(정비일·주행거리)·점검 결과 입력(F-MNT-02·03), D-58은 교체·점검일 때만, 미리보기 꼬리표(F-CYC-02)
+// P2-E4 2단계(chagok-frontend#223): 사용 부품 고르기(75 검색) → 12 `parts`, 화면 검사, 400 parts[i].*·409 INSUFFICIENT_STOCK은 그 줄에
 
 let fetchMock
 let location
@@ -161,7 +162,8 @@ describe('S-08 방문·정비 기록', () => {
     expect(document.querySelector('.vehicle-header__plate').textContent).toBe('78라0004')
     // 순서: 방문 정보 → 미리보기 → 항목 기록 → 담당 정비사 (09 S-08 2·3·4·5번)
     const titles = Array.from(document.querySelectorAll('.s08 h2')).map((h) => h.textContent)
-    expect(titles.slice(-4)).toEqual(['방문 정보', '확인이 필요한 항목', '정비 항목 기록', '담당 정비사'])
+    // P2-E4 2단계: 「사용 부품」(선택)은 항목 기록 아래. 75는 검색어를 넣을 때만 부른다(위 호출 목록에 없음)
+    expect(titles.slice(-5)).toEqual(['방문 정보', '확인이 필요한 항목', '정비 항목 기록', '사용 부품', '담당 정비사'])
     expect(document.querySelector('.visit-preview__chip').textContent).toBe('저장 전 미리보기 — 기록되지 않음')
     expect(document.querySelector('.vehicle-header__customer').textContent).toContain('최지은')
     expect(input('visit-date').value).toBe('2026-11-24')
@@ -362,8 +364,56 @@ describe('S-08 방문·정비 기록', () => {
     expect(location.pathname).toBe('/vehicles/4')
   })
 
-  it('네트워크 오류도 입력값 유지, 다시 보내지 않음', async () => {
-    serve({ save: () => Promise.reject(new TypeError('Failed to fetch')) })
+  it('「다시 시도」 진행 중에는 「저장」을 눌러도 요청은 한 번, 사용 부품 줄도 잠근다 (POL-120, #283)', async () => {
+    let count = 0
+    let finish
+    serve({
+      save: () => {
+        count += 1
+        if (count === 1) return fail(500, 'INTERNAL_ERROR', '일시적인 오류가 발생했습니다.')()
+        return new Promise((resolve) => (finish = () => resolve(new Response(JSON.stringify({ success: true, data: SAVED, error: null }), { status: 200 }))))
+      },
+    })
+    renderPage()
+    await settle()
+
+    choose(1, 'REPLACE')
+    click(saveButton())
+    await settle()
+    await settle()
+    expect(posts()).toHaveLength(1)
+
+    click(button('다시 시도'))
+    await settle()
+    expect(posts()).toHaveLength(2)
+    // 알림이 지워져 「다시 시도」가 사라져도 주 「저장」은 같은 잠금으로 막힌다
+    expect(saveButton().disabled).toBe(true)
+    expect(input('s08-parts-search').disabled).toBe(true)
+    click(saveButton())
+    await settle()
+    expect(posts()).toHaveLength(2)
+
+    await act(async () => finish())
+    await settle()
+    expect(posts()).toHaveLength(2)
+    expect(location.pathname).toBe('/vehicles/4')
+  })
+
+  // FE3-3 (M4 통합검증 2회차 재현: 첫 저장은 서버가 처리했는데 응답만 끊김 → [다시 시도]로 두 번째 저장 → 재고 28→26).
+  // 응답 없음이면 [다시 시도]를 주지 않고 11로 같은 방문이 있는지 확인해 알린다. 저장됐을 수 있으면 다시 저장 전에 한 번 더 확인.
+  const VISITS_PATH = '/api/vehicles/4/visits?size=20&from=2026-11-24&to=2026-11-24'
+  const visitList = (items) => ok({ items, page: 0, size: 20, totalElements: items.length, totalPages: 1, visitCount: items.length, recordCount: 1 })
+  const SAME_VISIT = {
+    visitKey: SAVED.visitKey, visitDate: '2026-11-24', mileage: 45000, staffName: '김정비',
+    records: [{ recordId: 31, itemId: 6, itemName: '배터리', type: 'INSPECT', date: '2026-11-24', memo: null, source: 'SHOP', inspectResult: null,
+      version: 0, edited: false, staff: { staffId: 2, name: '김정비' }, mileage: 45000 }],
+  }
+  const networkDown = () => Promise.reject(new TypeError('Failed to fetch'))
+  const gets11 = () => fetchMock.mock.calls.filter(([path, init]) => path === VISITS_PATH && (init?.method ?? 'GET') === 'GET')
+
+  it('응답 없음(FE3-3): [다시 시도] 없이 11로 확인 — 같은 방문이 있으면 알리고, 다시 저장은 확인을 한 번 더 받은 뒤에만', async () => {
+    serve({ save: networkDown })
+    routes[VISITS_PATH] = visitList([SAME_VISIT])
     renderPage()
     await settle()
 
@@ -372,14 +422,100 @@ describe('S-08 방문·정비 기록', () => {
     await settle()
     await settle()
 
-    expect(document.querySelector('.error-notice').textContent).toContain('서버에 연결하지 못했습니다.')
-    // 실제로는 저장됐을 수 있어(응답만 끊김) 입력값을 잃지 않고 S-07을 새 창으로 열어 확인하게 한다(08 0.2)
+    const notice = document.querySelector('.error-notice')
+    expect(notice.textContent).toContain('저장됐는지 확인하지 못했습니다.')
+    expect(notice.textContent).toContain('같은 날 같은 항목의 방문이 있습니다')
+    expect(notice.textContent).not.toContain('저장하지 못했습니다') // 실패로 단정하지 않는다
+    expect(button('다시 시도')).toBeUndefined()
+    expect(gets11()).toHaveLength(1)
     const check = document.querySelector('.s08__check-saved')
     expect(check.getAttribute('href')).toBe('/vehicles/4')
     expect(check.getAttribute('target')).toBe('_blank')
     expect(posts()).toHaveLength(1)
     expect(document.querySelector('input[name="record-6"][value="INSPECT"]').checked).toBe(true)
     expect(location.pathname).toBe('/visits/new')
+
+    // [저장]을 다시 눌러도 바로 보내지 않는다 — 확인 대화상자
+    click(saveButton())
+    await settle()
+    expect(posts()).toHaveLength(1)
+    expect(document.body.textContent).toContain('같은 방문이 이미 저장됐을 수 있습니다')
+    click(button('돌아가기'))
+    await settle()
+    expect(posts()).toHaveLength(1)
+
+    // 사람이 확인하고 [그래도 저장]을 누를 때만 보낸다
+    routes['POST /api/vehicles/4/visits'] = ok(SAVED)
+    click(saveButton())
+    await settle()
+    click(button('그래도 저장'))
+    await settle()
+    await settle()
+    expect(posts()).toHaveLength(2)
+    expect(postBody(1)).toEqual(postBody(0))
+    expect(location.pathname).toBe('/vehicles/4')
+  })
+
+  it('응답 없음인데 11에 같은 방문이 없으면 입력 유지 안내, [저장]은 확인 없이 다시 보낼 수 있다', async () => {
+    serve({ save: networkDown })
+    routes[VISITS_PATH] = visitList([{ ...SAME_VISIT, records: [{ ...SAME_VISIT.records[0], itemId: 1 }] }]) // 다른 항목의 방문
+    renderPage()
+    await settle()
+
+    choose(6, 'INSPECT')
+    click(saveButton())
+    await settle()
+    await settle()
+    expect(document.querySelector('.error-notice').textContent).toContain('정비 이력에 같은 방문이 없습니다')
+
+    routes['POST /api/vehicles/4/visits'] = ok(SAVED)
+    click(saveButton())
+    await settle()
+    expect(posts()).toHaveLength(2)
+    expect(location.pathname).toBe('/vehicles/4')
+  })
+
+  it('응답 없음인데 11도 실패하면 「확인하지 못함」 — [다시 확인]은 사람이 누를 때만, 다시 저장은 확인 뒤', async () => {
+    serve({ save: networkDown })
+    routes[VISITS_PATH] = fail(500, 'INTERNAL_ERROR', '잠시 후 다시 시도해 주세요.')
+    renderPage()
+    await settle()
+
+    choose(6, 'INSPECT')
+    click(saveButton())
+    await settle()
+    await settle()
+    expect(document.querySelector('.error-notice').textContent).toContain('정비 이력도 불러오지 못해 저장 여부를 모릅니다')
+    await settle()
+    expect(gets11()).toHaveLength(1) // 자동으로 다시 부르지 않음
+
+    routes[VISITS_PATH] = visitList([SAME_VISIT])
+    click(button('다시 확인'))
+    await settle()
+    await settle()
+    expect(gets11()).toHaveLength(2)
+    expect(document.querySelector('.error-notice').textContent).toContain('같은 날 같은 항목의 방문이 있습니다')
+    click(saveButton())
+    await settle()
+    expect(posts()).toHaveLength(1)
+    expect(document.body.textContent).toContain('같은 방문이 이미 저장됐을 수 있습니다')
+  })
+
+  it('저장 중에는 방문 정보·항목 기록·담당 칸도 잠긴다(FE3-4) — 보낸 값과 화면 값이 달라지지 않게', async () => {
+    let finish
+    serve({ save: () => new Promise((resolve) => (finish = () => resolve(new Response(JSON.stringify({ success: true, data: SAVED, error: null }), { status: 200 })))) })
+    renderPage()
+    await settle()
+
+    type('visit-mileage', '55000')
+    choose(1, 'REPLACE')
+    click(saveButton())
+    await settle()
+    expect(input('visit-mileage').closest('fieldset').disabled).toBe(true)
+    expect(document.querySelector('input[name="record-1"][value="REPLACE"]').closest('fieldset.s08__lock').disabled).toBe(true)
+    await act(async () => finish())
+    await settle()
+    expect(location.pathname).toBe('/vehicles/4')
   })
 
   it('D-58: 연식·주행거리가 비어 있는 차량은 안내 + 두 칸 필수, 연식은 vehicle.modelYear로 보낸다', async () => {
@@ -926,5 +1062,174 @@ describe('S-08 담당 정비사 (P0-나머지)', () => {
     await settle()
     expect(posts()).toHaveLength(0)
     expect(fieldMessage('visit-mechanic')).toContain('담당 정비사를 골라 주세요.')
+  })
+})
+
+describe('S-08 사용 부품 (P2-E4 2단계, 12 parts)', () => {
+  const part = (partId, partNo, name, unit, currentQuantity, stockStatus) => ({
+    partId, partNo, name, category: 'OIL', manufacturer: null, spec: null, unit, currentQuantity, safetyQuantity: 2, stockStatus,
+    location: null, supplierName: null, lastInAt: null, lastUsedAt: null, active: true, version: 0,
+  })
+  const OIL = part(1, 'OIL-5W30', '엔진오일 5W-30', 'L', 50.5, 'OK')
+  const FILTER = part(2, 'FLT-OIL-01', '오일필터', 'EA', 1, 'LOW')
+  const partsCard = () => document.querySelector('[aria-labelledby="s08-parts-title"]')
+  const searchPath = (q) => `/api/parts?${new URLSearchParams({ q, size: '10' })}`
+
+  function servePartsSearch() {
+    routes[searchPath('오일')] = ok({ items: [OIL, FILTER], page: 0, size: 10, totalElements: 2, totalPages: 1 })
+  }
+  async function addParts(...names) {
+    type('s08-parts-search', '오일')
+    await waitSearch()
+    for (const name of names) {
+      const target = Array.from(partsCard().querySelectorAll('.part-usage__result')).find((b) => b.textContent.startsWith(name))
+      click(target)
+    }
+  }
+
+  it('검색(75)해 고른 부품은 현재고·재고 상태와 함께 줄로, 저장하면 12에 parts(JSON 숫자)를 넣는다', async () => {
+    serve()
+    servePartsSearch()
+    renderPage()
+    await settle()
+    expect(partsCard().textContent).toContain('사용한 부품이 없으면 비워 두세요.')
+
+    choose(1, 'REPLACE')
+    await addParts('엔진오일 5W-30', '오일필터')
+    const rows = partsCard().querySelectorAll('.part-usage__row')
+    expect(rows).toHaveLength(2)
+    expect(rows[1].textContent).toContain('현재고 1개')
+    expect(rows[1].textContent).toContain('부족')
+    // 이미 넣은 부품은 다시 고를 수 없다
+    expect(Array.from(partsCard().querySelectorAll('.part-usage__result')).every((b) => b.disabled)).toBe(true)
+
+    type('s08-parts-1-quantity', '4.5')
+    const source = document.getElementById('s08-parts-2-source')
+    act(() => {
+      source.value = 'CUSTOMER'
+      source.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    click(saveButton())
+    await settle()
+    expect(postBody().parts).toEqual([
+      { partId: 1, quantity: 4.5, source: 'STOCK' },
+      { partId: 2, quantity: 1, source: 'CUSTOMER' },
+    ])
+    expect(location.pathname).toBe('/vehicles/4')
+  })
+
+  it('고른 부품이 없으면 12에 parts를 보내지 않는다 (P0 요청 모양 그대로)', async () => {
+    serve()
+    renderPage()
+    await settle()
+    choose(1, 'REPLACE')
+    click(saveButton())
+    await settle()
+    expect('parts' in postBody()).toBe(false)
+  })
+
+  it('화면 검사: EA 소수는 보내지 않고 그 줄에, 빼기로 줄을 지운다', async () => {
+    serve()
+    servePartsSearch()
+    renderPage()
+    await settle()
+    choose(1, 'REPLACE')
+    await addParts('오일필터')
+    type('s08-parts-2-quantity', '1.5')
+    click(saveButton())
+    await settle()
+    expect(posts()).toHaveLength(0)
+    expect(fieldMessage('s08-parts-2-quantity')).toContain('0 이상의 정수로 입력해 주세요.')
+    expect(document.querySelector('.error-notice').textContent).toContain('입력값을 확인해 주세요')
+    click(partsCard().querySelector('[aria-label="오일필터 빼기"]'))
+    await settle()
+    expect(partsCard().querySelectorAll('.part-usage__row')).toHaveLength(0)
+  })
+
+  it('409 INSUFFICIENT_STOCK → 그 줄 「현재고 n보다 많습니다.」, 입력값·고른 항목 유지, 다시 시도 버튼 없음(자동 재전송 없음)', async () => {
+    serve({
+      save: () =>
+        jsonResponse(409, {
+          success: false, data: null,
+          error: { code: 'INSUFFICIENT_STOCK', message: '재고가 부족합니다. 현재고를 확인해 주세요.', fieldErrors: [], details: { partId: 2, available: 1 } },
+        }),
+    })
+    servePartsSearch()
+    renderPage()
+    await settle()
+    choose(1, 'REPLACE')
+    await addParts('오일필터')
+    type('s08-parts-2-quantity', '3')
+    click(saveButton())
+    await settle()
+    expect(posts()).toHaveLength(1)
+    expect(fieldMessage('s08-parts-2-quantity')).toContain('현재고 1개보다 많습니다.')
+    expect(input('s08-parts-2-quantity').value).toBe('3')
+    expect(document.querySelector('input[name="record-1"][value="REPLACE"]').checked).toBe(true)
+    expect(button('다시 시도')).toBeUndefined()
+    expect(location.pathname).toBe('/visits/new')
+    // 그 줄을 고치면 오류가 지워진다
+    type('s08-parts-2-quantity', '1')
+    expect(fieldMessage('s08-parts-2-quantity')).toBeNull()
+  })
+
+  it('400: parts[i].* 는 보낸 순서의 그 줄에, 방문 칸 오류는 그대로 칸 옆에', async () => {
+    serve({
+      save: fail(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', [
+        { field: 'parts[1].partId', reason: '사용 안 함 부품은 새로 쓸 수 없습니다.' },
+        { field: 'mileage', reason: '0 이상 2,000,000 이하로 입력해 주세요.' },
+      ]),
+    })
+    servePartsSearch()
+    renderPage()
+    await settle()
+    choose(1, 'REPLACE')
+    await addParts('엔진오일 5W-30', '오일필터')
+    click(saveButton())
+    await settle()
+    const rows = partsCard().querySelectorAll('.part-usage__row')
+    expect(rows[1].textContent).toContain('사용 안 함 부품은 새로 쓸 수 없습니다.')
+    expect(rows[0].textContent).not.toContain('사용 안 함')
+    expect(fieldMessage('visit-mileage')).toContain('0 이상 2,000,000 이하로 입력해 주세요.')
+  })
+
+  it('75 검색 실패는 사람이 누르는 다시 불러오기, 고른 줄·기록은 그대로', async () => {
+    serve()
+    routes[searchPath('오일')] = fail(500, 'INTERNAL_ERROR', '잠시 후 다시 시도해 주세요.')
+    renderPage()
+    await settle()
+    type('s08-parts-search', '오일')
+    await waitSearch()
+    expect(partsCard().textContent).toContain('부품을 불러오지 못했습니다.')
+    servePartsSearch()
+    click(Array.from(partsCard().querySelectorAll('button')).find((b) => b.textContent.trim() === '다시 불러오기'))
+    await settle()
+    expect(partsCard().querySelectorAll('.part-usage__result')).toHaveLength(2)
+  })
+
+  it('차량을 바꾸면 고른 부품도 처음으로(다른 차량 방문에 저장되지 않게)', async () => {
+    serve()
+    serve({ vehicle: ok(EMPTY_VEHICLE), id: 11 })
+    servePartsSearch()
+    routes.customers = ok({
+      items: [
+        { customerId: 4, name: '최지은', phone: '010-****-0004', consent: true, vehicles: [{ vehicleId: 4, plateNumber: '78라0004' }] },
+        { customerId: 10, name: '오세훈', phone: '010-****-0010', consent: true, vehicles: [{ vehicleId: 11, plateNumber: '66카0011' }] },
+      ],
+      page: 0, size: 20, totalElements: 2, totalPages: 1,
+    })
+    renderPage('/visits/new')
+    await waitSearch()
+    click(document.querySelectorAll('[role="option"]')[0])
+    await settle()
+    await addParts('오일필터')
+    expect(partsCard().querySelectorAll('.part-usage__row')).toHaveLength(1)
+    click(button('차량 바꾸기'))
+    await settle()
+    await waitSearch()
+    click(document.querySelectorAll('[role="option"]')[1])
+    await settle()
+    expect(document.querySelector('.vehicle-header__plate').textContent).toBe('66카0011')
+    expect(partsCard().querySelectorAll('.part-usage__row')).toHaveLength(0)
   })
 })

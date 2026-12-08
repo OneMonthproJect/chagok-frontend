@@ -1,0 +1,32 @@
+{
+  "_comment": "08 6장 15 GET /api/reservations?from=&to= 의 JSON 예시 그대로(P0-나머지 모양 — assignee 포함, phone 마스킹, chagok-docs#410 묶음 H). 출처: chagok-docs docs/08_api/08-06_예약.md(chagok-docs#410 묶음 H 브랜치 docs/#410-m4-h-contract-erd d73b1f5에서 다시 복사 — 그 PR이 develop에 먼저 머지된다). 08 예시가 바뀌면 이 파일도 08에서 다시 복사한다. 계약 시험 chagok-frontend#290.",
+  "response": {
+    "success": true,
+    "data": {
+      "from": "2026-11-23",
+      "to": "2026-11-23",
+      "items": [
+        {
+          "reservationId": 4,
+          "reservedAt": "2026-11-23T15:00:00",
+          "slotCount": 1,
+          "status": "RESERVED",
+          "needsAction": true,
+          "version": 0,
+          "vehicleId": 10,
+          "plateNumber": "55차0010",
+          "customerId": 10,
+          "customerName": "오세훈",
+          "phone": "010-****-0010",
+          "purposeSummary": "배터리",
+          "assignee": {
+            "staffId": 1,
+            "name": "박사장",
+            "colorIndex": 0
+          }
+        }
+      ]
+    },
+    "error": null
+  }
+}

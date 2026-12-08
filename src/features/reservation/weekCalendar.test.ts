@@ -49,7 +49,7 @@ describe('브라우저 시간대가 달라도 같은 주 (08 0.1)', () => {
 
 const item = (id: number, reservedAt: string, extra: Partial<ReservationListItem> = {}): ReservationListItem => ({
   reservationId: id, reservedAt, status: 'RESERVED', needsAction: false, version: 0,
-  vehicleId: id, plateNumber: `12가${id}`, customerId: id, customerName: `고객${id}`, phone: '010-****-0000', purposeSummary: null,
+  vehicleId: id, plateNumber: `12가${id}`, customerId: id, customerName: `고객${id}`, phone: '010-****-0000', purposeSummary: null, slotCount: 1, assignee: { staffId: 1, name: '박사장', colorIndex: 0 },
   ...extra,
 })
 
@@ -158,5 +158,35 @@ describe('Mock 15 — assigneeId (내 담당만)', () => {
   it('없는 id·다른 정비소 직원 id는 오류가 아니라 200 + 빈 items (08 15)', () => {
     resetReservationMocks()
     expect(ids({ ...period, assigneeId: 99 })).toEqual([])
+  })
+})
+
+describe('placeWeek lanes — 2칸 이상 예약이 낀 겹침 묶음만 좌우 레인 (D-21 개정, #220 후속)', () => {
+  const { days } = weekRange('2026-11-24')
+
+  it('혼자 있는 여러 칸 예약은 레인 하나(칸 전체 폭)', () => {
+    const p = placeWeek([item(1, '2026-11-24T11:30:00', { slotCount: 4 })], days)
+    expect(p.lanes[1]).toEqual({ lane: 0, lanes: 1 })
+    expect(Object.keys(p.continued).sort()).toEqual(['12:00', '12:30', '13:00'])
+  })
+
+  it('1칸 예약만 겹치면 레인을 만들지 않는다 (지금처럼 같은 칸에 쌓음)', () => {
+    const p = placeWeek([item(1, '2026-11-24T10:00:00'), item(2, '2026-11-24T10:00:00')], days)
+    expect(p.lanes).toEqual({})
+  })
+
+  it('여러 칸 예약 중간에 시작하는 예약은 옆 레인, 묶음이 끝난 뒤 예약은 새 묶음', () => {
+    const p = placeWeek([
+      item(1, '2026-11-24T11:30:00', { slotCount: 4 }), // 11:30~13:30
+      item(2, '2026-11-24T12:00:00'), // 겹침 → 레인 1
+      item(3, '2026-11-24T12:30:00'), // 2와 안 겹침 → 레인 1 다시 씀
+      item(4, '2026-11-24T13:30:00'), // 1이 끝난 뒤 → 레인 없음(1칸뿐인 새 묶음)
+      item(5, '2026-11-25T12:00:00', { slotCount: 2 }), // 다른 날은 따로
+    ], days)
+    expect(p.lanes[1]).toEqual({ lane: 0, lanes: 2 })
+    expect(p.lanes[2]).toEqual({ lane: 1, lanes: 2 })
+    expect(p.lanes[3]).toEqual({ lane: 1, lanes: 2 })
+    expect(p.lanes[4]).toBeUndefined()
+    expect(p.lanes[5]).toEqual({ lane: 0, lanes: 1 })
   })
 })

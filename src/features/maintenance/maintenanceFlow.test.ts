@@ -1,15 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
-  appendVisits,
   baseRecordText,
-  dateText,
-  hasMoreVisits,
   itemStatusTableRows,
   kmText,
   visitCountText,
   visitMetaText,
 } from './maintenanceFlow'
-import type { ItemStatusItem, Visit } from './types'
+import type { ItemStatusItem } from './types'
 
 // S-07 표시 규칙 (09 S-07, 04 F-CUS-05·F-CYC-01·F-CYC-02). 상태·다음 정비일·다음 km는 서버 값 그대로, 글자 모양만 바꾼다.
 
@@ -27,11 +24,8 @@ const ITEM = (over: Partial<ItemStatusItem>): ItemStatusItem => ({
   ...over,
 })
 
-const VISIT = (visitKey: string): Visit => ({ visitKey, visitDate: '2026-10-24', mileage: null, staffName: '김정비', records: [] })
-
 describe('글자 모양', () => {
-  it('날짜는 점 표기, km는 천 단위 쉼표', () => {
-    expect(dateText('2026-09-24')).toBe('2026.09.24')
+  it('km는 천 단위 쉼표 (날짜 점 표기는 shared/lib/date.test.ts)', () => {
     expect(kmText(45000)).toBe('45,000 km')
     expect(kmText(null)).toBeNull()
   })
@@ -88,20 +82,5 @@ describe('꼬리표 (04 F-CYC-02, 08 10 lastDecline·lastCaution) — 문구는 
     expect(row.status).toBe('AHEAD')
     expect(row.tag).toBe('지난 방문 거절(2026.10.24)')
     expect(itemStatusTableRows([ITEM({})])[0].tag).toBeUndefined()
-  })
-})
-
-
-describe('더 보기', () => {
-  it('마지막 쪽이 아니면 더 있다', () => {
-    expect(hasMoreVisits(null)).toBe(false)
-    expect(hasMoreVisits({ page: 0, totalPages: 2 })).toBe(true)
-    expect(hasMoreVisits({ page: 1, totalPages: 2 })).toBe(false)
-    expect(hasMoreVisits({ page: 0, totalPages: 0 })).toBe(false)
-  })
-
-  it('뒤에 붙이고, 쪽 경계가 밀려 다시 온 방문은 한 번만', () => {
-    const merged = appendVisits([VISIT('a'), VISIT('b')], [VISIT('b'), VISIT('c')])
-    expect(merged.map((v) => v.visitKey)).toEqual(['a', 'b', 'c'])
   })
 })

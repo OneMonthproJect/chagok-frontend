@@ -1,5 +1,6 @@
 # 모든 PR에서 npm ci · lint(ESLint 경계 규칙) · 빌드(타입 검사 포함). 실패하면 PR에 ❌.
 # GitHub Free 운영: ❌가 머지를 자동으로 막지 않는다 → ❌인 PR은 머지하지 않는다 (CONTRIBUTING 5장).
+# dependency-audit: 운영 의존성 high 이상 취약점이면 실패, 개발 의존성은 보고만 (npm audit, D-97 S3, chagok-docs#318)
 name: frontend-ci
 on:
   pull_request:
@@ -8,6 +9,11 @@ on:
     branches: [develop, main]
 permissions:
   contents: read
+# 같은 PR에 새 커밋이 오면 앞 실행을 취소한다(낭비·대기 줄이기) — 개선가이드 프론트_2 03 CI/CD.
+# develop·main push는 커밋마다 group이 달라(github.sha) 대기 중인 실행이 새 실행으로 바뀌어 취소되는 일도 없다
+concurrency:
+  group: frontend-ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -26,3 +32,52 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      # 번들 예산: 첫 화면 JS·CSS(gzip)가 .size-limit.json 한도를 넘으면 실패 (라우트 분할이 풀리는 회귀를 막음)
+      - name: 번들 예산 (size-limit)
+        run: npx size-limit
+
+  e2e:
+    # 브라우저 E2E(Playwright): Mock 개발 서버를 띄워 핵심 사용자 흐름·권한·오류 격리·axe 위반 0을 확인 (e2e/, playwright.config.ts)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - name: Playwright 브라우저 설치 (Chromium)
+        run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+      - name: 실패 시 보고서·추적 파일 올리기
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
+  dependency-audit:
+    # npm audit은 package-lock.json만 읽는다(설치 없음). 운영 번들에 들어가는 의존성(--omit=dev)의 high·critical은 실패,
+    # 개발 도구(eslint·vite 등)는 결과만 요약에 남긴다. 기존 build 작업과 따로 돈다(필수 검사를 바꾸지 않음).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: 운영 의존성 취약점 (high 이상 차단)
+        run: npm audit --omit=dev --audit-level=high
+      - name: 전체 의존성 취약점 (개발 도구 포함, 보고만)
+        if: always()
+        continue-on-error: true
+        run: |
+          {
+            echo '### 프론트 의존성 취약점 (npm audit, 개발 도구 포함)'
+            echo '```'
+            npm audit --audit-level=low || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

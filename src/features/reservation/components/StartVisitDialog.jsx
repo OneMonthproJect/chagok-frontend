@@ -4,13 +4,14 @@ import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
 import FormField from '@/shared/ui/FormField.jsx'
 import Modal from '@/shared/ui/Modal.jsx'
 import { CONFIRM_BACK_LABEL, START_TEXT, reservedAtText, startRequestBody, validateStartInput } from '../panelFlow'
+import { slotCountOf } from '../slots'
 import './ReservationPanel.css'
 
 // 방문 접수 입력 대화상자 (09 S-02 「방문 접수에서 차량의 연식·최근 주행거리가 비어 있으면 입력 칸이 열린다」, D-58, 08 39, #33).
 // 차량에 비어 있는 칸만 연다(missing). 둘 다 있으면 이 대화상자 없이 패널에서 바로 보낸다(ReservationPanel).
 // 보내기: onSubmit(body)가 Promise<PanelChangeResult>를 돌려준다. 성공·409(패널이 다시 읽음)·stale이면 닫고,
 // 그 밖의 실패(400·403·500·네트워크)는 열어 둔 채 입력값을 지키고 오류를 보인다(05 POL-121·125). 400의 fieldErrors는 칸 아래.
-// target: { plateNumber, customerName, reservedAt }, missing: { modelYear, mileage }
+// target: { plateNumber, customerName, reservedAt, slotCount? }(2칸 이상이면 일시를 범위로, D-21 개정), missing: { modelYear, mileage }
 export default function StartVisitDialog({ target, missing, onSubmit, onClose }) {
   const [input, setInput] = useState({ modelYear: '', mileage: '' })
   const [errors, setErrors] = useState({})
@@ -75,7 +76,7 @@ export default function StartVisitDialog({ target, missing, onSubmit, onClose })
         <strong>
           {target.plateNumber} · {target.customerName}
         </strong>
-        <span>{reservedAtText(target.reservedAt)}</span>
+        <span>{reservedAtText(target.reservedAt, slotCountOf(target))}</span>
       </p>
       <p className="rsv-confirm__desc">{START_TEXT.description}</p>
       {serverError && <ErrorNotice error={serverError} />}

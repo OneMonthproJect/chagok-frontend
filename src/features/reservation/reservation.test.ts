@@ -4,7 +4,7 @@ import { getReservations } from './api'
 import { addDays, formatDayLabel, formatFullDate, formatTime, isValidDate, nowSeoul, todaySeoul } from './dates'
 import { reservationStatusLabel } from './status'
 import {
-  mockCancel, mockComplete, mockCreateReservation, mockGetPanel, mockGetReservations, mockNoShow, mockUpdate, resetReservationMocks,
+  mockCancel, mockComplete, mockCreateReservation, mockGetPanel, mockGetReservationSummary, mockGetReservations, mockNoShow, mockUpdate, resetReservationMocks,
 } from './mocks'
 import type { ReservationPeriodResponse } from './types'
 
@@ -99,6 +99,28 @@ describe('mocks (07 7.3 시드, 08 모양)', () => {
     expect(mockGetReservations({ from: today, to: addDays(today, -1) }).status).toBe(400)
     expect(mockGetReservations({ from: today, to: addDays(today, 42) }).status).toBe(400)
     expect(mockGetReservations({ from: today, to: addDays(today, 41) }).status).toBe(200)
+  })
+
+  it('15·42 DB 날짜 범위 밖(08 0.1)은 그 파라미터 400 — from > to·기간 검사보다 먼저(서버 validatePeriod 순서)', () => {
+    const fieldOf = (r: { status: number; body: unknown }) => {
+      try { parseResponse(r.status, r.body) } catch (e) { return (e as ApiError).fieldErrors[0]?.field }
+      return null
+    }
+    expect(fieldOf(mockGetReservations({ from: '9999-12-01', to: '9999-12-31' }))).toBe('to')
+    expect(fieldOf(mockGetReservations({ from: '9999-12-31', to: '2026-12-01' }))).toBe('from')
+    expect(fieldOf(mockGetReservationSummary({ from: '0999-12-31', to: '1000-01-05' }))).toBe('from')
+    expect(mockGetReservations({ from: '9999-12-01', to: '9999-12-30' }).status).toBe(200)
+  })
+
+  it('15·42 기간 오류 문구는 서버와 같다 (누락·범위·from > to·42일 초과)', () => {
+    const errOf = (r: { status: number; body: unknown }) => {
+      try { parseResponse(r.status, r.body) } catch (e) { return (e as ApiError).fieldErrors[0] }
+      return null
+    }
+    expect(errOf(mockGetReservations({ from: '', to: today }))).toEqual({ field: 'from', reason: '필수 입력입니다.' })
+    expect(errOf(mockGetReservations({ from: '9999-12-31', to: today }))).toEqual({ field: 'from', reason: '날짜를 확인해 주세요.' })
+    expect(errOf(mockGetReservations({ from: today, to: addDays(today, -1) }))).toEqual({ field: 'from', reason: '시작일은 종료일보다 늦을 수 없습니다.' })
+    expect(errOf(mockGetReservationSummary({ from: today, to: addDays(today, 42) }))).toEqual({ field: 'to', reason: '조회 기간은 최대 42일입니다.' })
   })
 
   it('16: 같은 차량 유효 예약이 있으면 409와 기존 예약 번호, 30분 단위가 아니면 400', () => {

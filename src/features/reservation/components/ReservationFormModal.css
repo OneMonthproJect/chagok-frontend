@@ -59,7 +59,8 @@
   gap: 20px;
   align-items: start;
 }
-.rsv-form__when input[type='date'] {
+.rsv-form__when input[type='date'],
+.rsv-form__when select {
   box-sizing: border-box;
   width: 100%;
   height: var(--ck-control-h);
@@ -68,6 +69,7 @@
   border-radius: var(--ck-radius-md);
   font: inherit;
 }
+.rsv-form__when-side { display: flex; flex-direction: column; gap: 16px; } /* 날짜 + 소요 시간(D-21 개정) */
 .rsv-form__time { display: flex; flex-direction: column; gap: 8px; }
 
 /* 시각 */
@@ -89,7 +91,7 @@
   cursor: pointer;
 }
 .time-slots__slot:hover:not(:disabled) { border-color: var(--ck-brand); }
-.time-slots__slot.is-selected { border-color: var(--ck-brand); background: var(--ck-brand); color: #fff; }
+.time-slots__slot.is-selected { border-color: var(--ck-brand); background: var(--ck-brand); color: var(--ck-text-inverse); }
 .time-slots__slot:disabled { background: var(--ck-surface-muted); color: var(--ck-text-disabled); cursor: not-allowed; }
 .time-slots__slot:focus-visible,
 .purpose-chip:focus-within { outline: 3px solid var(--ck-brand-ring); outline-offset: 2px; }
@@ -149,3 +151,6 @@
   .rsv-form__when { grid-template-columns: 1fr; }
   .time-slots__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+
+/* P2-E1 고른 일시가 쉬는 시간일 때 미리 알림(저장은 막지 않음 — 서버 16·19 400이면 시각 칸 오류) */
+.rsv-form__hint { margin: 0; color: var(--ck-tone-warn-fg); font-size: var(--ck-fs-meta); }

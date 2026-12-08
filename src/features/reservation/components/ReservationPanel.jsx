@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { noShowText } from '@/shared/lib/noShow'
 import Button from '@/shared/ui/Button.jsx'
 import EmptyState from '@/shared/ui/EmptyState.jsx'
 import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
@@ -19,6 +20,7 @@ import {
   reservedAtText,
   startMissingFields,
 } from '../panelFlow'
+import { slotCountOf } from '../slots'
 import AssigneeLabel from './AssigneeLabel.jsx'
 import CorrectDialog from './CorrectDialog.jsx'
 import PanelActions from './PanelActions.jsx'
@@ -28,6 +30,7 @@ import ReservationStatusBadge from './ReservationStatusBadge.jsx'
 import RevisionHistoryDialog from './RevisionHistoryDialog.jsx'
 import StartVisitDialog from './StartVisitDialog.jsx'
 import './ReservationPanel.css'
+import Skeleton from '@/shared/ui/Skeleton.jsx'
 
 // 예약 상세 패널 (09 S-02 「예약 상세 패널」, F-RSV-03·04·07~10, 08 17·18·20·21·39~41, 디자인 v3.0 Home-Week·Home-Panel-Conflict409).
 // 순서: 예약(일시·상태·담당·목적) → 고객·차량(전체 연락처, D-40) → 점검 주기 요약 → 최근 방문 2회 + [상세 이동] → 버튼.
@@ -74,7 +77,8 @@ export default function ReservationPanel({ panel, role = null, onClose, onComple
     return onStart({})
   }
 
-  const target = data && { plateNumber: data.vehicle.plateNumber, customerName: data.customer.name, reservedAt: data.reservation.reservedAt }
+  // slotCount: 확인창(취소·노쇼·방문 시작)의 일시를 「10:00~11:30」 범위로 (D-21 개정)
+  const target = data && { plateNumber: data.vehicle.plateNumber, customerName: data.customer.name, reservedAt: data.reservation.reservedAt, slotCount: slotCountOf(data.reservation) }
 
   return (
     <aside className="rsv-panel" aria-labelledby="rsv-panel-title" onKeyDown={handleKeyDown}>
@@ -117,7 +121,7 @@ export default function ReservationPanel({ panel, role = null, onClose, onComple
       )}
 
       {confirming && data && (
-        <PanelConfirmDialog action={confirming} target={target} onConfirm={() => onStatusChange(confirming)} onClose={() => setDialog(null)} />
+        <PanelConfirmDialog action={confirming} target={target} onConfirm={(reason) => onStatusChange(confirming, reason)} onClose={() => setDialog(null)} />
       )}
       {dialog === 'start' && data && (
         <StartVisitDialog
@@ -146,16 +150,11 @@ function PanelBody({ status, data, error, reload, onOpenVehicle }) {
   if (status === 'error') {
     return <ErrorNotice title={LOAD_FAILED_MESSAGE} error={error} onRetry={reload} retryLabel={RELOAD_LABEL} />
   }
-  if (!data) {
-    return (
-      <p className="rsv-panel__state" role="status">
-        예약을 불러오는 중…
-      </p>
-    )
-  }
+  if (!data) return <Skeleton label="예약을 불러오는 중…" sizes={[96, 160, 120]} />
 
   const { reservation, customer, vehicle, recentVisits, totalVisitCount, itemStatuses } = data
   const purposes = purposeLabels(reservation.purpose)
+  const noShow = noShowText(customer.noShowCount) // (P2-B2a) 1회 이상일 때만, 사실만
   const detailEnabled = canOpenVehicleDetail(totalVisitCount)
 
   return (
@@ -165,7 +164,7 @@ function PanelBody({ status, data, error, reload, onOpenVehicle }) {
           <ReservationStatusBadge status={reservation.status} />
           {reservation.needsAction && <em className="rsv-row__needs-action">처리 필요</em>}
         </div>
-        <p className="rsv-panel__when">{reservedAtText(reservation.reservedAt)}</p>
+        <p className="rsv-panel__when">{reservedAtText(reservation.reservedAt, slotCountOf(reservation))}</p>
         <dl className="rsv-panel__facts">
           {reservation.assignee && (
             <>
@@ -211,6 +210,7 @@ function PanelBody({ status, data, error, reload, onOpenVehicle }) {
           <span className={vehicle.modelYear == null ? 'rsv-panel__muted' : undefined}>{modelYearText(vehicle.modelYear)}</span>
           <span className={vehicle.latestMileage == null ? 'rsv-panel__muted' : undefined}>{mileageText(vehicle.latestMileage)}</span>
         </p>
+        {noShow && <p className="rsv-panel__meta">{noShow}</p>}
       </section>
 
       <section className="rsv-panel__section" aria-labelledby="rsv-panel-cycle">

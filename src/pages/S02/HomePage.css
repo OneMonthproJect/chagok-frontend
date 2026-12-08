@@ -1,12 +1,83 @@
 /* S-02 홈 (P0-핵심 목록 + P0-나머지 월 캘린더 #30·주 캘린더 #36) — 디자인 v3.0 page-header·card-panel·reservation-empty-state. --ck-* 는 #18 토큰, 기본값 포함 */
-.home-page { max-width: 1280px; }
+/* 홈은 가용 너비 전체를 쓴다(#144, 예전 max-width 1280px 제거). 늘어나는 것은 캘린더 칸·주 보기 시간 열 수뿐이고
+   요약 카드(최대 250px)·버튼·글자 크기는 고정이라 넓은 화면에서도 커지지 않는다 */
+/* --home-sticky-gap: 요약 카드(SummaryCards.css)와 우측 패널이 화면 위에 붙을 때의 여백 — 두 곳이 이 값 하나를 쓴다 */
+.home-page { --home-sticky-gap: 8px; }
 
-/* 예약 상세 패널(#26): 넓은 화면은 목록 오른쪽 열, 좁은 화면은 패널이 화면을 덮는다(ReservationPanel.css) */
-.home-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ck-space-5, 20px); align-items: start; }
-/* 왼쪽 열: 월 캘린더 카드 + 고른 날짜의 예약 목록 카드 (#30) */
-.home-main { min-width: 0; display: flex; flex-direction: column; gap: var(--ck-space-5, 20px); }
+/* 홈 그리드(#144): 1행 = 요약 카드, 2행 = 캘린더. 우측 패널은 2열에서 1~2행을 함께 차지한다.
+   요약 카드와 패널이 같은 행에서 시작하고 둘 다 sticky라, 요약 카드 높이가 줄바꿈·폭·배율로 바뀌어도
+   패널을 고정 높이만큼 내려 붙일 필요가 없다(예전 108px 가정 제거). 좁은 화면은 패널이 화면을 덮는다(ReservationPanel.css) */
+.home-layout { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: var(--ck-space-5, 20px); align-items: start; }
+/* 요약 줄(#144 후속): [오늘 예약]·[오늘 연락할 고객] 카드(최대 250px씩) + 고객 집계(최소 300px, 남는 폭).
+   요약 카드 칸은 400px 아래로 줄이지 않는다 — 폭이 모자라면(패널이 열린 1024~1200px, 좁은 화면) 고객 집계가 다음 줄로 내려가
+   요약 카드는 #144의 「패널이 열려도 글자 줄바꿈 없음」을 그대로 지킨다.
+   sticky는 줄 전체에 둔다(요약 카드 자체의 sticky·배경은 줄 안에서 끈다) */
+.home-summary-row {
+  grid-column: 1;
+  min-width: 0;
+  margin-bottom: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 12px;
+}
+.home-summary-row > .summary-cards { flex: 1 1 400px; min-width: 0; max-width: 512px; margin: 0; }
+.home-summary-row > .stats-card { flex: 1 1 300px; min-width: 0; }
+@media (min-width: 1024px) {
+  .home-summary-row {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    margin: calc(-1 * var(--home-sticky-gap)) 0 var(--home-sticky-gap);
+    padding: var(--home-sticky-gap) 0;
+    background: var(--ck-bg);
+  }
+  .home-summary-row > .summary-cards { position: static; margin: 0; padding: 0; background: none; }
+  /* 스크롤하면 요약 줄이 세로 여백을 줄여 낮아진다(글자·카드를 비율로 줄이지 않고 같은 크기 그대로).
+     요약 줄이 낮아진 만큼 아래 내용이 끌려 올라가면 스크롤이 떨리므로, 낮아진 높이만큼 .home-main 위에 여백을 둬 자리(문서 높이)는 그대로 둔다.
+     높이는 HomePage가 재서 --home-summary-delta(줄어든 만큼)·--home-summary-c(줄어든 줄 높이)로 넘긴다 */
+  .home-main { margin-top: var(--home-summary-delta, 0px); }
+  .home-summary-row.is-compact .summary-card { min-height: 0; padding: 8px 14px; }
+  .home-summary-row.is-compact .summary-card__row { margin-top: 2px; }
+  .home-summary-row.is-compact .stats-card--compact { min-height: 0; }
+  .home-summary-row.is-compact .stats-card--compact .stats-card__head { padding-top: 8px; }
+  .home-summary-row.is-compact .stats-card--compact .stats-card__body { padding: 4px 14px 8px; gap: 12px; grid-auto-flow: column; justify-content: start; align-items: center; }
+  .home-summary-row.is-compact .stats-card--compact .stats-card__number dd { margin-top: 0; font-size: 18px; }
+  /* 주 캘린더 날짜 머리줄이 붙는 높이: 줄어든 요약 줄 바로 아래 */
+  .home-layout { --wcal-sticky-top: var(--home-summary-c, 0px); }
+}
+
+/* 왼쪽 열: 캘린더 카드 (#30 · #36). 고른 날짜의 예약 목록은 우측 패널(#144 후속) */
+.home-main { grid-column: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--ck-space-5, 20px); }
 @media (min-width: 1024px) {
   .has-panel .home-layout { grid-template-columns: minmax(0, 1fr) var(--ck-panel-w, 380px); }
+  /* 오늘 예약 목록·고른 날짜의 예약 목록(월 보기)·예약 상세가 함께 쓰는 칸. 크기는 그리드가 정하고(size containment: 패널 내용 길이가 행 높이를 늘리지 않음),
+     패널은 그 칸 높이와 화면 높이 중 작은 쪽을 쓴다 → 목록↔상세 전환 때 너비·높이·위치가 같다. 긴 내용은 패널 안에서 스크롤 */
+  .home-panel-slot {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: stretch;
+    min-height: 0;
+    contain: size;
+  }
+  .home-panel-slot > .rsv-panel {
+    top: var(--home-sticky-gap); /* 요약 카드가 붙는 위치와 같다 */
+    /* 화면 높이 − 위 여백 − 본문 아래 여백(.app-main --app-main-pad-bottom). 끝까지 스크롤해도 위쪽이 요약 카드와 같은
+       높이에 남고 아래쪽은 캘린더 끝과 맞는다(칸보다 길면 sticky가 위로 밀려 올라가므로).
+       주의: 칸 높이는 grid-row span·align-self: stretch에서만 나온다 — 둘을 바꾸면 패널 높이가 0이 된다 */
+    /* dvh를 모르는 브라우저(Chrome 107·Safari 15.3 이하)는 아래 dvh 선언을 통째로 버리므로 vh 대체값을 먼저 둔다 */
+    height: min(100%, calc(100vh - var(--home-sticky-gap) - var(--app-main-pad-bottom, 24px)));
+    height: min(100%, calc(100dvh - var(--home-sticky-gap) - var(--app-main-pad-bottom, 24px)));
+    max-height: none;
+  }
+  /* 일 보기: 그날 목록이 짧으면 칸이 낮아져 우측 패널(예약 상세)이 주·월보다 짧아진다.
+     캘린더 카드를 「화면 높이 − 위 여백 − 아래 여백 − 요약 줄 높이」까지 늘려 칸 높이를 주·월과 같게 맞춘다(패널은 위 계산 그대로).
+     --home-summary-full은 HomePage가 잰 펼친 요약 줄 높이 */
+  .has-panel .home-layout.is-day .home-main {
+    min-height: calc(100vh - var(--home-sticky-gap) - var(--app-main-pad-bottom, 24px) - var(--home-summary-full, 0px));
+    min-height: calc(100dvh - var(--home-sticky-gap) - var(--app-main-pad-bottom, 24px) - var(--home-summary-full, 0px));
+  }
+  .has-panel .home-layout.is-day .home-main > .home-card { flex: 1 0 auto; }
 }
 
 .page-header {
@@ -40,6 +111,7 @@
 
 .home-card {
   overflow: hidden;
+  overflow: clip; /* 둥근 모서리는 자르되 스크롤 상자는 만들지 않는다 — 안의 주 캘린더 날짜 머리줄이 페이지 위에 붙으려면(sticky) 필요 */
   border: 1px solid #ecedf1d9;
   border-radius: var(--ck-radius-lg, 16px);
   background: var(--ck-surface, #fff);
@@ -60,22 +132,7 @@
   font-weight: 700;
   letter-spacing: -0.02em;
 }
-.home-card__sub {
-  margin: 4px 0 0;
-  color: var(--ck-text-4, #626770);
-  font-size: var(--ck-fs-caption, 12px);
-}
 .home-card__body { padding: 16px; }
-
-/* 빈 상태 마스코트 크기 (EmptyState illustration, 디자인 reservation-empty-state 120px) */
-.home-empty__mascot { display: block; width: auto; height: 120px; }
-
-.home-state {
-  margin: 0;
-  padding: 40px 0;
-  color: var(--ck-text-3, #5f646d);
-  text-align: center;
-}
 
 /* 캘린더 카드 오른쪽 위: "내 담당만"(주 보기만) + [주][월] */
 .home-card__tools {
@@ -112,7 +169,7 @@
   width: 13px;
   height: 13px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--ck-surface, #fff);
   box-shadow: 0 1px 3px #0000002e;
   transition: transform 0.15s;
 }
@@ -163,10 +220,22 @@
   white-space: nowrap;
 }
 
-/* 넓은 화면: 요약 카드(sticky, 높이 92 + 위아래 8)가 위에 붙어 있으므로 우측 패널은 그 아래에 붙인다 (#110 5절) */
-@media (min-width: 1024px) {
-  .home-page .rsv-panel {
-    top: calc(108px + var(--ck-space-3));
-    max-height: calc(100vh - 108px - var(--ck-space-3) - var(--ck-space-4));
-  }
+/* 일 보기(#256): 날짜 이동 → 「오늘 할 일 n건」 → 그날 예약 목록 */
+.home-day {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.home-day__title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  font-size: var(--ck-fs-body, 16px);
+  font-weight: 700;
+}
+.home-day__count {
+  color: var(--ck-text-3, #5f646d);
+  font-size: var(--ck-fs-small, 14px);
+  font-weight: 600;
 }

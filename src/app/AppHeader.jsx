@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ROLE_LABEL, logout } from '@/features/auth/api'
 import { useMe } from '@/features/auth/useMe'
@@ -11,6 +12,7 @@ import MenuIcon from '@/app/menuIcons.jsx'
 export default function AppHeader({ variant = 'sidebar' }) {
   const navigate = useNavigate()
   const { me } = useMe()
+  const [summaryOpen, setSummaryOpen] = useState(false)
 
   const role = me ? ROLE_LABEL[me.role] ?? me.role : ''
   const summary = me ? `${me.shopName} · ${me.name} ${role}` : ''
@@ -23,7 +25,18 @@ export default function AppHeader({ variant = 'sidebar' }) {
   if (variant === 'top') {
     return (
       <div className="top-bar__account">
-        {me && <span>{summary}</span>}
+        {/* 좁은 폭에서는 한 줄 말줄임. 누르거나 Enter·Space로 전체를 펼친다(터치·키보드 사용자도 볼 수 있게, #194 PM 사후 리뷰 minor 3) */}
+        {me && (
+          <button
+            type="button"
+            className={`top-bar__summary${summaryOpen ? ' is-expanded' : ''}`}
+            aria-expanded={summaryOpen}
+            title={summary}
+            onClick={() => setSummaryOpen((open) => !open)}
+          >
+            {summary}
+          </button>
+        )}
         <button type="button" className="app-logout" onClick={handleLogout}>
           <MenuIcon name="logout" size={16} />
           로그아웃

@@ -13,7 +13,12 @@ let location
 
 beforeEach(() => {
   fetchMock = vi.fn()
-  vi.stubGlobal('fetch', fetchMock)
+  // 03(로그인 계정)은 따로 정비사로 답한다(#134 사장 전용 버튼이 보이지 않음). 이 파일의 호출 기록(fetchMock)은 고객 API만
+  vi.stubGlobal('fetch', (url, init) =>
+    url === '/api/me'
+      ? Promise.resolve(new Response(JSON.stringify({ success: true, data: { staffId: 2, name: '김정비', role: 'MECHANIC', shopId: 1, shopName: '차곡카센터' }, error: null }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      : fetchMock(url, init),
+  )
 })
 
 afterEach(() => {
@@ -120,16 +125,62 @@ describe('S-06 고객 상세', () => {
     expect(secondCounts[1].textContent).toBe('임박 0')
   })
 
-  it('차량 카드를 누르면 S-07 (#22) — 버튼은 [수정](#32)·[차량 추가]뿐(비활성화·삭제는 P1)', async () => {
+  it('차량 카드를 누르면 S-07 (#22) — 버튼은 [동의 이력](P2-B5)·[수정](#32)·[차량 추가]·차량마다 [점검 이력 상세보기](P1-보완 03)뿐(비활성화·삭제는 P1)', async () => {
     fetchMock.mockResolvedValue(ok(OH))
     renderPage()
     await settle()
     const links = Array.from(document.querySelectorAll('.customer-vehicles a'))
     expect(links.map((a) => a.getAttribute('href'))).toEqual(['/vehicles/10', '/vehicles/11'])
-    expect(Array.from(document.querySelectorAll('button')).map((b) => b.textContent.trim())).toEqual(['수정', '차량 추가'])
+    expect(Array.from(document.querySelectorAll('button')).map((b) => b.textContent.trim())).toEqual([
+      '동의 이력', '수정', '차량 추가', '점검 이력 상세보기', '점검 이력 상세보기',
+    ])
 
     click(links[1])
     expect(location.pathname).toBe('/vehicles/11')
+  })
+
+  it('차량마다 [점검 이력 상세보기] — 누르면 그 차량의 공통 정비 이력(카드 이동 없음), 다른 차량을 열어도 이전 차량 이력이 남지 않는다 (P1-보완 03)', async () => {
+    const SONATA_VISIT = {
+      visitKey: '5eed0000-0000-4000-8000-000000000101', visitDate: '2026-10-01', mileage: 97000, staffName: '김정비',
+      records: [{ recordId: 101, itemId: 1, itemName: '엔진오일', type: 'REPLACE', date: '2026-10-01', memo: '쏘나타 교체', source: 'SHOP', inspectResult: null, version: 0, edited: false, staff: { staffId: 2, name: '김정비' }, mileage: null }],
+    }
+    const visitsOf = {
+      '/api/vehicles/10/visits?page=0&size=10': { items: [SONATA_VISIT], page: 0, size: 20, totalElements: 1, totalPages: 1, visitCount: 1 },
+      '/api/vehicles/11/visits?page=0&size=10': { items: [], page: 0, size: 20, totalElements: 0, totalPages: 0, visitCount: 0 },
+    }
+    fetchMock.mockImplementation((url) => (url in visitsOf ? ok(visitsOf[url]) : url === '/api/items' ? ok([]) : ok(OH)))
+    renderPage()
+    await settle()
+
+    const historyButtons = Array.from(document.querySelectorAll('.vehicle-card__action button'))
+    // 접근 이름 = 차량번호 + 보이는 문구(어느 차량인지), 카드 링크 안에 버튼이 없다(중첩 상호작용 없음)
+    expect(historyButtons.map((b) => b.getAttribute('aria-label'))).toEqual(['55차0010 점검 이력 상세보기', '66카0011 점검 이력 상세보기'])
+    expect(document.querySelector('.vehicle-card-link button')).toBeNull()
+    expect(historyButtons[0].closest('a')).toBeNull()
+
+    click(historyButtons[0])
+    await settle()
+    await settle()
+    expect(location.pathname).toBe('/customers/10') // 카드 이동이 함께 일어나지 않는다
+    let dialog = document.querySelector('[role="dialog"]')
+    expect(dialog.textContent).toContain('55차0010')
+    expect(dialog.textContent).toContain('오세훈')
+    expect(Array.from(dialog.querySelectorAll('.history-dialog__facts dd')).map((dd) => dd.textContent)).toEqual(['쏘나타 · 2018년식', '97,000 km', '1회'])
+    expect(dialog.textContent).toContain('쏘나타 교체')
+
+    click(dialog.querySelector('.modal__close'))
+    await settle()
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+
+    click(historyButtons[1])
+    await settle()
+    await settle()
+    dialog = document.querySelector('[role="dialog"]')
+    expect(dialog.textContent).toContain('66카0011')
+    expect(dialog.textContent).toContain('정비 이력이 없습니다.')
+    expect(dialog.textContent).not.toContain('쏘나타 교체')
+    expect(Array.from(dialog.querySelectorAll('.history-dialog__facts dd')).map((dd) => dd.textContent)).toEqual(['K3 · 연식 미입력', '미입력', '0회'])
+    expect(fetchMock.mock.calls.map((c) => c[0])).toEqual(expect.arrayContaining(['/api/vehicles/10/visits?page=0&size=10', '/api/vehicles/11/visits?page=0&size=10']))
   })
 
   it('S-07로 갈 때 S-05에서 가져온 검색을 넘긴다 (S-07의 "고객·차량"이 같은 목록으로)', async () => {
@@ -148,7 +199,7 @@ describe('S-06 고객 상세', () => {
     expect(document.body.textContent).toContain('등록된 차량이 없습니다.')
     expect(document.body.textContent).toContain('등록 차량 0대')
     expect(vehicleCards()).toHaveLength(0)
-    expect(Array.from(document.querySelectorAll('button')).map((b) => b.textContent.trim())).toEqual(['수정', '차량 추가', '차량 추가'])
+    expect(Array.from(document.querySelectorAll('button')).map((b) => b.textContent.trim())).toEqual(['동의 이력', '수정', '차량 추가', '차량 추가'])
   })
 
   it('404(다른 정비소·없는 고객, X1): "찾을 수 없습니다." + 홈으로 — 다시 불러오기 없음', async () => {

@@ -1,0 +1,78 @@
+/* 차종 칸 추천 목록 (P1-보완 02-2 A) — FormField 칸 모양은 그대로 쓰고, 목록만 칸 아래에 띄운다 */
+.vm-combo { position: relative; width: 100%; }
+.vm-combo > input { width: 100%; padding-right: 40px; }
+.vm-combo__clear {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: var(--ck-radius-sm);
+  background: transparent;
+  color: var(--ck-text-2);
+  font-size: var(--ck-fs-body-lg);
+  cursor: pointer;
+}
+.vm-combo__clear:hover { background: var(--ck-surface-muted); }
+.vm-combo__status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+/* 모달 본문 안에서 잘리지 않게 겹쳐 띄우지 않고 칸 아래에 펼친다(모달 본문이 늘어나며 스크롤). 목록 자체도 높이 제한·스크롤 */
+.vm-combo__popup {
+  position: relative;
+  margin-top: var(--ck-space-1);
+  max-height: min(320px, 50vh);
+  overflow-y: auto;
+  border: 1px solid var(--ck-border);
+  border-radius: var(--ck-radius-sm);
+  background: var(--ck-surface);
+  box-shadow: var(--ck-shadow-pop);
+}
+.vm-combo__list { margin: 0; padding: var(--ck-space-1) 0; list-style: none; }
+.vm-combo__option {
+  display: grid;
+  gap: 2px;
+  min-height: 44px;
+  padding: var(--ck-space-2) var(--ck-space-3);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.vm-combo__option.is-active { background: var(--ck-brand-tint); outline: 2px solid var(--ck-brand-ring); outline-offset: -2px; }
+.vm-combo__option--child { padding-left: calc(var(--ck-space-3) + 16px); }
+.vm-combo__option--group .vm-combo__name { font-weight: var(--ck-fw-semibold); }
+.vm-combo__name { color: var(--ck-text-1); font-size: var(--ck-fs-body); }
+.vm-combo__name mark { background: transparent; color: var(--ck-brand); font-weight: var(--ck-fw-bold); }
+.vm-combo__meta { color: var(--ck-text-2); font-size: var(--ck-fs-meta); }
+.vm-combo__action { align-self: center; color: var(--ck-brand); font-size: var(--ck-fs-small); font-weight: var(--ck-fw-medium); }
+.vm-combo__empty { margin: 0; padding: var(--ck-space-3); color: var(--ck-text-2); font-size: var(--ck-fs-small); }
+.vm-combo__source {
+  margin: 0;
+  padding: var(--ck-space-2) var(--ck-space-3);
+  border-top: 1px solid var(--ck-border-soft);
+  color: var(--ck-text-2);
+  font-size: var(--ck-fs-meta);
+}
+/* (08 61) 영역 제목: 우리 정비소 최근·자주·검색 결과와 공공 차종 자료를 나눈다. 고를 수 없는 줄 */
+.vm-combo__heading {
+  padding: var(--ck-space-2) var(--ck-space-3) var(--ck-space-1);
+  color: var(--ck-text-2);
+  font-size: var(--ck-fs-meta);
+  font-weight: var(--ck-fw-semibold);
+}
+.vm-combo__heading:not(:first-child) { margin-top: var(--ck-space-1); border-top: 1px solid var(--ck-border-soft); }
+/* 화면 읽기에만 읽히는 영역 이름(option 안) */
+.vm-combo__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

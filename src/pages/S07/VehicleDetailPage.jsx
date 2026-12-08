@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { PATHS, QUERY, customerPath } from '@/app/paths'
+import { PATHS, QUERY, customerPath, visitPath } from '@/app/paths'
+import { dateDotText } from '@/shared/lib/date'
 import Button from '@/shared/ui/Button.jsx'
 import EmptyState from '@/shared/ui/EmptyState.jsx'
 import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
@@ -14,14 +15,22 @@ import {
   listSearchFrom,
   parseVehicleId,
 } from '@/features/customer/detailFlow'
+import LifecycleActions from '@/features/customer/components/LifecycleActions.jsx'
 import { EDIT_LABEL } from '@/features/customer/editFlow'
+import { INACTIVE_VEHICLE_NOTE, vehicleAction } from '@/features/customer/lifecycleFlow'
+import { useLifecycleAction } from '@/features/customer/useLifecycleAction'
 import { LOAD_FAILED_MESSAGE, RELOAD_LABEL } from '@/features/customer/searchFlow'
 import { useVehicleDetail } from '@/features/customer/useVehicleDetail'
 import RecordEditModal from '@/features/maintenance/components/RecordEditModal.jsx'
 import RecordRevisionPanel from '@/features/maintenance/components/RecordRevisionPanel.jsx'
 import VisitHistory from '@/features/maintenance/components/VisitHistory.jsx'
+import VisitHistoryDialog from '@/features/maintenance/components/VisitHistoryDialog.jsx'
+import DiagramViewToggle from '@/features/maintenance/components/DiagramViewToggle.jsx'
+import VehicleDiagram from '@/features/maintenance/components/VehicleDiagram.jsx'
+import VehicleDiagramViews from '@/features/maintenance/components/VehicleDiagramViews.jsx'
+import { DEFAULT_DIAGRAM_VIEW, DIAGRAM_NOTE, DIAGRAM_TITLE } from '@/features/maintenance/vehicleDiagramFlow'
 import {
-  ITEM_STATUS_NOTE, RECORD_VISIT_LABEL, VISIT_SAVED_MESSAGE, VISIT_SAVED_STATE, dateText, itemStatusTableRows,
+  HISTORY_OPEN_LABELS, ITEM_STATUS_NOTE, RECORD_VISIT_LABEL, VISIT_SAVED_MESSAGE, VISIT_SAVED_STATE, itemStatusTableRows,
 } from '@/features/maintenance/maintenanceFlow'
 import { editPermission, findRecord } from '@/features/maintenance/recordEditFlow'
 import { useItemStatus } from '@/features/maintenance/useItemStatus'
@@ -30,9 +39,11 @@ import ReservationFormModal from '@/features/reservation/components/ReservationF
 import { useAssignees } from '@/features/reservation/useAssignees'
 import { ROLE_LABEL } from '@/features/auth/api'
 import { useMe } from '@/features/auth/useMe'
+import { useHomeSummaryContext } from '@/features/home/homeSummaryContext'
 import { todaySeoul } from '@/shared/lib/date'
-import { useServiceItems } from '@/pages/S02/useServiceItems'
+import { useItemOptions } from '@/features/maintenance/useItemOptions'
 import './VehicleDetailPage.css'
+import Skeleton from '@/shared/ui/Skeleton.jsx'
 
 // S-07 차량 상세 (09 S-07·5장, F-CUS-05, 08 09·10·11, 디자인 v3.0 S-07-vehicle-detail).
 // - 주소 `/vehicles/:vehicleId` → 09(차량·고객, features/customer) · 10(항목 상태, 주행거리 없이 날짜 기준) · 11(방문 이력) 을 함께 부른다.
@@ -51,7 +62,14 @@ import './VehicleDetailPage.css'
 //   [수정] 활성은 로그인 계정(08 03)·기록 담당(11 staff)·오늘(서울)로 미리 알려 주고(recordEditFlow.editPermission) 최종 판정은 서버(403).
 //   M-03 담당 후보는 08 36(features/reservation useAssignees)을 이 화면에서 받아 넘긴다(feature끼리 import 금지). 항목은 08 13.
 //   저장하면 닫고 11·10을 다시 불러온다(수정 즉시 다음 정비일·상태 반영, H2). 409면 11만 다시 불러 모달의 기록을 최신으로 바꾸고 입력은 둔다.
-// - 아직 연결하지 않는 것(연결 안 된 버튼 금지, 09 0장): [비활성화]·약식 도면은 P1.
+// - (P1 #134, F-CUS-10, 09 S-07, 08 8.5) [비활성화]/[활성화]: 사장(03 role)만, 확인 대화상자를 거쳐 46·47. 성공하면 09를 다시 부른다.
+//   비활성 차량은 [예약]·[방문 기록](이력 없음 버튼 포함)을 막고 안내한다(서버도 409).
+//   고객 상태는 08 09 응답에 없어 「고객이 비활성이면 미리 막기」를 하지 못한다 — 46·47의 409 INVALID_STATUS_TRANSITION을 받으면
+//   「고객을 먼저 활성화해 주세요」로 안내하고 09를 다시 부른다(#134 ❓, 08이 기준이라 프론트에서 우회하지 않음).
+// - (P1 #113, F-CUS-08, D-33, 09 S-07 「약식 도면」) 머리 아래 약식 도면: 이미 부른 10 결과를 그대로 넘긴다(새 요청 없음).
+//   읽기 전용이고, 불러오는 중·실패는 점검 주기 표와 같은 방식(영역마다 안내 + 사람이 누르는 다시 불러오기).
+//   보기 전환(기본점검·상세도면·함께 보기, chagok-docs#306)은 화면 안에서만 — 저장하지 않고 열 때마다 기본점검. 상세도면은 정적 참고 그림.
+// - (P1-보완 03-3, chagok-docs#314 ①) 정비 이력 방문 줄 오른쪽 「상세보기 →」 → S-11 방문 상세(`/vehicles/:vehicleId/visits/:visitKey`).
 
 export default function VehicleDetailPage() {
   const { vehicleId: rawId } = useParams()
@@ -99,10 +117,13 @@ export default function VehicleDetailPage() {
     onShowRevisions: (record) => setRevisionRecord(record),
   }
 
+  const lifecycle = useLifecycleAction({ onSuccess: () => vehicle.reload(), onReload: vehicle.reload })
   const notFound = [vehicle.status, itemStatus.status, history.status].includes('notFound')
   const loaded = vehicle.data && !notFound ? vehicle.data : null
+  const inactive = loaded?.active === false
   const recordVisit = () =>
     navigate(`${PATHS.VISIT_NEW}?${new URLSearchParams({ [QUERY.VEHICLE_ID]: String(loaded.vehicleId) })}`)
+  const notice = lifecycle.notice
 
   return (
     <div className="s07">
@@ -120,20 +141,28 @@ export default function VehicleDetailPage() {
                 {EDIT_LABEL}
               </Button>
             )}
-            <Button variant="secondary" onClick={() => { setSavedNotice(false); setReserving(true) }}>
+            <LifecycleActions
+              // 09 응답에 active가 없으면(43~47 이전 서버) 버튼을 두지 않는다 — 연결 안 된 버튼 금지(09 0장), S-06의 status 없음과 같은 판단
+              actions={me?.role === 'OWNER' && typeof loaded.active === 'boolean' ? [vehicleAction(loaded.active)] : []}
+              targetLabel={`${loaded.plateNumber} 차량`}
+              onRun={(action) => { setSavedNotice(false); return lifecycle.run(action, loaded.vehicleId) }}
+            />
+            <Button variant="secondary" disabled={inactive} onClick={() => { setSavedNotice(false); setReserving(true) }}>
               예약
             </Button>
-            <Button onClick={recordVisit}>{RECORD_VISIT_LABEL}</Button>
+            <Button disabled={inactive} onClick={recordVisit}>{RECORD_VISIT_LABEL}</Button>
           </div>
         )}
       </header>
       {savedNotice && <ErrorNotice tone="success" title={VISIT_SAVED_MESSAGE} />}
+      {notice && <ErrorNotice tone={notice.tone} title={notice.title} body={notice.body} error={notice.error} />}
+      {inactive && <ErrorNotice tone="info" title={INACTIVE_VEHICLE_NOTE} />}
       <VehicleDetailBody
         vehicle={vehicle}
         itemStatus={itemStatus}
         history={history}
         listSearch={listSearch}
-        onRecordVisit={loaded ? recordVisit : undefined}
+        onRecordVisit={loaded && !inactive ? recordVisit : undefined}
         recordActions={loaded ? recordActions : undefined}
         editForm={
           loaded &&
@@ -172,11 +201,11 @@ export default function VehicleDetailPage() {
       {loaded && revisionRecord && (
         <RecordRevisionPanel
           recordId={revisionRecord.recordId}
-          title={`${revisionRecord.itemName} · ${dateText(revisionRecord.date)}`}
+          title={`${revisionRecord.itemName} · ${dateDotText(revisionRecord.date)}`}
           onClose={() => setRevisionRecord(null)}
         />
       )}
-      {loaded && reserving && (
+      {loaded && reserving && !inactive && (
         <ReserveModal
           vehicle={loaded}
           me={me}
@@ -193,14 +222,18 @@ export default function VehicleDetailPage() {
 
 /** M-02 (차량을 채워 염). 예약 목적 항목(08 13)은 M-02를 열 때만 부른다. 로그인 계정(08 03, 담당 기본값 #37)은 화면이 받아 둔 값 */
 function ReserveModal({ vehicle, me, onClose, onOpenExisting }) {
-  const items = useServiceItems()
+  const items = useItemOptions()
+  const homeSummary = useHomeSummaryContext() // 사이드바 건수(08 04, #144 후속) — 등록 뒤 다시 부른다(앱 틀 밖이면 null)
   return (
     <ReservationFormModal
       mode="create"
       initialVehicle={{ vehicleId: vehicle.vehicleId, plateNumber: vehicle.plateNumber, customerName: vehicle.customer.name }}
       items={items}
       login={me}
-      onSaved={onClose}
+      onSaved={() => {
+        homeSummary?.reload()
+        onClose()
+      }}
       onClose={onClose}
       onOpenExisting={onOpenExisting}
     />
@@ -212,7 +245,7 @@ function ReserveModal({ vehicle, me, onClose, onOpenExisting }) {
  * (나머지 칸은 고칠 수 있음 — 담당 칸은 RecordEditModal이 지금 담당을 한 줄 더해 비지 않는다).
  */
 function RecordEditDialog({ target, missing, reloadFailed, vehicleLabel, today, refreshing, onSaved, onConflict, onClose }) {
-  const items = useServiceItems()
+  const items = useItemOptions()
   const assignees = useAssignees()
   const mechanicOptions = (assignees.data ?? []).map((c) => ({ staffId: c.staffId, label: `${c.name} (${ROLE_LABEL[c.role] ?? c.role})` }))
   return (
@@ -235,6 +268,8 @@ function RecordEditDialog({ target, missing, reloadFailed, vehicleLabel, today, 
 
 function VehicleDetailBody({ vehicle, itemStatus, history, listSearch, onRecordVisit, recordActions, editForm }) {
   const navigate = useNavigate()
+  // P1-보완 03(chagok-docs#317): 공통 「정비 이력」 대화상자(읽기 전용). 닫으면 그리지 않아 상태가 남지 않는다
+  const [historyOpen, setHistoryOpen] = useState(false)
 
   if ([vehicle.status, itemStatus.status, history.status].includes('notFound')) {
     return (
@@ -257,12 +292,7 @@ function VehicleDetailBody({ vehicle, itemStatus, history, listSearch, onRecordV
   }
 
   if (!vehicle.data) {
-    return (
-      <div className="s07__skeleton" role="status" aria-label="불러오는 중">
-        <span className="s07__skeleton-block s07__skeleton-block--header" />
-        <span className="s07__skeleton-block s07__skeleton-block--body" />
-      </div>
-    )
+    return <Skeleton shape="cards" sizes={[150, 360]} />
   }
 
   const customer = vehicle.data.customer
@@ -275,6 +305,7 @@ function VehicleDetailBody({ vehicle, itemStatus, history, listSearch, onRecordV
         />
         {editForm && <div className="s07__edit">{editForm}</div>}
       </section>
+      <DiagramArea key={vehicle.data.vehicleId} itemStatus={itemStatus} />
       <div className="s07__columns">
         <section className="s07__card" aria-labelledby="s07-item-status-title">
           <header className="s07__section-header">
@@ -286,9 +317,30 @@ function VehicleDetailBody({ vehicle, itemStatus, history, listSearch, onRecordV
           <ItemStatusSection itemStatus={itemStatus} />
         </section>
         <section className="s07__card">
-          <VisitHistorySection history={history} onRecordVisit={onRecordVisit} recordActions={recordActions} />
+          <VisitHistorySection
+            vehicleId={vehicle.data.vehicleId}
+            history={history}
+            onRecordVisit={onRecordVisit}
+            recordActions={recordActions}
+            onOpenDetail={() => setHistoryOpen(true)}
+          />
         </section>
       </div>
+      {historyOpen && (
+        <VisitHistoryDialog
+          key={`history-${vehicle.data.vehicleId}`} // 같은 부모의 DiagramArea(key=vehicleId)와 겹치지 않게
+          vehicleId={vehicle.data.vehicleId}
+          vehicle={{
+            status: 'ready',
+            plateNumber: vehicle.data.plateNumber,
+            model: vehicle.data.model,
+            modelYear: vehicle.data.modelYear,
+            latestMileage: vehicle.data.latestMileage,
+            customerName: customer.name,
+          }}
+          onClose={() => setHistoryOpen(false)}
+        />
+      )}
     </div>
   )
 }
@@ -302,14 +354,47 @@ function ItemStatusSection({ itemStatus }) {
       </div>
     )
   }
-  if (!data) {
-    return <span className="s07__section-loading" role="status" aria-label="불러오는 중" />
-  }
+  if (!data) return <Skeleton sizes={[240]} className="s07__section-loading" />
   return <ItemStatusList variant="table" items={itemStatusTableRows(data.items)} loading={status === 'loading'} />
 }
 
-function VisitHistorySection({ history, onRecordVisit, recordActions }) {
-  const { status, visits, last, error, reload, hasMore, loadingMore, moreError, loadMore } = history
+/**
+ * 약식 도면(#113): 보기 전환(기본점검·상세도면·함께 보기, chagok-docs#306). 보기는 저장하지 않는다 —
+ * 차량마다 key로 새로 그려 열 때마다 기본점검. 기본점검은 점검 주기 표와 같은 10 결과·같은 불러오기 상태를 쓴다.
+ */
+function DiagramArea({ itemStatus }) {
+  const [view, setView] = useState(DEFAULT_DIAGRAM_VIEW)
+  return (
+    <section className="s07__card s07__card--diagram" aria-labelledby="s07-diagram-title">
+      <header className="s07__section-header s07__section-header--split">
+        <div>
+          <h2 id="s07-diagram-title" className="s07__section-title">
+            {DIAGRAM_TITLE}
+          </h2>
+          <p className="s07__section-meta">{DIAGRAM_NOTE}</p>
+        </div>
+        <DiagramViewToggle value={view} onChange={setView} />
+      </header>
+      <div className="s07__section-body">
+        <VehicleDiagramViews view={view} basic={<DiagramBasic itemStatus={itemStatus} />} />
+      </div>
+    </section>
+  )
+}
+
+function DiagramBasic({ itemStatus }) {
+  const { status, data, error, reload } = itemStatus
+  if (status === 'error') {
+    return <ErrorNotice title={LOAD_FAILED_MESSAGE} error={error} onRetry={reload} retryLabel={RELOAD_LABEL} />
+  }
+  if (!data) {
+    return <Skeleton sizes={[240]} />
+  }
+  return <VehicleDiagram items={data.items} loading={status === 'loading'} />
+}
+
+function VisitHistorySection({ vehicleId, history, onRecordVisit, recordActions, onOpenDetail }) {
+  const { status, visits, last, error, reload, pageLoading, pageError, goToPage } = history
   if (status === 'error') {
     return (
       <div className="s07__section-body">
@@ -318,18 +403,25 @@ function VisitHistorySection({ history, onRecordVisit, recordActions }) {
     )
   }
   if (status === 'loading' || !last) {
-    return <span className="s07__section-loading" role="status" aria-label="불러오는 중" />
+    return <Skeleton sizes={[240]} className="s07__section-loading" />
   }
   return (
     <VisitHistory
       visits={visits}
-      totalElements={last.totalElements}
-      hasMore={hasMore}
-      loadingMore={loadingMore}
-      moreError={moreError}
-      onLoadMore={loadMore}
+      visitCount={last.visitCount}
+      page={{ last, busy: pageLoading, error: pageError, onChange: goToPage }}
       onRecordVisit={onRecordVisit}
       recordActions={recordActions}
+      // 방문 줄 「상세보기 →」 → S-11 (P1-보완 03-3, chagok-docs#314 ①). 주소는 app/paths 한 곳
+      visitLink={(visit) => visitPath(vehicleId, visit.visitKey)}
+      // 이력이 있을 때만(비어 있으면 화면에 이미 「정비 이력이 없습니다.」가 보인다)
+      headerAction={
+        visits.length > 0 && (
+          <Button variant="secondary" size="sm" onClick={onOpenDetail}>
+            {HISTORY_OPEN_LABELS.VEHICLE}
+          </Button>
+        )
+      }
     />
   )
 }
