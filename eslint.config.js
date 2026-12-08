@@ -12,7 +12,8 @@ const FEATURE_PATTERNS = [
 const MOCKS_PATTERN = { group: ['**/mocks/**', '**/mocks'], message: 'Mock은 api.ts에서만 고릅니다 (CONVENTIONS 7장 Mock)' }
 
 export default tseslint.config(
-  { ignores: ['dist', 'test-results', 'playwright-report', 'blob-report'] },
+  // .claude/worktrees: 에이전트 작업 사본(커밋 대상 아님)이 로컬에만 생겨 린트가 다른 사본까지 읽지 않게 뺀다(#306)
+  { ignores: ['dist', 'test-results', 'playwright-report', 'blob-report', '.claude/**'] },
   {
     files: ['**/*.{js,jsx,ts,tsx}'],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
