@@ -16,7 +16,7 @@ import { adminRoutes, appRoutes, publicRoutes } from '@/app/routes'
 // - 화면은 pages/Sxx/route.jsx 를 routes.js가 모은다. 화면 이슈는 이 파일을 고치지 않는다.
 //
 //   Root (UnauthorizedRedirect: 401·(P1) 계정 상태 403 → /login, from·reason) — errorElement: 틀(레이아웃)이 깨지면 RouteErrorPage (#133 R2)
-//   ├─ 공개 라우트 (S-01 — P1 단계 화면·서비스 관리자 로그인 전환 포함)
+//   ├─ 공개 라우트 (S-01 — P1 단계 화면 포함, 정비소·관리자 한 카드)
 //   ├─ (P1) RequireAdmin (토큰 없으면 /login, from. 사장·정비사면 /) — #128 31-b
 //   │  └─ AdminLayout (정비소 메뉴 없음, 위쪽 줄 + Outlet)
 //   │     └─ 서비스 관리자 라우트 (S-10)
