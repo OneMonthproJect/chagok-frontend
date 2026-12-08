@@ -23,7 +23,7 @@
 | 09 화면 · 05 정책 · 13 변경 이력 | docs develop | 09 전문 확인, 13은 D-68까지 확인. 05·06은 STEP 01에서 필요한 절만 |
 | source-of-truth · CLAUDE.md · CONVENTIONS · CONTRIBUTING · CODEOWNERS | docs develop | source-of-truth 확인(13 결정 > 00·04·07·08 > 나머지). 나머지는 STEP 07에서 |
 | **STARTER/07·08** | STEP 07 시점 **develop에 머지됨**(`c34a784`). 문서 스스로 "추천안"·💡 유지 | 기준 문서 아래 순위의 추천안으로 사용. FRONTEND_STRUCTURE는 이 위에 v2.0 차이만 적음 |
-| 최신 확정 기획안 | `docs/etc/PLAN_차곡_기획안_v15.md`·상세 v15 | 위치 확인. 기준 문서와 다르면 기준 문서 우선(13, 2026-11-24 기록) |
+| 최신 확정 기획안 | `docs/planning/PLAN_차곡_기획안_v15.md`·상세 v15 | 위치 확인. 기준 문서와 다르면 기준 문서 우선(13, 2026-11-24 기록) |
 
 ## 2. 24개 항목 상태
 
