@@ -282,6 +282,30 @@ describe('S-10 정비소 관리', () => {
     expect(pathname()).toBe('/admin/shops/new')
   })
 
+  it('개설 중에는 두 묶음의 칸이 잠긴다 — 늦게 온 409 아이디 오류가 바꾼 값에 붙지 않게, 실패 뒤 다시 풀림 (CodeRabbit FE#163)', async () => {
+    routes['GET /api/admin/shops'] = ok(SHOPS)
+    renderPage('/admin/shops/new')
+    await settle()
+    for (const [id, value] of Object.entries(FORM)) type(input(id), value)
+    let answer
+    routes['POST /api/admin/shops'] = () => new Promise((resolve) => { answer = resolve })
+    click(button('개설'))
+    await settle()
+    expect(calls('POST', '/api/admin/shops')).toHaveLength(1)
+    const groups = Array.from(document.querySelectorAll('form.shop-form fieldset'))
+    expect(groups).toHaveLength(2)
+    expect(groups.every((g) => g.disabled)).toBe(true)
+    expect(input('shop-owner.loginId').matches(':disabled')).toBe(true)
+    expect(input('shop-brn').matches(':disabled')).toBe(true)
+
+    answer(new Response(JSON.stringify({ success: false, data: null, error: { code: 'CONFLICT', message: '이미 사용 중인 값입니다.', fieldErrors: [{ field: 'owner.loginId', reason: '이미 사용 중인 아이디입니다.' }], details: null } }), { status: 409, headers: { 'Content-Type': 'application/json' } }))
+    await settle()
+    await settle()
+    expect(groups.every((g) => !g.disabled)).toBe(true)
+    expect(input('shop-owner.loginId').value).toBe('owner_new01') // 보낸 값 그대로라 오류가 그 값에 붙는다
+    expect(input('shop-owner.loginId').getAttribute('aria-invalid')).toBe('true')
+  })
+
   it('개설 화면 주소로 바로 들어와도 열리고, [목록으로]는 요청 없이 목록, 모르는 하위 주소는 목록으로', async () => {
     routes['GET /api/admin/shops'] = ok(SHOPS)
     renderPage('/admin/shops/new')

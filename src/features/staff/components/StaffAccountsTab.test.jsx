@@ -232,6 +232,25 @@ describe('StaffAccountsTab — 재발급 (51)', () => {
     expect(JSON.stringify({ ...localStorage })).not.toContain(TEMP) // 브라우저 저장소에도 남지 않는다 (D-60 A03)
   })
 
+  it('재발급 중에는 비밀번호 칸이 잠겨 보낸 값과 화면 값이 같다 — 실패하면 다시 풀린다 (CodeRabbit FE#163)', async () => {
+    await renderTab(ok(LIST))
+    click(buttonByText('임시 비밀번호 재발급'))
+    const input = byId('staff-reset-password')
+    type(input, TEMP)
+    let answer
+    queue.push(new Promise((resolve) => { answer = resolve }))
+    click(buttonByText('재발급'))
+    await settle()
+    expect(calls()).toEqual(['GET /api/staff', 'POST /api/staff/2/password-reset'])
+    expect(input.disabled).toBe(true)
+
+    answer(fail(500, 'INTERNAL_ERROR', '잠시 후 다시 시도해 주세요.'))
+    await settle()
+    await settle()
+    expect(input.disabled).toBe(false)
+    expect(input.value).toBe(TEMP) // 실패해도 입력값은 그대로 (POL-121)
+  })
+
   it('비활성 정비사(400 staffId)는 대화상자 안에 그 이유를 보이고, 대화상자는 열린 채 (08 8.1 51)', async () => {
     await renderTab(ok(LIST))
     click(buttonByText('임시 비밀번호 재발급'))

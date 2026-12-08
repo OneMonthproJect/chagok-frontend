@@ -275,6 +275,8 @@ function ResetPasswordDialog({ target, onClose, onDone }) {
             type="password"
             autoComplete="new-password"
             data-autofocus
+            // 재발급 중에는 잠근다 — 서버에 보낸 값과 화면 값이 달라 다른 비밀번호를 전하지 않게
+            disabled={pending}
             value={password}
             onChange={change}
             onBlur={() => setError(staffFieldError('temporaryPassword', values))}
