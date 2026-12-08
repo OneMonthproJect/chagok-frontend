@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, NETWORK_ERROR, onUnauthorized, parseResponse } from '@/shared/api/client'
 import { getAccountKind, getToken, setToken } from '@/shared/lib/tokenStore'
-import { ROLE_LABEL, adminLogin, agreeTerms, changePassword, getMe, login, logout } from './api'
+import { ROLE_LABEL, adminLogin, agreeTerms, changePassword, getMe, login, loginAnyAccount, logout } from './api'
 import {
   EXPIRED_MESSAGE, LOGIN_FAILED_MESSAGE, LOGIN_NETWORK_MESSAGE, SUSPENDED_MESSAGE,
-  emptyFieldErrors, isAdminReturn, isExpired, loginErrorMessage, loginNotice, returnPath,
+  emptyFieldErrors, isExpired, loginErrorMessage, loginNotice, returnPath,
 } from './loginFlow'
 import { mockAdminLogin, mockLogin, mockMe } from './mocks'
 import adminLoginOk from './mocks/admin-login.json'
@@ -137,15 +137,85 @@ describe('adminLogin (08 02, P1 #128 31-b)', () => {
     expect(mockLogin({ loginId: 'admin', password: '1234' }).status).toBe(401)
   })
 
-  it('isAdminReturn: 돌아갈 곳이 관리자 화면일 때만 관리자 로그인으로 연다', () => {
-    expect(isAdminReturn({ from: '/admin' }, '/login', '/admin')).toBe(true)
-    expect(isAdminReturn({ from: '/admin?x=1' }, '/login', '/admin')).toBe(true)
-    expect(isAdminReturn({ from: '/admin/shops' }, '/login', '/admin')).toBe(true)
-    expect(isAdminReturn({ from: '/administrator' }, '/login', '/admin')).toBe(false)
-    expect(isAdminReturn({ from: '/customers' }, '/login', '/admin')).toBe(false)
-    expect(isAdminReturn({ reason: 'logout' }, '/login', '/admin')).toBe(false)
-    expect(isAdminReturn(null, '/login', '/admin')).toBe(false)
-    expect(isAdminReturn({ from: '//evil.example/admin' }, '/login', '/admin')).toBe(false)
+  describe('loginAnyAccount — S-01 한 카드, 01 먼저 → 실패면 02', () => {
+    const failed = () => jsonResponse(401, errorBody('LOGIN_FAILED', '아이디 또는 비밀번호를 확인해 주세요.'))
+    const tooMany = () => jsonResponse(429, errorBody('LOGIN_TOO_MANY_ATTEMPTS', '로그인 시도가 너무 많습니다. 잠시 뒤 다시 시도해 주세요.'))
+    const urls = () => fetchMock.mock.calls.map(([u]) => u)
+
+    it('정비소 계정: 01만 부르고 staff 종류', async () => {
+      fetchMock.mockResolvedValueOnce(jsonResponse(200, loginOk))
+      const res = await loginAnyAccount({ loginId: 'owner_a', password: '1234' })
+      expect(res).toEqual({ kind: 'staff', data: loginOk.data })
+      expect(urls()).toEqual(['/api/auth/login'])
+      expect(getAccountKind()).toBe('staff')
+    })
+
+    it('관리자 계정: 01 LOGIN_FAILED → 같은 값으로 02 → admin 종류', async () => {
+      fetchMock.mockResolvedValueOnce(failed()).mockResolvedValueOnce(jsonResponse(200, adminLoginOk))
+      const res = await loginAnyAccount({ loginId: 'admin', password: '1234' })
+      expect(res).toEqual({ kind: 'admin', data: adminLoginOk.data })
+      expect(urls()).toEqual(['/api/auth/login', '/api/admin/auth/login'])
+      expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ loginId: 'admin', password: '1234' })
+      expect(getAccountKind()).toBe('admin')
+    })
+
+    it('01이 429여도 02를 부른다 — 서버가 관리자 아이디의 01 실패를 세어 잠가도 관리자는 들어간다(D-97)', async () => {
+      fetchMock.mockResolvedValueOnce(tooMany()).mockResolvedValueOnce(jsonResponse(200, adminLoginOk))
+      const res = await loginAnyAccount({ loginId: 'admin', password: '1234' })
+      expect(res.kind).toBe('admin')
+    })
+
+    it('둘 다 LOGIN_FAILED → 01 오류, 토큰 없음', async () => {
+      fetchMock.mockResolvedValueOnce(failed()).mockResolvedValueOnce(failed())
+      const error = await caught(loginAnyAccount({ loginId: 'nobody', password: 'x' }))
+      expect(error.code).toBe('LOGIN_FAILED')
+      expect(getToken()).toBeNull()
+    })
+
+    it('정비소 계정이 잠김(01 429) + 02 LOGIN_FAILED → 01의 429를 보인다', async () => {
+      fetchMock.mockResolvedValueOnce(tooMany()).mockResolvedValueOnce(failed())
+      const error = await caught(loginAnyAccount({ loginId: 'owner_a', password: 'x' }))
+      expect(error.code).toBe('LOGIN_TOO_MANY_ATTEMPTS')
+    })
+
+    it('01 LOGIN_FAILED + 02 429 → 02의 429', async () => {
+      fetchMock.mockResolvedValueOnce(failed()).mockResolvedValueOnce(tooMany())
+      const error = await caught(loginAnyAccount({ loginId: 'admin', password: 'x' }))
+      expect(error.code).toBe('LOGIN_TOO_MANY_ATTEMPTS')
+    })
+
+    it('01 LOGIN_FAILED + 02 응답 없음 → 02의 오류, 연결 확인 문구 (09 S-01)', async () => {
+      fetchMock.mockResolvedValueOnce(failed()).mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      const error = await caught(loginAnyAccount({ loginId: 'admin', password: '1234' }))
+      expect(error.code).toBe(NETWORK_ERROR)
+      expect(loginErrorMessage(error)).toBe(LOGIN_NETWORK_MESSAGE)
+      expect(urls()).toEqual(['/api/auth/login', '/api/admin/auth/login'])
+    })
+
+    it('01 LOGIN_FAILED + 02 500 → 02의 오류(아이디·비밀번호 문구로 바꾸지 않음)', async () => {
+      fetchMock.mockResolvedValueOnce(failed()).mockResolvedValueOnce(jsonResponse(500, errorBody('INTERNAL_ERROR', '서버 오류')))
+      const error = await caught(loginAnyAccount({ loginId: 'admin', password: '1234' }))
+      expect(error.status).toBe(500)
+      expect(loginErrorMessage(error)).not.toBe(LOGIN_FAILED_MESSAGE)
+    })
+
+    it.each([
+      ['INVALID_INPUT', 400],
+      ['ACCOUNT_INACTIVE', 403],
+      ['SHOP_SUSPENDED', 403],
+    ])('01이 %s면 02를 부르지 않는다(비밀번호가 맞은 정비소 계정이거나 입력 오류)', async (code, status) => {
+      fetchMock.mockResolvedValueOnce(jsonResponse(status, errorBody(code, '오류')))
+      const error = await caught(loginAnyAccount({ loginId: 'mech', password: '1234' }))
+      expect(error.code).toBe(code)
+      expect(urls()).toEqual(['/api/auth/login'])
+    })
+
+    it('01 응답 없음이면 02를 부르지 않는다(자동 재전송 금지, POL-125)', async () => {
+      fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      const error = await caught(loginAnyAccount({ loginId: 'admin', password: '1234' }))
+      expect(error.code).toBe(NETWORK_ERROR)
+      expect(urls()).toEqual(['/api/auth/login'])
+    })
   })
 })
 

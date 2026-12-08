@@ -20,7 +20,7 @@ import Skeleton from '@/shared/ui/Skeleton.jsx'
 // - [수정] → 정보 수정 모달(53·54, chagok-docs#301, 이용 중·정지 모두). 성공하면 완료 안내 + 목록 다시 불러오기, 404는 닫고 안내 + 다시 불러오기.
 // - 정지(33)·재개(34)·사장 비밀번호 재발급(35)은 확인 대화상자를 거친다. 성공하면 완료 안내 + 목록 다시 불러오기,
 //   409·404는 안내 + 목록 다시 불러오기, 응답 없음은 다시 부르지 않는다(shopFlow.shopActionErrorNotice).
-// - 서비스 관리자 전용이다. 주소·가드·틀은 app(route.jsx `admin: true` → RequireAdmin·AdminLayout), 들어오는 길은 S-01 「서비스 관리자 로그인」(#128 31-b).
+// - 서비스 관리자 전용이다. 주소·가드·틀은 app(route.jsx `admin: true` → RequireAdmin·AdminLayout), 들어오는 길은 S-01 한 카드에서 관리자 아이디로 로그인(08 02).
 
 export default function ShopAdminPage() {
   return (

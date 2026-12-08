@@ -191,23 +191,3 @@
   font-weight: 600;
   text-align: center;
 }
-
-/* (P1) 「서비스 관리자 로그인」 ↔ 「정비소 계정으로 로그인」 전환 (09 S-01 💡, #128 31-b). 보조 동작이라 글자 버튼 */
-.login-switch {
-  display: block;
-  min-height: 42px;
-  margin: 14px auto 0;
-  padding: 0 8px;
-  border: 0;
-  background: transparent;
-  color: var(--ck-text-2, #4d525a);
-  font: inherit;
-  font-size: var(--ck-fs-small, 14px);
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-.login-switch:hover { color: var(--ck-text-1, #111318); }
-.login-switch:focus-visible { outline: 3px solid var(--ck-brand-ring); outline-offset: 2px; border-radius: var(--ck-radius-sm, 8px); }
-.login-switch:disabled { cursor: default; opacity: 0.6; }
