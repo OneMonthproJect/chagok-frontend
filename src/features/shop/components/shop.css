@@ -4,6 +4,8 @@
 .shop-section__title { margin: 0; font-size: var(--ck-fs-body); font-weight: var(--ck-fw-bold); }
 .shop-form { display: grid; gap: var(--ck-space-3); }
 .shop-form__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ck-space-3); }
+/* 저장 중 입력 잠금용 묶음(FE1-6) — 모양은 바꾸지 않는다 */
+.shop-form__lock { display: grid; gap: var(--ck-space-3); min-width: 0; margin: 0; padding: 0; border: 0; }
 .shop-form__row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--ck-space-2); }
 .shop-form__actions { display: flex; justify-content: flex-end; }
 .shop-hint, .shop-muted { margin: 0; color: var(--ck-text-3); font-size: var(--ck-fs-meta); }

@@ -14,7 +14,6 @@ export const BRIEFING_TEXT = {
   CUSTOMERS_NOTE: '재점검 미연락·연락 후 미예약·취소 후 미재예약·노쇼 후 미예약 고객을 한 번씩만 센 수입니다.',
   ABOUT: '브리핑 안내',
   TASKS_TITLE: '확인할 업무',
-  TOTAL: (n: number) => `전체 ${n}건`,
   LOAD_FAILED: '운영 브리핑을 불러오지 못했습니다.',
   EMPTY_TASK: '해당 없음',
   MORE: (n: number) => `외 ${n}건`,
@@ -23,7 +22,8 @@ export const BRIEFING_TEXT = {
   PAGE: (page: number, pages: number) => `${page}/${pages}`,
   DUE_NONE: '재점검 도래·미연락: 해당 없음 (0건)',
   DUE_SOME: (text: string) => `재점검 도래·미연락: ${text}`,
-  TODAY: (n: number) => `오늘 정상 예약: ${n}건`,
+  // D13(PM 결정 chagok-docs#410): 산식은 08 57 그대로(취소 제외 — 노쇼 포함, 04 todayReservationCount와 같은 값), 이름만 08 reason과 같게
+  TODAY: (n: number) => `오늘 예약(취소 제외): ${n}건`,
   TODAY_MORE: '자세히 보기',
   // P2-E2 57 확장 (계약 chagok-docs#335 issuecomment-7406155741) — 숫자는 서버 today·inventory 그대로
   FIRST: '오늘 먼저:',

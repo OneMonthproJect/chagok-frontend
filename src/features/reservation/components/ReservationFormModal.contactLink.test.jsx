@@ -58,8 +58,8 @@ describe('M-02 연락 연결 400', () => {
     click(button('등록'))
     await settle()
     expect(document.body.textContent).toContain('이미 다른 예약과 연결된 연락 기록입니다.')
+    // FE2-8: 버튼 한 번으로 연결 없이 저장한다(09 S-04 「사람이 누르면 연결 없이 다시 저장」) — [등록]을 또 누르지 않아도 된다
     click(button('연락 연결 없이 등록하기'))
-    click(button('등록'))
     await settle()
     expect(posts()).toHaveLength(2)
     expect(posts()[1].contactLogId).toBeUndefined()

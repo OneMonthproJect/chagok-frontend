@@ -97,3 +97,14 @@
   display: flex;
   gap: var(--ck-space-2);
 }
+
+/* 저장 중 입력 잠금 묶음(FE3-4) — 카드 사이 간격·모양은 그대로 */
+.s08__lock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ck-space-5);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}

@@ -47,7 +47,8 @@ export default function ContactResultDialog({ customerId, customerName, onClose,
         </>
       }
     >
-      <fieldset className="contact-result">
+      {/* 저장 중에는 선택지도 잠근다 — 실패 뒤 보이는 선택이 보낸 값과 같게(POL-121, FE2-10) */}
+      <fieldset className="contact-result" disabled={busy}>
         <legend className="contact-result__legend">연락 결과</legend>
         {RESULT_OPTIONS.map((o) => (
           <label key={o.value} className={`contact-result__option${result === o.value ? ' is-selected' : ''}`}>

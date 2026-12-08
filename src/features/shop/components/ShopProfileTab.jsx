@@ -1,8 +1,8 @@
+import Button from '@/shared/ui/Button.jsx'
 import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
 import Skeleton from '@/shared/ui/Skeleton.jsx'
 import { todaySeoul } from '@/shared/lib/date'
 import { PROFILE_TEXT as T } from '../shopProfileFlow'
-import { getBusinessHours, getShopProfile } from '../api'
 import { useBusinessHours, useShopProfile } from '../useShopData'
 import BusinessHoursEditor from './BusinessHoursEditor.jsx'
 import ClosuresEditor from './ClosuresEditor.jsx'
@@ -15,10 +15,10 @@ import './shop.css'
 export default function ShopProfileTab() {
   const profile = useShopProfile()
   const hours = useBusinessHours()
-  // 운영시간·임시 휴무가 바뀌면 67(missingFields·today)과 69 목록만 조용히 다시 읽는다 — 입력 중인 폼은 내리지 않는다.
-  // 실패하면 숨기지 않고 reload로 넘겨 오류 안내·「다시 불러오기」를 보인다(POL-125, 자동 재전송 없음)
-  const refreshToday = () => getShopProfile().then(profile.replace, () => profile.reload())
-  const refreshClosures = () => getBusinessHours().then(hours.replace, () => hours.reload())
+  // 운영시간·임시 휴무가 바뀌면 67(missingFields·today)과 69 목록만 조용히 다시 읽는다(refresh) — 입력 중인 폼은 내리지 않고,
+  // 폼은 자기가 받은 version을 그대로 보낸다(FE1-1). 실패해도 폼을 다시 그리지 않고 안내 + 사람이 누르는 「다시 확인」만(FE1-3, POL-125)
+  const refreshToday = profile.refresh
+  const refreshClosures = hours.refresh
 
   return (
     <div className="shop-tab">
@@ -26,7 +26,8 @@ export default function ShopProfileTab() {
         <h2 id="shop-profile-title" className="shop-section__title">{T.profileTitle}</h2>
         {profile.status === 'error' && <ErrorNotice title="사업장정보를 불러오지 못했습니다." error={profile.error} onRetry={profile.reload} retryLabel={T.reload} />}
         {!profile.data && profile.status === 'loading' && <Skeleton shape="rows" />}
-        {/* 다시 불러오는 동안은 폼을 내리고 새 값으로 다시 그린다(key = reload 횟수). 저장 응답으로는 그대로 둔다(안내 유지) */}
+        {profile.refreshError && <RefreshFailed text={T.profileRefreshFailed} onRetry={profile.refresh} />}
+        {/* 사람이 누른 다시 불러오기만 폼을 내리고 새 값으로 다시 그린다(key = reload 횟수). 저장 응답·배경 refresh로는 그대로 둔다 */}
         {profile.data && profile.status === 'success' && (
           <ShopProfileForm key={profile.reloads} profile={profile.data} onReload={profile.reload}
             onSaved={(saved) => profile.replace(saved)} />
@@ -35,6 +36,7 @@ export default function ShopProfileTab() {
       <section className="shop-section" aria-labelledby="shop-hours-title">
         <h2 id="shop-hours-title" className="shop-section__title">{T.hoursTitle}</h2>
         {hours.status === 'error' && <ErrorNotice title="운영시간을 불러오지 못했습니다." error={hours.error} onRetry={hours.reload} retryLabel={T.reload} />}
+        {hours.refreshError && <RefreshFailed text={T.hoursRefreshFailed} onRetry={hours.refresh} />}
         {!hours.data && hours.status === 'loading' && <Skeleton shape="rows" />}
         {hours.data && hours.status === 'success' && (
           <BusinessHoursEditor key={hours.reloads} hours={hours.data} onReload={hours.reload}
@@ -48,5 +50,14 @@ export default function ShopProfileTab() {
         )}
       </section>
     </div>
+  )
+}
+
+function RefreshFailed({ text, onRetry }) {
+  return (
+    <p className="shop-notice shop-notice--warn" role="status">
+      {text}
+      <Button variant="secondary" size="sm" onClick={onRetry}>{T.refreshAgain}</Button>
+    </p>
   )
 }
