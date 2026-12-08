@@ -192,15 +192,16 @@ function StaffCreateForm({ onCreated }) {
   return (
     <form className="staff-form" onSubmit={submit} noValidate aria-busy={pending}>
       {notice && <ErrorNotice error={notice} />}
+      {/* 추가 중에는 칸을 잠근다 — 늦게 온 409가 바꾼 아이디에 붙거나, 성공 때 요청 뒤에 넣은 값까지 지우지 않게(#313, #312와 같은 방식) */}
       <div className="staff-form__fields">
         <FormField id="staff-loginId" label="아이디" required error={errorOf('loginId')}>
-          <input autoComplete="off" value={values.loginId} onChange={change('loginId')} onBlur={blur('loginId')} />
+          <input autoComplete="off" disabled={pending} value={values.loginId} onChange={change('loginId')} onBlur={blur('loginId')} />
         </FormField>
         <FormField id="staff-name" label="이름" required error={errorOf('name')}>
-          <input autoComplete="off" value={values.name} onChange={change('name')} onBlur={blur('name')} />
+          <input autoComplete="off" disabled={pending} value={values.name} onChange={change('name')} onBlur={blur('name')} />
         </FormField>
         <FormField id="staff-temporaryPassword" label="임시 비밀번호" required hint={TEMP_PASSWORD_HINT} error={errorOf('temporaryPassword')}>
-          <input type="password" autoComplete="new-password" value={values.temporaryPassword} onChange={change('temporaryPassword')} onBlur={blur('temporaryPassword')} />
+          <input type="password" autoComplete="new-password" disabled={pending} value={values.temporaryPassword} onChange={change('temporaryPassword')} onBlur={blur('temporaryPassword')} />
         </FormField>
       </div>
       <p className="staff-form__handover">{HANDOVER_NOTICE}</p>
