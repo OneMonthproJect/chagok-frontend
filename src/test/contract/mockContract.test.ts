@@ -26,7 +26,6 @@ const ALLOWED: Record<'04' | '15' | '17', Allowed[]> = {
     { path: 'data.items[].assignee', kind: 'extra', reason: 'documented', note: '08 15: P0-나머지부터 items[]에 assignee가 더해진다(예시는 P0-핵심 모양)' },
   ],
   '17': [
-    { path: 'data.customer.noShowCount', kind: 'extra', reason: 'knownDiff', note: '노쇼 횟수(P2-B2a). 08에 없음 — chagok-docs#371' },
     { path: 'data.itemStatuses[].lastCaution', kind: 'extra', reason: 'documented', note: '08 17: itemStatuses = 10 items 모양, 08 10: P0-나머지부터 lastDecline·lastCaution' },
     { path: 'data.itemStatuses[].lastDecline', kind: 'extra', reason: 'documented', note: '위와 같음' },
     { path: 'data.recentVisits[].records[].edited', kind: 'extra', reason: 'documented', note: '08 11: P0-나머지부터 records[]에 붙고 17 recentVisits[].records[]도 같은 모양' },
