@@ -17,6 +17,7 @@ import panel08 from './fixtures/08-17-panel.json'
 // 허용 사유
 // - documented: 08 본문(표·문장)에는 있지만 JSON 예시에만 빠진 P0-나머지 필드. 예시를 갱신하면 지운다.
 // - knownDiff: 08에 아직 없는 필드(Mock·BE가 앞섬). 08 반영은 chagok-docs#371에서 한다.
+//   지금은 0건이다(17 noShowCount가 chagok-docs#392로 08에 들어가 지움, #290). 새로 생기면 08 문서 PR 링크와 함께 적는다.
 type Allowed = ShapeDiff & { reason: 'documented' | 'knownDiff'; note: string }
 
 const ALLOWED: Record<'04' | '15' | '17', Allowed[]> = {
