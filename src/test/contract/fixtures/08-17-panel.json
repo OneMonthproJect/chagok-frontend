@@ -1,5 +1,5 @@
 {
-  "_comment": "08 6장 17 GET /api/reservations/{reservationId}/panel 의 JSON 예시 그대로(itemStatuses는 6개 중 2개만 적힌 예시). 출처: chagok-docs docs/08_api_API명세서.md (chagok-docs#392 docs/#371-api-code-sync 8c378de, 2026-12-08 — #392 머지 뒤 develop과 같아야 함). 08 예시가 바뀌면 이 파일도 08에서 다시 복사한다. 계약 시험 chagok-frontend#290.",
+  "_comment": "08 6장 17 GET /api/reservations/{reservationId}/panel 의 JSON 예시 그대로(itemStatuses는 6개 중 2개만 적힌 예시). 출처: chagok-docs docs/08_api_API명세서.md (develop 2434c74, 2026-12-08 — noShowCount는 chagok-docs#392). 08 예시가 바뀌면 이 파일도 08에서 다시 복사한다. 계약 시험 chagok-frontend#290.",
   "response": {
     "success": true,
     "data": {
