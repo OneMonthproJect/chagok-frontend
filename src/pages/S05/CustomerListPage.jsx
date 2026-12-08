@@ -122,6 +122,8 @@ export default function CustomerListPage() {
   // 그대로 두면 고객이 있는데도 빈 목록·「등록」 안내가 보인다 — 보관 기간 탭(RetentionDueTab)과 같은 방식(2차 통합 안정화 F6).
   // (P2-E5) 규약 서버는 범위 밖 쪽에 마지막 쪽을 돌려준다(응답 page가 실제 쪽): 이 쪽을 요청한 응답이면 URL을 그 쪽으로 맞춘다.
   const data = list.data
+  // A5 FE-2: 쪽 이동이 실패하면 보이던 쪽(kept)의 건수·쪽 번호를 그대로 둔다(09 0장)
+  const shown = list.data ?? list.kept ?? null
   const requestedPage = list.requestedPage
   useEffect(() => {
     if (!data || page === 0) return
@@ -169,9 +171,9 @@ export default function CustomerListPage() {
       <header className="s05__header">
         <div>
           <h1 className="s05__title">고객·차량</h1>
-          {list.data && (
+          {shown && (
             <p className="s05__count">
-              {(isVehicles ? vehicleCountText : countText)(list.query, list.data.totalElements, list.data.totalAll)}
+              {(isVehicles ? vehicleCountText : countText)(list.query, shown.totalElements, shown.totalAll)}
             </p>
           )}
         </div>
@@ -225,14 +227,14 @@ export default function CustomerListPage() {
           />
         )}
         {/* 한 쪽 기본 10개(#144, shared/lib/paging PAGE_SIZE), P2-E5부터 10·20·50 고르기 — 08 05 size 계약 안 */}
-        {list.data && (
+        {shown && (
           <Pagination
             className="s05__footer"
-            page={list.data.page}
-            totalPages={list.data.totalPages}
-            total={list.data.totalElements}
-            size={list.data.size}
-            count={list.data.items.length}
+            page={shown.page}
+            totalPages={shown.totalPages}
+            total={shown.totalElements}
+            size={shown.size}
+            count={shown.items.length}
             unit={isVehicles ? '대' : '명'}
             busy={list.status === 'loading'}
             onChange={(p) => updateUrl(urlQuery, p)}

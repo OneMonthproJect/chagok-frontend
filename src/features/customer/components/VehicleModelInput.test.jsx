@@ -199,6 +199,38 @@ describe('차종 칸 추천', () => {
     expect(document.querySelector('button[aria-label="차종 지우기"]')).toBeNull()
   })
 
+  // A5 FE-1 (M4 통합검증 2회차, Medium): 목록이 열린 채 [등록]·[저장]을 마우스로 누르면 누르는 순간 목록이 닫혀 모달 높이가 줄고
+  // 버튼이 움직여 첫 클릭이 사라졌다(M-01·S-06 차량 추가·S-07 차량 수정). 누르는 동안은 목록(=배치)을 두고 손을 뗀 뒤 닫는다.
+  it('목록이 열린 채 바깥 버튼을 마우스로 누르면 손을 뗄 때까지 목록을 두고, 뗀 뒤 닫는다(A5 FE-1)', async () => {
+    render(<Harness />)
+    const outside = document.createElement('button')
+    outside.textContent = '등록'
+    document.body.appendChild(outside)
+    await focusAndType('쏘렌토')
+    expect(options().length).toBeGreaterThan(0)
+    act(() => {
+      outside.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+      outside.focus() // mousedown 기본 동작 = 초점 이동(칸 blur)
+    })
+    expect(options().length).toBeGreaterThan(0) // 누르는 중에는 배치가 바뀌지 않는다
+    act(() => {
+      outside.dispatchEvent(new Event('pointerup', { bubbles: true }))
+    })
+    await wait(10)
+    expect(options()).toHaveLength(0)
+    outside.remove()
+  })
+
+  it('마우스를 누르지 않고 초점이 나가면(키보드·스크립트) 바로 닫는다', async () => {
+    render(<Harness />)
+    const outside = document.createElement('button')
+    document.body.appendChild(outside)
+    await focusAndType('쏘렌토')
+    act(() => outside.focus())
+    expect(options()).toHaveLength(0)
+    outside.remove()
+  })
+
   it('Tab은 목록을 닫는다', async () => {
     render(<Harness />)
     await focusAndType('쏘렌토')

@@ -15,6 +15,8 @@ export interface VehicleListState {
   query: string
   /** 지금 화면에 보이는 결과를 요청한 쪽(0부터). 서버가 마지막 쪽으로 맞추면 data.page와 다르다 */
   requestedPage?: number
+  /** A5 FE-2: 실패했을 때 그 직전에 보이던(성공한) 결과 — S-05가 둔 채 안내한다. 실패가 아니면 null */
+  kept?: VehicleListResponse | null
   reload: () => void
 }
 
@@ -33,7 +35,13 @@ export function useVehicleList(params: VehicleListParams, enabled = true): Vehic
         if (current) setResult({ status: 'ready', data, error: null, query: q, requestedPage: page })
       },
       (error: ApiError) => {
-        if (current) setResult({ status: 'error', data: null, error, query: q, requestedPage: page })
+        if (current) {
+          // A5 FE-2: 보이던 결과(와 그 검색어)는 kept로 둔다 — 처음부터 실패면 kept 없음
+          setResult((prev) => {
+            const kept = prev.data ?? prev.kept ?? null
+            return { status: 'error', data: null, error, query: kept ? prev.query : q, requestedPage: page, kept }
+          })
+        }
       },
     )
     return () => {
