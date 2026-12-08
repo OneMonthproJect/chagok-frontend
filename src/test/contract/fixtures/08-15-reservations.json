@@ -1,5 +1,5 @@
 {
-  "_comment": "08 6장 15 GET /api/reservations?from=&to= 의 JSON 예시 그대로(P0-핵심 모양이라 assignee 없음 — 08 본문은 P0-나머지부터 items[]에 assignee가 더해진다고 적음). 출처: chagok-docs docs/08_api/08-06_예약.md(docs#394로 08을 나눈 뒤 위치, 값은 같음. 처음 복사 develop 607d2ed, 2026-12-07). 08 예시가 바뀌면 이 파일도 08에서 다시 복사한다. 계약 시험 chagok-frontend#290.",
+  "_comment": "08 6장 15 GET /api/reservations?from=&to= 의 JSON 예시 그대로(P0-나머지 모양 — assignee 포함, phone 마스킹, chagok-docs#410 묶음 H). 출처: chagok-docs docs/08_api/08-06_예약.md(chagok-docs#410 묶음 H 브랜치 docs/#410-m4-h-contract-erd d73b1f5에서 다시 복사 — 그 PR이 develop에 먼저 머지된다). 08 예시가 바뀌면 이 파일도 08에서 다시 복사한다. 계약 시험 chagok-frontend#290.",
   "response": {
     "success": true,
     "data": {
@@ -17,8 +17,13 @@
           "plateNumber": "55차0010",
           "customerId": 10,
           "customerName": "오세훈",
-          "phone": "010-0000-0010",
-          "purposeSummary": "배터리"
+          "phone": "010-****-0010",
+          "purposeSummary": "배터리",
+          "assignee": {
+            "staffId": 1,
+            "name": "박사장",
+            "colorIndex": 0
+          }
         }
       ]
     },
