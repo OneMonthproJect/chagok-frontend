@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { dateDotText } from '@/shared/lib/date'
 import EmptyState from '@/shared/ui/EmptyState.jsx'
 import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
 import Skeleton from '@/shared/ui/Skeleton.jsx'
@@ -73,7 +74,8 @@ export default function VehicleResultList({ list, rowLink }) {
                 <td>{vehicle.customerName}</td>
                 <td>{vehicle.phone}</td>
                 <td>
-                  {vehicle.lastVisitDate ?? (
+                  {/* FE2-11: 고객 보기(CustomerRow)·S-06과 같은 「2026.05.20」 표기 */}
+                  {vehicle.lastVisitDate ? dateDotText(vehicle.lastVisitDate) : (
                     <>
                       <span aria-hidden="true">{NO_VISIT_TEXT}</span>
                       <span className="visually-hidden">{NO_VISIT_SR_TEXT}</span>
@@ -81,7 +83,7 @@ export default function VehicleResultList({ list, rowLink }) {
                   )}
                 </td>
                 <td>{visitCountText(vehicle.visitCount)}</td>
-                <td>{dash(vehicle.nextDueDate)}</td>
+                <td>{vehicle.nextDueDate ? dateDotText(vehicle.nextDueDate) : '-'}</td>
               </tr>
             )
           })}

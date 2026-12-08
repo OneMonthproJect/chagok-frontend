@@ -4,6 +4,7 @@ import { PATHS, QUERY, vehiclePath } from '@/app/paths'
 import { NETWORK_ERROR } from '@/shared/api/client'
 import { todaySeoul } from '@/shared/lib/date'
 import Button from '@/shared/ui/Button.jsx'
+import ConfirmDialog from '@/shared/ui/ConfirmDialog.jsx'
 import EmptyState from '@/shared/ui/EmptyState.jsx'
 import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
 import VehicleCustomerHeader from '@/features/customer/components/VehicleCustomerHeader.jsx'
@@ -19,15 +20,18 @@ import {
   usageFailure,
   validateUsageRows,
 } from '@/features/inventory/partUsageForm'
-import { saveVisit } from '@/features/maintenance/api'
+import { getVisits, saveVisit } from '@/features/maintenance/api'
 import VisitInfoForm from '@/features/maintenance/components/VisitInfoForm.jsx'
 import VisitPreview from '@/features/maintenance/components/VisitPreview.jsx'
 import { splitMechanicFieldErrors, validateMechanic, withMechanic } from '@/features/maintenance/mechanicFlow'
 import { useServiceItems } from '@/features/maintenance/useServiceItems'
 import {
+  SAVE_UNKNOWN_TEXT as U,
   VISIT_MESSAGES as M,
+  expectedVisitDate,
   fieldErrorsToVisitForm,
   hasMissing,
+  hasSameVisit,
   hasVisitErrors,
   initialVisitRecordForm,
   missingNoticeText,
@@ -61,8 +65,11 @@ import Skeleton from '@/shared/ui/Skeleton.jsx'
 // - 방문일 기본 = 서울 기준 오늘(shared/lib/date). 문자열 그대로 보낸다.
 // - 저장(08 12)은 1개 이상 골랐을 때만 활성. 저장 중 비활성·두 번 눌러도 한 번(POL-120). 「저장」과 「다시 시도」는 savingRef 하나로 잠그고, 저장 중에는 사용 부품 줄도 잠근다(#283). 성공하면 S-07로(replace).
 //   400은 칸 옆 + 위쪽 안내, 입력값 유지(POL-121). 그 밖의 실패는 위쪽 안내 + 사람이 누르는 "다시 시도"(자동 재전송 없음, POL-125).
-//   응답 없음(NETWORK_ERROR)은 실제로는 저장됐을 수 있다(12는 요청마다 새 방문, 삭제 없음). 그래서 S-07을 새 창으로 여는 링크를 함께 보여
-//   입력값을 잃지 않고 이력에서 저장 여부를 확인한 뒤 다시 시도하게 한다(08 0.2 표).
+//   응답 없음(NETWORK_ERROR)은 실제로는 저장됐을 수 있다(12는 요청마다 새 방문, 삭제 없음 — 다시 보내면 방문·기록·재고 차감이 한 번 더).
+//   그래서 [다시 시도]를 주지 않고 11을 한 번 불러 같은 방문이 있는지 알린다(FE3-3, S-10 개설 응답 없음과 같은 방식, 08 0.2 표).
+//   S-07을 새 창으로 여는 링크도 함께 둔다. 같은 방문이 있거나 확인을 못 했으면 [저장]을 다시 누를 때 확인 대화상자를 한 번 더 띄운다.
+//   (서버 쪽 중복 방지 — 12 멱등성 키 — 는 chagok-docs#410 D11에서 계약을 정한 뒤 따로 넣는다)
+// - 저장 중에는 차량·방문 정보·항목 기록·사용 부품·담당 칸을 모두 잠근다(FE3-4, FU-04) — 보낸 값과 화면 값이 달라지지 않게.
 // - 차량을 바꾸면 입력을 처음으로 되돌린다(앞 차량의 주행거리·기록이 다른 차량에 저장되지 않게).
 // - 저장 전 미리보기(08 10, F-VIS-01, #35)는 VisitPreview가 주행거리 칸을 따라 부른다. 실패해도 입력·저장을 막지 않는다.
 //   "지난 방문 거절"·"지난 점검 주의" 꼬리표(F-CYC-02)도 미리보기 줄에 서버 값 그대로 붙는다.
@@ -102,6 +109,10 @@ export default function VisitRecordPage() {
   const [partRows, setPartRows] = useState([])
   const [partErrors, setPartErrors] = useState(NO_USAGE_ERRORS)
   const [saving, setSaving] = useState(false)
+  // 응답 없이 끝난 저장(FE3-3): { status: 'checking'|'found'|'notFound'|'error', body, withStock }
+  const [unknown, setUnknown] = useState(null)
+  const [confirmResave, setConfirmResave] = useState(false)
+  const checkSeq = useRef(0)
   const savingRef = useRef(false) // 「저장」과 「다시 시도」가 함께 쓰는 잠금 — 요청 중에는 어느 쪽도 다시 보내지 않는다(POL-120, #283)
 
   const rows = items.data ? recordItems(items.data) : []
@@ -127,6 +138,8 @@ export default function VisitRecordPage() {
     setForm(initialVisitRecordForm(today))
     setErrors({})
     setSaveError(null)
+    setUnknown(null)
+    checkSeq.current += 1
     setPartRows([])
     setPartErrors(NO_USAGE_ERRORS)
     // 담당은 차량과 관계없어 고른 값을 그대로 두고, 칸 오류만 지운다
@@ -184,8 +197,24 @@ export default function VisitRecordPage() {
     setPartErrors((prev) => clearRowError(prev, partId))
   }
 
-  async function save() {
+  // 11을 한 번 부른다(조회라 자동 재전송 금지 대상 아님). [다시 확인]도 사람이 누를 때만
+  function checkSaved(body, withStock) {
+    const seq = ++checkSeq.current
+    const date = expectedVisitDate(body)
+    setUnknown({ status: 'checking', body, withStock })
+    getVisits(vehicleId, { from: date, to: date, size: 20 }).then(
+      (list) => { if (seq === checkSeq.current) setUnknown({ status: hasSameVisit(list.items, body) ? 'found' : 'notFound', body, withStock }) },
+      () => { if (seq === checkSeq.current) setUnknown({ status: 'error', body, withStock }) },
+    )
+  }
+
+  async function save({ confirmed = false } = {}) {
     if (!canSave || savingRef.current) return
+    // 저장됐을 수 있는 상태(같은 방문 있음·확인 중·확인 실패)에서는 사람이 한 번 더 확인해야 보낸다
+    if (unknown && unknown.status !== 'notFound' && !confirmed) {
+      setConfirmResave(true)
+      return
+    }
     setSaveError(null)
     const found = validateVisitRecordForm(form, rows, missing, today)
     const mechanicMessage = validateMechanic(mechanicId)
@@ -212,6 +241,8 @@ export default function VisitRecordPage() {
         const { mechanic, rest } = splitMechanicFieldErrors(parts.rest)
         setErrors(fieldErrorsToVisitForm(rest, body.records.map((record) => record.itemId)))
         setMechanicError(mechanic ?? null)
+      } else if (error?.code === NETWORK_ERROR) {
+        checkSaved(body, sentParts.some((row) => row.source === 'STOCK'))
       } else if (!parts.handled) {
         setSaveError(error)
       }
@@ -273,52 +304,77 @@ export default function VisitRecordPage() {
               title={saveError ? M.SAVE_FAILED : M.CHECK_INPUT}
               error={saveError ?? undefined}
               body={saveError ? undefined : errors.form}
-              onRetry={saveError ? save : undefined}
+              onRetry={saveError ? () => save() : undefined}
             />
           )}
-          {saveError?.code === NETWORK_ERROR && (
-            <a className="s08__check-saved" href={vehiclePath(vehicleData.vehicleId)} target="_blank" rel="noreferrer">
-              {M.CHECK_SAVED}
-            </a>
+          {unknown && (
+            <>
+              <ErrorNotice
+                tone={unknown.status === 'notFound' ? 'info' : 'warn'}
+                title={U.title}
+                body={[
+                  { checking: U.checking, found: U.found, notFound: U.notFound, error: U.listError }[unknown.status],
+                  unknown.withStock && unknown.status !== 'notFound' ? U.partsWarning : null,
+                ].filter(Boolean).join(' ')}
+                onRetry={unknown.status === 'notFound' || unknown.status === 'error' ? () => checkSaved(unknown.body, unknown.withStock) : undefined}
+                retryLabel={U.recheck}
+              />
+              <a className="s08__check-saved" href={vehiclePath(vehicleData.vehicleId)} target="_blank" rel="noreferrer">
+                {M.CHECK_SAVED}
+              </a>
+            </>
+          )}
+          {confirmResave && (
+            <ConfirmDialog
+              title={U.confirmTitle}
+              confirmLabel={U.confirmSave}
+              pendingText="저장 중…"
+              onConfirm={() => save({ confirmed: true })}
+              onClose={() => setConfirmResave(false)}
+            >
+              <p>{U.confirmBody}</p>
+            </ConfirmDialog>
           )}
 
-          <section className="s08__card s08__card--padded s08__vehicle">
-            <VehicleCustomerHeader vehicle={vehicleData} />
-            {!fromReservation && (
-              <Button variant="ghost" size="sm" onClick={() => setVehicle(null)}>
-                {M.CHANGE_VEHICLE}
-              </Button>
-            )}
-          </section>
-
-          {hasMissing(missing) && <ErrorNotice tone="info" title={M.MISSING_TITLE} body={missingNoticeText(missing)} />}
-
-          <section className="s08__card s08__card--padded" aria-labelledby="s08-visit-title">
-            <h2 id="s08-visit-title" className="s08__section-title">
-              {M.VISIT_INFO_TITLE}
-            </h2>
-            <div className="s08__section-body">
-              <VisitInfoForm
-                form={form}
-                errors={errors}
-                missing={missing}
-                required={required}
-                today={today}
-                latestMileage={vehicleData.latestMileage}
-                onChange={changeField}
-              />
-            </div>
-          </section>
-
-          <section className="s08__card s08__card--padded" aria-labelledby="visit-preview-title">
-            <VisitPreview key={vehicleData.vehicleId} vehicleId={vehicleData.vehicleId} mileage={form.mileage} />
-          </section>
-
-          <VisitRecordsSection items={items} rows={rows} form={form} errors={errors} today={today} onChange={changeRow} />
-
-          <VisitPartsSection rows={partRows} errors={partErrors} disabled={saving} onChange={changeParts} />
-
-          <VisitMechanicSection mechanic={mechanic} />
+          <fieldset className="s08__lock" disabled={saving}>
+            <section className="s08__card s08__card--padded s08__vehicle">
+              <VehicleCustomerHeader vehicle={vehicleData} />
+              {!fromReservation && (
+                <Button variant="ghost" size="sm" onClick={() => setVehicle(null)}>
+                  {M.CHANGE_VEHICLE}
+                </Button>
+              )}
+            </section>
+  
+            {hasMissing(missing) && <ErrorNotice tone="info" title={M.MISSING_TITLE} body={missingNoticeText(missing)} />}
+  
+            <section className="s08__card s08__card--padded" aria-labelledby="s08-visit-title">
+              <h2 id="s08-visit-title" className="s08__section-title">
+                {M.VISIT_INFO_TITLE}
+              </h2>
+              <div className="s08__section-body">
+                <VisitInfoForm
+                  form={form}
+                  errors={errors}
+                  missing={missing}
+                  required={required}
+                  today={today}
+                  latestMileage={vehicleData.latestMileage}
+                  onChange={changeField}
+                />
+              </div>
+            </section>
+  
+            <section className="s08__card s08__card--padded" aria-labelledby="visit-preview-title">
+              <VisitPreview key={vehicleData.vehicleId} vehicleId={vehicleData.vehicleId} mileage={form.mileage} />
+            </section>
+  
+            <VisitRecordsSection items={items} rows={rows} form={form} errors={errors} today={today} onChange={changeRow} />
+  
+            <VisitPartsSection rows={partRows} errors={partErrors} disabled={saving} onChange={changeParts} />
+  
+            <VisitMechanicSection mechanic={mechanic} />
+          </fieldset>
 
           <div className="s08__footer">
             <p className="s08__summary" aria-live="polite">
@@ -328,7 +384,7 @@ export default function VisitRecordPage() {
               <Button variant="ghost" onClick={cancel}>
                 {M.CANCEL}
               </Button>
-              <Button disabled={!canSave || saving} loading={saving} onClick={save}>
+              <Button disabled={!canSave || saving} loading={saving} onClick={() => save()}>
                 {selected > 0 ? `${selected}건 ${M.SAVE}` : M.SAVE}
               </Button>
             </div>

@@ -22,6 +22,13 @@ export const PROFILE_TEXT = {
   saved: '저장했습니다.',
   conflictReload: '다른 곳에서 먼저 바뀌었습니다. 다시 불러와 확인해 주세요.',
   reload: '다시 불러오기',
+  // FE1-1: 배경 재조회에서 서버 version이 폼이 받은 version보다 크면 — 덮어쓰지 않고 알린다(저장하면 서버가 409로 막음)
+  profileChangedElsewhere: '다른 곳에서 정비소 정보가 바뀌었습니다. 이대로 저장하면 막힙니다. 「다시 불러오기」로 최신 값을 받은 뒤 고쳐 주세요(지금 입력한 값은 바뀝니다).',
+  hoursChangedElsewhere: '다른 곳에서 운영시간이 바뀌었습니다. 이대로 저장하면 막힙니다. 「다시 불러오기」로 최신 값을 받은 뒤 고쳐 주세요(지금 고른 값은 바뀝니다).',
+  // FE1-3: 저장 뒤 배경 재조회 실패 — 폼은 그대로, 사람이 누를 때만 다시 확인(자동 재전송 없음)
+  profileRefreshFailed: '최신 사업장정보를 확인하지 못했습니다. 입력한 값은 그대로 있습니다.',
+  hoursRefreshFailed: '최신 운영시간·임시 휴무를 확인하지 못했습니다. 고른 값은 그대로 있습니다.',
+  refreshAgain: '다시 확인',
   // ❓2 가안(가) — 상태조회를 못 해도 저장하고 UNCHECKED로 남긴다(chagok-docs#335 issuecomment-7382745373, 미정)
   brnUnchecked: '국세청 사업자 상태를 확인하지 못했습니다. 저장은 되었습니다.',
   /** 409 CONFLICT 사업자등록번호 중복(D-104) — 종사업장 예외 없음, 서비스 관리자에게 문의(chagok-docs#349 PM 결정 ❓A) */

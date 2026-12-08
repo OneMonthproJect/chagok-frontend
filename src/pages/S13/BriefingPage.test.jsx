@@ -86,13 +86,17 @@ describe('운영 브리핑 (P1-보완 04, 배치 #226)', () => {
     expect(document.querySelector('h1').textContent).toBe('운영 브리핑')
     expect(document.querySelector('.briefing-page__summary').textContent).toContain('지금 바로 확인해야 할 고객이 6명 있습니다. (중복 제외)')
     expect(document.querySelector('.briefing-page__summary [role="tooltip"]').textContent).toContain('오늘 먼저 확인할 업무를 급한 순서대로')
-    expect(document.querySelector('.briefing__total').textContent).toBe('전체 9건')
-    // 도래 미연락이 1건 이상이면 2×2 위 전체 폭 카드, 나머지 5종은 서버 순서 그대로 2열(홀수면 마지막 카드가 한 줄 전체)
-    expect(Array.from(document.querySelectorAll('.briefing-task')).map((el) => el.dataset.key)).toEqual([
-      'DUE_NOT_CONTACTED', 'PAST_DUE_RESERVATION', 'SOON_NOT_CONTACTED', 'CONTACTED_NO_RESERVATION', 'CANCELED_NOT_REBOOKED',
+    // STAT-7: 화면이 단위가 다른 건수를 더한 「전체 n건」은 없다(머리의 고객 수는 서버 distinctCustomerCount)
+    expect(document.querySelector('.briefing__total')).toBeNull()
+    expect(document.querySelector('.briefing').textContent).not.toContain('전체 9건')
+    // STAT-4: 카드 순서 = 응답 tasks 순서(오늘 예약 빼고, 0건 도래 빼고). 도래를 미처리 예약 위로 올리지 않는다
+    const expected = BRIEFING.tasks.filter((t) => t.key !== 'TODAY_RESERVATIONS' && (t.key !== 'DUE_NOT_CONTACTED' || t.count > 0)).map((t) => t.key)
+    expect(Array.from(document.querySelectorAll('.briefing-task')).map((el) => el.dataset.key)).toEqual(expected)
+    expect(expected).toEqual([
+      'PAST_DUE_RESERVATION', 'DUE_NOT_CONTACTED', 'SOON_NOT_CONTACTED', 'CONTACTED_NO_RESERVATION', 'CANCELED_NOT_REBOOKED',
       'NO_SHOW_NOT_FOLLOWED',
     ])
-    expect(taskEl('DUE_NOT_CONTACTED').classList.contains('is-wide')).toBe(true)
+    expect(taskEl('DUE_NOT_CONTACTED').classList.contains('is-wide')).toBe(false)
     expect(taskEl('DUE_NOT_CONTACTED').querySelector('.briefing-task__count').textContent).toBe('5대 · 4명')
     expect(taskEl('SOON_NOT_CONTACTED').textContent).toContain('해당 없음')
     expect(taskEl('PAST_DUE_RESERVATION').querySelector('h3').textContent).toBe('미처리 예약 (방문/노쇼 확인)')
@@ -100,7 +104,9 @@ describe('운영 브리핑 (P1-보완 04, 배치 #226)', () => {
     expect(taskEl('PAST_DUE_RESERVATION').querySelector('[role="tooltip"]').textContent).toBe('PAST_DUE_RESERVATION 이유')
     expect(document.querySelector('.briefing-page__report').getAttribute('href')).toBe('/insights')
     // 오늘 예약은 요약 바에 건수 + 자세히 보기(S-02)
-    expect(document.querySelector('.briefing-bar__today').textContent).toContain('오늘 정상 예약: 2건')
+    // D13(PM chagok-docs#410): 산식 그대로(취소 제외), 이름만 「오늘 예약(취소 제외)」 — 「정상」 없음
+    expect(document.querySelector('.briefing-bar__today').textContent).toContain('오늘 예약(취소 제외): 2건')
+    expect(document.querySelector('.briefing-bar').textContent).not.toContain('정상')
     expect(document.querySelector('.briefing-bar__more').getAttribute('href')).toBe('/')
   })
 
@@ -174,8 +180,9 @@ describe('운영 브리핑 P2-E2 확장 (57, chagok-docs#335 issuecomment-740615
     expect(first.dataset.key).toBe('PAST_DUE_RESERVATION')
     expect(first.textContent).toContain('오늘 먼저:')
     expect(first.textContent).toContain('미처리 예약 (방문/노쇼 확인) 1건')
-    // 업무 카드보다 먼저 보인다
+    // 업무 카드보다 먼저 보이고, topTask 카드가 첫 업무 카드다(STAT-4 재발 방지)
     expect(first.compareDocumentPosition(taskEl('DUE_NOT_CONTACTED')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(document.querySelector('.briefing-task').dataset.key).toBe(BRIEFING.topTask)
     click(first.querySelector('button'))
     expect(document.activeElement).toBe(taskEl('PAST_DUE_RESERVATION'))
   })

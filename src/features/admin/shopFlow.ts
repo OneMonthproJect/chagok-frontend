@@ -348,7 +348,8 @@ export const SHOP_ACTION_TEXT: Record<ShopAction, { label: string; title: string
   suspend: {
     label: '정지',
     title: '이 정비소의 이용을 정지할까요?',
-    description: '사장·정비사 계정의 새 로그인이 막힙니다. 데이터는 그대로 남고, 이미 로그인한 화면은 바로 끊기지 않습니다. 언제든 재개할 수 있습니다.',
+    // FE1-5: 05 POL-15·08 0.6 1b — 정지는 새 로그인과 이미 발급된 토큰(다음 요청부터 403 SHOP_SUSPENDED → 로그인 화면) 모두 막는다
+    description: '사장·정비사 계정의 새 로그인과, 이미 로그인한 화면의 다음 요청이 모두 막힙니다(로그인 화면으로 이동). 데이터는 그대로 남고, 언제든 재개할 수 있습니다.',
     confirmLabel: '정지',
     done: '정비소 이용을 정지했습니다.',
   },

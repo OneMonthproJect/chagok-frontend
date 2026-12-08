@@ -163,6 +163,170 @@ describe('S-09 사업장정보 탭 (P2-E1)', () => {
   })
 })
 
+// FE1-1·FE1-3·FE1-4·FE1-6 (M4 통합검증 2회차, chagok-frontend#315): 폼은 값을 받은 시점의 version과 한 쌍으로 보낸다.
+// 재현 순서(13_FE1-1 수정 전 로그): 사장이 S-09를 연다 → 관리자가 54로 이름을 바꾼다(version +1) → 사장이 운영시간 저장(67 배경 재조회)
+// → 사장이 사업장정보 저장. 수정 전에는 옛 값 + 새 version이 나가 200으로 관리자 변경을 덮어썼다.
+describe('S-09 사업장정보 동시 수정 (FE1-1)', () => {
+  const allClosed = (form) => {
+    for (const box of form.querySelectorAll('tbody input[type="checkbox"]')) if (!box.closest('.shop-hours__range')) click(box)
+  }
+  // 서버 흉내: 68은 version이 지금 값과 같을 때만 받는다(D-104 낙관적 잠금)
+  function serverWithLock() {
+    routes['PUT /api/shop/profile'] = (_, init) => {
+      const body = JSON.parse(init.body)
+      if (body.version !== profile.version) return fail(409, 'CONCURRENT_MODIFICATION', '다른 곳에서 먼저 바뀌었습니다.')
+      profile = { ...profile, ...body, version: profile.version + 1, brnCheck: null }
+      return ok(profile)
+    }
+    routes['PUT /api/shop/business-hours'] = (_, init) => {
+      const body = JSON.parse(init.body)
+      if (body.version !== hours.version) return fail(409, 'CONCURRENT_MODIFICATION', '다른 곳에서 먼저 바뀌었습니다.')
+      hours = { configured: true, weekdays: body.weekdays, closures: [], version: hours.version + 1, effectiveFrom: '2026-12-08' }
+      return ok({ ...hours, conflicts: [], conflictCount: 0 })
+    }
+  }
+
+  it('운영시간 저장 사이에 관리자가 바꾸면: 받은 시점 version을 보내 409 → 관리자 값이 덮이지 않고 입력은 유지', async () => {
+    profile = { ...profile, ownerName: '박사장', ownerPhone: '010-1111-2222', shopAddress: '서울특별시 중구 세종대로 110', version: 3 }
+    serverWithLock()
+    await renderTab()
+    // 관리자 54: 이름 변경, 사업장정보 version 3 → 4
+    profile = { ...profile, name: '관리자가바꾼이름', version: 4 }
+    allClosed(document.querySelector('form[aria-label="운영시간"]'))
+    click(byText('form[aria-label="운영시간"] button[type="submit"]', '저장'))
+    await settle()
+    // 배경 재조회로 서버 변경을 알아채고 안내한다(자동으로 덮어쓰거나 폼을 바꾸지 않음)
+    expect(byText('p', '다른 곳에서 정비소 정보가 바뀌었습니다')).toBeTruthy()
+    expect(inputByLabel('정비소 이름').value).toBe('차곡카센터')
+    type(inputByLabel('대표자 성명'), '김사장')
+    click(byText('form[aria-label="사업장 기본 정보"] button[type="submit"]', '저장'))
+    await settle()
+    const puts = calls('PUT', '/api/shop/profile')
+    expect(puts).toHaveLength(1)
+    expect(JSON.parse(puts[0][1].body).version).toBe(3) // 값과 같은 시점의 version
+    expect(profile.name).toBe('관리자가바꾼이름') // 서버 값 유지
+    expect(byText('p', '다른 곳에서 먼저 바뀌었습니다. 다시 불러와 확인해 주세요.')).toBeTruthy()
+    expect(inputByLabel('대표자 성명').value).toBe('김사장') // 입력 유지
+    // 사람이 누르면 최신 값으로 다시 그리고, 그다음 저장은 최신 version으로
+    click(byText('form[aria-label="사업장 기본 정보"] button', '다시 불러오기'))
+    await settle()
+    expect(inputByLabel('정비소 이름').value).toBe('관리자가바꾼이름')
+    click(byText('form[aria-label="사업장 기본 정보"] button[type="submit"]', '저장'))
+    await settle()
+    expect(JSON.parse(calls('PUT', '/api/shop/profile')[1][1].body).version).toBe(4)
+    expect(profile.version).toBe(5)
+  })
+
+  it('변경이 없으면 운영시간 저장 뒤에도 사업장정보 저장은 그대로 성공(정상 흐름 유지), 반복 저장도 최신 version', async () => {
+    serverWithLock()
+    await renderTab()
+    allClosed(document.querySelector('form[aria-label="운영시간"]'))
+    click(byText('form[aria-label="운영시간"] button[type="submit"]', '저장'))
+    await settle()
+    expect(byText('p', '다른 곳에서 정비소 정보가 바뀌었습니다')).toBeFalsy()
+    fillOwner()
+    click(byText('form[aria-label="사업장 기본 정보"] button[type="submit"]', '저장'))
+    await settle()
+    expect(byText('form[aria-label="사업장 기본 정보"] p', '저장했습니다.')).toBeTruthy()
+    type(inputByLabel('대표자 성명'), '박사장2')
+    click(byText('form[aria-label="사업장 기본 정보"] button[type="submit"]', '저장'))
+    await settle()
+    expect(calls('PUT', '/api/shop/profile').map(([, init]) => JSON.parse(init.body).version)).toEqual([0, 1])
+    expect(profile.ownerName).toBe('박사장2')
+    // 운영시간도 두 번째 저장은 저장 응답의 version으로
+    click(byText('form[aria-label="운영시간"] button[type="submit"]', '저장'))
+    await settle()
+    expect(calls('PUT', '/api/shop/business-hours').map(([, init]) => JSON.parse(init.body).version)).toEqual([0, 1])
+  })
+
+  it('다른 탭에서 운영시간을 먼저 저장했으면: 임시 휴무 뒤 재조회가 와도 옛 요일 값으로 덮지 않고 409', async () => {
+    serverWithLock()
+    routes['POST /api/shop/closures'] = () => ok({ date: '2099-12-20', reason: null, conflicts: [], conflictCount: 0 })
+    await renderTab()
+    const form = document.querySelector('form[aria-label="운영시간"]')
+    allClosed(form)
+    // 다른 탭이 운영시간을 저장(version 0 → 7, 모든 요일 영업)
+    hours = { ...hours, configured: true, version: 7, weekdays: hours.weekdays }
+    // 이 탭에서 임시 휴무 추가 → 69 배경 재조회가 version 7을 가져온다
+    const closureForm = document.querySelector('form[aria-label="임시 휴무 추가"]')
+    type(closureForm.querySelector('input'), '2099-12-20')
+    click(closureForm.querySelector('button[type="submit"]'))
+    await settle()
+    expect(calls('POST', '/api/shop/closures')).toHaveLength(1)
+    expect(calls('GET', '/api/shop/business-hours').length).toBeGreaterThan(1)
+    expect(byText('form[aria-label="운영시간"] p', '다른 곳에서 운영시간이 바뀌었습니다')).toBeTruthy()
+    // 편집 중이던 요일 값은 그대로 — 저장하면 옛 version으로 나가 409(다른 탭 값을 덮지 않음)
+    expect(form.querySelector('tbody input[type="checkbox"]').checked).toBe(true)
+    click(byText('form[aria-label="운영시간"] button[type="submit"]', '저장'))
+    await settle()
+    expect(JSON.parse(calls('PUT', '/api/shop/business-hours')[0][1].body).version).toBe(0)
+    expect(byText('form[aria-label="운영시간"] p', '다른 곳에서 먼저 바뀌었습니다')).toBeTruthy()
+  })
+
+  it('배경 67 재조회가 실패해도 폼을 내리지 않고 입력을 지키며, 사람이 누르는 다시 확인만 둔다(FE1-3)', async () => {
+    serverWithLock()
+    await renderTab()
+    type(inputByLabel('대표자 성명'), '작성중')
+    routes['GET /api/shop/profile'] = () => fail(500, 'INTERNAL_ERROR', '잠시 후 다시 시도해 주세요.')
+    allClosed(document.querySelector('form[aria-label="운영시간"]'))
+    click(byText('form[aria-label="운영시간"] button[type="submit"]', '저장'))
+    await settle()
+    expect(inputByLabel('대표자 성명').value).toBe('작성중')
+    const gets = calls('GET', '/api/shop/profile').length
+    await settle()
+    expect(calls('GET', '/api/shop/profile').length).toBe(gets) // 자동 재전송 없음
+    expect(byText('p', '최신 사업장정보를 확인하지 못했습니다')).toBeTruthy()
+  })
+
+  it('늦게 온 배경 67 응답이 사업장정보 저장 응답(새 version)을 덮지 않는다(FE1-4)', async () => {
+    serverWithLock()
+    await renderTab()
+    let releaseLate
+    const stale = { ...profile }
+    routes['GET /api/shop/profile'] = () => new Promise((resolve) => { releaseLate = () => resolve(ok(stale).then((r) => r)) }).then((r) => r)
+    allClosed(document.querySelector('form[aria-label="운영시간"]'))
+    click(byText('form[aria-label="운영시간"] button[type="submit"]', '저장'))
+    await settle()
+    fillOwner()
+    click(byText('form[aria-label="사업장 기본 정보"] button[type="submit"]', '저장'))
+    await settle()
+    await act(async () => { releaseLate() })
+    await settle()
+    type(inputByLabel('대표자 성명'), '두번째')
+    click(byText('form[aria-label="사업장 기본 정보"] button[type="submit"]', '저장'))
+    await settle()
+    expect(calls('PUT', '/api/shop/profile').map(([, init]) => JSON.parse(init.body).version)).toEqual([0, 1])
+    expect(byText('p', '다른 곳에서 정비소 정보가 바뀌었습니다')).toBeFalsy()
+  })
+
+  it('저장 중에는 사업장정보·운영시간 입력이 잠긴다(FE1-6) — 보낸 값과 화면 값이 달라지지 않게', async () => {
+    let releaseProfile
+    let releaseHours
+    routes['PUT /api/shop/profile'] = (_, init) => new Promise((resolve) => {
+      releaseProfile = () => resolve(ok({ ...profile, ...JSON.parse(init.body), version: 1, brnCheck: null }))
+    })
+    routes['PUT /api/shop/business-hours'] = (_, init) => new Promise((resolve) => {
+      releaseHours = () => resolve(ok({ configured: true, weekdays: JSON.parse(init.body).weekdays, closures: [], version: 1, effectiveFrom: null, conflicts: [], conflictCount: 0 }))
+    })
+    await renderTab()
+    fillOwner()
+    click(byText('form[aria-label="사업장 기본 정보"] button[type="submit"]', '저장'))
+    await settle()
+    expect(inputByLabel('대표자 성명').closest('fieldset').disabled).toBe(true)
+    await act(async () => { releaseProfile() })
+    await settle()
+    expect(inputByLabel('대표자 성명').closest('fieldset').disabled).toBe(false)
+    const form = document.querySelector('form[aria-label="운영시간"]')
+    allClosed(form)
+    click(byText('form[aria-label="운영시간"] button[type="submit"]', '저장'))
+    await settle()
+    expect(form.querySelector('fieldset').disabled).toBe(true)
+    await act(async () => { releaseHours() })
+    await settle()
+    expect(form.querySelector('fieldset').disabled).toBe(false)
+  })
+})
+
 describe('홈 오늘 운영 정보 (P2-E1 67 today)', () => {
   it('서버 today 그대로 — 휴게 포함·대표 전화(사장만 값이 옴), 운영시간이 없으면 시간 칸 없음', () => {
     render(<ShopTodayInfo profile={{ phone: '02-555-0101', ownerPhone: '010-1111-2222',
