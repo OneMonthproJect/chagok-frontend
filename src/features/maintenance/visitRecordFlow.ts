@@ -114,6 +114,44 @@ export const VISIT_MESSAGES = {
   ITEMS_FAILED: '정비 항목을 불러오지 못했습니다.',
 } as const
 
+/**
+ * 12가 응답 없이 끝났을 때(NETWORK_ERROR — 서버는 저장했을 수 있음, FE3-3). 12는 요청마다 새 방문을 만들어(08 12) 다시 보내면
+ * 방문·기록·STOCK 재고 차감이 한 번 더 일어난다. 그래서 [다시 시도]를 바로 주지 않고, 11(조회)을 한 번 불러 같은 방문이 있는지 알린다
+ * (S-10 개설의 응답 없음 처리와 같은 방식, POL-125). 다시 저장할지는 사람이 정하고, 저장됐을 수 있는 상태에서는 확인을 한 번 더 받는다.
+ */
+export const SAVE_UNKNOWN_TEXT = {
+  title: '저장됐는지 확인하지 못했습니다.',
+  checking: '정비 이력에서 같은 방문이 저장됐는지 확인하는 중입니다…',
+  found: '정비 이력에 같은 날 같은 항목의 방문이 있습니다. 방금 저장된 것일 수 있으니 차량 상세에서 확인해 주세요.',
+  notFound: '정비 이력에 같은 방문이 없습니다. 입력한 내용은 그대로 있으니 확인한 뒤 [저장]을 다시 눌러 주세요. 서버가 늦게 끝냈을 수 있으니 잠시 뒤 [다시 확인]을 눌러 볼 수도 있습니다.',
+  listError: '정비 이력도 불러오지 못해 저장 여부를 모릅니다. 입력한 내용은 그대로 있으니 [다시 확인]을 눌러 주세요.',
+  partsWarning: '사용 부품(재고)을 넣었다면 다시 저장할 때 재고가 한 번 더 빠질 수 있습니다.',
+  recheck: '다시 확인',
+  confirmTitle: '같은 방문이 이미 저장됐을 수 있습니다',
+  confirmBody: '앞서 보낸 저장이 응답 없이 끝나 저장 여부를 확인하지 못했습니다. 다시 저장하면 방문·정비 기록이 하나 더 생기고, 재고에서 쓴 부품은 한 번 더 빠집니다. 차량 상세에서 먼저 확인했나요?',
+  confirmSave: '그래도 저장',
+} as const
+
+export type SaveUnknownStatus = 'checking' | 'found' | 'notFound' | 'error'
+
+/** 11에서 찾을 방문일 — 08 11 「visitDate는 외부가 아닌 기록 중 가장 늦은 날짜(외부만 있으면 가장 늦은 externalDate)」 */
+export function expectedVisitDate(body: VisitSaveRequest): string {
+  const own = body.records.filter((r) => r.type !== 'EXTERNAL')
+  if (own.length > 0) return body.visitDate
+  const dates = body.records.map((r) => r.externalDate ?? body.visitDate).sort()
+  return dates[dates.length - 1] ?? body.visitDate
+}
+
+/**
+ * 보낸 12 요청과 같은 방문이 11 목록(그 방문일로 거른 결과)에 있는가 — 방문일이 같고 기록 항목(itemId·구분)이 같은 묶음.
+ * 같은 날 같은 항목을 정말 두 번 한 경우와 구분할 수 없으므로 「있을 수 있음」으로만 알린다.
+ */
+export function hasSameVisit(visits: readonly { visitDate: string; records: readonly { itemId: number; type: string }[] }[], body: VisitSaveRequest): boolean {
+  const date = expectedVisitDate(body)
+  const sent = body.records.map((r) => `${r.itemId}:${r.type}`).sort().join(',')
+  return visits.some((visit) => visit.visitDate === date && visit.records.map((r) => `${r.itemId}:${r.type}`).sort().join(',') === sent)
+}
+
 /** 비어 있는 값 안내 본문: "이 차량은 연식·주행거리가 비어 있어 …" */
 export function missingNoticeText(missing: VehicleMissing): string {
   const names = [missing.modelYear && '연식', missing.latestMileage && '주행거리'].filter(Boolean).join('·')

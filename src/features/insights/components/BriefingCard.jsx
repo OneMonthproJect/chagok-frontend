@@ -8,8 +8,11 @@ import './briefing.css'
 
 // 「운영 브리핑」 본문 (P1-보완 04, API 57, 사장 전용 — 계약 chagok-docs#317 issuecomment-7344348004). 화면(pages/S13)이 놓는다.
 // 배치는 chagok-frontend#226 목업(2026-12-04):
-// - 업무 카드 2열: 미처리 예약·재점검 임박·연락 후 미예약·취소 후 미예약·노쇼 후 미예약(서버 순서 그대로 골라 놓음, 5장이라 마지막 카드는 한 줄 전체). 판정 문구는 제목 옆 (?) 툴팁.
-//   재점검 도래·미연락은 1건 이상이면 카드 묶음 위 전체 폭 카드(서버 우선순위 2번째라 묻지 않음), 0건이면 아래 요약 바에 「해당 없음」.
+// - 업무 카드 2열: 서버 tasks 순서 그대로(08 57 순서 고정, 09 S-13 「서버 순서 그대로」) — 미처리 예약·재점검 도래·미연락·재점검 임박·
+//   연락 후 미예약·취소 후 미예약·노쇼 후 미예약. 카드 수가 홀수면 마지막 카드는 한 줄 전체. 판정 문구는 제목 옆 (?) 툴팁.
+//   재점검 도래·미연락은 1건 이상이면 서버 순서 자리(미처리 예약 다음)의 카드, 0건이면 아래 요약 바에 「해당 없음」(#226).
+//   (STAT-4, M4 통합검증 2회차: FE#243이 도래 카드를 미처리 예약 위에 올려 「오늘 먼저」·서버 순서와 어긋났던 것을 되돌림)
+// - 머리에 화면이 더한 합계(「전체 n건」)를 두지 않는다(STAT-7) — 업무마다 단위(건·대·명)가 달라 더할 수 없고, 09 S-13 「화면이 다시 세지 않음」.
 // - 카드 목록은 늘 3줄 높이, 한 쪽 3건, 4건 이상이면 카드 머리에 쪽넘김. 서버가 준 줄(최대 20)보다 건수가 많으면 「외 n건」.
 // - 건수·판정 문구·순서는 서버 값 그대로(화면이 다시 세지 않음). 상대 기한 뱃지는 서버 오늘과 기준 날짜의 차이를 글자로 바꾼 것.
 // - 「향후 7일」: 날짜별 등록 예약 수와 수에 비례한 막대, 가장 적은 날 글자 「적음」(색만으로 구분하지 않음). 「예약 가능」이 아니라는 안내.
@@ -22,7 +25,7 @@ import './briefing.css'
 // - 향후 7일: closed 날은 「휴무」 글자(색만으로 구분하지 않음). 「적음」은 서버 lowest 그대로(서버가 휴무를 뺌).
 // props: state(useBriefing), itemLink(task, item) → 주소|null, taskLink(task) → 주소|null, inventoryLink → 주소|null
 
-const GRID_KEYS = ['PAST_DUE_RESERVATION', 'SOON_NOT_CONTACTED', 'CONTACTED_NO_RESERVATION', 'CANCELED_NOT_REBOOKED', 'NO_SHOW_NOT_FOLLOWED']
+const GRID_KEYS = ['PAST_DUE_RESERVATION', 'DUE_NOT_CONTACTED', 'SOON_NOT_CONTACTED', 'CONTACTED_NO_RESERVATION', 'CANCELED_NOT_REBOOKED', 'NO_SHOW_NOT_FOLLOWED']
 const TONES = {
   PAST_DUE_RESERVATION: 'danger',
   DUE_NOT_CONTACTED: 'danger',
@@ -60,7 +63,7 @@ function Chevron() {
   )
 }
 
-function TaskCard({ task, today, itemLink, taskLink, wide = false }) {
+function TaskCard({ task, today, itemLink, taskLink }) {
   const titleId = useId()
   const [page, setPage] = useState(0)
   const pages = Math.max(1, Math.ceil(task.items.length / TASK_PAGE_SIZE))
@@ -73,7 +76,7 @@ function TaskCard({ task, today, itemLink, taskLink, wide = false }) {
     <section
       id={taskDomId(task.key)}
       tabIndex={-1}
-      className={`briefing-task tone-${TONES[task.key]}${wide ? ' is-wide' : ''}${task.count === 0 ? ' is-empty' : ''}`}
+      className={`briefing-task tone-${TONES[task.key]}${task.count === 0 ? ' is-empty' : ''}`}
       data-key={task.key}
       aria-labelledby={titleId}
     >
@@ -231,23 +234,20 @@ export default function BriefingCard({ state, itemLink, taskLink, inventoryLink 
   const { status, data, error, reload } = state
   const byKey = new Map((data?.tasks ?? []).map((t) => [t.key, t]))
   const due = byKey.get('DUE_NOT_CONTACTED')
-  const grid = (data?.tasks ?? []).filter((t) => GRID_KEYS.includes(t.key))
-  // 「전체 n건」 = 오늘 예약을 뺀 업무 건수의 합(서버 건수를 더하기만 함)
-  const total = (data?.tasks ?? []).filter((t) => t.key !== 'TODAY_RESERVATIONS').reduce((sum, t) => sum + t.count, 0)
+  // 서버 순서 그대로. 재점검 도래·미연락만 0건이면 카드 대신 요약 바에 둔다
+  const grid = (data?.tasks ?? []).filter((t) => GRID_KEYS.includes(t.key) && (t.key !== 'DUE_NOT_CONTACTED' || t.count > 0))
   const first = data?.topTask ? byKey.get(data.topTask) : null
   return (
     <>
       <section className="briefing" aria-labelledby={titleId}>
         <header className="briefing__header">
           <h2 id={titleId} className="briefing__title">{BRIEFING_TEXT.TASKS_TITLE}</h2>
-          {data && <span className="briefing__total">{BRIEFING_TEXT.TOTAL(total)}</span>}
         </header>
         {status === 'error' && <ErrorNotice title={BRIEFING_TEXT.LOAD_FAILED} error={error} onRetry={reload} retryLabel="다시 불러오기" />}
         {!data && status === 'loading' && <Skeleton sizes={[120]} />}
         {data && (
           <div className={`briefing__body${status === 'loading' ? ' is-loading' : ''}`}>
             {first && <FirstTask task={first} />}
-            {due && due.count > 0 && <TaskCard task={due} today={data.date} itemLink={itemLink} taskLink={taskLink} wide />}
             <div className="briefing__grid">
               {grid.map((task) => (
                 <TaskCard key={task.key} task={task} today={data.date} itemLink={itemLink} taskLink={taskLink} />

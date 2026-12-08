@@ -2,7 +2,6 @@ import Button from '@/shared/ui/Button.jsx'
 import ErrorNotice from '@/shared/ui/ErrorNotice.jsx'
 import Skeleton from '@/shared/ui/Skeleton.jsx'
 import { PROFILE_TEXT as T } from '../shopProfileFlow'
-import { getShopProfile } from '../api'
 import { useBusinessHours, useShopProfile } from '../useShopData'
 import BusinessHoursEditor from './BusinessHoursEditor.jsx'
 import ShopProfileForm from './ShopProfileForm.jsx'
@@ -26,6 +25,13 @@ export default function ShopOnboardingStep({ onDone }) {
       {(profile.status === 'error' || hours.status === 'error') && (
         <ErrorNotice error={profile.error ?? hours.error} onRetry={() => { profile.reload(); hours.reload() }} retryLabel={T.reload} />
       )}
+      {/* 운영시간 저장 뒤 배경 67 재조회 실패: 폼은 그대로, 사람이 누를 때만 다시 확인(FE1-3) */}
+      {profile.refreshError && (
+        <p className="shop-notice shop-notice--warn" role="status">
+          {T.profileRefreshFailed}
+          <Button variant="secondary" size="sm" onClick={profile.refresh}>{T.refreshAgain}</Button>
+        </p>
+      )}
       {!profile.data && profile.status === 'loading' && <Skeleton shape="rows" />}
       {profile.data && profile.status === 'success' && (
         <section className="shop-section" aria-label={T.profileTitle}>
@@ -37,7 +43,7 @@ export default function ShopOnboardingStep({ onDone }) {
         <section className="shop-section" aria-label={T.hoursTitle}>
           <h2 className="shop-section__title">{T.hoursTitle}</h2>
           <BusinessHoursEditor key={hours.reloads} hours={hours.data} onReload={hours.reload}
-            onSaved={(saved) => { hours.replace(saved); getShopProfile().then(profile.replace, () => profile.reload()) }} />
+            onSaved={(saved) => { hours.replace(saved); profile.refresh() }} />
         </section>
       )}
       <div className="shop-form__actions">

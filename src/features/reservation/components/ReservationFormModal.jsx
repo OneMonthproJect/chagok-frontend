@@ -109,7 +109,9 @@ export default function ReservationFormModal({
     ? (keepsOriginal ? null : reservationOff(pickedValue, hours, values.slotCount))
     : (values.date ? dayOff(values.date, hours) : null)
 
-  async function submit(event) {
+  // withoutLink: 「연락 연결 없이 등록하기」를 누른 저장(FE2-8, 09 S-04 P2-E2 3단계 「사람이 누르면 연결 없이 다시 저장」) —
+  //   setLinkOff는 다음 렌더에 반영되므로 이번 요청에는 인자로 넘긴다. 사람이 누른 저장이라 자동 재전송이 아니다(POL-125)
+  async function submit(event, { withoutLink = false } = {}) {
     event?.preventDefault()
     if (lockRef.current) return
     const found = validateForm(current, today, nowTime, mode, { reasonRequired, originalReservedAt: editTarget?.reservedAt })
@@ -123,7 +125,7 @@ export default function ReservationFormModal({
     try {
       const saved = isEdit
         ? await updateReservation(editTarget.reservationId, changes)
-        : await createReservation(contactLogId && !linkOff ? { ...createRequest(current), contactLogId } : createRequest(current))
+        : await createReservation(contactLogId && !linkOff && !withoutLink ? { ...createRequest(current), contactLogId } : createRequest(current))
       onSaved?.(saved)
     } catch (error) {
       await handleError(error)
@@ -261,7 +263,7 @@ export default function ReservationFormModal({
         {notice?.kind === 'link' && (
           <div className="rsv-form__notice rsv-form__notice--warn" role="alert">
             <p>{`연락 기록과 연결하지 못했습니다: ${notice.message}`}</p>
-            <button type="button" className="rsv-form__link" onClick={() => { setLinkOff(true); setNotice(null) }}>연락 연결 없이 등록하기</button>
+            <button type="button" className="rsv-form__link" onClick={() => { setLinkOff(true); submit(undefined, { withoutLink: true }) }}>연락 연결 없이 등록하기</button>
           </div>
         )}
 

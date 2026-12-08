@@ -399,8 +399,21 @@ describe('S-08 방문·정비 기록', () => {
     expect(location.pathname).toBe('/vehicles/4')
   })
 
-  it('네트워크 오류도 입력값 유지, 다시 보내지 않음', async () => {
-    serve({ save: () => Promise.reject(new TypeError('Failed to fetch')) })
+  // FE3-3 (M4 통합검증 2회차 재현: 첫 저장은 서버가 처리했는데 응답만 끊김 → [다시 시도]로 두 번째 저장 → 재고 28→26).
+  // 응답 없음이면 [다시 시도]를 주지 않고 11로 같은 방문이 있는지 확인해 알린다. 저장됐을 수 있으면 다시 저장 전에 한 번 더 확인.
+  const VISITS_PATH = '/api/vehicles/4/visits?size=20&from=2026-11-24&to=2026-11-24'
+  const visitList = (items) => ok({ items, page: 0, size: 20, totalElements: items.length, totalPages: 1, visitCount: items.length, recordCount: 1 })
+  const SAME_VISIT = {
+    visitKey: SAVED.visitKey, visitDate: '2026-11-24', mileage: 45000, staffName: '김정비',
+    records: [{ recordId: 31, itemId: 6, itemName: '배터리', type: 'INSPECT', date: '2026-11-24', memo: null, source: 'SHOP', inspectResult: null,
+      version: 0, edited: false, staff: { staffId: 2, name: '김정비' }, mileage: 45000 }],
+  }
+  const networkDown = () => Promise.reject(new TypeError('Failed to fetch'))
+  const gets11 = () => fetchMock.mock.calls.filter(([path, init]) => path === VISITS_PATH && (init?.method ?? 'GET') === 'GET')
+
+  it('응답 없음(FE3-3): [다시 시도] 없이 11로 확인 — 같은 방문이 있으면 알리고, 다시 저장은 확인을 한 번 더 받은 뒤에만', async () => {
+    serve({ save: networkDown })
+    routes[VISITS_PATH] = visitList([SAME_VISIT])
     renderPage()
     await settle()
 
@@ -409,14 +422,100 @@ describe('S-08 방문·정비 기록', () => {
     await settle()
     await settle()
 
-    expect(document.querySelector('.error-notice').textContent).toContain('서버에 연결하지 못했습니다.')
-    // 실제로는 저장됐을 수 있어(응답만 끊김) 입력값을 잃지 않고 S-07을 새 창으로 열어 확인하게 한다(08 0.2)
+    const notice = document.querySelector('.error-notice')
+    expect(notice.textContent).toContain('저장됐는지 확인하지 못했습니다.')
+    expect(notice.textContent).toContain('같은 날 같은 항목의 방문이 있습니다')
+    expect(notice.textContent).not.toContain('저장하지 못했습니다') // 실패로 단정하지 않는다
+    expect(button('다시 시도')).toBeUndefined()
+    expect(gets11()).toHaveLength(1)
     const check = document.querySelector('.s08__check-saved')
     expect(check.getAttribute('href')).toBe('/vehicles/4')
     expect(check.getAttribute('target')).toBe('_blank')
     expect(posts()).toHaveLength(1)
     expect(document.querySelector('input[name="record-6"][value="INSPECT"]').checked).toBe(true)
     expect(location.pathname).toBe('/visits/new')
+
+    // [저장]을 다시 눌러도 바로 보내지 않는다 — 확인 대화상자
+    click(saveButton())
+    await settle()
+    expect(posts()).toHaveLength(1)
+    expect(document.body.textContent).toContain('같은 방문이 이미 저장됐을 수 있습니다')
+    click(button('돌아가기'))
+    await settle()
+    expect(posts()).toHaveLength(1)
+
+    // 사람이 확인하고 [그래도 저장]을 누를 때만 보낸다
+    routes['POST /api/vehicles/4/visits'] = ok(SAVED)
+    click(saveButton())
+    await settle()
+    click(button('그래도 저장'))
+    await settle()
+    await settle()
+    expect(posts()).toHaveLength(2)
+    expect(postBody(1)).toEqual(postBody(0))
+    expect(location.pathname).toBe('/vehicles/4')
+  })
+
+  it('응답 없음인데 11에 같은 방문이 없으면 입력 유지 안내, [저장]은 확인 없이 다시 보낼 수 있다', async () => {
+    serve({ save: networkDown })
+    routes[VISITS_PATH] = visitList([{ ...SAME_VISIT, records: [{ ...SAME_VISIT.records[0], itemId: 1 }] }]) // 다른 항목의 방문
+    renderPage()
+    await settle()
+
+    choose(6, 'INSPECT')
+    click(saveButton())
+    await settle()
+    await settle()
+    expect(document.querySelector('.error-notice').textContent).toContain('정비 이력에 같은 방문이 없습니다')
+
+    routes['POST /api/vehicles/4/visits'] = ok(SAVED)
+    click(saveButton())
+    await settle()
+    expect(posts()).toHaveLength(2)
+    expect(location.pathname).toBe('/vehicles/4')
+  })
+
+  it('응답 없음인데 11도 실패하면 「확인하지 못함」 — [다시 확인]은 사람이 누를 때만, 다시 저장은 확인 뒤', async () => {
+    serve({ save: networkDown })
+    routes[VISITS_PATH] = fail(500, 'INTERNAL_ERROR', '잠시 후 다시 시도해 주세요.')
+    renderPage()
+    await settle()
+
+    choose(6, 'INSPECT')
+    click(saveButton())
+    await settle()
+    await settle()
+    expect(document.querySelector('.error-notice').textContent).toContain('정비 이력도 불러오지 못해 저장 여부를 모릅니다')
+    await settle()
+    expect(gets11()).toHaveLength(1) // 자동으로 다시 부르지 않음
+
+    routes[VISITS_PATH] = visitList([SAME_VISIT])
+    click(button('다시 확인'))
+    await settle()
+    await settle()
+    expect(gets11()).toHaveLength(2)
+    expect(document.querySelector('.error-notice').textContent).toContain('같은 날 같은 항목의 방문이 있습니다')
+    click(saveButton())
+    await settle()
+    expect(posts()).toHaveLength(1)
+    expect(document.body.textContent).toContain('같은 방문이 이미 저장됐을 수 있습니다')
+  })
+
+  it('저장 중에는 방문 정보·항목 기록·담당 칸도 잠긴다(FE3-4) — 보낸 값과 화면 값이 달라지지 않게', async () => {
+    let finish
+    serve({ save: () => new Promise((resolve) => (finish = () => resolve(new Response(JSON.stringify({ success: true, data: SAVED, error: null }), { status: 200 })))) })
+    renderPage()
+    await settle()
+
+    type('visit-mileage', '55000')
+    choose(1, 'REPLACE')
+    click(saveButton())
+    await settle()
+    expect(input('visit-mileage').closest('fieldset').disabled).toBe(true)
+    expect(document.querySelector('input[name="record-1"][value="REPLACE"]').closest('fieldset.s08__lock').disabled).toBe(true)
+    await act(async () => finish())
+    await settle()
+    expect(location.pathname).toBe('/vehicles/4')
   })
 
   it('D-58: 연식·주행거리가 비어 있는 차량은 안내 + 두 칸 필수, 연식은 vehicle.modelYear로 보낸다', async () => {

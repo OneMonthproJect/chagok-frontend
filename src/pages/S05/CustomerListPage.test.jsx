@@ -485,9 +485,10 @@ describe('S-05 고객·차량 목록', () => {
     expect(button('차량').getAttribute('aria-pressed')).toBe('true')
     expect(document.querySelector('.s05__count').textContent).toBe('전체 11대 중 ‘오’ 검색 결과 1대')
     const text = document.body.textContent
-    for (const value of ['55차0010', '쏘나타', '2018', '97,000km', '오세훈', '010-****-0010', '2026-05-01', '3회', '비활성']) {
+    for (const value of ['55차0010', '쏘나타', '2018', '97,000km', '오세훈', '010-****-0010', '2026.05.01', '3회', '비활성']) {
       expect(text).toContain(value)
     }
+    expect(text).not.toContain('2026-05-01') // FE2-11: 날짜는 고객 보기와 같은 「2026.05.01」
   })
 
   it('(P2-E5) 「차량」 보기 정렬은 차량 정렬 값, 차량번호 → S-07(목록 주소를 listSearch로), 「고객」으로 돌아오면 view가 빠진다', async () => {
