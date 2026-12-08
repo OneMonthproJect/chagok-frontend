@@ -51,7 +51,7 @@ export interface ReservationListItem {
   customerName: string
   phone: string
   purposeSummary: string | null
-  assignee?: Assignee
+  assignee: Assignee
   /** 소요 칸 수, 30분 × n (1~4, 08 15·04 — D-21 개정, 서버 필수) */
   slotCount: number
 }
@@ -87,7 +87,7 @@ export interface ReservationSaved {
   reservedAt: string
   vehicleId: number
   version: number
-  assignee?: Assignee
+  assignee: Assignee
   /** 소요 칸 수 (08 — D-21 개정, 서버 필수) */
   slotCount: number
 }
@@ -106,7 +106,7 @@ export interface PanelReservation {
   needsAction: boolean
   version: number
   purpose: { items: PanelPurposeItem[]; other: boolean; memo: string | null }
-  assignee?: Assignee
+  assignee: Assignee
   /** 소요 칸 수 (08 — D-21 개정, 서버 필수) */
   slotCount: number
 }

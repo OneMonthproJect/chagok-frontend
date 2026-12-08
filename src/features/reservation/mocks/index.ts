@@ -111,6 +111,12 @@ function vehicleOf(vehicleId: number) {
 const customerOf = (customerId: number) => seed.customers.find((c) => c.customerId === customerId)
 const itemOf = (itemId: number) => seed.items.find((i) => i.itemId === itemId)
 const assigneeOf = (staffId: number) => seed.staff.find((s) => s.staffId === staffId)
+/** 응답의 assignee(08 04·15·16·17 늘 보냄, CTR-5) — 예약은 늘 그 정비소 직원을 담당으로 가진다. 없으면 Mock 데이터가 깨진 것 */
+const assigneeAt = (staffId: number) => {
+  const staff = assigneeOf(staffId)
+  if (!staff) throw new Error(`Mock 예약 담당 직원 없음: ${staffId}`)
+  return staff
+}
 
 function purposeSummary(r: MockReservation): string | null {
   const names = r.itemIds.map((id) => itemOf(id)?.name).filter(Boolean) as string[]
@@ -140,7 +146,7 @@ function toListItem(r: MockReservation): ReservationListItem {
     customerName: customer.name,
     phone: maskPhone(customer.phone), // 15 목록은 마스킹(08 0.5, F-CUS-07). 상세 17은 전체 번호
     purposeSummary: purposeSummary(r),
-    assignee: assigneeOf(r.assigneeStaffId),
+    assignee: assigneeAt(r.assigneeStaffId),
     slotCount: r.slotCount,
   }
 }
@@ -208,7 +214,7 @@ function slotConflict(assigneeStaffId: number, reservedAt: string, slotCount: nu
 
 /** 16·19 응답 (P0-나머지: assignee 포함) */
 const savedOf = (r: MockReservation) => ({
-  reservationId: r.reservationId, status: r.status, reservedAt: r.reservedAt, vehicleId: r.vehicleId, version: r.version, assignee: assigneeOf(r.assigneeStaffId),
+  reservationId: r.reservationId, status: r.status, reservedAt: r.reservedAt, vehicleId: r.vehicleId, version: r.version, assignee: assigneeAt(r.assigneeStaffId),
   slotCount: r.slotCount,
 })
 
@@ -385,7 +391,7 @@ export function mockGetPanel(reservationId: number): MockResponse {
       needsAction: needsAction(r),
       version: r.version,
       purpose: { items: r.itemIds.map((id) => ({ itemId: id, name: itemOf(id)?.name ?? '' })), other: r.other, memo: r.memo },
-      assignee: assigneeOf(r.assigneeStaffId), // P0-나머지 (패널 담당 표시 #33, M-02 변경 모드의 지금 담당 #37)
+      assignee: assigneeAt(r.assigneeStaffId), // P0-나머지 (패널 담당 표시 #33, M-02 변경 모드의 지금 담당 #37)
       slotCount: r.slotCount,
     },
     // 노쇼 횟수(P2-B2a): Mock은 같은 고객 차량의 노쇼 예약 수(12개월 계산은 서버의 일). 노쇼 처리(21)를 하면 늘어난다

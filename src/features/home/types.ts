@@ -15,7 +15,7 @@ export interface HomeReservation {
   customerName: string
   phone: string
   purposeSummary: string | null
-  assignee?: { staffId: number; name: string; colorIndex: number }
+  assignee: { staffId: number; name: string; colorIndex: number }
 }
 
 // 08 30 GET /api/stats/customers?from=&to= — 신규·재방문 고객 집계 (P1, F-STAT-01, 8.2). 서버 값 그대로 보인다(재방문을 화면에서 세지 않음).
