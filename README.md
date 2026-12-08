@@ -12,7 +12,23 @@
 
 ## 지금 상태
 
-P0-핵심과 P0-나머지 화면이 들어간 상태입니다(2026-11-28 확인, develop `6072eb0`). M2 통합 검증(태그 `v0.5-m2-integration`, 2026-11-26)을 통과했고, P0-나머지 구현 이슈(chagok-docs 12 백로그 5장)는 모두 닫혔습니다. 화면은 실제 백엔드 API에 연결돼 있고(V2 기준 P0 통합검증 2026-11-27 — 실서버·브라우저 확인, 결과는 chagok-docs TEST 7장), Mock은 개발 서버에서만 켜는 보조 수단입니다. main 반영은 릴리스 PR(#97)이 머지될 때입니다. 화면은 S-01 로그인, S-02 홈(오늘 예약 목록 → 월·주 캘린더, 예약 상세 패널), S-04 재점검 대상, S-05 고객·차량 목록, S-06 고객 상세, S-07 차량 상세, S-08 방문·정비 기록과 모달 M-01·M-02·M-03입니다. P1 화면(S-09 설정, S-10 서비스 관리자, S-01 비밀번호 변경·약관 단계)은 아직 없습니다. 다음 마일스톤 순서는 `chagok-docs` README 「지금 단계」를 봅니다.
+P0·P1·P1-보완과 승인된 P2 확장(E1·E2·E4·E5 등) 화면이 들어가 있고, M4 기능 동결 뒤 최종 통합검증·결함 수정 단계입니다(2026-12-08, develop 기준). 화면은 실제 백엔드 API에 연결돼 있고, Mock은 개발 서버와 E2E에서만 켜는 보조 수단입니다. main 반영은 형상관리자의 릴리스 PR로 합니다.
+
+| 화면 | 이름 |
+|---|---|
+| S-01 | 로그인(비밀번호 변경·약관 동의·사업장정보 확인 단계 포함) |
+| S-02 | 홈 — 오늘 예약, 월·주 캘린더, 예약 상세 패널 |
+| S-04 | 재점검 대상(문자 초안·연락 결과) |
+| S-05 | 고객·차량 목록(「고객」·「차량」 보기) |
+| S-06 · S-07 | 고객 상세 · 차량 상세 |
+| S-08 | 방문·정비 기록 |
+| S-09 | 설정(사장) — 직원·항목·사업장정보·운영시간 등 |
+| S-10 | 서비스 관리자: 정비소 관리 |
+| S-11 | 방문 상세(읽기 전용) |
+| S-12 · S-13 | 운영 분석 · 운영 브리핑(사장) |
+| S-14 | 재고(P2-E4) |
+
+모달은 M-01·M-02·M-03입니다. 화면별 범위·문구는 `chagok-docs/docs/09`가 기준이고, 다음 단계는 `chagok-docs` README 「지금 단계」를 봅니다.
 
 ```text
 src/
@@ -22,8 +38,8 @@ src/
 │   ├── api/client.ts    유일한 fetch 위치. request() · ApiError · onUnauthorized · MOCK_ENABLED · 10초 시간 초과(05 POL-125)
 │   ├── ui/              StatusBadge · Button · Layout · Modal · FormField · EmptyState · ErrorNotice · ItemStatusList · theme.css
 │   └── lib/             tokenStore(토큰 저장 한 곳) · submitGuard(중복 제출 잠금) · date · noteTag · phoneMask · recordDisplay · submitEdit · useEditForm
-├── features/     auth · customer · home · maintenance · reservation · target — 도메인별 api.ts · types.ts(08 그대로) · components/ · mocks/(개발용)   ← 다른 feature를 import하지 않음
-└── pages/        S01 · S02 · S04 · S05 · S06 · S07 · S08 — 화면 조립, 09의 S-xx와 1:1
+├── features/     admin · auth · contact · customer · home · insights · inventory · maintenance · reservation · shop · staff · target — 도메인별 api.ts · types.ts(08 그대로) · components/ · mocks/(개발용)   ← 다른 feature를 import하지 않음
+└── pages/        S01 · S02 · S04 ~ S14 — 화면 조립, 09의 S-xx와 1:1 (S-03은 폐지, D-54)
 ```
 
 ### 공통 모듈 쓰는 법
@@ -62,9 +78,11 @@ npm run dev                    # http://localhost:5173/login → 시연 계정(c
 | `npm run typecheck` | 타입 검사만 |
 | `npm test` | Vitest (공통 모듈·공통 UI와 각 feature의 api·흐름·화면 컴포넌트 테스트). CI에서도 실행 |
 | `npm run build` | 타입 검사 + 빌드. CI에서도 실행 |
+| `npm run e2e` | 브라우저 E2E(Playwright, `e2e/`). Mock 개발 서버(포트 5174)를 스스로 띄워 핵심 흐름·권한·오류 격리·접근성(axe 위반 0)을 본다. 처음이면 `npx playwright install chromium`, 또는 설치된 Chrome으로 `PW_CHANNEL=chrome npm run e2e`. 실제 서버·DB는 보지 않는다 |
+| `npm run size` | 번들 예산 검사(size-limit, 한도는 `.size-limit.json`). `npm run build` 뒤에 실행 |
 | `npm run preview` | 빌드 결과(`dist`)를 띄우는 서버. 화면 정적 파일 보안 헤더(CSP 등, 08 0.1·D-97)를 붙이고 `/api`·`/actuator`는 개발 서버와 같이 넘김. 운영 모드라 `.env.local`·`.env.production*` 값을 읽음(`.env.development.local`은 읽지 않음) |
 
-CI(`frontend-ci`)는 `npm ci` → `npm run lint` → `npm test` → `npm run build`를 모든 PR과 develop·main push에서 돌립니다. `package.json`·`package-lock.json`이 없으면 실패합니다. 실패(❌)한 PR은 머지하지 않습니다(CONTRIBUTING 5장).
+CI(`frontend-ci`)는 모든 PR과 develop·main push에서 세 작업을 돌립니다. ① `npm ci` → `npm run lint` → `npm test` → `npm run build` → 번들 예산(size-limit) ② 브라우저 E2E(`npm run e2e`, 실패하면 보고서·추적 파일을 올림) ③ 의존성 취약점 — 운영 의존성 high 이상은 실패(`npm audit --omit=dev --audit-level=high`), 개발 도구까지 포함한 결과는 요약에만 남김. `package.json`·`package-lock.json`이 없으면 실패합니다. 실패(❌)한 PR은 머지하지 않습니다(CONTRIBUTING 5장).
 
 **Windows에서 `npm test`가 전부 실패할 때** — 모든 파일이 `TypeError: Cannot read properties of undefined (reading 'config')`·「no tests」로 실패하면 코드 문제가 아니라 셸의 현재 폴더가 소문자 드라이브(`c:\…`)로 잡힌 경우입니다(VSCode 확장·AI 도구가 연 셸 등, Vitest 5.1). 같은 폴더로 다시 들어가면 `C:`로 바뀌어 통과합니다: PowerShell `Set-Location C:\<작업 폴더>\chagok-frontend`, Git Bash `cd /c/<작업 폴더>/chagok-frontend` 후 `npm test`. CI·lint·build는 영향이 없습니다(#130).
 
