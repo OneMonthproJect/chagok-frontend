@@ -187,6 +187,26 @@ describe('StaffAccountsTab — 추가 (26)', () => {
     expect(calls()).toEqual(['GET /api/staff', 'POST /api/staff'])
   })
 
+  it('추가 중에는 세 칸이 잠겨 보낸 값과 화면 값이 같다 — 409 뒤 풀리고 오류는 보낸 아이디에 붙는다 (#313)', async () => {
+    await renderTab(ok(LIST))
+    fillCreate({ loginId: 'mech_a' })
+    let answer
+    queue.push(new Promise((resolve) => { answer = resolve }))
+    act(() => { buttonByText('정비사 추가').closest('form').requestSubmit() })
+    await settle()
+    expect(calls()).toEqual(['GET /api/staff', 'POST /api/staff'])
+    const fields = ['staff-loginId', 'staff-name', 'staff-temporaryPassword'].map(byId)
+    expect(fields.every((f) => f.disabled)).toBe(true)
+
+    answer(fail(409, 'CONFLICT', '이미 사용 중인 아이디입니다.'))
+    await settle()
+    await settle()
+    expect(fields.every((f) => !f.disabled)).toBe(true)
+    const id = byId('staff-loginId')
+    expect(id.value).toBe('mech_a') // 보낸 값 그대로라 오류가 그 값에 붙는다
+    expect(id.getAttribute('aria-invalid')).toBe('true')
+  })
+
   it('두 번 눌러도 요청은 한 번 (POL-120)', async () => {
     await renderTab(ok(LIST))
     fillCreate()
