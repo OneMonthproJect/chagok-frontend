@@ -280,6 +280,14 @@ describe('S-09 사업장정보 동시 수정 (FE1-1)', () => {
 
   it('늦게 온 배경 67 응답이 사업장정보 저장 응답(새 version)을 덮지 않는다(FE1-4)', async () => {
     serverWithLock()
+    // 68 저장 뒤에는 서버 missingFields가 운영시간만 남는다 — 늦은 옛 67(대표자 성명 누락)이 덮으면 누락 안내가 되돌아간다
+    const lockedPut = routes['PUT /api/shop/profile']
+    routes['PUT /api/shop/profile'] = async (path, init) => {
+      const res = await lockedPut(path, init)
+      if (!res.ok) return res
+      profile = { ...profile, missingFields: [] }
+      return ok(profile)
+    }
     await renderTab()
     let releaseLate
     const stale = { ...profile }
@@ -292,6 +300,7 @@ describe('S-09 사업장정보 동시 수정 (FE1-1)', () => {
     await settle()
     await act(async () => { releaseLate() })
     await settle()
+    expect(document.body.textContent).not.toContain('아직 입력하지 않은 필수 정보가 있습니다') // 저장 응답(누락 없음)이 남는다
     type(inputByLabel('대표자 성명'), '두번째')
     click(byText('form[aria-label="사업장 기본 정보"] button[type="submit"]', '저장'))
     await settle()

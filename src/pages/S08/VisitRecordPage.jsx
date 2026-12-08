@@ -314,7 +314,7 @@ export default function VisitRecordPage() {
                 title={U.title}
                 body={[
                   { checking: U.checking, found: U.found, notFound: U.notFound, error: U.listError }[unknown.status],
-                  unknown.withStock && unknown.status !== 'notFound' ? U.partsWarning : null,
+                  unknown.withStock ? U.partsWarning : null, // 「없음」도 확정이 아니다(늦은 커밋) — 재고 경고는 늘 보인다
                 ].filter(Boolean).join(' ')}
                 onRetry={unknown.status === 'notFound' || unknown.status === 'error' ? () => checkSaved(unknown.body, unknown.withStock) : undefined}
                 retryLabel={U.recheck}

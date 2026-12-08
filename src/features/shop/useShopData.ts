@@ -28,6 +28,8 @@ function useLoad<T>(load: () => Promise<T>, enabled: boolean): Loaded<T> {
   const [refreshError, setRefreshError] = useState<unknown>(null)
   const [nonce, setNonce] = useState(0)
   const seq = useRef(0)
+  const hasData = useRef(false)
+  hasData.current = state.data !== null
   useEffect(() => {
     if (!enabled) return
     const id = ++seq.current
@@ -44,7 +46,12 @@ function useLoad<T>(load: () => Promise<T>, enabled: boolean): Loaded<T> {
     setRefreshError(null)
     load().then(
       (data) => { if (id === seq.current) setState({ status: 'success', data, error: null }) },
-      (error) => { if (id === seq.current) setRefreshError(error) },
+      (error) => {
+        if (id !== seq.current) return
+        // 처음 조회가 끝나기 전 refresh가 실패하면 보일 폼이 없다 — 오류(다시 불러오기)로 둔다. 폼이 있으면 안내만
+        if (hasData.current) setRefreshError(error)
+        else setState({ status: 'error', data: null, error })
+      },
     )
   }, [load])
   const replace = useCallback((data: T) => {
