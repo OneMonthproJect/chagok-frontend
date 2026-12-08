@@ -134,7 +134,8 @@ export default function ShopCreateForm({ onCreated, onCancel }) {
     <form className="shop-form" onSubmit={submit} noValidate aria-busy={pending} aria-label="정비소 개설">
       {notice && <ErrorNotice error={notice} onRetry={() => submit({ preventDefault() {} })} />}
       {unknownNotice && <ErrorNotice tone="warn" title={U.title} {...unknownNotice} />}
-      <fieldset className="shop-form__group">
+      {/* 개설 중에는 칸을 잠근다 — 늦게 온 409·fieldErrors가 바꾼 값에 붙거나, 성공 때 요청 뒤에 넣은 값까지 지우지 않게 */}
+      <fieldset className="shop-form__group" disabled={pending}>
         <legend>정비소 정보</legend>
         <ShopInfoFields
           idPrefix="shop"
@@ -144,7 +145,7 @@ export default function ShopCreateForm({ onCreated, onCancel }) {
           onBlur={(key) => blur(key)()}
         />
       </fieldset>
-      <fieldset className="shop-form__group">
+      <fieldset className="shop-form__group" disabled={pending}>
         <legend>사장 계정</legend>
         {OWNER_FIELDS.map(field)}
         <div className="shop-form__cell shop-form__cell--owner-password">
