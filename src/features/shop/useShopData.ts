@@ -29,7 +29,7 @@ function useLoad<T>(load: () => Promise<T>, enabled: boolean): Loaded<T> {
   const [nonce, setNonce] = useState(0)
   const seq = useRef(0)
   const hasData = useRef(false)
-  hasData.current = state.data !== null
+  useEffect(() => { hasData.current = state.data !== null }, [state.data]) // 렌더 중 ref 대입 대신 커밋 뒤에
   useEffect(() => {
     if (!enabled) return
     const id = ++seq.current
