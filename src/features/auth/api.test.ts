@@ -184,6 +184,21 @@ describe('adminLogin (08 02, P1 #128 31-b)', () => {
       expect(error.code).toBe('LOGIN_TOO_MANY_ATTEMPTS')
     })
 
+    it('01 LOGIN_FAILED + 02 응답 없음 → 02의 오류, 연결 확인 문구 (09 S-01)', async () => {
+      fetchMock.mockResolvedValueOnce(failed()).mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      const error = await caught(loginAnyAccount({ loginId: 'admin', password: '1234' }))
+      expect(error.code).toBe(NETWORK_ERROR)
+      expect(loginErrorMessage(error)).toBe(LOGIN_NETWORK_MESSAGE)
+      expect(urls()).toEqual(['/api/auth/login', '/api/admin/auth/login'])
+    })
+
+    it('01 LOGIN_FAILED + 02 500 → 02의 오류(아이디·비밀번호 문구로 바꾸지 않음)', async () => {
+      fetchMock.mockResolvedValueOnce(failed()).mockResolvedValueOnce(jsonResponse(500, errorBody('INTERNAL_ERROR', '서버 오류')))
+      const error = await caught(loginAnyAccount({ loginId: 'admin', password: '1234' }))
+      expect(error.status).toBe(500)
+      expect(loginErrorMessage(error)).not.toBe(LOGIN_FAILED_MESSAGE)
+    })
+
     it.each([
       ['INVALID_INPUT', 400],
       ['ACCOUNT_INACTIVE', 403],
